@@ -1,0 +1,140 @@
+<!-- Belegblatt (Formular-Muster): nur Anzeige, Leeres erscheint nicht. Optik aus src/styles/_edit-form.scss. -->
+@let d = doc();
+
+<div class="sheet-facts">
+  <div>
+    <div class="sheet-label">Kunde</div>
+    <div class="sheet-value">{{ party().name }}</div>
+    @if (party().street) { <div>{{ party().street }}</div> }
+    @if (party().place) { <div>{{ party().place }}</div> }
+    @if (party().number) { <div class="sheet-note">Kundennr. {{ party().number }}</div> }
+  </div>
+  <div>
+    @if (d.service_date_from; as from) {
+      <div class="sheet-label">Reise</div>
+      <div class="sheet-value">
+        {{ weekday(from) }}
+        @if (d.service_date_to && d.service_date_to !== from) { <br />bis {{ weekday(d.service_date_to) }} }
+      </div>
+      <div class="sheet-note">{{ duration_days() }}</div>
+    }
+  </div>
+  <div>
+    <div class="sheet-label">Belegdatum</div>
+    <div class="sheet-value">{{ d.document_date | date: 'dd.MM.yyyy' }}</div>
+    @if (d.due_date) {
+      <div class="sheet-note">Fällig am {{ d.due_date | date: 'dd.MM.yyyy' }}</div>
+    } @else if (d.payment_term_days !== null) {
+      <div class="sheet-note">Zahlungsziel {{ d.payment_term_days }} {{ d.payment_term_days === 1 ? 'Tag' : 'Tage' }}</div>
+    }
+  </div>
+  <div class="sheet-amount">
+    <div class="sheet-label">{{ deductions().length ? 'Zu zahlen' : 'Betrag brutto' }}</div>
+    <div class="sheet-total">{{ formatCents(payable()) }}</div>
+  </div>
+</div>
+
+@if (d.subject) { <h2 class="sheet-subject">{{ d.subject }}</h2> }
+@if (d.intro_text) { <p class="sheet-text">{{ d.intro_text }}</p> }
+
+<table class="sheet-lines">
+  <colgroup>
+    <col>
+    <col class="c-quantity">
+    <col class="c-price">
+    <col class="c-tax">
+    <col class="c-net">
+  </colgroup>
+  <thead>
+    <tr><th scope="col">Position</th><th scope="col">Menge</th><th scope="col">Preis netto</th><th scope="col">Steuer</th><th scope="col">Netto</th></tr>
+  </thead>
+  <tbody>
+    @for (r of rows(); track $index) {
+      @if (r.group) { <tr class="sheet-group"><th colspan="5" scope="colgroup">{{ r.group }}</th></tr> }
+      <tr>
+        <td>
+          <div>{{ r.line.title }}</div>
+          @if (r.line.description) { <div class="sheet-note sheet-text">{{ r.line.description }}</div> }
+          @if (r.note) { <div class="sheet-note">{{ r.note }}</div> }
+        </td>
+        <td>{{ r.quantity }}</td>
+        <td>{{ amount(r.line.unit_price) }}</td>
+        <td>{{ r.tax }}</td>
+        <td>{{ formatCents(r.net) }}</td>
+      </tr>
+    }
+  </tbody>
+</table>
+
+<table class="sum-table sheet-sums">
+  <tbody>
+    <tr><td>Netto</td><td>{{ formatCents(totals().net) }}</td></tr>
+    @for (g of totals().groups; track g.rate) {
+      <tr><td>Steuer {{ g.rate }} % <span class="sum-note">auf {{ formatCents(g.net) }}</span></td><td>{{ formatCents(g.tax) }}</td></tr>
+    }
+    <tr class="sum-total"><td>{{ deductions().length ? 'Gesamtbetrag brutto' : 'Brutto' }}</td><td>{{ formatCents(totals().gross) }}</td></tr>
+    @if (deductions().length) {
+      <!-- Schlussrechnung: Anzahlungen getrennt ausgewiesen, mit Steuer (§ 14 Abs. 5 UStG) -->
+      @for (x of deductions(); track x.document_id) {
+        <tr>
+          <td>abzüglich Anzahlung <a [href]="'/belege/' + x.document_id" (click)="openDocument.emit({ id: x.document_id, event: $event })">{{ x.number }}</a>@if (x.document_date) { vom {{ x.document_date | date: 'dd.MM.yyyy' }} }
+            <span class="sum-note">netto {{ amount(x.net) }}, Steuer {{ amount(x.tax) }}</span></td>
+          <td>{{ minus(x.gross) }}</td>
+        </tr>
+      }
+      <tr class="sum-total"><td>Zu zahlen</td><td>{{ formatCents(payable()) }}</td></tr>
+    }
+  </tbody>
+</table>
+
+@if (d.footer_text) { <p class="sheet-text">{{ d.footer_text }}</p> }
+
+@if (d.tour_snapshot; as snap) {
+  <!-- Fahrtbeschreibung: Stand beim Festschreiben, unveränderlich im Beleg -->
+  <section class="sheet-section">
+    <h2>Fahrtbeschreibung <app-help-link topic="belege" anchor="fahrtbeschreibung" label="Fahrtbeschreibung" /></h2>
+    @for (sec of snap.sections; track sec.section_id) {
+      <div class="mb-3">
+        <div class="fw-semibold">
+          {{ sec.kind_label }}: {{ sec.title }}
+          @if (sec.vehicles.length) {
+            <span class="fw-normal text-body-secondary">
+              ·
+              @for (v of sec.vehicles; track $index; let last = $last) {{{ v.count > 1 ? v.count + ' × ' : '' }}{{ v.label }}{{ last ? '' : ', ' }}}
+            </span>
+          }
+        </div>
+        @if (sec.trip; as t) {
+          <div>
+            <span class="text-body-secondary">Halte:{{ ' ' }}</span>
+            @for (st of t.stops; track $index; let last = $last) {{{ st.label }}@if (st.dwell_minutes > 0) { ({{ st.dwell_minutes }} Min.) }@if (!last) { → }}
+            @if (t.round_trip) { → zurück zum Start }
+          </div>
+          <div class="sheet-note">
+            {{ km(t.loaded_km) }} mit Fahrgästen@if (t.empty_km > 0) {, {{ km(t.empty_km) }} Leerfahrt} · Lenkzeit {{ duration(t.drive_s) }} · {{ t.days }} {{ t.days === 1 ? 'Tag' : 'Tage' }}
+          </div>
+          @for (l of t.legs; track $index) {
+            <div class="sheet-note">{{ l.from }} → {{ l.to }}: {{ km(l.distance_m / 1000) }}, {{ duration(l.duration_s) }}@if (l.empty) { (Leerfahrt)}</div>
+          }
+        } @else if (sec.own) {
+          <div class="sheet-note">{{ km(sec.own.loaded_km) }} · Fahrzeit {{ duration(sec.own.drive_s) }} · {{ sec.own.days }} {{ sec.own.days === 1 ? 'Tag' : 'Tage' }}</div>
+        }
+      </div>
+    }
+  </section>
+}
+
+@if (d.notes) {
+  <section class="sheet-section">
+    <h2>Interne Notiz <span class="sheet-note">erscheint nicht auf dem Beleg</span></h2>
+    <p class="sheet-text">{{ d.notes }}</p>
+  </section>
+}
+
+<p class="sheet-note sheet-origin">
+  Festgeschrieben am {{ d.finalized_at | date: 'dd.MM.yyyy' }}.
+  @if (d.seller; as s) {
+    Absender: {{ s.name }}, {{ s.street }}, {{ s.postal_code }} {{ s.city }}@if (s.tax_number) {, Steuernr. {{ s.tax_number }}}@if (s.vat_id) {, USt-IdNr. {{ s.vat_id }}}.
+  }
+  Spätere Änderungen an Stammdaten und Touren ändern diesen Beleg nicht.
+</p>

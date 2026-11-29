@@ -1,0 +1,186 @@
+import { Process, ProcessDocument, ProcessTripOrder } from '../../core/process.service';
+import { formatAmount } from './document-calc';
+
+/** Eine Zeile einer Spalte: erledigt, offen (zu tun), überfällig oder nur zur Info. */
+export type Tone = 'done' | 'todo' | 'danger' | 'muted';
+
+export interface CellLine {
+  text: string;
+  tone?: Tone;
+  /** Ziel beim Klick (Beleg oder Fahrtauftrag) */
+  link?: string[];
+  /** Belegnummer: hier werden Suchtreffer markiert */
+  number?: string;
+}
+
+export interface NextStep {
+  label: string;
+  link: string[];
+  queryParams?: Record<string, string>;
+  fragment?: string;
+}
+
+export interface Rights {
+  /** Planen und disponieren (Administrator, Disponent) */
+  plan: boolean;
+  /** Festschreiben und Zahlungen buchen (Administrator, Buchhaltung) */
+  book: boolean;
+}
+
+const OPEN: CellLine[] = [{ text: 'noch offen', tone: 'muted' }];
+const TYPE_LABELS: Record<string, string> = {
+  angebot: 'Angebot', auftragsbestaetigung: 'Auftragsbestätigung', anzahlung: 'Anzahlung', rechnung: 'Rechnung', gutschrift: 'Stornorechnung',
+};
+const ORDER_STATES: Record<ProcessTripOrder['status'], { text: string; tone: Tone }> = {
+  entwurf: { text: 'noch einteilen', tone: 'todo' },
+  disponiert: { text: 'eingeteilt', tone: 'todo' },
+  ausgegeben: { text: 'ausgegeben', tone: 'done' },
+  erledigt: { text: 'erledigt', tone: 'done' },
+};
+
+export function shortDate(iso: string | null): string {
+  return iso ? `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(0, 4)}` : '';
+}
+
+function valid(p: Process, type: string): ProcessDocument[] {
+  return p.documents.filter((d) => d.type === type && !d.cancelled);
+}
+
+function docLink(d: { id: string }): string[] {
+  return ['/belege', d.id];
+}
+
+/** Kopfzeile eines Belegs (Nummer oder „Entwurf“) mit Datum und Betrag darunter. */
+function documentLines(d: ProcessDocument): CellLine[] {
+  const head: CellLine = d.status === 'entwurf'
+    ? { text: 'Entwurf', tone: 'todo', link: docLink(d) }
+    : { text: d.number ?? '', number: d.number ?? '', tone: 'done', link: docLink(d) };
+  const details = [shortDate(d.document_date), formatAmount(d.gross_total)].filter(Boolean).join(' · ');
+  return [head, { text: details, tone: 'muted' }];
+}
+
+/** Die gültigen Belege einer Art: der neueste ausführlich, dazu Hinweise auf weitere und stornierte. */
+function typeCell(p: Process, type: string): CellLine[] {
+  const docs = valid(p, type);
+  const cancelled = p.documents.filter((d) => d.type === type && d.cancelled);
+  const lines = docs.length ? documentLines(docs[docs.length - 1]) : [];
+  if (docs.length > 1) lines.push({ text: `+ ${docs.length - 1} weitere`, tone: 'muted' });
+  for (const d of cancelled.slice(-1)) lines.push({ text: `${d.number} storniert`, number: d.number ?? '', tone: 'muted', link: docLink(d) });
+  return lines;
+}
+
+export function offerCell(p: Process): CellLine[] {
+  const lines = typeCell(p, 'angebot');
+  return lines.length ? lines : OPEN;
+}
+
+/** Auftragsbestätigung, darunter die Anzahlungen mit ihrem Zahlstand. */
+export function orderCell(p: Process): CellLine[] {
+  const lines = typeCell(p, 'auftragsbestaetigung');
+  const base = lines.length ? lines : [...OPEN];
+  for (const d of valid(p, 'anzahlung')) {
+    const pay = d.payment;
+    base.push({
+      link: docLink(d),
+      number: d.number ?? undefined,
+      text: !pay ? 'Anzahlung: Entwurf' : pay.state === 'bezahlt' ? 'Anzahlung bezahlt' : pay.overdue ? 'Anzahlung überfällig' : 'Anzahlung offen',
+      tone: !pay ? 'todo' : pay.state === 'bezahlt' ? 'done' : pay.overdue ? 'danger' : 'todo',
+    });
+  }
+  return base;
+}
+
+export function tripCell(p: Process): CellLine[] {
+  const orders = p.trip_orders.filter((o) => !o.cancelled);
+  if (!orders.length) {
+    return p.trip_orders.length ? [{ text: 'abgesagt', tone: 'muted' }] : OPEN;
+  }
+  const who = (o: ProcessTripOrder) => [o.vehicle ?? o.external_company, ...o.drivers].filter(Boolean).join(' · ');
+  const link = (o: ProcessTripOrder) => ['/fahrtauftraege', o.id];
+
+  if (orders.length === 1) {
+    const o = orders[0];
+    const state = ORDER_STATES[o.status];
+    const lines: CellLine[] = [{ text: `${o.number ?? 'Fahrtauftrag'} ${state.text}`, number: o.number ?? undefined, tone: state.tone, link: link(o) }];
+    if (who(o)) lines.push({ text: who(o), tone: 'muted' });
+    return lines;
+  }
+
+  // Mehrere Busse oder Strecken: zuerst der Stand aller zusammen, dann die ersten beiden mit Bus und Fahrer
+  const count = (status: ProcessTripOrder['status']) => orders.filter((o) => o.status === status).length;
+  const todo = count('entwurf');
+  const summary: CellLine = todo
+    ? { text: `${orders.length - todo} von ${orders.length} eingeteilt`, tone: 'todo' }
+    : count('disponiert')
+      ? { text: `${orders.length} eingeteilt, ${count('disponiert')} nicht ausgegeben`, tone: 'todo' }
+      : { text: `${orders.length} × ${count('erledigt') === orders.length ? 'erledigt' : 'ausgegeben'}`, tone: 'done' };
+  const lines: CellLine[] = [{ ...summary }];
+  for (const o of orders.slice(0, 2)) {
+    lines.push({ text: who(o) || `${o.number ?? 'Fahrtauftrag'} offen`, tone: 'muted', link: link(o) });
+  }
+  if (orders.length > 2) lines.push({ text: `+ ${orders.length - 2} weitere`, tone: 'muted' });
+  return lines;
+}
+
+export function invoiceCell(p: Process): CellLine[] {
+  const docs = valid(p, 'rechnung');
+  const lines = typeCell(p, 'rechnung');
+  const latest = docs[docs.length - 1];
+  const pay = latest?.payment;
+  if (pay) {
+    if (pay.state === 'bezahlt') lines[0] = { ...lines[0], text: `${latest.number} bezahlt` };
+    else if (pay.overdue) lines[0] = { ...lines[0], text: `${latest.number} überfällig`, tone: 'danger' };
+    else lines[0] = { ...lines[0], tone: 'todo' };
+    if (pay.state !== 'bezahlt') lines.splice(2, 0, { text: `offen ${formatAmount(pay.open)}`, tone: pay.overdue ? 'danger' : 'muted' });
+  }
+  return lines.length ? lines : OPEN;
+}
+
+/**
+ * Was an diesem Vorgang als Nächstes zu tun ist, passend zu den Rechten; sonst null. Reihenfolge: offener Entwurf, offene
+ * Rechnung, Fahrtaufträge nach dem Auftrag, überfällige Anzahlung, Auftragsbestätigung zum Angebot.
+ */
+export function nextStep(p: Process, rights: Rights, today: string): NextStep | null {
+  if (p.state !== 'laufend') return null;
+  const docs = p.documents.filter((d) => !d.cancelled && d.type !== 'gutschrift');
+  const orders = p.trip_orders.filter((o) => !o.cancelled);
+
+  const draft = [...docs].reverse().find((d) => d.status === 'entwurf');
+  if (draft) {
+    const type = TYPE_LABELS[draft.type];
+    return { label: rights.book ? `${type} festschreiben` : `${type} öffnen`, link: docLink(draft) };
+  }
+  if (!docs.length) {
+    return p.kind === 'journey' && rights.plan ? { label: 'Reise planen', link: ['/reisen', p.id] } : null;
+  }
+
+  const pay = (d: ProcessDocument): NextStep => ({ label: 'Zahlung erfassen', link: docLink(d), fragment: 'zahlungen' });
+  const openInvoice = docs.find((d) => d.type === 'rechnung' && d.payment && d.payment.state !== 'bezahlt');
+  if (openInvoice && rights.book) return pay(openInvoice);
+
+  const confirmed = docs.some((d) => d.type === 'auftragsbestaetigung');
+  if (confirmed && rights.plan) {
+    const target = (list: ProcessTripOrder[]) => (list.length === 1 ? { link: ['/fahrtauftraege', list[0].id] } : { link: ['/fahrtauftraege'], queryParams: { journey_id: p.id } });
+    const todo = orders.filter((o) => o.status === 'entwurf');
+    if (todo.length) return { label: 'Fahrer/Fahrzeug disponieren', ...target(todo) };
+    const planned = orders.filter((o) => o.status === 'disponiert');
+    if (planned.length) return { label: planned.length === 1 ? 'Fahrtauftrag ausgeben' : 'Fahrtaufträge ausgeben', ...target(planned) };
+    const back = orders.find((o) => o.status === 'ausgegeben' && (o.date_to ?? o.date_from ?? today) < today);
+    if (back) return { label: 'Fahrt zurückerfassen', link: ['/fahrtauftraege', back.id, 'rueckerfassung'] };
+  }
+
+  const overdue = docs.find((d) => d.type === 'anzahlung' && d.payment?.overdue);
+  if (overdue && rights.book) return pay(overdue);
+
+  const offer = [...docs].reverse().find((d) => d.type === 'angebot');
+  if (offer && !confirmed && !docs.some((d) => d.type === 'rechnung')) return { label: 'Auftrag bestätigen', link: docLink(offer) };
+
+  return null;
+}
+
+/** Ziel beim Klick auf die Zeile: die Reise, ohne Reise der neueste gültige Beleg. */
+export function processLink(p: Process): string[] {
+  if (p.kind === 'journey') return ['/reisen', p.id];
+  const latest = [...p.documents].reverse().find((d) => !d.cancelled && d.type !== 'gutschrift') ?? p.documents[p.documents.length - 1];
+  return latest ? docLink(latest) : ['/belege'];
+}

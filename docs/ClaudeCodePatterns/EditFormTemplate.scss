@@ -268,6 +268,39 @@
   .sum-total td { padding-top: 0.5rem; border-top: 1px solid #d3d8e0; font: 650 1.25rem var(--ui-font-display); }
 }
 
+// ── Belegblatt: festgeschriebener Beleg als reine Anzeige ────────────
+.form-cols.form-cols-single { grid-template-columns: minmax(0, 1fr); }
+.sheet { display: block; max-width: 68rem; }
+.sheet-facts {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) repeat(2, minmax(0, 1fr)) auto;
+  gap: 1.5rem;
+  padding: 1.25rem 1.5rem;
+  margin-bottom: 1.75rem;
+  border-radius: 14px;
+  background: var(--brand-wash);
+}
+.sheet-label, .sheet-note { color: var(--ui-muted); font-size: 0.875rem; }
+.sheet-value { font-size: 1.125rem; font-weight: 650; }
+.sheet-amount { text-align: right; }
+.sheet-total { font: 650 1.75rem var(--ui-font-display); white-space: nowrap; }
+.sheet-subject { margin-bottom: 0.75rem; font-size: 1.25rem; }
+.sheet-text { white-space: pre-line; }
+.sheet-lines {
+  width: 100%;
+  table-layout: fixed;
+  col.c-quantity { width: 8rem; }
+  col.c-price, col.c-net { width: 8.5rem; }
+  col.c-tax { width: 5rem; }
+  th, td { padding: 0.6rem 0 0.6rem 1rem; border-bottom: 1px solid var(--ui-line); vertical-align: top; text-align: right; }
+  th:first-child, td:first-child { padding-left: 0; text-align: left; overflow-wrap: anywhere; }
+  thead th { color: var(--ui-muted); font-size: 0.8125rem; font-weight: 600; }
+  .sheet-group th { padding-top: 1.25rem; font-weight: 650; }
+}
+.sheet-sums { width: 22rem; max-width: 100%; margin: 0.75rem 0 1.75rem auto; }
+.sheet-section { padding: 1.25rem 0 0.25rem; border-top: 1px solid var(--ui-line); h2 { font-size: 1rem; } }
+.sheet-origin { padding-top: 1rem; border-top: 1px solid var(--ui-line); }
+
 // ── Belegkette im Linienplan ─────────────────────────────────────────
 .doc-chain {
   display: flex;

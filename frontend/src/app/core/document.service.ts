@@ -151,10 +151,6 @@ export interface BusDocument {
     id: string; customer_number: string; display_name: string;
     company_name?: string | null; first_name?: string | null; last_name?: string | null; postal_code?: string | null; city?: string | null;
   } | null;
-  /** Stufe in der Belegkette (0 = Ursprung), nur in der Ansicht „je Kunde“ */
-  chain_depth?: number;
-  /** Ursprungsbeleg der Kette (nur in der Ansicht „je Kunde“): Belege mit gleichem Wert gehören zu einer Kette. */
-  chain_root_id?: string;
   source?: { id: string; type: DocumentTypeValue; number: string | null } | null;
   cancelled_by?: { id: string; number: string | null } | null;
   /** Arten, die es aus diesem Beleg nur einmal geben darf, mit dem schon vorhandenen Beleg (statt der Taste „erstellen“) */
@@ -180,14 +176,13 @@ export class DocumentService {
   private http = inject(HttpClient);
   private base = '/api/documents';
 
-  list(opts: { q: string; customerId?: string; type: string; status: string; page: number; order?: 'column' | 'chain'; sort?: string; dir?: 'asc' | 'desc'; locate?: string | null }) {
+  list(opts: { q: string; customerId?: string; type: string; status: string; page: number; sort?: string; dir?: 'asc' | 'desc'; locate?: string | null }) {
     let params = new HttpParams().set('page', opts.page);
     if (opts.q) params = params.set('q', opts.q);
     if (opts.customerId) params = params.set('customer_id', opts.customerId);
     if (opts.type) params = params.set('type', opts.type);
     if (opts.status) params = params.set('status', opts.status);
     if (opts.locate) params = params.set('locate', opts.locate);
-    if (opts.order === 'chain') params = params.set('order', 'chain');
     else if (opts.sort) params = params.set('sort', opts.sort).set('dir', opts.dir ?? 'desc');
     return this.http.get<Page<BusDocument>>(this.base, { params });
   }

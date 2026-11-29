@@ -274,6 +274,19 @@ Quellen: Mittwald-Antworten (Ticket #6077836) und [Mittwald-Entwicklerdoku: PHP-
 - [ ] Positionen im Beleg bei 1366 px: Einheit und Steuersatz sind abgeschnitten.
 - [x] Streckenplanung (2026-11-28): Eingaben links, Karte und Ergebnis rechts, Tasten oben. Im Browser noch nicht geprüft.
 
+## Vorgangsliste unter „Belege“ (Vorgabe des Nutzers, 2026-11-29)
+
+- [x] Eine Zeile je Fahrt (Reise oder Belegkette ohne Reise) mit allen Stationen und nächstem Schritt; Suche über Fahrtziel samt allen Orten
+  (Tabelle `journey_search_terms`), Filter „Abfahrt von/bis“, Ansichten Laufende/Abgeschlossen/Abgesagt/Alle. Die bisherige Liste heißt
+  „Einzelne Belege“ (`/belege/einzeln`). Im Browser noch nicht geprüft.
+- [ ] Eine von Hand angelegte Rechnung steht als eigener Vorgang, bis die Rechnung aus dem Auftrag entsteht (Etappe 4).
+- [x] „Je Kunde mit Entstehungskette“ bei den einzelnen Belegen entfernt (Vorgabe des Nutzers). Die Liste „Reisen“ bleibt: Die Reise ist
+  „Assistent“ für aufwendige Fahrten und Container, der die Vorgänge zusammenhält.
+
+## Belegblatt (Vorgabe des Nutzers, 2026-11-29)
+
+- [x] Festgeschriebene Belege erscheinen als Belegblatt statt als gesperrtes Formular. Im Browser noch nicht geprüft.
+
 ## Nächster konkreter Schritt
 **Erledigt (2026-11-17):**
 - Phase 1.1: Lokale Umgebung, Git-Repo, Laravel (`/backend`, MySQL `bustotal_central`), Angular (`/frontend`).

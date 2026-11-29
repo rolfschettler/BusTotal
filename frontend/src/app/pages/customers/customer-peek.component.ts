@@ -53,7 +53,7 @@ const TYPE_LABELS: Record<DocumentTypeValue, string> = {
           <div class="text-body-secondary small">Noch keine Belege.</div>
         }
         @if (total() > documents().length) {
-          <a class="d-inline-block mt-2 small" routerLink="/belege" [queryParams]="{ kunde: c.id }">Alle {{ total() }} Belege anzeigen</a>
+          <a class="d-inline-block mt-2 small" routerLink="/belege/einzeln" [queryParams]="{ kunde: c.id }">Alle {{ total() }} Belege anzeigen</a>
         }
       }
     } @else {

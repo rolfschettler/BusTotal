@@ -25,6 +25,13 @@ Das Muster für jede Listenseite in BusTotal. Stand 2026-11-28 (zweiter Entwurf,
 - Aktiver Filter: Klasse `filter-active`. Dauerhafte Erklärtexte vermeiden; wenn nötig `.list-note`.
 - Beim Nachladen `.dimmed` statt Spinner.
 
+## Mehrzeilige Zeilen (Vorgangsliste)
+
+Zeigt eine Zeile einen ganzen Ablauf, bekommt die Tabelle zusätzlich die Klasse `tall`: Inhalt oben bündig, feine Linie
+zwischen den Zeilen. Jede Station ist eine eigene Spalte an fester Stelle, ihre Zeilen tragen `.step-line` mit
+`.step-done`, `.step-todo`, `.step-danger` oder `.step-muted` (die erste zusätzlich `.step-head`). Der Zustand steht immer
+auch in Worten da, nie nur als Farbe. Zeitraum „von … bis“ im Kopf: `.list-range`. Referenz: `process-list.component.html`.
+
 ## Zeilen wählen und öffnen
 
 `shared/row-nav.directive.ts`:

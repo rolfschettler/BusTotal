@@ -3,6 +3,8 @@
   <h1 class="list-title">Belege</h1>
   @if (loaded()) { <span class="list-count">{{ total() }}</span> }
 
+  <app-documents-view-switch />
+
   <div class="list-pick">
     @if (customer(); as c) {
       <div class="input-group">
@@ -39,10 +41,6 @@
     <option value="">Alle Stände</option>
     <option value="entwurf">Entwürfe</option>
     <option value="festgeschrieben">Festgeschrieben</option>
-  </select>
-  <select class="form-select" [class.filter-active]="order !== 'column'" aria-label="Anordnung" [(ngModel)]="order" (ngModelChange)="filterChanged()">
-    <option value="column">Nach Spalte sortiert</option>
-    <option value="chain">Je Kunde mit Entstehungskette</option>
   </select>
 
   <div class="list-actions">
@@ -89,9 +87,9 @@
         </tr>
       </thead>
 
-      <tbody [class.by-chain]="order === 'chain'">
-        @for (d of rows(); track d.id; let i = $index) {
-          <tr [attr.data-row-id]="d.id" [class.group-start]="groupStart(i)" [class.chain-alt]="order === 'chain' && chainAlt()[i]" [class.row-current]="d.id === currentId()" [appRevealCurrent]="d.id === currentId()">
+      <tbody>
+        @for (d of rows(); track d.id) {
+          <tr [attr.data-row-id]="d.id" [class.row-current]="d.id === currentId()" [appRevealCurrent]="d.id === currentId()">
             <td>
               @if (d.number) {
                 <a [routerLink]="['/belege', d.id]"><code><app-highlight [text]="d.number" [query]="shownQuery()" mode="words" /></code></a>
@@ -99,8 +97,7 @@
                 <span class="text-body-secondary">–</span>
               }
             </td>
-            <td [style.padding-left.px]="order === 'chain' && d.chain_depth ? 8 + d.chain_depth * 16 : null">
-              @if (order === 'chain' && d.chain_depth) { <i class="bi bi-arrow-return-right text-body-secondary"></i> }
+            <td>
               {{ typeLabel(d.type) }}
               @if (d.source) {
                 <div class="small text-body-secondary text-truncate">aus {{ typeLabel(d.source.type) }}{{ d.source.number ? ' ' + d.source.number : ' (Entwurf)' }}</div>

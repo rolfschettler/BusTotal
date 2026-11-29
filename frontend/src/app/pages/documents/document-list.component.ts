@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { DatePipe } from '@angular/common';
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { httpErrorText } from '../../core/http-error';
@@ -14,6 +14,7 @@ import { ListSearchDirective, RowNavDirective } from '../../shared/row-nav.direc
 import { RevealCurrentDirective } from '../../shared/reveal-current.directive';
 import { ListMemory } from '../../core/list-memory.service';
 import { formatAmount } from './document-calc';
+import { DocumentsViewSwitchComponent } from './documents-view-switch.component';
 
 const KEY = 'belege';
 
@@ -24,7 +25,7 @@ interface PickedCustomer {
   archived?: boolean;
 }
 type DocListParams = {
-  q: string; customer: PickedCustomer | null; type: string; status: string; page: number; order: 'column' | 'chain'; sortCol: string; sortDir: 'asc' | 'desc';
+  q: string; customer: PickedCustomer | null; type: string; status: string; page: number; sortCol: string; sortDir: 'asc' | 'desc';
 };
 
 /**
@@ -32,7 +33,7 @@ type DocListParams = {
  */
 @Component({
   selector: 'app-document-list',
-  imports: [DatePipe, FormsModule, RouterLink, CustomerNameComponent, HighlightComponent, RowNavDirective, ListSearchDirective, RevealCurrentDirective],
+  imports: [DatePipe, FormsModule, RouterLink, CustomerNameComponent, HighlightComponent, RowNavDirective, ListSearchDirective, RevealCurrentDirective, DocumentsViewSwitchComponent],
   templateUrl: './document-list.component.html',
   host: { class: 'list-page' },
 })
@@ -52,8 +53,6 @@ export class DocumentListComponent implements OnInit {
   private customerTimer?: ReturnType<typeof setTimeout>;
   type = '';
   status = '';
-  /** „column“: nach der gewählten Spalte. „chain“: je Kunde untereinander, darin die Belegketten (Entstehungsgeschichte). */
-  order: 'column' | 'chain' = 'column';
   sortCol = signal('date');
   sortDir = signal<'asc' | 'desc'>('desc');
 
@@ -84,7 +83,6 @@ export class DocumentListComponent implements OnInit {
     this.customer.set(saved?.customer ?? null);
     this.type = saved?.type ?? '';
     this.status = saved?.status ?? '';
-    this.order = saved?.order ?? 'column';
     this.sortCol.set(saved?.sortCol ?? 'date');
     this.sortDir.set(saved?.sortDir ?? 'desc');
     this.page.set(saved?.page ?? 1);
@@ -187,51 +185,31 @@ export class DocumentListComponent implements OnInit {
 
   /**
    * Klick auf einen Spaltenkopf: neue Spalte zuerst absteigend bei Datum und Betrag (neueste/größte zuerst), sonst aufsteigend;
-   * dieselbe Spalte wechselt die Richtung. Verlässt die Kettenansicht.
+   * dieselbe Spalte wechselt die Richtung.
    */
   sort(col: string) {
-    if (this.order === 'column' && this.sortCol() === col) {
+    if (this.sortCol() === col) {
       this.sortDir.update((d) => (d === 'asc' ? 'desc' : 'asc'));
     } else {
       this.sortCol.set(col);
       this.sortDir.set(col === 'date' || col === 'gross' ? 'desc' : 'asc');
     }
-    this.order = 'column';
     this.filterChanged();
   }
 
-  private sorted(col: string): boolean {
-    return this.order === 'column' && this.sortCol() === col;
-  }
-
   sortIcon(col: string): string {
-    if (!this.sorted(col)) return 'bi-chevron-expand';
+    if (!this.isSorted(col)) return 'bi-chevron-expand';
     return this.sortDir() === 'asc' ? 'bi-chevron-up' : 'bi-chevron-down';
   }
 
   ariaSort(col: string): 'ascending' | 'descending' | 'none' {
-    if (!this.sorted(col)) return 'none';
+    if (!this.isSorted(col)) return 'none';
     return this.sortDir() === 'asc' ? 'ascending' : 'descending';
   }
 
   isSorted(col: string): boolean {
-    return this.sorted(col);
+    return this.sortCol() === col;
   }
-
-  /** Erste Zeile eines neuen Kunden (nur in der Ansicht „je Kunde“): bekommt eine kräftigere Trennlinie. */
-  groupStart(i: number): boolean {
-    if (this.order !== 'chain' || i === 0) return false;
-    return this.rows()[i].customer_id !== this.rows()[i - 1].customer_id;
-  }
-
-  /** Jede zweite Kette (in der Ansicht „je Kunde“) bekommt einen leicht getönten Hintergrund. */
-  chainAlt = computed(() => {
-    let n = 0;
-    return this.rows().map((d, i, all) => {
-      if (i > 0 && d.chain_root_id !== all[i - 1].chain_root_id) n++;
-      return n % 2 === 1;
-    });
-  });
 
   typeLabel(value: string) {
     return this.types().find((t) => t.value === value)?.label ?? value;
@@ -258,14 +236,14 @@ export class DocumentListComponent implements OnInit {
     // Beim ersten Laden fragt die Liste nach der Seite, auf der die aktuelle Zeile steht (Rücksprung aus einem Beleg, auch aus
     // einem Folgebeleg, der erst jetzt in die Liste kam). Danach blättert wieder der Nutzer.
     const locate = this.locate;
-    this.api.list({ q: query, customerId: this.customer()?.id ?? '', type: this.type, status: this.status, page: this.page(), order: this.order, sort: this.sortCol(), dir: this.sortDir(), locate }).subscribe({
+    this.api.list({ q: query, customerId: this.customer()?.id ?? '', type: this.type, status: this.status, page: this.page(), sort: this.sortCol(), dir: this.sortDir(), locate }).subscribe({
       next: (p) => {
         if (request !== this.requestNo) return;
         this.locate = null;
         this.page.set(p.current_page);
         this.rows.set(p.data);
         this.shownQuery.set(query);
-        this.memory.saveParams(KEY, { q: query, customer: this.customer(), type: this.type, status: this.status, page: this.page(), order: this.order, sortCol: this.sortCol(), sortDir: this.sortDir() } satisfies DocListParams);
+        this.memory.saveParams(KEY, { q: query, customer: this.customer(), type: this.type, status: this.status, page: this.page(), sortCol: this.sortCol(), sortDir: this.sortDir() } satisfies DocListParams);
         this.lastPage.set(p.last_page);
         this.total.set(p.total);
         this.loaded.set(true);

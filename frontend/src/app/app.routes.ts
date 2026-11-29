@@ -117,6 +117,11 @@ export const routes: Routes = [
           {
             path: '',
             pathMatch: 'full',
+            data: { help: 'belege#vorgaenge', fullPage: true },
+            loadComponent: () => import('./pages/documents/process-list.component').then((m) => m.ProcessListComponent),
+          },
+          {
+            path: 'einzeln',
             data: { help: 'belege#belegliste', fullPage: true },
             loadComponent: () => import('./pages/documents/document-list.component').then((m) => m.DocumentListComponent),
           },

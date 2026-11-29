@@ -18,12 +18,13 @@ import { PrintPreviewService } from '../../core/print-preview.service';
 import { CustomerNameComponent } from '../../shared/customer-name.component';
 import { HelpLinkComponent } from '../../help/help-link.component';
 import { RouteLineComponent } from '../../shared/route-line.component';
-import { formatDuration, formatKm } from '../route-planning/route-planning-view';
 import { CalcLine, formatAmount, formatCents, summarize } from './document-calc';
 import { DayRateLine, DayRateSuggestion, suggestDayRate } from './day-rate-suggestion';
 import { documentLine } from './document-line';
 import { DocumentAction, documentNextAction } from './document-next-action';
 import { DocumentPaymentsComponent } from './document-payments.component';
+import { DocumentSheetComponent } from './document-sheet.component';
+import { lineGroupTitle } from './line-group';
 
 interface PickedCustomer {
   id: string;
@@ -48,7 +49,7 @@ const needsServiceDate = (type: unknown): boolean => ['angebot', 'auftragsbestae
  */
 @Component({
   selector: 'app-document-form',
-  imports: [DatePipe, ReactiveFormsModule, RouterLink, CustomerNameComponent, HelpLinkComponent, DocumentPaymentsComponent, RouteLineComponent, EmptyDateDirective],
+  imports: [DatePipe, ReactiveFormsModule, RouterLink, CustomerNameComponent, HelpLinkComponent, DocumentPaymentsComponent, RouteLineComponent, EmptyDateDirective, DocumentSheetComponent],
   templateUrl: './document-form.component.html',
   host: { class: 'form-page form-page-record' },
 })
@@ -92,9 +93,6 @@ export class DocumentFormComponent implements OnInit {
   private customerTimer?: ReturnType<typeof setTimeout>;
 
   readonly formatCents = formatCents;
-  readonly formatDuration = formatDuration;
-  /** Kilometer (nicht Meter) in deutscher Schreibweise */
-  km = (kilometers: number) => formatKm(kilometers * 1000);
   /** Betrag mit umgekehrtem Vorzeichen: Ein Abzug von 357 € steht als „−357,00 €“, bei einem Storno (negativ) als positiver Betrag. */
   minus = (v: string) => formatCents(-Math.round(Number(v) * 100));
   readonly amount = formatAmount;
@@ -142,6 +140,8 @@ export class DocumentFormComponent implements OnInit {
     const d = this.doc();
     return !!d && this.readonly() && !this.cancelled() && !!this.typeInfo()?.invoice && d.type !== 'gutschrift' && this.canFinalize();
   });
+  /** Aktionen der rechten Spalte an einem festgeschriebenen Beleg: E-Rechnung und Stornieren */
+  sideActions = computed(() => this.readonly() && (!!this.typeInfo()?.invoice || this.canCancel()));
   journeyCancelled = computed(() => this.doc()?.journey?.state === 'abgesagt');
   /** Belege der Planung (nicht Rechnung und Storno): Bei einer abgesagten Reise gesperrt, der Server prüft es ebenfalls. */
   blockedByCancellation = computed(() => this.journeyCancelled() && ['angebot', 'auftragsbestaetigung', 'anzahlung'].includes(this.doc()?.type ?? ''));
@@ -457,24 +457,9 @@ export class DocumentFormComponent implements OnInit {
    */
   canEditSections = computed(() => !this.readonly() && !!this.doc()?.journey && !this.journeyCancelled());
 
-  /**
-   * Überschrift über einer Gruppe von Positionen: Strecke und Fahrzeugbedarf. Nur an der ersten Position der Gruppe, sonst null.
-   * Positionen ohne Strecke (von Hand angelegt) stehen unter „Weitere Positionen“, sobald der Beleg Strecken hat.
-   */
-  groupHeader(i: number): { sectionId: string | null; text: string } | null {
-    const sections = this.doc()?.journey?.sections;
-    if (!sections?.length) return null;
-    const key = (j: number) => `${this.lines.at(j).value.journey_section_id ?? ''}|${this.lines.at(j).value.vehicle_type ?? ''}`;
-    if (i > 0 && key(i) === key(i - 1)) return null;
-
-    const sectionId = (this.lines.at(i).value.journey_section_id as string | null) ?? null;
-    const section = sections.find((s) => s.id === sectionId);
-    if (!section) return { sectionId: null, text: 'Weitere Positionen' };
-
-    const type = this.lines.at(i).value.vehicle_type as string | null;
-    const vehicle = section.vehicles.find((v) => v.type === type);
-    const bus = vehicle?.label ? ` · ${vehicle.count > 1 ? vehicle.count + ' × ' : ''}${vehicle.label}` : '';
-    return { sectionId: section.id, text: `${section.kind_label}: ${section.title}${bus}` };
+  /** Überschrift über der Position `i`, wenn mit ihr eine neue Strecke beginnt. */
+  groupHeader(i: number): string | null {
+    return lineGroupTitle(this.doc()?.journey?.sections, this.lines.getRawValue(), i);
   }
 
   // ---------- Positionen ----------

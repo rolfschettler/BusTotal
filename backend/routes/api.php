@@ -12,6 +12,7 @@ use App\Http\Controllers\Api\DriverAbsenceController;
 use App\Http\Controllers\Api\DriverController;
 use App\Http\Controllers\Api\DepotController;
 use App\Http\Controllers\Api\PricingController;
+use App\Http\Controllers\Api\ProcessController;
 use App\Http\Controllers\Api\RouteController;
 use App\Http\Controllers\Api\ServiceSettingsController;
 use App\Http\Controllers\Api\SettingsController;
@@ -196,6 +197,9 @@ Route::middleware(['auth:sanctum', 'account.ok'])->group(function () {
         Route::get('/geocode', [RouteController::class, 'geocode'])->middleware('throttle:30,1');
         Route::post('/routes/calculate', [RouteController::class, 'calculate'])->middleware('throttle:60,1');
     });
+
+    // Vorgänge: je Fahrt eine Zeile mit Belegen und Fahrtaufträgen (Ansicht unter „Belege“)
+    Route::get('/processes', [ProcessController::class, 'index'])->middleware('role:admin,disponent,buchhaltung');
 
     // Belege (Phase 6): Entwürfe anlegen und bearbeiten dürfen Admin, Disponent und Buchhaltung.
     // Festschreiben (vergibt die Nummer, sperrt den Beleg) und Stornieren nur Admin und Buchhaltung.

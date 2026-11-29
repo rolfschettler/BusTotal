@@ -2,13 +2,27 @@
 
 Hier erstellen Sie Angebote, Auftragsbestätigungen und Rechnungen. Der Bereich ist für Administrator, Disponent und Buchhaltung zugänglich. Dieses Thema ist keine Rechts- oder Steuerberatung: Welche Angaben auf eine Rechnung gehören und welcher Steuersatz gilt, klären Sie mit Ihrem Steuerberater.
 
-## Belegliste {#belegliste}
+## Vorgänge: eine Zeile je Fahrt {#vorgaenge}
 
-Die Liste zeigt 20 Belege pro Seite. Ein Klick auf eine Spaltenüberschrift sortiert danach, ein zweiter Klick kehrt die Richtung um. Ohne Wahl stehen die neuesten zuerst, Entwürfe oben (ein Entwurf hat noch kein Datum und gilt als der neueste). Leere Werte stehen immer am Ende. Die Belegart sortiert in der Reihenfolge des Geschäftsgangs (Angebot bis Stornorechnung).
+Unter **Belege** sehen Sie zuerst die **Vorgänge**. Jede Zeile ist eine Fahrt mit allem, was dazugehört: links Abfahrt, Fahrtziel und Kunde, daneben **Angebot**, **Auftrag**, **Fahrtauftrag** und **Rechnung** immer an derselben Stelle, rechts der **nächste Schritt**. Oben wechseln Sie zwischen **Vorgänge** und [Einzelne Belege](#belegliste).
+
+Ein Vorgang ist eine [Reise](#reise) mit allen ihren Belegen und Fahrtaufträgen. Die Reise ist Ihr Assistent für aufwendige Fahrten (mehrere Busse, Fahrten vor Ort, Hin- und Rückfahrt mit verschiedenen Bussen) und hält alles dazu zusammen. Ein Beleg, den Sie mit **Neuer Beleg** anlegen, gehört zu keiner Reise: Er bildet mit seinen Folgebelegen einen eigenen Vorgang.
+
+- **So lesen Sie die Spalten:** Ein Haken heißt erledigt, fett steht, was noch zu tun ist, überfällige Beträge sind rot. Unter *Auftrag* stehen auch die Anzahlungen. Bei mehreren Bussen steht unter *Fahrtauftrag* zum Beispiel „1 von 2 eingeteilt“. Stornierte Belege erscheinen nur als kleiner Hinweis.
+- **Nächster Schritt:** Die Taste führt dorthin, wo es weitergeht, zum Beispiel zum Festschreiben, zum Disponieren oder zum Zahlungseingang. Sie sehen nur Schritte, die Ihr Benutzerkonto ausführen darf. Eine Rechnung entsteht noch nicht aus dem Auftrag, siehe [Warum gibt es keine Taste „Rechnung erstellen“?](#rechnung-nach-ab). Deshalb steht eine von Hand angelegte Rechnung als eigener Vorgang in der Liste.
+- **Öffnen:** Ein Klick auf eine Nummer öffnet den Beleg oder Fahrtauftrag. Ein Klick auf die Zeile öffnet die Reise, ohne Reise den neuesten Beleg.
+- **Suche:** Kunde, Fahrtziel (Name der Reise und alle Orte ihrer Strecken, auch Zwischenhalte), Betreff sowie Nummern von Belegen und Fahrtaufträgen, jeweils am Wortanfang. Trifft die Suche einen Ort, der nicht in der Zeile steht, nennt die Zeile ihn („Treffer im Ort“).
+- **Abfahrt von … bis:** zeigt nur Fahrten, die in diesem Zeitraum beginnen.
+- **Laufende, Abgeschlossen, Abgesagt, Alle:** Beim Öffnen sehen Sie die laufenden Vorgänge. Abgeschlossen ist ein Vorgang von selbst, sobald die Fahrt vorbei und die Rechnung bezahlt ist. Liegen Suchtreffer in einer anderen Ansicht, sagt die Liste das.
+- **Reihenfolge:** zuerst die nächste Abfahrt, danach Vorgänge ohne Datum, am Ende vergangene Fahrten. Rechts neben der Suche wählen Sie eine andere Reihenfolge, auch nach Kunde.
+
+## Einzelne Belege {#belegliste}
+
+Diese Ansicht zeigt je Beleg eine Zeile, etwa wenn Sie eine bestimmte Rechnungsnummer oder offene Beträge suchen. Die Liste zeigt 20 Belege pro Seite. Ein Klick auf eine Spaltenüberschrift sortiert danach, ein zweiter Klick kehrt die Richtung um. Ohne Wahl stehen die neuesten zuerst, Entwürfe oben (ein Entwurf hat noch kein Datum und gilt als der neueste). Leere Werte stehen immer am Ende. Die Belegart sortiert in der Reihenfolge des Geschäftsgangs (Angebot bis Stornorechnung).
 
 - **Suche:** Das Suchfeld durchsucht die Belegnummer, den Betreff und den Kunden (Name und Kundennummer). Treffer sind gelb markiert. Steckt der Treffer in einem Feld, das die Liste nicht zeigt (die Kundennummer), erscheint unter dem Namen der Hinweis „Treffer in Kundennr.“.
 - **Belegart und Stand:** Die Filter zeigen zum Beispiel nur Rechnungen oder nur Entwürfe.
-- **Anordnung:** „Je Kunde mit Entstehungskette“ (statt „Nach Spalte sortiert“) stellt die Belege eines Kunden untereinander, alphabetisch nach Kunde. Darin stehen die Belegketten in der Reihenfolge ihrer Entstehung, zum Beispiel Angebot, darunter eingerückt die Auftragsbestätigung, darunter die Rechnung und ein eventueller Storno. So lässt sich nachvollziehen, woraus ein Beleg entstanden ist. Unter der Belegart steht außerdem immer „aus Angebot AN-…“, sobald ein Beleg aus einem anderen entstanden ist. Die Wahl bleibt beim Wechsel in einen Beleg und zurück erhalten.
+- **Herkunft:** Unter der Belegart steht „aus Angebot AN-…“, sobald ein Beleg aus einem anderen entstanden ist. Den ganzen Zusammenhang zeigt die Ansicht [Vorgänge](#vorgaenge).
 - **Stand:** *Entwurf* ist noch änderbar und hat keine Nummer. *Festgeschrieben* hat eine Nummer und ist gesperrt. *Storniert* ist ein festgeschriebener Beleg, der durch einen Storno-Beleg ausgeglichen wurde.
 
 ## Beleg anlegen {#beleg-anlegen}
@@ -64,6 +78,8 @@ Ein **Entwurf** ist frei änderbar und hat noch keine Nummer. Sie können ihn je
 - Die Nummer kommt aus dem [Nummernkreis](/hilfe/einstellungen#nummernkreise) der Belegart. Rechnungen und Anzahlungsrechnungen teilen sich einen Kreis, damit die Rechnungsnummern fortlaufend bleiben.
 
 Ein festgeschriebener Beleg lässt sich nicht mehr ändern oder löschen, weder in der Oberfläche noch im Hintergrund. Das verlangen die Grundsätze ordnungsmäßiger Buchführung (GoBD). Hat sich ein Fehler eingeschlichen, [stornieren](#stornieren) Sie den Beleg und erstellen einen neuen.
+
+**So sieht ein festgeschriebener Beleg aus:** Weil nichts mehr zu ändern ist, zeigt {{app}} ihn als Belegblatt: oben Kunde (wie beim Festschreiben gespeichert), Reisetermin, Belegdatum und Betrag, darunter Betreff, Positionen und direkt darunter die Summen. Leere Angaben erscheinen nicht. Der Absender steht klein am Ende. Zahlungen stehen bei Rechnungen und Anzahlungsrechnungen oben.
 
 ## Reise {#reise}
 

@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\SectionKind;
+use App\Support\JourneySearchTerms;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -26,6 +27,17 @@ class JourneySection extends Model
 
     // Der Plan (mit Kartenlinie) gehört nur in den Einzelabruf der Strecke.
     protected $hidden = ['plan'];
+
+    /** Titel und Orte der Strecke gehören zu den Suchwörtern der Reise. */
+    protected static function booted(): void
+    {
+        static::saved(function (JourneySection $section) {
+            if ($section->wasRecentlyCreated || $section->wasChanged(['title', 'tour_data'])) {
+                JourneySearchTerms::refresh($section->journey_id);
+            }
+        });
+        static::deleted(fn (JourneySection $section) => JourneySearchTerms::refresh($section->journey_id));
+    }
 
     /** Eigene Angaben der Strecke ohne Tour, sonst null. @return array{loaded_km: float, drive_s: int, days: int}|null */
     public function ownFigures(): ?array

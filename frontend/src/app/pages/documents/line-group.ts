@@ -1,0 +1,24 @@
+import { DocumentJourney } from '../../core/document.service';
+
+/** Was eine Position ihrer Strecke zuordnet */
+export interface GroupedLine {
+  journey_section_id?: string | null;
+  vehicle_type?: string | null;
+}
+
+/**
+ * Überschrift über einer Gruppe von Positionen: Strecke und Fahrzeugbedarf. Nur an der ersten Position der Gruppe, sonst null.
+ * Positionen ohne Strecke (von Hand angelegt) stehen unter „Weitere Positionen“, sobald der Beleg Strecken hat.
+ */
+export function lineGroupTitle(sections: DocumentJourney['sections'] | undefined, lines: GroupedLine[], i: number): string | null {
+  if (!sections?.length) return null;
+  const key = (l: GroupedLine) => `${l.journey_section_id ?? ''}|${l.vehicle_type ?? ''}`;
+  if (i > 0 && key(lines[i]) === key(lines[i - 1])) return null;
+
+  const section = sections.find((s) => s.id === lines[i].journey_section_id);
+  if (!section) return 'Weitere Positionen';
+
+  const vehicle = section.vehicles.find((v) => v.type === lines[i].vehicle_type);
+  const bus = vehicle?.label ? ` · ${vehicle.count > 1 ? vehicle.count + ' × ' : ''}${vehicle.label}` : '';
+  return `${section.kind_label}: ${section.title}${bus}`;
+}

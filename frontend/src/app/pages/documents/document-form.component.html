@@ -124,7 +124,8 @@
   <div class="d-flex justify-content-center py-5"><div class="spinner-border text-primary"></div></div>
 } @else {
 
-<div class="form-cols">
+<!-- Festgeschrieben: Belegblatt; die rechte Spalte gibt es dann nur, wenn sie Aktionen enthält -->
+<div class="form-cols" [class.form-cols-single]="readonly() && !sideActions()">
 <div>
 
 @if (message(); as m) {
@@ -165,6 +166,9 @@
   }
 }
 
+@if (readonly()) {
+  <app-document-sheet [doc]="doc()!" [tripKinds]="tripKinds()" (openDocument)="openDocument($event.id, $event.event)" />
+} @else {
 <form id="belegForm" class="form-area" [formGroup]="form" (ngSubmit)="save()" novalidate>
   <!-- Kernfelder (Formular-Muster, „Kernblock“). Abreise und Rückkehr heißen auf dem PDF „Leistung“. -->
   <section class="form-section form-core">
@@ -174,10 +178,8 @@
         <label class="form-label" for="customerSearch">Kunde <span class="text-danger">*</span></label>
         @if (customer(); as c) {
           <div class="input-group">
-            <input class="form-control" id="customerSearch" [value]="c.display_name + ' (' + c.customer_number + ')'" readonly [disabled]="readonly()" />
-            @if (!readonly()) {
-              <button type="button" class="btn btn-outline-secondary" (click)="clearCustomer()">Ändern</button>
-            }
+            <input class="form-control" id="customerSearch" [value]="c.display_name + ' (' + c.customer_number + ')'" readonly />
+            <button type="button" class="btn btn-outline-secondary" (click)="clearCustomer()">Ändern</button>
           </div>
         } @else {
           <input class="form-control" id="customerSearch" autocomplete="off" [class.is-invalid]="invalid('customer_id')"
@@ -297,7 +299,7 @@
           <tbody [formGroup]="g">
             @if (groupHeader(i); as gh) {
               <!-- Überschrift der Strecke (und des Fahrzeugtyps), zu der die folgenden Positionen gehören -->
-              <tr class="line-group"><th colspan="8" scope="colgroup"><i class="bi bi-signpost-split me-1" aria-hidden="true"></i>{{ gh.text }}</th></tr>
+              <tr class="line-group"><th colspan="8" scope="colgroup"><i class="bi bi-signpost-split me-1" aria-hidden="true"></i>{{ gh }}</th></tr>
             }
             <tr>
               <td>
@@ -328,11 +330,9 @@
               </td>
               <td class="line-net">{{ formatCents(lineNet(i)) }}</td>
               <td>
-                @if (!readonly()) {
-                  <button type="button" class="btn-action delete" (click)="removeLine(i)" title="Position entfernen" [attr.aria-label]="'Position ' + (i + 1) + ' entfernen'">
-                    <i class="bi bi-x-lg" aria-hidden="true"></i>
-                  </button>
-                }
+                <button type="button" class="btn-action delete" (click)="removeLine(i)" title="Position entfernen" [attr.aria-label]="'Position ' + (i + 1) + ' entfernen'">
+                  <i class="bi bi-x-lg" aria-hidden="true"></i>
+                </button>
               </td>
             </tr>
             @if (detailsOpen(g)) {
@@ -369,9 +369,7 @@
       </table>
     </div>
 
-    @if (!readonly()) {
-      <button type="button" class="btn btn-outline-secondary mt-2" (click)="addLine()"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Position hinzufügen</button>
-    }
+    <button type="button" class="btn btn-outline-secondary mt-2" (click)="addLine()"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Position hinzufügen</button>
 
     @if (canEditSections() && doc()?.journey; as jr) {
       <div class="form-text mt-2">
@@ -382,44 +380,7 @@
     }
   </section>
 
-  @if (doc()?.tour_snapshot; as snap) {
-    <!-- Fahrtbeschreibung: Stand beim Festschreiben, unveränderlich im Beleg -->
-    <section class="form-section form-section-wide">
-      <h2 class="section-title">Fahrtbeschreibung</h2>
-      <div class="form-text mb-2">
-        Festgehalten beim Festschreiben am {{ snap.created_at | date: 'dd.MM.yyyy' }}. Spätere Änderungen an den Touren im Archiv ändern diesen Beleg nicht.
-        <app-help-link topic="belege" anchor="fahrtbeschreibung" label="Fahrtbeschreibung" />
-      </div>
-      @for (sec of snap.sections; track sec.section_id) {
-        <div class="border rounded p-2 mb-2">
-          <div class="fw-semibold">
-            {{ sec.kind_label }}: {{ sec.title }}
-            @if (sec.vehicles.length) {
-              <span class="fw-normal text-body-secondary">
-                ·
-                @for (v of sec.vehicles; track $index; let last = $last) {{{ v.count > 1 ? v.count + ' × ' : '' }}{{ v.label }}{{ last ? '' : ', ' }}}
-              </span>
-            }
-          </div>
-          @if (sec.trip; as t) {
-            <div class="small mt-1">
-              <span class="text-body-secondary">Halte:{{ ' ' }}</span>
-              @for (st of t.stops; track $index; let last = $last) {{{ st.label }}@if (st.dwell_minutes > 0) { ({{ st.dwell_minutes }} Min.) }@if (!last) { → }}
-              @if (t.round_trip) { → zurück zum Start }
-            </div>
-            <div class="small text-body-secondary">
-              {{ km(t.loaded_km) }} mit Fahrgästen@if (t.empty_km > 0) {, {{ km(t.empty_km) }} Leerfahrt} · Lenkzeit {{ formatDuration(t.drive_s) }} · {{ t.days }} {{ t.days === 1 ? 'Tag' : 'Tage' }}
-            </div>
-            @for (l of t.legs; track $index) {
-              <div class="small text-body-secondary">{{ l.from }} → {{ l.to }}: {{ km(l.distance_m / 1000) }}, {{ formatDuration(l.duration_s) }}@if (l.empty) { (Leerfahrt)}</div>
-            }
-          } @else if (sec.own) {
-            <div class="small text-body-secondary mt-1">{{ km(sec.own.loaded_km) }} · Fahrzeit {{ formatDuration(sec.own.drive_s) }} · {{ sec.own.days }} {{ sec.own.days === 1 ? 'Tag' : 'Tage' }}</div>
-          }
-        </div>
-      }
-    </section>
-  } @else if (canEditSections() && !readonly()) {
+  @if (canEditSections()) {
     <div class="form-text">
       <i class="bi bi-info-circle me-1" aria-hidden="true"></i>
       Beim Festschreiben wird die Fahrtbeschreibung der Strecken (Halte, Kilometer, Zeiten, Fahrzeuge) unveränderlich im Beleg festgehalten und im PDF abgedruckt.
@@ -445,40 +406,9 @@
       </div>
     </div>
   </section>
-
-  @if (readonly() && doc(); as d) {
-    <section class="form-section">
-      <h2 class="section-title">Festgeschrieben</h2>
-      <div class="row g-2">
-        <div class="col-12 col-lg-6">
-          <div class="form-label">Absender</div>
-          @if (d.seller; as s) {
-            <div>{{ s.name }}</div>
-            <div class="small text-body-secondary">{{ s.street }}, {{ s.postal_code }} {{ s.city }}</div>
-            <div class="small text-body-secondary">@if (s.tax_number) { Steuernr. {{ s.tax_number }} } @if (s.vat_id) { USt-IdNr. {{ s.vat_id }} }</div>
-          }
-        </div>
-        <div class="col-12 col-lg-6">
-          <div class="form-label">Empfänger</div>
-          @if (d.recipient; as r) {
-            <div>{{ r.name }}</div>
-            <div class="small text-body-secondary">{{ r.street }}, {{ r.postal_code }} {{ r.city }}</div>
-            <div class="small text-body-secondary">Kundennr. {{ r.customer_number }}</div>
-          }
-        </div>
-        <div class="col-12">
-          <div class="form-text">
-            So wurden Absender und Empfänger beim Festschreiben am {{ d.finalized_at | date: 'dd.MM.yyyy' }} gespeichert. Spätere Änderungen an den Stammdaten berühren den Beleg nicht.
-            @if (d.due_date) { Fällig am {{ d.due_date | date: 'dd.MM.yyyy' }}. }
-          </div>
-        </div>
-      </div>
-    </section>
-  }
 </form>
 
 <!-- Speicherleiste: nur solange es etwas zu speichern gibt. Die Aktionen am Beleg stehen oben rechts. -->
-@if (!readonly()) {
   <div class="form-bar" [class.d-none]="id && !form.dirty">
     <button type="submit" form="belegForm" class="btn btn-primary" [disabled]="saving() || working()">
       @if (saving()) { <span class="spinner-border spinner-border-sm me-2"></span> }
@@ -490,8 +420,10 @@
 }
 </div>
 
-<!-- Feste Spalte: Summen immer im Blick, darunter seltene Aktionen -->
+<!-- Feste Spalte: im Entwurf die Summen immer im Blick (im Belegblatt stehen sie unter den Positionen), darunter seltene Aktionen -->
+@if (!readonly() || sideActions()) {
 <aside class="form-side">
+  @if (!readonly()) {
   <div class="side-panel">
     <h2>Summen</h2>
     <table class="sum-table">
@@ -514,15 +446,14 @@
         }
       </tbody>
     </table>
-    @if (!readonly()) {
-      <div class="form-text">
-        Vorschau. Maßgeblich ist die Berechnung des Servers beim Speichern.
-        @if (deductions().length) { Die Anzahlungen werden beim Festschreiben noch einmal geprüft. }
-      </div>
-    }
+    <div class="form-text">
+      Vorschau. Maßgeblich ist die Berechnung des Servers beim Speichern.
+      @if (deductions().length) { Die Anzahlungen werden beim Festschreiben noch einmal geprüft. }
+    </div>
   </div>
+  }
 
-  @if ((readonly() && (typeInfo()?.invoice || canCancel())) || (!readonly() && id)) {
+  @if (sideActions() || (!readonly() && id)) {
     <div class="side-panel">
       <div class="side-stack">
         @if (readonly() && typeInfo()?.invoice) {
@@ -549,5 +480,6 @@
     </div>
   }
 </aside>
+}
 </div>
 }

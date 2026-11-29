@@ -117,6 +117,18 @@ Meldungen, die zur Leiste gehören (lange Seiten), stehen in `.form-bar-messages
 | Planungsseite mit Karte | `form-page form-page-wide` mit `.plan`: `.plan-input` (Abschnitte `.plan-block`, unten klebend `.plan-calc` mit Meldungen und Berechnen) neben `.plan-view` (Karte `.plan-map`, Ergebnis `.plan-result`). Alle übrigen Tasten in `.head-actions`. | Streckenplanung |
 | Anmeldeseite | Zentrierte Karte, volle Tastenbreite. | Login |
 
+## Belegblatt (gesperrter Datensatz)
+
+Ist ein Vorgang endgültig gesperrt (festgeschriebener Beleg), steht an Stelle des Formulars das **Belegblatt** (`.sheet`,
+Referenz `document-sheet.component`): Es wird gelesen, nicht ausgefüllt.
+
+- Oben die Kernangaben in einem Block `.sheet-facts` (wer, wann, Betrag), darunter Inhalt, Positionen (`.sheet-lines`) und
+  **direkt darunter** die Summen (`.sheet-sums`).
+- **Was leer ist, erscheint nicht.** Keine Ausfüllhinweise, nichts doppelt zum Seitenkopf.
+- Zahlen immer formatiert (Beträge in Euro, Menge mit Einheit, Datum mit Wochentag beim Reisetermin).
+- Die rechte Spalte gibt es nur, wenn sie Aktionen enthält, sonst `.form-cols-single`.
+- Entwürfe bleiben Formulare.
+
 ## Prüfung
 
 Ein Formular gilt erst als fertig, wenn der Nutzer es im Browser angesehen hat.

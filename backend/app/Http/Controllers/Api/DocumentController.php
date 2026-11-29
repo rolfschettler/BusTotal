@@ -25,7 +25,6 @@ use App\Support\NameSearch;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
@@ -76,7 +75,6 @@ class DocumentController extends Controller
             'status' => ['nullable', Rule::enum(DocumentStatus::class)],
             'customer_id' => ['nullable', 'uuid'],
             'locate' => ['nullable', 'uuid'],
-            'order' => ['nullable', Rule::in(['column', 'chain'])],
             'sort' => ['nullable', Rule::in(array_keys(self::SORTS))],
             'dir' => ['nullable', Rule::in(['asc', 'desc'])],
         ]);
@@ -104,11 +102,7 @@ class DocumentController extends Controller
             });
         }
 
-        if ($request->query('order') === 'chain') {
-            $this->orderByCustomerChain($query);
-        } else {
-            $this->orderByColumn($query, $request->query('sort') ?: 'date', $request->query('dir') === 'asc' ? 'asc' : 'desc');
-        }
+        $this->orderByColumn($query, $request->query('sort') ?: 'date', $request->query('dir') === 'asc' ? 'asc' : 'desc');
 
         // locate: die Seite, auf der dieser Beleg bei der gewählten Suche, Filterung und Sortierung steht (Rücksprung aus einem
         // Beleg). Steht er nicht in der Liste, gilt die angefragte Seite.
@@ -147,33 +141,6 @@ class DocumentController extends Controller
         $query->orderByRaw("{$expression} {$dir}")
             ->orderByDesc('documents.created_at')
             ->orderByDesc('documents.id');
-    }
-
-    /**
-     * Je Kunde untereinander, darin die Belegketten (Angebot → Auftragsbestätigung → Rechnung → Storno) in der Reihenfolge
-     * ihrer Entstehung. Die Kette folgt `source_id` rekursiv bis zum Ursprungsbeleg; `chain_depth` ist die Stufe darin
-     * (0 = Ursprung). Die ID entscheidet bei Gleichstand (stabiles Blättern).
-     */
-    private function orderByCustomerChain($query): void
-    {
-        $chain = <<<'SQL'
-            (WITH RECURSIVE chain (id, root_id, depth) AS (
-                SELECT id, id, 0 FROM documents WHERE source_id IS NULL
-                UNION ALL
-                SELECT d.id, c.root_id, c.depth + 1 FROM documents d JOIN chain c ON d.source_id = c.id
-            ) SELECT id, root_id, depth FROM chain)
-            SQL;
-
-        $query->addSelect('chain.depth as chain_depth', 'chain.root_id as chain_root_id')
-            ->join(DB::raw($chain.' AS chain'), 'chain.id', '=', 'documents.id')
-            ->join('documents as root', 'root.id', '=', 'chain.root_id')
-            ->orderByRaw('c.id IS NULL')
-            ->orderByRaw("COALESCE(NULLIF(c.last_name, ''), NULLIF(c.company_name, ''), c.customer_number)")
-            ->orderBy('c.id')
-            ->orderBy('root.created_at')
-            ->orderBy('root.id')
-            ->orderBy('documents.created_at')
-            ->orderBy('documents.id');
     }
 
     public function show(Document $document): JsonResponse

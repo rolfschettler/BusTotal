@@ -26,6 +26,9 @@
 
   .list-search { flex: 0 1 28rem; min-width: 16rem; }
   .list-pick { position: relative; flex: 0 1 22rem; min-width: 16rem; }
+  // Zeitraum „von … bis“ aus zwei Datumsfeldern
+  .list-range { display: flex; align-items: center; gap: 0.5rem; color: var(--ui-muted); font-size: 0.875rem; white-space: nowrap; }
+  .list-range .form-control { width: auto; }
   .form-select { width: auto; }
   .list-chips { display: flex; flex-wrap: wrap; gap: 0.15rem; }
 }
@@ -109,13 +112,18 @@
 
   tbody tr[data-row-id] { cursor: pointer; scroll-margin-top: 40px; }
   tbody tr:hover td { background: var(--ui-hover); }
-  // Ansicht „je Kunde mit Entstehungskette“: jede zweite Kette ist getönt
-  tbody.by-chain tr.chain-alt td { background: var(--ui-ground); }
-  tbody tr.row-current td, tbody.by-chain tr.row-current td { background: var(--brand-wash); }
+  tbody tr.row-current td { background: var(--brand-wash); }
   tbody tr:focus-visible { outline: 2px solid var(--brand-ink); outline-offset: -2px; }
-  // Gruppenwechsel (z. B. neuer Kunde bei den Belegen)
-  tbody tr.group-start td { box-shadow: 0 -2px 0 var(--ui-field-line); }
-  tbody tr.group-start:first-child td { box-shadow: none; }
+
+  // Mehrzeilige Zeilen (Vorgangsliste): alles oben bündig, zwischen den Zeilen eine feine Linie
+  &.tall tbody td { vertical-align: top; padding-top: 0.75rem; padding-bottom: 0.75rem; box-shadow: 0 2px 0 var(--ui-line); }
+  // Zeilen einer Spalte (Station des Vorgangs): erledigt, offen, überfällig, Zusatz
+  .step-line { overflow: hidden; text-overflow: ellipsis; line-height: 1.45; }
+  .step-line:not(.step-head) { font-size: 0.8125rem; }
+  tbody .step-done a, .step-done { color: var(--bs-success-text-emphasis); }
+  tbody .step-todo a, .step-todo { color: var(--bs-warning-text-emphasis); font-weight: 600; }
+  tbody .step-danger a, .step-danger { color: var(--bs-danger-text-emphasis); font-weight: 600; }
+  tbody .step-muted a, .step-muted { color: var(--ui-muted); }
 
   td.dim { color: var(--ui-muted); }
   .col-actions { text-align: right; white-space: nowrap; padding-left: 0.4rem; padding-right: 0.75rem; }

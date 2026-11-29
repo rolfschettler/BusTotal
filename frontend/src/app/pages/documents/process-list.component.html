@@ -1,0 +1,149 @@
+<!-- Tabellen-Muster mit mehrzeiligen Zeilen (.data-table.tall), siehe docs/ClaudeCodePatterns/TableViewPattern.md. -->
+<div class="list-head">
+  <h1 class="list-title">Belege</h1>
+  @if (loaded()) { <span class="list-count">{{ total() }} {{ total() === 1 ? 'Vorgang' : 'Vorgänge' }}</span> }
+
+  <app-documents-view-switch />
+
+  <input type="search" class="form-control list-search" [class.filter-active]="q.trim() !== ''" autocomplete="off"
+         appListSearch [nav]="nav" [pending]="q.trim() !== shownQuery() || loading()" (searchNow)="searchNow()"
+         placeholder="Suche: Kunde, Fahrtziel, Belegnr. …" title="Mit Komma nach Nachname und Vorname: Mustermann,Max" aria-label="Suche" [(ngModel)]="q" (ngModelChange)="onSearch()" />
+
+  <div class="list-range">
+    <label for="process-from">Abfahrt von</label>
+    <input id="process-from" type="date" class="form-control" [class.filter-active]="from !== ''" [(ngModel)]="from" (change)="filterChanged()" />
+    <label for="process-to">bis</label>
+    <input id="process-to" type="date" class="form-control" [class.filter-active]="to !== ''" [(ngModel)]="to" (change)="filterChanged()" />
+  </div>
+
+  <div class="btn-group" role="group" aria-label="Stand der Vorgänge">
+    @for (v of views; track v.value) {
+      <button type="button" class="btn btn-outline-secondary" [class.active]="view() === v.value"
+              [attr.aria-pressed]="view() === v.value" (click)="showView(v.value)">{{ v.label }}</button>
+    }
+  </div>
+
+  <select class="form-select" [class.filter-active]="order !== 'next'" aria-label="Sortierung" [(ngModel)]="order" (ngModelChange)="filterChanged()">
+    <option value="next">Nächste Abfahrt zuerst</option>
+    <option value="departure-desc">Späteste Abfahrt zuerst</option>
+    <option value="departure-asc">Früheste Abfahrt zuerst</option>
+    <option value="customer-asc">Kunde A bis Z</option>
+    <option value="customer-desc">Kunde Z bis A</option>
+  </select>
+
+  <div class="list-actions">
+    <button type="button" class="btn btn-outline-secondary" (click)="refresh()" [disabled]="loading()" title="Liste neu laden">
+      <i class="bi bi-arrow-clockwise me-1" aria-hidden="true"></i>Aktualisieren
+    </button>
+    <a routerLink="/belege/neu" class="btn btn-primary"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Neuer Beleg</a>
+  </div>
+</div>
+
+<div class="list-body" [class.dimmed]="loading()" appRowNav #nav="appRowNav" (rowSelect)="select($event)" (rowOpen)="open($event)">
+  @if (error()) {
+    <div class="alert alert-danger py-2" role="alert">{{ error() }}</div>
+  }
+
+  @if (otherMatches() > 0) {
+    <div class="alert alert-info py-2" role="status">
+      {{ otherMatches() }} {{ otherMatches() === 1 ? 'weiterer Treffer' : 'weitere Treffer' }} in anderen Ansichten.
+      <button type="button" class="btn btn-link btn-sm p-0 ms-1 align-baseline" (click)="showView('alle')">Alle anzeigen</button>
+    </div>
+  }
+
+  <table class="data-table tall" style="min-width: 1380px">
+    <colgroup>
+      <col>
+      <col style="width: 15%">
+      <col style="width: 15%">
+      <col style="width: 17%">
+      <col style="width: 15%">
+      <col style="width: 270px">
+    </colgroup>
+
+    <thead>
+      <tr>
+        <th>Abfahrt, Fahrtziel, Kunde</th>
+        <th>Angebot</th>
+        <th>Auftrag</th>
+        <th>Fahrtauftrag</th>
+        <th>Rechnung</th>
+        <th>Nächster Schritt</th>
+      </tr>
+    </thead>
+
+    <tbody>
+      @for (row of rows(); track row.process.id) {
+        @let p = row.process;
+        <tr [attr.data-row-id]="p.id" [class.row-current]="p.id === currentId()" [appRevealCurrent]="p.id === currentId()">
+          <td>
+            <div class="fw-semibold">{{ row.dates }}</div>
+            <div class="fw-semibold" [title]="p.title ?? ''">
+              @if (p.title) { <app-highlight [text]="p.title" [query]="shownQuery()" mode="start" /> } @else { <span class="text-body-secondary">Ohne Betreff</span> }
+            </div>
+            @if (p.customer) {
+              <app-customer-name [customer]="p.customer" [query]="shownQuery()" />
+            } @else {
+              <div class="small text-body-secondary">Noch kein Kunde gewählt</div>
+            }
+            @if (row.hiddenPlace) {
+              <div class="small text-body-secondary">Treffer im Ort: <app-highlight [text]="row.hiddenPlace" [query]="shownQuery()" mode="start" /></div>
+            }
+            @if (p.state !== 'laufend') {
+              <span class="badge" [class.text-bg-danger]="p.state === 'abgesagt'" [class.text-bg-secondary]="p.state === 'abgeschlossen'">
+                {{ p.state === 'abgesagt' ? 'Abgesagt' : 'Abgeschlossen' }}
+              </span>
+            }
+          </td>
+          @for (cell of row.cells; track $index) {
+            <td>
+              @for (line of cell; track $index) {
+                <div [class]="'step-line step-' + (line.tone ?? 'muted')" [class.step-head]="$first" [title]="line.text">
+                  @if (line.link) {
+                    <a [routerLink]="line.link">
+                      @if (line.tone === 'done' && $first) { <i class="bi bi-check-lg me-1" aria-hidden="true"></i> }<app-highlight [text]="line.text" [query]="line.number ? shownQuery() : ''" mode="words" />
+                    </a>
+                  } @else {
+                    {{ line.text }}
+                  }
+                </div>
+              }
+            </td>
+          }
+          <td>
+            @if (row.next; as n) {
+              <a class="btn btn-sm btn-outline-primary" [routerLink]="n.link" [queryParams]="n.queryParams" [fragment]="n.fragment">{{ n.label }}</a>
+            } @else {
+              <span class="text-body-secondary">–</span>
+            }
+          </td>
+        </tr>
+      } @empty {
+        <tr>
+          <td colspan="6" class="text-center text-body-secondary py-5">
+            @if (!loaded()) {
+              Daten werden geladen …
+            } @else if (shownQuery() || from || to) {
+              Kein Vorgang passt zu Suche und Zeitraum in dieser Ansicht.
+            } @else {
+              Noch keine Vorgänge in dieser Ansicht. Ein Vorgang entsteht mit einer <a routerLink="/reisen/neu">neuen Reise</a> oder einem neuen Beleg.
+            }
+          </td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</div>
+
+<div class="list-foot">
+  <span>{{ total() }} {{ total() === 1 ? 'Vorgang' : 'Vorgänge' }}</span>
+  <span class="list-keys">Pfeiltasten wählen, Enter öffnet</span>
+  <span class="ms-auto"></span>
+  <button type="button" class="btn btn-sm btn-outline-secondary" (click)="go(page() - 1)" [disabled]="page() <= 1 || loading()">
+    <i class="bi bi-chevron-left" aria-hidden="true"></i> Zurück
+  </button>
+  <span>Seite {{ page() }} von {{ lastPage() }}</span>
+  <button type="button" class="btn btn-sm btn-outline-secondary" (click)="go(page() + 1)" [disabled]="page() >= lastPage() || loading()">
+    Weiter <i class="bi bi-chevron-right" aria-hidden="true"></i>
+  </button>
+</div>

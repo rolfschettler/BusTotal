@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Models\Concerns\Auditable;
 use App\Enums\DocumentStatus;
 use App\Enums\DocumentType;
+use App\Support\JourneySearchTerms;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
@@ -29,6 +30,15 @@ class Journey extends Model
     protected function casts(): array
     {
         return ['date_from' => 'date:Y-m-d', 'date_to' => 'date:Y-m-d', 'cancelled_on' => 'date:Y-m-d', 'manual' => 'boolean'];
+    }
+
+    protected static function booted(): void
+    {
+        static::saved(function (Journey $journey) {
+            if ($journey->wasRecentlyCreated || $journey->wasChanged('title')) {
+                JourneySearchTerms::refresh($journey->id);
+            }
+        });
     }
 
     public function isCancelled(): bool
