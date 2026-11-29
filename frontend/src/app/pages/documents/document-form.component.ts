@@ -1,7 +1,7 @@
 import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, ElementRef, OnInit, computed, inject, signal } from '@angular/core';
-import { FormArray, FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { AbstractControl, FormArray, FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { EmptyDateDirective } from '../../shared/empty-date.directive';
 import { BackNavigation } from '../../core/back-navigation.service';
@@ -20,7 +20,9 @@ import { HelpLinkComponent } from '../../help/help-link.component';
 import { RouteLineComponent } from '../../shared/route-line.component';
 import { formatDuration, formatKm } from '../route-planning/route-planning-view';
 import { CalcLine, formatAmount, formatCents, summarize } from './document-calc';
+import { DayRateLine, DayRateSuggestion, suggestDayRate } from './day-rate-suggestion';
 import { documentLine } from './document-line';
+import { DocumentAction, documentNextAction } from './document-next-action';
 import { DocumentPaymentsComponent } from './document-payments.component';
 
 interface PickedCustomer {
@@ -33,6 +35,9 @@ interface PickedCustomer {
   postal_code?: string | null;
   city?: string | null;
 }
+
+/** Belegarten mit Pflichtfeld „Abreise“ */
+const needsServiceDate = (type: unknown): boolean => ['angebot', 'auftragsbestaetigung', 'rechnung'].includes(String(type));
 
 /**
  * Beleg anlegen und bearbeiten (Angebot, Auftragsbestätigung, Anzahlungs- und Schlussrechnung).
@@ -99,7 +104,8 @@ export class DocumentFormComponent implements OnInit {
     customer_id: ['' as string, Validators.required],
     subject: [''],
     document_date: [''],
-    service_date_from: [''],
+    // Pflicht je nach Belegart (wie auf dem Server, DocumentType::requiresServiceDate)
+    service_date_from: ['', (c: AbstractControl) => (needsServiceDate(c.parent?.get('type')?.value) && !c.value ? { required: true } : null)],
     service_date_to: [''],
     payment_term_days: [null as number | null],
     intro_text: [''],
@@ -161,6 +167,37 @@ export class DocumentFormComponent implements OnInit {
     if (d.type === 'auftragsbestaetigung' && next.includes('anzahlung')) return 'Wenn Sie eine Anzahlung verlangen möchten: „Anzahlungsrechnung erstellen“ (Taste oben rechts). Das ist freiwillig.';
     return next.length ? `${next.map((t) => this.typeLabel(t)).join(' oder ')} erstellen (Tasten oben rechts).` : null;
   });
+  /** Die eine Taste im Kasten „Nächster Schritt“ (nur bei Belegen einer Reise, dort steht der Kasten). */
+  panelAction(): DocumentAction | null {
+    const d = this.doc();
+    if (!d?.journey) return null;
+    return documentNextAction({
+      type: d.type,
+      draft: d.status === 'entwurf',
+      blocked: this.cancelled() || this.blockedByCancellation() || d.type === 'gutschrift' || (d.status !== 'entwurf' && this.journeyCancelled()),
+      dirty: this.form.dirty,
+      hasCustomer: !!this.form.getRawValue().customer_id,
+      canFinalize: this.canFinalize(),
+      canPlan: this.canPlan(),
+      orderMissing: this.followUpTypes().includes('auftragsbestaetigung') && !d.existing_followups?.['auftragsbestaetigung'],
+      tripOrders: d.journey.trip_orders,
+      paymentState: d.payment?.state,
+    });
+  }
+
+  doPanelAction(kind: DocumentAction['kind']) {
+    if (kind === 'save') this.save();
+    else if (kind === 'finalize') void this.finalize();
+    else if (kind === 'order') void this.convertTo('auftragsbestaetigung');
+    else if (kind === 'trips') void this.router.navigate(['/fahrtauftraege'], { queryParams: { journey_id: this.doc()!.journey!.id } });
+    else if (kind === 'pay') document.getElementById('zahlungen')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    else {
+      const field = document.getElementById('customerSearch');
+      field?.focus({ preventScroll: true });
+      field?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  }
+
   /** Die Haltestellen der Reise für den Linienplan. */
   line = computed(() => {
     const d = this.doc();
@@ -268,6 +305,11 @@ export class DocumentFormComponent implements OnInit {
       this.typeValue.set(this.form.controls.type.value);
     });
 
+    // Nur eine Änderung durch den Benutzer löst den Vorschlag aus (beim Laden setzt apply() ohne Ereignis)
+    for (const date of [this.form.controls.service_date_from, this.form.controls.service_date_to]) {
+      date.valueChanges.subscribe(() => this.datesTouched.set(true));
+    }
+
     // Aus einem Beleg wird ein anderer (Folgebeleg, Storno): Die Adresse wechselt, die Seite bleibt dieselbe
     // Komponente. Deshalb auf die Adresse hören, nicht nur beim Start laden.
     this.route.paramMap.subscribe((p) => this.open(p.get('id')));
@@ -278,6 +320,7 @@ export class DocumentFormComponent implements OnInit {
     this.id = id;
     this.message.set(null);
     this.formSubmitted.set(false);
+    this.datesTouched.set(false);
     this.doc.set(null);
     this.customer.set(null);
     this.customerQuery.set('');
@@ -325,6 +368,7 @@ export class DocumentFormComponent implements OnInit {
   }
 
   private apply(d: BusDocument) {
+    this.datesTouched.set(false);
     this.doc.set(d);
     this.revealPayments();
     this.customer.set(d.customer ? { id: d.customer.id, display_name: d.customer.display_name, customer_number: d.customer.customer_number } : null);
@@ -463,7 +507,22 @@ export class DocumentFormComponent implements OnInit {
     return this.formSubmitted() && this.lines.at(i).get(field)!.invalid;
   }
 
-  invalid(name: 'customer_id'): boolean {
+  // ---------- Hinweis zur Tagespauschale ----------
+
+  private datesTouched = signal(false);
+
+  /** Nur im Angebotsentwurf, nachdem Abreise oder Rückkehr geändert wurden. */
+  dayRate(): DayRateSuggestion | null {
+    if (!this.datesTouched() || this.readonly() || (this.doc()?.type ?? this.typeValue()) !== 'angebot') return null;
+    const v = this.form.getRawValue();
+    return suggestDayRate(v.lines as DayRateLine[], v.service_date_from, v.service_date_to);
+  }
+
+  dateRequired(): boolean {
+    return needsServiceDate(this.doc()?.type ?? this.typeValue());
+  }
+
+  invalid(name: 'customer_id' | 'service_date_from'): boolean {
     return this.formSubmitted() && this.form.controls[name].invalid;
   }
 

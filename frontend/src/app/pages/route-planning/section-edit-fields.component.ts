@@ -4,18 +4,16 @@ import { SectionEdit } from './section-edit';
 import { formatDuration } from './route-planning-view';
 
 /**
- * Angaben und Werte einer Strecke der Reise in der Streckenplanung, als zwei Formularflächen nebeneinander. Label oben, je Fläche ein
- * Raster (Formular-Muster): links Drittel, rechts Hälften. Weitere Felder der Seite (Fahrzeug, Fahrtart) kommen als Inhalt nach links.
+ * Angaben und Werte einer Strecke der Reise in der Streckenplanung, als zwei Abschnitte in der Eingabespalte. Label oben, je Abschnitt
+ * ein Raster: oben Drittel, unten Hälften. Weitere Felder der Seite (Fahrzeug, Fahrtart) kommen als Inhalt in den ersten Abschnitt.
  * Datum, Zuschlag, Fahrzeuge und Werte lassen sich ändern, ohne die Route neu zu berechnen.
  */
 @Component({
   selector: 'app-section-edit-fields',
   template: `
     @let s = edit();
-    <div class="row g-3">
-    <div class="col-12 col-lg-7">
-    <div class="form-area h-100">
-    <div class="section-title">Angaben zur Strecke</div>
+    <section class="plan-block">
+    <h2 class="section-title">Angaben zur Strecke</h2>
     <div class="row g-3">
       <div class="col-12">
         <label class="form-label" for="secTitle">Bezeichnung <span class="text-danger">*</span></label>
@@ -62,12 +60,10 @@ import { formatDuration } from './route-planning-view';
       </div>
       <ng-content />
     </div>
-    </div>
-    </div>
+    </section>
 
-    <div class="col-12 col-lg-5">
-    <div class="form-area h-100">
-    <div class="section-title">Werte für den Preis</div>
+    <section class="plan-block">
+    <h2 class="section-title">Werte für den Preis</h2>
     <div class="row g-3">
       <div class="col-6">
         <label class="form-label" for="valKm">{{ s.hasRoute() ? 'Kilometer mit Gästen' : 'Kilometer' }} <span class="text-danger">*</span></label>
@@ -117,9 +113,7 @@ import { formatDuration } from './route-planning-view';
         @else { Route berechnen, oder die Werte ohne Route selbst eintragen, zum Beispiel für einen Ausflug vor Ort. }
       </div>
     }
-    </div>
-    </div>
-    </div>
+    </section>
   `,
 })
 export class SectionEditFieldsComponent {

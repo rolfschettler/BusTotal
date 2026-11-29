@@ -333,6 +333,16 @@ export class JourneyDetailComponent implements OnInit {
   /** Ist „Strecke hinzufügen“ der naheliegende Schritt (Haupttaste)? Ja, solange es keinen Beleg und keine Rückfahrt gibt. */
   addFirst = computed(() => !this.latest() && !this.journey()?.sections.some((s) => s.kind === 'rueckfahrt'));
 
+  /** Nach dem Auftrag oder der Rechnung: was die gefüllte Taste anbietet (Fahrtaufträge zuerst, dann das Geld). */
+  followStep = computed<'dispatch' | 'issue' | 'pay' | null>(() => {
+    const o = this.orders();
+    if (this.confirmation() && this.canPlan() && o) {
+      if (o.to_plan > 0) return 'dispatch';
+      if (o.planned > 0) return 'issue';
+    }
+    return this.openPayment() && this.canBook() ? 'pay' : null;
+  });
+
   /** Was als Nächstes zu tun ist, in einem Satz. */
   nextStep = computed(() => {
     const j = this.journey();
@@ -355,6 +365,7 @@ export class JourneyDetailComponent implements OnInit {
       case 'anzahlung': {
         const o = this.orders();
         if (o && o.to_plan > 0) return `Teilen Sie Bus und Fahrer für ${o.to_plan === 1 ? 'den Fahrtauftrag' : `die ${o.to_plan} Fahrtaufträge`} ein.`;
+        if (o && o.planned > 0) return o.planned === 1 ? 'Der Fahrtauftrag ist geplant. Geben Sie ihn aus, wenn der Fahrer ihn bekommen soll.' : `${o.planned} Fahrtaufträge sind geplant und noch nicht ausgegeben.`;
         return 'Die Fahrt ist eingeteilt.';
       }
       case 'rechnung': return this.openPayment() ? '' : 'Die Rechnung ist bezahlt.';

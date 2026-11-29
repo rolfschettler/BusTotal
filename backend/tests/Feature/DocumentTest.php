@@ -138,7 +138,7 @@ class DocumentTest extends TestCase
         $id = $this->draft('angebot');
 
         $this->as(Role::Disponent)->putJson("/api/documents/{$id}", [
-            'subject' => 'Neuer Betreff', 'lines' => [$this->line(['unit_price' => '500'])],
+            'subject' => 'Neuer Betreff', 'service_date_from' => '2027-05-10', 'lines' => [$this->line(['unit_price' => '500'])],
         ])->assertOk()->assertJsonPath('net_total', '500.00')->assertJsonCount(1, 'lines');
 
         $this->as(Role::Disponent)->deleteJson("/api/documents/{$id}")->assertOk();
@@ -179,7 +179,8 @@ class DocumentTest extends TestCase
     {
         CompanySetting::current()->update(['tax_number' => null, 'vat_id' => null]);
         $this->customer->update(['street' => null]);
-        $id = $this->draft('rechnung', ['service_date_from' => null, 'lines' => [$this->line(['tax_rate' => '0'])]]);
+        $id = $this->draft('rechnung', ['lines' => [$this->line(['tax_rate' => '0'])]]);
+        Document::find($id)->update(['service_date_from' => null]);
 
         $res = $this->as(Role::Buchhaltung)->postJson("/api/documents/{$id}/finalize")->assertUnprocessable();
         $text = implode(' | ', $res->json('errors.document'));
@@ -189,6 +190,31 @@ class DocumentTest extends TestCase
         $this->assertStringContainsString('Leistungszeitpunkt', $text);
         $this->assertStringContainsString('0 % Steuer', $text);
         $this->assertSame('entwurf', Document::find($id)->status->value);
+    }
+
+    public function test_ohne_abreisedatum_laesst_sich_ein_beleg_nicht_speichern(): void
+    {
+        foreach (['angebot', 'auftragsbestaetigung', 'rechnung'] as $type) {
+            $this->as(Role::Buchhaltung)->postJson('/api/documents', $this->payload($type, ['service_date_from' => null]))
+                ->assertUnprocessable()->assertJsonValidationErrors(['service_date_from']);
+        }
+
+        $id = $this->draft('angebot');
+        $this->as(Role::Buchhaltung)->putJson("/api/documents/{$id}", ['lines' => [$this->line()]])
+            ->assertUnprocessable()->assertJsonValidationErrors(['service_date_from']);
+
+        // Anzahlungsrechnungen brauchen keinen Termin
+        $this->draft('anzahlung', ['service_date_from' => null]);
+    }
+
+    public function test_entwurf_ohne_abreisedatum_laesst_sich_nicht_festschreiben(): void
+    {
+        $id = $this->draft('angebot');
+        Document::find($id)->update(['service_date_from' => null]);
+
+        $res = $this->as(Role::Buchhaltung)->postJson("/api/documents/{$id}/finalize")->assertUnprocessable();
+
+        $this->assertStringContainsString('Abreisedatum', implode(' | ', $res->json('errors.document')));
     }
 
     public function test_beleg_ohne_positionen_laesst_sich_nicht_festschreiben(): void
@@ -202,13 +228,14 @@ class DocumentTest extends TestCase
     {
         CompanySetting::current()->update(['tax_number' => null, 'vat_id' => null]);
 
-        $this->finalized('angebot', ['service_date_from' => null]);
+        $this->finalized('angebot');
         $this->addToAssertionCount(1);
     }
 
     public function test_fehlgeschlagenes_festschreiben_verbraucht_keine_nummer(): void
     {
-        $bad = $this->draft('rechnung', ['service_date_from' => null]);
+        $bad = $this->draft('rechnung');
+        Document::find($bad)->update(['service_date_from' => null]);
         $this->as(Role::Buchhaltung)->postJson("/api/documents/{$bad}/finalize")->assertUnprocessable();
 
         $this->assertStringEndsWith('-00001', $this->finalized('rechnung')['number']);

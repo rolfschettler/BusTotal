@@ -18,7 +18,7 @@ import { HelpLinkComponent } from '../../help/help-link.component';
 
 import { askReason } from '../../shared/reason-modal.component';
 import { TripOrderStepsComponent } from './trip-order-steps.component';
-import { issueSummary } from './trip-order-steps';
+import { AssignmentField, NextAction, issueSummary, missingAssignment, nextStepAction } from './trip-order-steps';
 import { fromLocalInput, toLocalInput } from './trip-order-time';
 
 const KEY = 'fahrtauftraege';
@@ -301,14 +301,27 @@ export class TripOrderFormComponent implements OnInit {
     },
   });
 
-  /** Was jetzt dran ist: Diese Taste der Leiste ist gefüllt. */
-  nextAction(): 'save' | 'issue' | 'print' | null {
+  /** Fahrzeug oder Fahrer 1, die zum Disponieren noch fehlen (nur solange der Auftrag zu disponieren ist). */
+  missingFields(): AssignmentField[] {
+    return this.order()?.status === 'entwurf' && !this.readOnly() ? missingAssignment(this.form.getRawValue()) : [];
+  }
+
+  /** Die eine Taste im Kasten „Nächster Schritt“ */
+  nextAction(): NextAction | null {
     const o = this.order();
-    if (!o || o.cancelled_at) return null;
-    if (this.form.dirty && !this.readOnly()) return 'save';
-    if (o.status === 'ausgegeben') return 'print';
-    if (o.status === 'disponiert' && this.canEdit()) return 'issue';
-    return this.readOnly() ? null : 'save';
+    if (!o) return null;
+    return nextStepAction(o, { missing: this.missingFields(), dirty: this.form.dirty, canEdit: this.canEdit(), readOnly: this.readOnly() });
+  }
+
+  doNext(kind: NextAction['kind']) {
+    if (kind === 'save') this.save();
+    else if (kind === 'issue') void this.issue();
+    else if (kind === 'print') this.print();
+    else {
+      const field = this.host.nativeElement.querySelector<HTMLElement>(kind === 'vehicle' ? '#vehicle_id' : '#driver_id');
+      field?.focus({ preventScroll: true });
+      field?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
   }
 
   /** Eingaben verwerfen, Formular auf den gespeicherten Stand zurücksetzen. */

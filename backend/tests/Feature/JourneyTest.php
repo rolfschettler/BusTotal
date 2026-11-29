@@ -141,7 +141,7 @@ class JourneyTest extends TestCase
 
     public function test_von_hand_angelegter_beleg_hat_keine_reise(): void
     {
-        $id = $this->as(Role::Buchhaltung)->postJson('/api/documents', ['type' => 'angebot', 'lines' => $this->lines()])
+        $id = $this->as(Role::Buchhaltung)->postJson('/api/documents', ['type' => 'angebot', 'service_date_from' => '2027-05-10', 'lines' => $this->lines()])
             ->assertCreated()->assertJsonPath('journey', null)->json('id');
 
         $this->assertNull(Document::findOrFail($id)->journey_id);

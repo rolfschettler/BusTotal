@@ -160,7 +160,7 @@ class JourneySectionTest extends TestCase
         $customer = Customer::factory()->create(['company_name' => 'Reisebüro', 'street' => 'Hauptstr. 1', 'postal_code' => '80331', 'city' => 'München']);
         $quote = $this->quote();
         $lines = $this->addOwn($quote['id'])->assertOk()->json('lines');
-        $this->as(Role::Disponent)->putJson("/api/documents/{$quote['id']}", ['customer_id' => $customer->id, 'lines' => $lines])->assertOk();
+        $this->as(Role::Disponent)->putJson("/api/documents/{$quote['id']}", ['customer_id' => $customer->id, 'service_date_from' => '2027-05-10', 'lines' => $lines])->assertOk();
 
         $doc = $this->as(Role::Buchhaltung)->postJson("/api/documents/{$quote['id']}/finalize")->assertOk();
 
@@ -196,7 +196,7 @@ class JourneySectionTest extends TestCase
 
         // Das Formular schickt die Positionen mit Abschnitt und Typ zurück.
         $lines = array_map(fn (array $l) => array_intersect_key($l, array_flip(['title', 'description', 'quantity', 'unit', 'trip_kind', 'unit_price', 'tax_rate', 'tax_note', 'journey_section_id', 'vehicle_type'])), $added['lines']);
-        $saved = $this->as(Role::Disponent)->putJson("/api/documents/{$quote['id']}", ['customer_id' => $customer->id, 'lines' => $lines])->assertOk()->json();
+        $saved = $this->as(Role::Disponent)->putJson("/api/documents/{$quote['id']}", ['customer_id' => $customer->id, 'service_date_from' => '2027-05-10', 'lines' => $lines])->assertOk()->json();
         $this->assertSame(array_column($added['lines'], 'journey_section_id'), array_column($saved['lines'], 'journey_section_id'));
 
         $this->as(Role::Buchhaltung)->postJson("/api/documents/{$quote['id']}/finalize")->assertOk();
@@ -211,7 +211,7 @@ class JourneySectionTest extends TestCase
         $other = $this->quote();
         $foreign = Journey::findOrFail($other['journey_id'])->sections()->firstOrFail();
 
-        $this->as(Role::Disponent)->putJson("/api/documents/{$quote['id']}", ['lines' => [
+        $this->as(Role::Disponent)->putJson("/api/documents/{$quote['id']}", ['service_date_from' => '2027-05-10', 'lines' => [
             ['title' => 'X', 'quantity' => 1, 'unit' => 'Stk', 'unit_price' => '10', 'tax_rate' => 19, 'journey_section_id' => $foreign->id],
         ]])->assertUnprocessable()->assertJsonValidationErrors(['document']);
     }
@@ -287,7 +287,7 @@ class JourneySectionTest extends TestCase
 
         $customer = Customer::factory()->create(['company_name' => 'Reisebüro', 'street' => 'Hauptstr. 1', 'postal_code' => '80331', 'city' => 'München']);
         $lines = $this->as(Role::Disponent)->getJson("/api/documents/{$quote['id']}")->json('lines');
-        $this->as(Role::Disponent)->putJson("/api/documents/{$quote['id']}", ['customer_id' => $customer->id, 'lines' => $lines])->assertOk();
+        $this->as(Role::Disponent)->putJson("/api/documents/{$quote['id']}", ['customer_id' => $customer->id, 'service_date_from' => '2027-05-10', 'lines' => $lines])->assertOk();
         $this->as(Role::Buchhaltung)->postJson("/api/documents/{$quote['id']}/finalize")->assertOk();
         $first = Journey::findOrFail($quote['journey_id'])->sections()->firstOrFail();
         $this->as(Role::Disponent)->deleteJson("/api/journeys/{$quote['journey_id']}/sections/{$first->id}")->assertUnprocessable()->assertJsonValidationErrors(['journey']);

@@ -30,6 +30,8 @@ $input-border-color: #848e9c;
 $input-group-addon-border-color: #848e9c;
 $input-border-radius: 6px;
 $input-border-radius-sm: 6px;
+$input-border-radius-lg: 6px;
+$form-select-border-radius-lg: 6px;
 $form-select-border-radius: 6px;
 $form-select-border-radius-sm: 6px;
 $btn-border-radius: 2rem;
@@ -202,7 +204,11 @@ textarea.form-control:disabled, textarea.form-control[readonly] { resize: none; 
 .form-control.is-empty:disabled::-webkit-datetime-edit,
 .form-control.is-empty[readonly]::-webkit-datetime-edit { visibility: hidden; }
 input[type=number].form-control:disabled { appearance: textfield; }
-.input-group > .form-control[readonly], .input-group > .form-control:disabled { margin-right: 0.75rem; }
+// Eine Taste neben einem Feld steht für sich: ganz rund wie jede Taste, mit Abstand, nie mit dem Feld verwachsen
+.input-group > .btn { margin-left: 0.5rem !important; border-radius: 2rem !important; }
+.input-group > .form-control:has(+ .btn), .input-group > .form-select:has(+ .btn) { border-radius: $input-border-radius !important; }
+// Nur angezeigter Wert mit Taste („Max Mustermann  Ändern“): so breit wie der Text, die Taste steht direkt dahinter
+.input-group > .form-control[readonly], .input-group > .form-control:disabled { flex: 0 1 auto; width: auto; field-sizing: content; margin-right: 0.25rem; }
 // Ein Häkchen, das nur anzeigt, bleibt gut lesbar
 .form-check-input:disabled { opacity: 0.75; ~ .form-check-label { opacity: 1; cursor: default; } }
 
@@ -215,8 +221,9 @@ input[type=number].form-control:disabled { appearance: textfield; }
 }
 .alert-success { --bs-alert-bg: var(--ui-ok-ground); }
 .alert-danger { --bs-alert-bg: var(--ui-danger-ground); }
-.alert-warning { --bs-alert-bg: var(--ui-warn-ground); }
+.alert-warning { --bs-alert-bg: var(--ui-warn-ground); border-left: 5px solid var(--ui-warn); }
 .alert > .bi:first-child { color: var(--ui-muted); }
+.alert-warning > .bi:first-child { color: var(--ui-warn); }
 
 // ---- Karten (Startseite): ruhige Flächen ohne Rahmen ----
 .card {

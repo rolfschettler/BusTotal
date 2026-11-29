@@ -101,7 +101,7 @@ Bevor Sie das erste Angebot schreiben, richtet der **Administrator** diese Dinge
 1. Tragen Sie **Von** und **Nach** ein, bei Bedarf **Über**-Orte. Wählen Sie **Fahrzeugtyp** und **Anzahl** der Busse und die **Abfahrt**.
 2. Klicken Sie **Strecke berechnen**.
 3. Sie sehen Strecke, Leerfahrt, Lenkzeit, Gesamtdauer, Fahrtage und den Zeitplan mit Pausen und Ruhezeiten. Warnungen weisen auf Probleme hin.
-4. **Als Vorlage speichern** (freiwillig): Die Taste unten rechts legt die Tour im Tour-Archiv ab. Der Name ist mit „Von – Nach“ vorgeschlagen. Eine Tour, die Sie schon einmal geplant haben, laden Sie oben rechts mit **Vorlage laden**, ohne neu zu berechnen, oder öffnen sie im Menü unter **Tour-Archiv**. Alle Reisen mit Stand und Betrag stehen unter **Reisen**.
+4. **Als Vorlage speichern** (freiwillig): Die Taste oben rechts legt die Tour im Tour-Archiv ab. Ein Fenster fragt nach dem Namen, „Von – Nach“ ist vorgeschlagen. Eine Tour, die Sie schon einmal geplant haben, laden Sie oben rechts mit **Vorlage laden**, ohne neu zu berechnen, oder öffnen sie im Menü unter **Tour-Archiv**. Alle Reisen mit Stand und Betrag stehen unter **Reisen**.
 5. **Nächster Schritt:** **Angebot erstellen** (siehe Schritt 2).
 
 **Tipp:** Orte suchen Sie wie in OpenStreetMap („Ulm Hbf“, nicht „Ulm Hauptbahnhof“). Mehr unter [Streckenplanung](/hilfe/strecken).
@@ -117,7 +117,7 @@ Ein Angebot entsteht auf **drei Wegen**. Alle führen in dasselbe Beleg-Formular
 | **Wer** | Administrator und Disponent | Administrator, Disponent und Buchhaltung |
 | **Positionen** | automatisch aus Ihren Preisen (Fahrstrecke, Tagespauschale, Übernachtung, Zuschläge, Mindestpreis) | leer, Sie tragen sie selbst ein |
 | **Fahrtart und Steuersatz** | einmal gewählt, gilt für alle Positionen | je Position wählen |
-| **Betreff und Fahrtdatum** | werden aus Strecke und Abfahrt gefüllt | leer |
+| **Betreff und Abreise** | werden aus Strecke und Abfahrt gefüllt (ohne Abfahrt tragen Sie die Abreise im Angebot ein) | leer |
 | **Kunde** | im Beleg wählen | im Beleg wählen |
 
 ### Weg A: mit Strecke {#angebot-strecke}
@@ -125,8 +125,8 @@ Ein Angebot entsteht auf **drei Wegen**. Alle führen in dasselbe Beleg-Formular
 **Wo:** Menü **Streckenplanung**, nach der Berechnung, dann im Beleg.
 
 1. Wählen Sie bei der Strecke die **Fahrtart**. **Gelegenheitsverkehr** (Charter, Ausflug, Gruppenfahrt) ist vorbelegt, das ist der Normalfall. **Linienverkehr** und **Schülerfahrt** gelten nur für genehmigte Linien und Schulträger.
-2. Wählen Sie bei Bedarf im Bereich **Angebot** einen **Zuschlag** und das Bundesland der **Feiertage**.
-3. Klicken Sie in der Tastenleiste **Angebot erstellen**. {{app}} legt das Angebot als **Entwurf** an und öffnet es. Dabei entsteht automatisch eine **Reise** mit dieser Strecke (im Tour-Archiv wird dabei nichts gespeichert, das tun Sie mit **Als Vorlage speichern**). Oben im Beleg zeigt der Linienplan die Belege der Reise und den nächsten Schritt, siehe [Reise](/hilfe/belege#reise).
+2. Klicken Sie oben rechts auf **Angebot erstellen**.
+3. Im Fenster wählen Sie bei Bedarf einen **Zuschlag** und das Bundesland der **Feiertage** und bestätigen mit **Angebot erstellen**. {{app}} legt das Angebot als **Entwurf** an und öffnet es. Dabei entsteht automatisch eine **Reise** mit dieser Strecke (im Tour-Archiv wird dabei nichts gespeichert, das tun Sie mit **Als Vorlage speichern**). Oben im Beleg zeigt der Linienplan die Belege der Reise und den nächsten Schritt, siehe [Reise](/hilfe/belege#reise).
 4. Wählen Sie im Beleg den **Kunden** (Suchfeld: Name, Nummer oder Ort).
 5. Prüfen Sie die **Positionen**: Preis, Menge, **Fahrtart** und **Steuersatz** lassen sich je Position ändern. Steht oben **„Bitte prüfen“**, passt ein Satz nicht zur Fahrtart. Das ist ein Hinweis und sperrt nichts.
 6. **Mehrere Strecken oder Busse?** Öffnen Sie die Reise (Klick auf den Namen der Reise oben im Beleg) und fügen dort Hinfahrt, Fahrt vor Ort und Rückfahrt hinzu, je Strecke mit einem oder mehreren Fahrzeugtypen. Danach **Angebot aktualisieren**. Siehe [Mehrere Strecken und Fahrzeugtypen](/hilfe/belege#mehrere-strecken).
@@ -150,7 +150,7 @@ Mehr dazu: [Mehrere Strecken und Fahrzeugtypen](/hilfe/belege#mehrere-strecken).
 **Wo:** Menü **Belege**, oben rechts **Neuer Beleg**.
 
 1. Lassen Sie die **Belegart** auf *Angebot*. Wählen Sie den **Kunden** (Suchfeld: Name, Nummer oder Ort, mindestens zwei Zeichen).
-2. Tragen Sie **Betreff** und **Leistung von (bis)** ein, das Fahrtdatum.
+2. Tragen Sie die **Abreise** ein (Pflicht), bei mehrtägigen Fahrten auch die **Rückkehr**, und den **Betreff**.
 3. Legen Sie die **Positionen** an: **Bezeichnung**, **Menge**, **Einheit**, **Einzelpreis (netto)**. Mit **Position hinzufügen** kommen weitere dazu.
 4. Wählen Sie je Position die **Fahrtart**. Der **Steuersatz** stellt sich passend ein ([Fahrtart und Steuersatz](/hilfe/belege#fahrtart)). Für Positionen, die keine Fahrt sind (Maut, Übernachtung), wählen Sie *Sonstiges* und den Satz von Hand.
 5. **Beleg anlegen**, dann wie bei Weg A: prüfen, **Speichern**, **Festschreiben**, **Drucken**.
@@ -190,12 +190,14 @@ Sobald Sie eine **Auftragsbestätigung festschreiben**, legt {{app}} für jede S
 
 Ein neuer Fahrtauftrag hat den Stand **Zu disponieren**: Der Fahrzeugtyp steht fest (aus dem Angebot), Fahrzeug und Fahrer sind noch offen. Oben im Fahrtauftrag zeigt eine **Ablaufleiste**, wo er steht (**Zu disponieren → Disponiert → Ausgegeben → Erledigt**) und was als Nächstes zu tun ist. „Erledigt“ setzen Sie mit der [Rückerfassung](#rueckerfassung). Alle Fahrtaufträge einer Reise stehen auch auf der Seite der Reise.
 
+**So kommen Sie weiter:** Unter „Nächster Schritt“ steht immer **eine Taste**. Sie springt zum Feld, das noch fehlt (markiert mit „fehlt noch“), speichert, gibt den Auftrag aus oder druckt ihn.
+
 **Ausgeben ist nicht Festschreiben:** [Festschreiben](/hilfe/belege#entwurf-und-festschreiben) macht einen Beleg gesetzlich endgültig. **Ausgeben** ist die Übergabe an den Fahrer und lässt sich korrigieren.
 
 1. **Öffnen:** In der Liste auf die Zeile klicken. Suchen können Sie nach Strecke, Nummer, Kunde oder Fremdunternehmer, filtern nach dem Stand.
-2. **Fahrzeug:** Wählen Sie ein **eigenes Fahrzeug** aus Ihrem Fuhrpark **oder** tragen Sie einen **Fremdunternehmer** mit Kennzeichen ein, wenn ein anderes Unternehmen den Bus stellt. Beides zugleich geht nicht.
-3. **Fahrer:** **Fahrer 1**, bei Langstrecken zusätzlich **Fahrer 2**.
-4. **Termin und Hinweise:** Beginn, Ende, **Abfahrt** (Datum und Uhrzeit), **Bereitstellung** (ab dieser Uhrzeit haben die Gäste Zugang zum Bus, in der Regel zwischen Abfahrt am Betriebshof und Abfahrt am ersten Halt) und die **Personenzahl**. Die Personenzahl ist ein freier Text: „20“ oder „ca. 20 Pers.“ gehen beide. Unter „Für den Fahrer“ stehen Treffpunkt und Besonderheiten, sie kommen ins Fahrer-PDF. Die interne Notiz steht **nicht** im PDF.
+2. **Einteilung** (der Block ganz oben): **Beginn**, **Ende**, **Abfahrt** (Datum und Uhrzeit), **Personen**, dazu Fahrzeug und Fahrer. **Fahrzeug:** Wählen Sie ein **eigenes Fahrzeug** aus Ihrem Fuhrpark **oder** tragen Sie darunter unter **Weitere Angaben** einen **Fremdunternehmer** mit Kennzeichen ein, wenn ein anderes Unternehmen den Bus stellt. Beides zugleich geht nicht.
+3. **Fahrer:** **Fahrer 1** steht in der Einteilung, bei Langstrecken wählen Sie unter **Weitere Angaben** zusätzlich **Fahrer 2**.
+4. **Bereitstellung und Hinweise:** **Bereitstellung** (ab dieser Uhrzeit haben die Gäste Zugang zum Bus, in der Regel zwischen Abfahrt am Betriebshof und Abfahrt am ersten Halt) (im Abschnitt **Weitere Angaben**). Die **Personenzahl** im Block **Einteilung** ist ein freier Text: „20“ oder „ca. 20 Pers.“ gehen beide. Unter „Für den Fahrer“ stehen Treffpunkt und Besonderheiten, sie kommen ins Fahrer-PDF. Die interne Notiz steht **nicht** im PDF.
 5. **Zu- und Ausstiege** (optional): Steigen unterwegs an weiteren Orten Gäste zu oder aus (Werksfahrten, Vereinsfahrten mit Abholung, Ausstiege bei der Rückreise), tragen Sie mit **Zu- oder Ausstieg hinzufügen** je Ort die **Art** (Zustieg oder Ausstieg), den **Ort**, die **Uhrzeit** und, wenn bekannt, die **Personenzahl** dort ein. Das geht von Hand und ist von der Streckenplanung unabhängig. Sie stehen im Fahrer-PDF in der Reihenfolge, in der Sie sie eingetragen haben.
 6. **Speichern.** Sind Fahrzeug und Fahrer (oder ein Fremdunternehmer) eingetragen, steht der Auftrag auf **Disponiert**.
 7. **An Fahrer ausgeben:** Nehmen Sie diese Taste erst, wenn der Fahrer den Auftrag bekommen soll. Eine Rückfrage zeigt Termin, Fahrzeug und Fahrer zur Kontrolle. Mit **Jetzt ausgeben** bekommt der Auftrag seine **Nummer** (FA-Jahr-Nummer, fortlaufend). Es wird nichts verschickt: Drucken Sie ihn und geben Sie ihn dem Fahrer. Die Taste ist erst möglich, wenn der Auftrag disponiert und gespeichert ist.
@@ -222,6 +224,8 @@ Die **Lenk- und Ruhezeiten** der Fahrer über mehrere Fahrten prüft {{app}} hie
 
 **Wo:** im Fahrtauftrag die Taste **Rückerfassung**, in der Liste der Fahrtaufträge das Symbol mit dem Haken oder auf der Seite der Reise der Link **Rückerfassung**. Der Filter **Noch zu erfassen** zeigt alle Fahrten, die vorbei und noch nicht erledigt sind. Eintragen dürfen Administrator, Disponent und Buchhaltung. Der Auftrag muss mindestens **Disponiert** sein.
 
+Unter **Nächster Schritt** steht eine Taste: **Fehlendes eintragen** springt zum ersten leeren Feld, danach **Speichern** und zuletzt **Fahrt erledigt**.
+
 Der Fahrer bringt das ausgefüllte **Erfassungsblatt** zurück, Sie tippen es von oben nach unten ab:
 
 1. **Zeiten und Kilometer:** Datum und Ort sind vorbelegt. Die **erste Zeile** ist der Anfang, die **letzte** das Ende der Fahrt. Mit **Zeile** fügen Sie eine Zwischenstation ein. **Strecke bis hier** sagt, ob der Bus leer oder mit Fahrgästen gefahren ist. Darunter stehen die gefahrenen und die geplanten Kilometer.
@@ -244,7 +248,7 @@ Die **Rechnung** aus diesen Angaben, die Quittung bei Barzahlung und der Ausland
 **Wo:** für Rechnungen **ohne Anzahlung** unter **Belege › Neuer Beleg**, Belegart **Rechnung**. Die Rechnung aus den Fahrtaufträgen, die Anzahlungen berücksichtigt, folgt in einer späteren Etappe, siehe [Warum gibt es keine Taste „Rechnung erstellen“?](/hilfe/belege#rechnung-nach-ab).
 
 1. Wählen Sie den Kunden und tragen Sie die Positionen mit den tatsächlichen Werten und den Zusatzleistungen ein.
-2. **Leistung von (bis)** ist Pflicht: das Fahrtdatum.
+2. Die **Abreise** ist Pflicht (bei mehrtägigen Fahrten mit **Rückkehr**). Auf der Rechnung steht sie als **Leistung**.
 3. **Festschreiben:** Die Software prüft die Pflichtangaben und nennt, was fehlt. Danach bekommt die Rechnung ihre Nummer. Fehlt etwas, wird keine Nummer verbraucht.
 4. **Drucken** oder als PDF an den Kunden.
 5. **Hat der Kunde E-Rechnung statt PDF**, steht nach dem Festschreiben in der rechten Spalte **E-Rechnung (XML)**: Das ist die Datei, die Sie dem Kunden schicken (E-Mail oder Rechnungsportal). Was dafür beim Kunden und in den Firmendaten stehen muss, steht unter [E-Rechnung](/hilfe/belege#e-rechnung). Fehlt etwas, wird nicht festgeschrieben und die Meldung nennt es.

@@ -1,13 +1,13 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Observable, forkJoin, map, of, switchMap, tap } from 'rxjs';
+import { Observable, forkJoin, tap } from 'rxjs';
 import { DatePipe, DecimalPipe, NgTemplateOutlet } from '@angular/common';
 import { Component, HostListener, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { NgbDropdown, NgbDropdownItem, NgbDropdownMenu, NgbDropdownToggle } from '@ng-bootstrap/ng-bootstrap';
+import { NgbModal, NgbDropdown, NgbDropdownItem, NgbDropdownMenu, NgbDropdownToggle } from '@ng-bootstrap/ng-bootstrap';
 import { ActivatedRoute, Router } from '@angular/router';
 import { ConfirmService } from '../../core/confirm.service';
 import { SectionKindValue, TripKindValue } from '../../core/document.service';
-import { JourneyRow, JourneyService, SectionBody, SectionEditData, SectionUpdate } from '../../core/journey.service';
+import { JourneyService, SectionBody, SectionEditData, SectionUpdate } from '../../core/journey.service';
 import { PricingService, TourPayload } from '../../core/pricing.service';
 import { GeoHit, RouteResult, RouteService, locateKey } from '../../core/route.service';
 import { httpErrorText } from '../../core/http-error';
@@ -20,6 +20,8 @@ import { HighlightComponent } from '../../shared/highlight.component';
 import { MapComponent, MapMarker } from '../../shared/map.component';
 import { PlaceFieldComponent } from './place-field.component';
 import { SectionEdit } from './section-edit';
+import { askQuoteOptions } from './quote-options-modal.component';
+import { askTripName } from './trip-name-modal.component';
 import { SectionEditFieldsComponent } from './section-edit-fields.component';
 import {
   Place,
@@ -44,8 +46,8 @@ import {
  * Der Alltag braucht nur Von, Nach und (freiwillig) Über-Orte; darüber steht der Betriebshof, Aufenthalte und lange Tage
  * stehen unter "Weitere Angaben".Eine berechnete Tour lässt sich im Tour-Archiv speichern und später wieder laden (samt Zeitplan und Linienzug,
  * ohne neue Berechnung); ohne "Als Vorlage speichern" bleibt nichts zurück. Die Betriebshöfe pflegt der
- * Administrator unter Einstellungen; ihre Koordinaten stehen dort schon fest. Die Seite ist ein Werkzeug, kein Bearbeitungsformular: Sie nutzt die Formular-Optik
- * (.form-area, .section-title), hat aber keine Tastenleiste.
+ * Administrator unter Einstellungen; ihre Koordinaten stehen dort schon fest. Die Seite ist ein Werkzeug, kein Bearbeitungsformular: Eingaben links,
+ * Karte und Ergebnis rechts, die Tasten zur Strecke oben (styles/_edit-form.scss, „Planung“).
  */
 @Component({
   selector: 'app-route-planning',
@@ -74,7 +76,7 @@ import {
       box-shadow: 0 0 0 0.3rem color-mix(in srgb, var(--brand, #1f4e8c) 18%, transparent);
     }
     /* Zwischenhalte: kleiner, hell mit farbigem Rand */
-    .rail-marker-via { width: 1.75rem; height: 1.75rem; font-size: 0.85rem; margin-top: 2.3rem; background: #fff; color: var(--brand, #1f4e8c); }
+    .rail-marker-via { width: 1.75rem; height: 1.75rem; font-size: 0.85rem; margin-top: 2.3rem; background: #fff; color: var(--brand-ink, #1f4e8c); }
     @media (max-width: 575.98px) { .route-rail { --rail-col: 2rem; } .rail-marker-end { width: 2rem; height: 2rem; font-size: 0.9rem; } }
   `,
 })
@@ -86,6 +88,7 @@ export class RoutePlanningComponent implements OnInit {
   private tripApi = inject(TripService);
   private journeyApi = inject(JourneyService);
   private confirm = inject(ConfirmService);
+  private modals = inject(NgbModal);
   private router = inject(Router);
   private route = inject(ActivatedRoute);
   private searchTimer: ReturnType<typeof setTimeout> | undefined;
@@ -131,6 +134,8 @@ export class RoutePlanningComponent implements OnInit {
   extendedDays = signal(0);
 
   // ---- Ergebnis ----
+  /** Unter der Karte: Zeitplan oder Abschnitte */
+  resultTab = signal<'zeitplan' | 'abschnitte'>('zeitplan');
   result = signal<RouteResult | null>(null);
   calculating = signal(false);
   error = signal<string | null>(null);
@@ -147,7 +152,6 @@ export class RoutePlanningComponent implements OnInit {
   readonly states = signal(GERMAN_STATES);
   companyState = signal<string | null>(null);
   defaultsError = signal<string | null>(null);
-  companyStateLabel = computed(() => this.states().find((s) => s.value === this.companyState())?.label ?? null);
   quoting = signal(false);
   quoteError = signal<string | null>(null);
 
@@ -160,6 +164,23 @@ export class RoutePlanningComponent implements OnInit {
     const kind = this.tripKinds().find((k) => k.value === this.tripKind());
     return !!r && !!kind?.may_be_reduced && r.loaded_distance_m > 50_000;
   });
+
+  /** Taste „Angebot erstellen“: erst Feiertage und Zuschlag im Fenster bestätigen, dann erstellen. */
+  async startQuote() {
+    if (this.quoting() || this.calculating()) return;
+    const options = await askQuoteOptions(this.modals, {
+      holidayState: this.holidayState(),
+      surcharge: this.surcharge(),
+      states: this.states(),
+      companyState: this.companyState(),
+      defaultsError: this.defaultsError(),
+      reducedTooLong: this.reducedTooLong(),
+    });
+    if (!options) return;
+    this.holidayState.set(options.holidayState);
+    this.surcharge.set(options.surcharge);
+    await this.createQuote();
+  }
 
   /**
    * Legt aus dem Ergebnis ein Angebot als Entwurf an und öffnet es. Zum Server gehen nur die Kennzahlen (Kilometer, Lenkzeit,
@@ -184,7 +205,7 @@ export class RoutePlanningComponent implements OnInit {
     const r = this.result();
     if (!r) return;
     // Betitelt wird mit Von und Nach der Fahrt mit Fahrgästen; Leerfahrten zum Betriebshof gehören nicht in den Betreff.
-    const label = this.tripTitle().trim() || tourTitle(r.legs, this.stops());
+    const label = this.routeName(r);
 
     this.quoting.set(true);
     this.quoteError.set(null);
@@ -228,7 +249,7 @@ export class RoutePlanningComponent implements OnInit {
    * sie als eigene Kopie, ins Tour-Archiv kommt dabei nichts.
    */
   private buildTourPayload(r: RouteResult): TourPayload {
-    const label = this.tripTitle().trim() || tourTitle(r.legs, this.stops());
+    const label = this.routeName(r);
     return {
       title: label,
       trip_kind: this.tripKind(),
@@ -411,7 +432,7 @@ export class RoutePlanningComponent implements OnInit {
   /** Nach einer Berechnung (oder aus einer Vorlage): neue Werte für die Strecke; bei Handwerten wird gefragt. */
   private async takeSectionRoute(edit: SectionEdit, r: { loaded_km: number; empty_km: number; drive_s: number; days: number }) {
     // Bezeichnung vorschlagen („Von – Nach“), solange keine eingetragen ist
-    if (!edit.title().trim()) edit.title.set(this.tripTitle().trim() || tourTitle(this.result()?.legs ?? [], this.stops()));
+    if (!edit.title().trim()) edit.title.set(this.titleSuggestion() ?? (this.tripTitle().trim() || tourTitle(this.result()?.legs ?? [], this.stops())));
     const keep =
       edit.hasHandValues() &&
       !(await this.confirm.ask({
@@ -499,7 +520,7 @@ export class RoutePlanningComponent implements OnInit {
 
   private focusFirstError() {
     setTimeout(() => {
-      const field = document.querySelector<HTMLElement>('.form-area .is-invalid');
+      const field = document.querySelector<HTMLElement>('.plan-input .is-invalid');
       field?.scrollIntoView({ block: 'center', behavior: 'smooth' });
       field?.focus({ preventScroll: true });
     }, 120);
@@ -510,86 +531,12 @@ export class RoutePlanningComponent implements OnInit {
     this.router.navigate(['/reisen', id]);
   }
 
-  // ---- Zur Reise hinzufügen (freie Planung) ----
-  /** Die Angaben dazu sind eingeblendet (Menü neben „Angebot erstellen“) */
-  journeyPanel = signal(false);
-  /** „Hinzufügen“ ohne Fahrzeugtyp: Das Feld wird markiert. */
-  vehicleTypeMissing = signal(false);
-  /** Ziel der Strecke („new“ = neue Reise anlegen, sonst die Nummer einer Reise) und Art der Strecke */
-  targetChoice = signal('new');
-  targetKind = signal<SectionKindValue>('hinfahrt');
+  // ---- Strecke einer Reise ----
   readonly sectionKinds: { value: SectionKindValue; label: string }[] = [
     { value: 'hinfahrt', label: 'Hinfahrt' },
     { value: 'vor_ort', label: 'Fahrt vor Ort' },
     { value: 'rueckfahrt', label: 'Rückfahrt' },
   ];
-  journeys = signal<JourneyRow[]>([]);
-  addingToJourney = signal(false);
-  /** Das Datum der Fahrt (Tag des Starttermins) für die Zuschläge der Strecke, sonst null. */
-  private startDay(r: RouteResult): string | null {
-    return r.start_at ? new Date(r.start_at).toLocaleDateString('sv-SE') : null;
-  }
-
-  openJourneyPanel() {
-    this.journeyPanel.set(true);
-    this.quoteError.set(null);
-    setTimeout(() => document.getElementById('journeyPanel')?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 120);
-  }
-
-  /**
-   * „Zur Reise hinzufügen“: Die berechnete Tour wird eine Strecke der gewählten oder einer neuen Reise (eigene Kopie, ohne Eintrag im
-   * Tour-Archiv). Danach öffnet sich die Reise. Wie beim Angebot wird eine veraltete Berechnung erst neu gerechnet.
-   */
-  async addToJourney() {
-    if (this.quoting() || this.calculating() || this.addingToJourney()) return;
-    if (this.stale()) {
-      if (!this.canCalc()) return;
-      const ok = await this.confirm.ask({
-        title: 'Strecke neu berechnen?',
-        message: 'Sie haben die Eingabe geändert, das Ergebnis gehört noch zum alten Stand. Jetzt neu berechnen und danach zur Reise hinzufügen?',
-        confirmLabel: 'Neu berechnen und hinzufügen',
-      });
-      if (!ok) return;
-      this.quoteError.set(null);
-      this.calculate(() => void this.addToJourney());
-      return;
-    }
-    const r = this.result();
-    if (!r) return;
-    if (!this.vehicleType()) {
-      this.vehicleTypeMissing.set(true);
-      this.quoteError.set('Bitte bei „Fahrt“ einen Fahrzeugtyp wählen: Er bestimmt die Preise.');
-      this.focusFirstError();
-      return;
-    }
-
-    const body: SectionBody = {
-      kind: this.targetKind(),
-      tour: this.buildTourPayload(r),
-      start_on: this.startDay(r),
-      surcharge_percent: this.surcharge() || 0,
-      vehicles: [{ type: this.vehicleType(), count: this.vehicleCount() }],
-    };
-    this.addingToJourney.set(true);
-    this.quoteError.set(null);
-
-    const target$: Observable<string> =
-      this.targetChoice() === 'new'
-        ? this.journeyApi.create(this.tripTitle().trim() || tourTitle(r.legs, this.stops()) || 'Reise', null).pipe(map((j) => j.id))
-        : of(this.targetChoice());
-    target$.pipe(switchMap((id) => this.journeyApi.addSection(id, body).pipe(map(() => id)))).subscribe({
-      next: (id) => {
-        this.addingToJourney.set(false);
-        this.leaving = true;
-        this.router.navigate(['/reisen', id]);
-      },
-      error: (e: HttpErrorResponse) => {
-        this.addingToJourney.set(false);
-        this.quoteError.set(httpErrorText(e, 'Die Strecke konnte nicht zur Reise hinzugefügt werden.'));
-        this.scrollToMessages();
-      },
-    });
-  }
 
   // ---- Tour-Archiv ----
   /** Name der Tour im Archiv; vorgeschlagen wird "Von – Nach" der berechneten Strecke */
@@ -615,9 +562,12 @@ export class RoutePlanningComponent implements OnInit {
   private titleBasis = signal('');
 
   /** „Als Namen übernehmen“ am Vorschlag. */
-  acceptTitleSuggestion(suggestion: string) {
-    this.tripTitle.set(suggestion);
-    this.titleBasis.set(suggestion);
+  /**
+   * Der Name für Angebot, Reise und Vorlage: der Name der geladenen oder gespeicherten Vorlage, solange Von und Nach noch dazu passen,
+   * sonst „Von – Nach“.
+   */
+  private routeName(r: RouteResult): string {
+    return this.titleSuggestion() ?? (this.tripTitle().trim() || tourTitle(r.legs, this.stops()));
   }
 
   /** Merkt, zu welcher Strecke der aktuelle Name gehört (siehe titleSuggestion). */
@@ -787,10 +737,6 @@ export class RoutePlanningComponent implements OnInit {
    */
   async saveTrip(asNew = false) {
     if (this.savingTrip() || this.calculating() || !this.canStore()) return;
-    // Eine Kopie unter demselben Namen würde zwei gleiche Touren im Archiv ergeben: Dann bekommt sie den Zusatz „(Kopie)“.
-    if (asNew && this.tripTitle().trim() === this.currentTrip()?.title) {
-      this.tripTitle.set(`${this.tripTitle().trim().slice(0, 142)} (Kopie)`);
-    }
     if (this.stale() || !this.result()) {
       if (!this.canCalc()) return;
       const fresh = !this.result();
@@ -806,6 +752,10 @@ export class RoutePlanningComponent implements OnInit {
       this.calculate(() => void this.saveTrip(asNew));
       return;
     }
+    const name = await this.askName(asNew);
+    if (name === null || this.savingTrip() || this.calculating()) return;
+    this.tripTitle.set(name);
+    this.rememberTitleBasis();
     this.savingTrip.set(true);
     this.tripError.set(null);
     this.storeTrip(asNew).subscribe({
@@ -820,6 +770,22 @@ export class RoutePlanningComponent implements OnInit {
         this.tripError.set(httpErrorText(err, 'Die Tour konnte nicht gespeichert werden.'));
         this.scrollToMessages();
       },
+    });
+  }
+
+  /** Fragt beim Speichern nach dem Namen. Null: abgebrochen. */
+  private askName(asNew: boolean): Promise<string | null> {
+    const current = this.currentTrip();
+    const update = !!current && !asNew;
+    let name = (update ? this.tripTitle().trim() : this.routeName(this.result()!)) || 'Tour';
+    // Eine Kopie unter demselben Namen würde zwei gleiche Touren im Archiv ergeben: Dann bekommt sie den Zusatz „(Kopie)“.
+    if (!update && name === current?.title) name = `${name.slice(0, 142)} (Kopie)`;
+    return askTripName(this.modals, {
+      title: update ? 'Vorlage speichern' : 'Als Vorlage speichern',
+      name,
+      suggestion: update ? this.titleSuggestion() : null,
+      notes: this.depotChoice() === 'other' ? ['Ein „anderer Ort“ als Betriebshof wird nicht mitgespeichert.'] : [],
+      confirmLabel: 'Speichern',
     });
   }
 
@@ -957,8 +923,6 @@ export class RoutePlanningComponent implements OnInit {
         if (!section) open();
       },
     });
-    // Laufende Reisen für „Zur Reise hinzufügen“ (die neuesten); ohne sie bleibt „Neue Reise“
-    this.journeyApi.list('', 1, 'laufende').subscribe({ next: (p) => this.journeys.set(p.data), error: () => this.journeys.set([]) });
     this.vehicleApi.choices().subscribe({
       next: (v) => this.vehicles.set(v),
       error: (err) => this.vehiclesError.set(httpErrorText(err, 'Die Fahrzeugliste konnte nicht geladen werden.')),
@@ -1008,6 +972,15 @@ export class RoutePlanningComponent implements OnInit {
     this.resolved.update(({ [key]: _gone, ...rest }) => rest);
     this.foundAs.update((r) => ({ ...r, [key]: found }));
     this.notFound.update(({ [key]: _gone, ...rest }) => rest);
+    this.api.rememberChoice(typed, { label: found, lat: hit.lat, lon: hit.lon });
+    this.changed();
+  }
+
+  /** Wie choosePlace, für das Feld „Anderer Ort“ beim Betriebshof */
+  chooseDepotPlace(hit: GeoHit) {
+    const typed = this.depotText().replace(/\s+/g, ' ').trim();
+    const found = shortLabel(hit.label);
+    this.depot.set({ label: typed || found, lat: hit.lat, lon: hit.lon });
     this.api.rememberChoice(typed, { label: found, lat: hit.lat, lon: hit.lon });
     this.changed();
   }
@@ -1110,7 +1083,6 @@ export class RoutePlanningComponent implements OnInit {
     this.fromDepot.set(true);
     this.returnToDepot.set(false);
     this.routeMissing.set(false);
-    this.vehicleTypeMissing.set(false);
     this.startAt.set('');
     this.extendedDays.set(0);
     this.optimize.set(false);
@@ -1150,6 +1122,19 @@ export class RoutePlanningComponent implements OnInit {
     });
   }
   private leaving = false;
+
+  /** Strg+S: die Strecke in der Reise speichern, sonst als Vorlage (wie die Tasten oben, gleiche Sperren). */
+  @HostListener('document:keydown', ['$event'])
+  onSaveKey(event: KeyboardEvent) {
+    if (!(event.ctrlKey || event.metaKey) || event.altKey || event.key.toLowerCase() !== 's') return;
+    event.preventDefault();
+    if (event.repeat || this.modals.hasOpenModals()) return;
+    if (this.sectionId()) {
+      if (this.section() && !this.savingSection() && !this.calculating()) void this.saveSection();
+    } else if (!this.saveDisabled()) {
+      void this.saveTrip();
+    }
+  }
 
   /** Neu laden oder Fenster schließen: der Browser warnt, solange etwas nicht gespeichert ist. */
   @HostListener('window:beforeunload', ['$event'])
@@ -1239,7 +1224,7 @@ export class RoutePlanningComponent implements OnInit {
           this.notFound.update((r) => ({ ...r, ...missing }));
           this.calculating.set(false);
           this.error.set(
-            `Kein Ort zu ${missingTexts.map((m) => `„${m}“`).join(' und zu ')} gefunden. Bitte schreiben Sie ihn genauer (zum Beispiel ohne Ortsteil, mit Postleitzahl oder „Ulm Hbf“) oder wählen Sie beim Feld „Ort aus Trefferliste wählen“.`,
+            `Kein Ort zu ${missingTexts.map((m) => `„${m}“`).join(' und zu ')} gefunden. Bitte schreiben Sie ihn genauer (zum Beispiel ohne Ortsteil, mit Postleitzahl oder „Ulm Hbf“) oder klicken Sie beim Feld auf „Ort suchen“.`,
           );
           this.scrollToMessages();
           return;

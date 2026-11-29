@@ -138,7 +138,7 @@ class JourneyPlanningTest extends TestCase
         $lines = array_map(fn (array $l) => array_intersect_key($l, array_flip(['title', 'description', 'quantity', 'unit', 'trip_kind', 'unit_price', 'tax_rate', 'tax_note', 'journey_section_id', 'vehicle_type'])), $doc->json('lines'));
         $firstSection = $lines[0]['journey_section_id'];
         $lines[0]['unit_price'] = '999.00';
-        $this->as()->putJson("/api/documents/{$created['id']}", ['lines' => $lines])->assertOk();
+        $this->as()->putJson("/api/documents/{$created['id']}", ['service_date_from' => '2027-05-10', 'lines' => $lines])->assertOk();
 
         // Nur die zweite Strecke ändert sich (zwei Kleinbusse zu 1 €/km): sie ist „geändert“, die erste bleibt „aktuell“
         $second = JourneySection::where('position', 2)->firstOrFail();

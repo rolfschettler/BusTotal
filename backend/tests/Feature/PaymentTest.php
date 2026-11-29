@@ -125,7 +125,7 @@ class PaymentTest extends TestCase
 
         // Entwurf: keine Zahlung
         $draft = $this->as(Role::Buchhaltung)->postJson('/api/documents', [
-            'type' => 'rechnung', 'customer_id' => $this->customer->id,
+            'type' => 'rechnung', 'customer_id' => $this->customer->id, 'service_date_from' => '2027-05-10',
             'lines' => [['title' => 'X', 'quantity' => '1', 'unit' => 'Stk', 'unit_price' => '10', 'tax_rate' => '19']],
         ])->json('id');
         $this->pay($draft)->assertUnprocessable();

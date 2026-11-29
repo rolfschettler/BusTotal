@@ -134,7 +134,7 @@ class PdfPageBreakTest extends TestCase
             $this->postJson("/api/journeys/{$q['journey_id']}/quote")->assertOk();
             $lines = $this->getJson("/api/documents/{$q['id']}")->assertOk()->json('lines');
         }
-        $this->putJson("/api/documents/{$q['id']}", ['customer_id' => $this->customer->id, 'lines' => $lines])->assertOk();
+        $this->putJson("/api/documents/{$q['id']}", ['customer_id' => $this->customer->id, 'service_date_from' => '2027-05-10', 'lines' => $lines])->assertOk();
         $this->as(Role::Buchhaltung)->postJson("/api/documents/{$q['id']}/finalize")->assertOk();
 
         return Document::findOrFail($q['id']);

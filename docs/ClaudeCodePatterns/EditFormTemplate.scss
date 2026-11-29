@@ -78,6 +78,25 @@
 .row > * > .section-title { margin: 0.75rem 0 0; padding-top: 1.25rem; border-top: 1px solid var(--ui-line); }
 .row > *:first-child > .section-title { margin-top: 0; padding-top: 0; border-top: 0; }
 
+// Kernblock: die wichtigsten Felder eines Formulars ganz oben, getönt, groß und fett beschriftet
+.form-section.form-core {
+  margin-bottom: 0.5rem;
+  padding: 1.25rem 1.5rem 1.5rem;
+  border-top: 0;
+  border-radius: 14px;
+  background: var(--brand-wash);
+  + * > .form-col:first-child > .form-section:first-child { border-top: 0; }
+  .form-label { font-weight: 650; }
+  .form-control, .form-select { min-height: 3rem; font-size: 1.125rem; }
+}
+// Kernfeld, das für den nächsten Schritt noch fehlt
+.form-core .is-missing { border-color: var(--bs-warning); box-shadow: 0 0 0 2px var(--bs-warning); }
+.missing-note { margin-top: 0.25rem; color: var(--bs-warning-text-emphasis); font-size: 0.875rem; font-weight: 650; }
+// Die Felder beginnen auf derselben Linie wie in den Abschnitten darunter
+@media (min-width: 1600px) {
+  .form-section.form-core { grid-template-columns: 11.5rem minmax(0, 54rem); }
+}
+
 // Labels brechen NIE um, sonst rutschen Felder derselben Zeile auseinander. Labels kurz halten, Hinweise gehören in .form-text.
 .form-area .form-label { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
@@ -164,8 +183,6 @@
   .btn-primary { --bs-btn-color: var(--brand-on); --bs-btn-bg: var(--brand); --bs-btn-hover-color: var(--brand-on); --bs-btn-hover-bg: var(--brand-dark); }
 }
 .list-box .form-area { padding: 1.25rem; border-radius: 14px; background: var(--ui-ground); }
-// Planung mit Karte: Eingaben als ruhige Flächen
-.form-page-wide .form-area { padding: 1.25rem; border-radius: 14px; background: var(--ui-ground); }
 
 // ── Linienplan eines Vorgangs (app-route-line) ───────────────────────
 .route-panel {
@@ -262,4 +279,32 @@
 
   a { display: block; padding: 0.2rem 0.8rem; border-radius: 2rem; background: var(--ui-paper); color: var(--ui-text); text-decoration: none; }
   a.active { box-shadow: 0 0 0 2px var(--brand-ink); font-weight: 650; }
+}
+
+// ── Planung: Eingaben links, Karte und Ergebnis rechts ───────────────
+.plan { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.5rem; }
+.plan-input { min-width: 0; }
+.plan-block { padding: 1.25rem 0; border-top: 1px solid var(--ui-line); }
+.plan-panel { margin-bottom: 1rem; padding: 1.25rem; border-radius: 14px; background: var(--ui-ground); }
+.plan-trip { display: flex; align-items: center; gap: 0.75rem; padding: 0.6rem 0; border-top: 1px solid var(--ui-line); }
+.plan-stay { padding: 0.5rem 0; border-top: 1px solid var(--ui-line); }
+.plan-calc { position: sticky; bottom: 0; z-index: 5; padding: 0.75rem 0 0.25rem; border-top: 1px solid var(--ui-line); background: var(--ui-paper); }
+.plan-messages { max-height: 30vh; overflow-y: auto; &:empty { display: none; } }
+.plan-view { display: flex; flex-direction: column; gap: 1rem; min-width: 0; }
+.plan-map { height: 24rem; }
+.plan-map .app-map, .plan-map .app-map .app-map-canvas { height: 100%; min-height: 0; }
+.plan-figures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 2rem;
+  margin-bottom: 1rem;
+  dt { color: var(--ui-muted); font-size: 0.8125rem; font-weight: 400; }
+  dd { margin: 0; font: 650 1.375rem var(--ui-font-display); }
+}
+// PC: Die Karte bleibt beim Rollen stehen, das Ergebnis rollt darunter für sich.
+@media (min-width: 1100px) {
+  .plan { grid-template-columns: minmax(24rem, 32rem) minmax(0, 1fr); gap: 2.5rem; align-items: start; }
+  .plan-view { position: sticky; top: 0; height: calc(100vh - 9rem); height: calc(100dvh - 9rem); }
+  .plan-map { flex: 1 1 55%; min-height: 18rem; height: auto; }
+  .plan-result { flex: 0 1 auto; max-height: 55%; overflow-y: auto; scrollbar-gutter: stable; }
 }

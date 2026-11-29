@@ -1,566 +1,31 @@
+<!-- Planungsseite (Formular-Muster, Sonderfall): Eingaben links, Karte und Ergebnis rechts. Optik: src/styles/_edit-form.scss, „Planung“. -->
 <div class="form-page form-page-wide">
-<div class="mb-3">
-  <div class="d-flex flex-wrap align-items-start justify-content-between gap-2">
-    <h1 class="h3 mb-1">Streckenplanung</h1>
+
+<div class="form-head">
+  <h1>Streckenplanung</h1>
+  <app-help-link topic="strecken" anchor="streckenplanung" label="Streckenplanung" />
+  @if (!sectionId()) {
+    <p class="form-meta">Orte eingeben und <strong>Strecke berechnen</strong>. Danach machen Sie daraus ein Angebot.</p>
+  }
+
+  <!-- Die Tasten zur Strecke. Genau eine ist gefüllt: der nächste Schritt (links berechnen, dann hier Angebot oder Speichern). -->
+  <div class="head-actions">
     <button type="button" class="btn btn-outline-secondary" [attr.aria-expanded]="archiveOpen()" aria-controls="archivePanel" (click)="toggleArchive()">
       <i class="bi bi-folder2-open me-1" aria-hidden="true"></i>Vorlage laden
     </button>
-  </div>
-  @if (section(); as se) {
-    <div class="alert alert-info py-2 mt-2 mb-0" role="note">
-      <i class="bi bi-signpost-split me-1" aria-hidden="true"></i>
-      @if (se.isNew) { Neue Strecke für die Reise <strong>{{ se.data.journey.title }}</strong>. }
-      @else { Sie ändern die Strecke <strong>{{ se.data.kind_label }}</strong> der Reise <strong>{{ se.data.journey.title }}</strong>. }
-      <strong>Speichern</strong> führt zurück zur Reise.
-      <app-help-link topic="belege" anchor="strecke-aendern" label="Strecken der Reise" />
-      @if (se.data.frozen_by) { <div class="small mt-1">Der festgeschriebene Beleg {{ se.data.frozen_by }} behält seinen Stand.</div> }
-      @if (se.data.tour && !se.data.plan) { <div class="small mt-1">Zu dieser älteren Strecke ist keine Karte gespeichert. Datum, Fahrzeuge und Werte ändern Sie ohne Berechnung. Für eine neue Route prüfen Sie Orte und Betriebshof und berechnen neu.</div> }
-    </div>
-  } @else if (!sectionId()) {
-    <p class="mb-0 small text-body-secondary">
-      Orte eingeben und <strong>Strecke berechnen</strong>. Danach machen Sie daraus ein Angebot.
-      <app-help-link topic="strecken" anchor="streckenplanung" label="Streckenplanung" />
-    </p>
-  }
-</div>
-
-@if (archiveOpen()) {
-  <!-- Tour-Archiv: gespeicherte Touren suchen und in die Planung übernehmen -->
-  <div id="archivePanel" class="form-area mb-3">
-    <div class="section-title">Tour-Archiv</div>
-    <div class="row g-3">
-      <div class="col-12 col-lg-6">
-        <label class="form-label" for="archiveSearch">Suchen</label>
-        <input id="archiveSearch" type="search" class="form-control" autocomplete="off" [ngModel]="archiveQuery()" (ngModelChange)="onArchiveQuery($event)" />
-        <div class="form-text">Name der Tour oder Ort, zum Beispiel „Wien“. Gesucht wird am Wortanfang.</div>
-      </div>
-    </div>
-
-    @if (archiveError(); as ae) {
-      <div class="alert alert-danger py-2 small mt-3" role="alert">{{ ae }}</div>
-    }
-
-    <div class="mt-3" aria-live="polite">
-      @if (archiveLoading() && !archive().length) {
-        <div class="text-body-secondary small"><span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Tour-Archiv wird geladen …</div>
-      } @else if (!archive().length && !archiveError()) {
-        <div class="text-body-secondary small">
-          @if (archiveShownQuery()) {
-            Keine gespeicherte Tour zu „{{ archiveShownQuery() }}“ gefunden.
-          } @else {
-            Noch keine Tour gespeichert. Geben Sie eine Strecke ein und wählen Sie <strong>Als Vorlage speichern</strong>.
-          }
-        </div>
-      }
-      @for (t of archive(); track t.id) {
-        <div class="bg-white border rounded p-2 mb-2 d-flex flex-wrap align-items-center gap-2">
-          <div class="flex-grow-1" style="min-width: 14rem">
-            <div class="fw-semibold"><app-highlight [text]="t.title" [query]="archiveShownQuery()" mode="start" /></div>
-            <div class="small text-body-secondary">
-              <app-highlight [text]="t.stops[0].label" [query]="archiveShownQuery()" mode="start" /> →
-              <app-highlight [text]="t.stops[t.stops.length - 1].label" [query]="archiveShownQuery()" mode="start" />
-              @if (t.stops.length > 2) { · {{ t.stops.length - 2 }} Zwischenhalt(e) }
-            </div>
-            <div class="small text-body-secondary">
-              {{ t.loaded_km + t.empty_km | number: '1.0-1' : 'de-DE' }} km · {{ format.duration(t.drive_s) }} Lenkzeit · {{ t.days }} {{ t.days === 1 ? 'Tag' : 'Tage' }}
-              @if (t.vehicle_type) { · {{ t.vehicle_count }} × {{ typeLabel(t.vehicle_type) }} }
-            </div>
-          </div>
-          <button type="button" class="btn btn-primary" [disabled]="loadingTrip()" (click)="loadTrip(t)">
-            @if (loadingTrip()) { <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span> }
-            Laden
-          </button>
-        </div>
-      }
-      @if (archiveTotal() > archive().length) {
-        <div class="form-text">Es werden die neuesten {{ archive().length }} von {{ archiveTotal() }} Touren gezeigt. Mit der Suche grenzen Sie die Liste ein.</div>
-      }
-    </div>
-  </div>
-}
-
-@if (tripLoadedMessage(); as tm) {
-  <div class="alert alert-success py-2 small" role="status"><i class="bi bi-check-circle me-1" aria-hidden="true"></i>{{ tm }}</div>
-}
-
-<!-- ============ Route neben Karte ============ -->
-<div class="row g-3">
-  <div class="col-12 col-lg-6">
-    <div class="form-area h-100">
-      <div class="section-title">Route</div>
-
-      @if (section(); as se) {
-        @if (se.isNew) {
-          <div class="mb-3">
-            <label class="form-label" for="sectionKind">Art der Strecke</label>
-            <select id="sectionKind" class="form-select" [ngModel]="se.kind()" (ngModelChange)="setSectionKind($event)">
-              @for (k of sectionKinds; track k.value) { <option [value]="k.value">{{ k.label }}</option> }
-            </select>
-          </div>
-        }
-      }
-
-      <!-- Wo die Fahrt beginnt, steht sichtbar über „Von“: Ein vorgewählter Betriebshof darf nie unbemerkt mitrechnen. -->
-      <div class="mb-3">
-        <label class="form-label" for="depotChoice">Betriebshof</label>
-        <select id="depotChoice" class="form-select" [ngModel]="depotChoice()" (ngModelChange)="depotTouched = true; chooseDepot($event)">
-          <option value="">Kein Betriebshof</option>
-          @for (d of depots(); track d.id) {
-            <option [value]="d.id">{{ d.name }}{{ d.is_default ? ' (Standard)' : '' }}</option>
-          }
-          <option value="other">Anderer Ort …</option>
-        </select>
-        @if (depotsError(); as de) {
-          <div class="form-text text-danger">{{ de }}</div>
-        } @else if (depots().length === 0 && depotChoice() === '') {
-          <div class="form-text">Die Tour beginnt bei „Von“. Betriebshöfe legen Sie unter Einstellungen › Betriebshöfe an.</div>
-        } @else {
-          <div class="form-text">Fahrtweg: <strong>{{ depotPath() }}</strong></div>
-        }
-        @if (depotChoice() === 'other') {
-          <div class="mt-2">
-            <app-place-field label="Anderer Ort" inputId="placeDepot" hint="Ort oder Adresse; wird beim Berechnen gesucht und nicht gespeichert."
-                             [text]="depotText()" [note]="depot()?.label ?? ''" (textChange)="setDepotText($event)" (enter)="calculate()" />
-          </div>
-        }
-        @if (depotChoice() !== '') {
-          <div class="form-check mt-2">
-            <input id="fromDepot" type="checkbox" class="form-check-input" [ngModel]="fromDepot()" (ngModelChange)="depotLegsTouched = true; fromDepot.set($event); changed()" />
-            <label class="form-check-label" for="fromDepot">Anfahrt vom Betriebshof zu „Von“</label>
-          </div>
-          <div class="form-check">
-            <input id="returnToDepot" type="checkbox" class="form-check-input" [disabled]="roundTrip()" [ngModel]="returnsToDepot()" (ngModelChange)="depotLegsTouched = true; returnToDepot.set($event); changed()" />
-            <label class="form-check-label" for="returnToDepot">Rückfahrt zum Betriebshof</label>
-            @if (roundTrip()) {
-              <div class="form-text">Mit „Rückfahrt zum Start (Von)“ fährt der Bus danach weiter zum Betriebshof.</div>
-            }
-          </div>
-        }
-      </div>
-
-      <!-- Routenleiste: Links verbindet eine gestrichelte Linie die Marker A, 1, 2 … Z (wie auf der Karte), so sieht man den Fahrtverlauf
-           auf einen Blick. Von und Nach sind größer und fett hervorgehoben, die Zwischenhalte kleiner. -->
-      <div class="route-rail">
-        <div class="rail-row rail-start">
-          <div class="rail-col"><span class="rail-marker rail-marker-end" aria-hidden="true">A</span></div>
-          <div class="rail-field">
-            <app-place-field label="Von" inputId="placeFrom" [emphasis]="true" hint="Ort, Adresse oder Bahnhof, z. B. „88400 Biberach“ oder „Ulm Hbf“. Gesucht wird beim Berechnen."
-                             [text]="textOf(start())" [note]="usedFor(start())" [current]="coordsOf(start())" [problem]="problemOf(start())" (textChange)="setText(start().key, $event)" (pick)="choosePlace(start().key, $event)" (enter)="calculate()" />
-          </div>
-        </div>
-
-        @for (w of via(); track w.key; let i = $index; let first = $first; let last = $last) {
-          <div class="rail-row">
-            <div class="rail-col"><span class="rail-marker rail-marker-via" aria-hidden="true">{{ i + 1 }}</span></div>
-            <div class="rail-field d-flex align-items-start gap-2">
-              <div class="flex-grow-1">
-                <app-place-field [label]="'Über ' + (i + 1)" [inputId]="'placeVia' + w.key"
-                                 [text]="textOf(w)" [note]="usedFor(w)" [current]="coordsOf(w)" [problem]="problemOf(w)" (textChange)="setText(w.key, $event)" (pick)="choosePlace(w.key, $event)" (enter)="calculate()" />
-              </div>
-              <div class="btn-group mt-4 pt-1" role="group" [attr.aria-label]="'Über ' + (i + 1) + ' verschieben oder entfernen'">
-                <button type="button" class="btn btn-outline-secondary" [disabled]="first" aria-label="Nach oben" (click)="moveVia(i, -1)"><i class="bi bi-arrow-up" aria-hidden="true"></i></button>
-                <button type="button" class="btn btn-outline-secondary" [disabled]="last" aria-label="Nach unten" (click)="moveVia(i, 1)"><i class="bi bi-arrow-down" aria-hidden="true"></i></button>
-                <button type="button" class="btn btn-outline-danger" aria-label="Entfernen" (click)="removeVia(i)"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
-              </div>
-            </div>
-          </div>
-        }
-
-        <div class="rail-row rail-actions">
-          <div class="rail-col"></div>
-          <div class="rail-field d-flex flex-wrap gap-2">
-            <button type="button" class="btn btn-sm btn-outline-secondary" (click)="addVia()"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Zwischenhalt (über)</button>
-            <button type="button" class="btn btn-sm btn-outline-secondary" [disabled]="!textOf(start()).trim() && !textOf(end()).trim()" (click)="swap()" title="Von und Nach vertauschen"><i class="bi bi-arrow-down-up me-1" aria-hidden="true"></i>Tauschen</button>
-          </div>
-        </div>
-
-        <div class="rail-row rail-end">
-          <div class="rail-col"><span class="rail-marker rail-marker-end" aria-hidden="true">Z</span></div>
-          <div class="rail-field">
-            <app-place-field label="Nach" inputId="placeTo" [emphasis]="true" [text]="textOf(end())" [note]="usedFor(end())" [current]="coordsOf(end())" [problem]="problemOf(end())" (textChange)="setText(end().key, $event)" (pick)="choosePlace(end().key, $event)" (enter)="calculate()" />
-          </div>
-        </div>
-      </div>
-
-      <div class="border-top pt-3 mt-3">
-        <div class="form-check">
-          <input id="roundTrip" type="checkbox" class="form-check-input" [ngModel]="roundTrip()" (ngModelChange)="roundTrip.set($event); changed()" />
-          <label class="form-check-label" for="roundTrip">Rückfahrt zum Start (Von)</label>
-        </div>
-        <!-- Optimieren (Rundreiseproblem): immer sichtbar, damit man die Funktion kennt; wählbar ab zwei Zwischenhalten -->
-        <div class="form-check">
-          <input id="optimize" type="checkbox" class="form-check-input" [disabled]="via().length < 2" [ngModel]="optimize()"
-                 (ngModelChange)="optimize.set($event); changed()" />
-          <label class="form-check-label" for="optimize">Reihenfolge der Zwischenhalte optimieren</label>
-          @if (via().length < 2) { <div class="form-text mt-0">Möglich ab zwei Zwischenhalten.</div> }
-        </div>
-      </div>
-
-      <details class="mt-3 more">
-        <summary class="section-title">Aufenthalte und lange Tage</summary>
-
-        <div class="mt-2 mb-3">
-          <label class="form-label" for="extended">Lange Tage</label>
-          <select id="extended" class="form-select" [ngModel]="extendedDays()" (ngModelChange)="extendedDays.set(+$event); changed()">
-            <option [ngValue]="0">Keine</option>
-            <option [ngValue]="1">1 Tag mit 10 Std.</option>
-            <option [ngValue]="2">2 Tage mit 10 Std.</option>
-          </select>
-          <div class="form-text">Lenkzeit 10 statt 9 Stunden (je Woche höchstens zweimal).</div>
-        </div>
-
-        @if (placed().length) {
-          <div class="form-label mb-1">Aufenthalt</div>
-          @for (w of placed(); track w.key) {
-            <div class="bg-white border rounded p-2 mb-2">
-              <div class="small text-truncate" [title]="w.place!.label"><span class="badge text-bg-secondary me-1">{{ roleOf(w) }}</span>{{ w.place!.label }}</div>
-              <div class="row g-2 mt-0 align-items-end">
-                <div class="col-6">
-                  <label class="form-label small mb-0" [for]="'dwell' + w.key">Minuten</label>
-                  <input [id]="'dwell' + w.key" type="number" min="0" max="1440" step="5" class="form-control form-control-sm"
-                         [ngModel]="w.dwell_minutes" (ngModelChange)="setDwell(w, $event)" />
-                </div>
-                <div class="col-6">
-                  <div class="form-check mb-1">
-                    <input [id]="'free' + w.key" type="checkbox" class="form-check-input" [ngModel]="w.driver_free" (ngModelChange)="setFree(w, $event)" />
-                    <label class="form-check-label small" [for]="'free' + w.key">Fahrer frei</label>
-                  </div>
-                </div>
-              </div>
-            </div>
-          }
-          <div class="form-text">Beim Start zählt der Aufenthalt als Arbeit vor der Abfahrt (z. B. Einsteigen). „Fahrer frei“: Der Fahrer hat in dieser Zeit frei, zum Beispiel während die Gäste unterwegs sind. Ab 45 Minuten zählt das als Lenkpause, ab 11 Stunden (Übernachtung) als Tagesruhezeit. Sonst zählt der Aufenthalt als Arbeitszeit.</div>
-        }
-      </details>
-    </div>
-  </div>
-
-  <!-- ============ Karte (so hoch wie die Route) ============ -->
-  <div class="col-12 col-lg-6">
-    <div class="app-map-fill">
-      <app-map [markers]="markers()" [line]="line()" [dimmed]="stale()" />
-    </div>
-  </div>
-</div>
-
-<!-- ============ Ergebnis der Berechnung ============ -->
-@if (result(); as r) {
-  <div class="mt-3">
-    @if (stale()) {
-      <div class="alert alert-secondary py-2 small" role="status">
-        <i class="bi bi-info-circle me-1" aria-hidden="true"></i>Sie haben die Angaben zur Strecke geändert. Die Zahlen und der Zeitplan (abgeblendet) gehören noch zur vorherigen Eingabe. Berechnen Sie mit <strong>Strecke berechnen</strong> neu.
-      </div>
-    }
-
-    <div class="section-title">Ergebnis</div>
-    <div class="row g-2 mb-3" [class.opacity-50]="stale()">
-      <div class="col-6 col-lg-4 col-xl-2"><div class="bg-white border rounded p-2 h-100"><div class="small text-body-secondary">Strecke</div><div class="fs-5 fw-semibold">{{ format.km(r.distance_m) }}</div></div></div>
-      <div class="col-6 col-lg-4 col-xl-2"><div class="bg-white border rounded p-2 h-100"><div class="small text-body-secondary">davon Leerfahrt</div><div class="fs-5 fw-semibold">{{ format.km(r.empty_distance_m) }}</div></div></div>
-      <div class="col-6 col-lg-4 col-xl-2"><div class="bg-white border rounded p-2 h-100"><div class="small text-body-secondary">Lenkzeit</div><div class="fs-5 fw-semibold">{{ format.duration(r.drive_s) }}</div></div></div>
-      <div class="col-6 col-lg-4 col-xl-2"><div class="bg-white border rounded p-2 h-100"><div class="small text-body-secondary">Gesamtdauer</div><div class="fs-5 fw-semibold">{{ format.duration(r.elapsed_s) }}</div></div></div>
-      <div class="col-6 col-lg-4 col-xl-2"><div class="bg-white border rounded p-2 h-100"><div class="small text-body-secondary">Fahrtage</div><div class="fs-5 fw-semibold">{{ r.days }}</div></div></div>
-      @if (r.vehicle_cost !== null) {
-        <div class="col-6 col-lg-4 col-xl-2"><div class="bg-white border rounded p-2 h-100"><div class="small text-body-secondary">Fahrzeugkosten</div><div class="fs-5 fw-semibold">{{ r.vehicle_cost | number: '1.2-2' : 'de-DE' }} €</div></div></div>
-      }
-    </div>
-
-    <!-- Tipp zur Reihenfolge: nur nach einer Berechnung in dieser Sitzung (nicht bei einer geladenen Tour, deren Ergebnis schon feststeht),
-         mit mindestens zwei Zwischenhalten ohne Optimierung. Die Seite bietet es mit einem Klick an.
-         Nach der Optimierung steht, was dabei herauskam (die Reihenfolge war schon die beste, oder sie wurde geändert). -->
-    @if (!stale() && calculatedHere()) {
-      @if (!optimize() && viaCount() >= 2) {
-        <div class="alert alert-info py-2 small d-flex flex-wrap align-items-center gap-2" role="status">
-          <span class="me-auto"><i class="bi bi-lightbulb me-1" aria-hidden="true"></i><strong>Tipp:</strong> Sollte die Route nicht Ihren Vorstellungen entsprechen, versuchen Sie eine Optimierung der Zwischenstopps.</span>
-          <button type="button" class="btn btn-sm btn-primary" [disabled]="calculating()" (click)="optimizeNow()"><i class="bi bi-magic me-1" aria-hidden="true"></i>Optimieren und neu berechnen</button>
-        </div>
-      } @else if (optimize() && viaCount() >= 2) {
-        <div class="alert alert-success py-2 small" role="status">
-          <i class="bi bi-magic me-1" aria-hidden="true"></i>
-          @if (r.optimized) {
-            <strong>Optimiert:</strong> Die Reihenfolge der Zwischenhalte wurde geändert, die Ortsfelder zeigen die neue Reihenfolge mit der kürzesten Fahrzeit.
-          } @else {
-            <strong>Optimiert:</strong> Ihre Reihenfolge der Zwischenhalte war bereits die mit der kürzesten Fahrzeit.
-          }
-        </div>
-      }
-    }
-
-    @for (w of r.warnings; track w.code) {
-      <div class="alert alert-warning py-2 small" role="alert"><i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>{{ w.message }}</div>
-    }
-  </div>
-}
-
-<!-- Fahrzeug und Fahrtart: in beiden Arten der Seite dieselben Felder -->
-<ng-template #carFields>
-        <div class="col-12">
-          <label class="form-label" for="vehicle">Bestimmtes Fahrzeug</label>
-          <select id="vehicle" class="form-select" [ngModel]="vehicleId()" (ngModelChange)="chooseVehicle($event)">
-            <option value="">Kein bestimmtes Fahrzeug</option>
-            @for (v of vehicles(); track v.id) {
-              <option [value]="v.id">{{ v.display_name }} · {{ v.model }} · {{ v.seats }} Plätze</option>
-            }
-          </select>
-          @if (vehiclesError(); as ve) {
-            <div class="form-text text-danger">{{ ve }}</div>
-          } @else if (vehicles().length === 0) {
-            <div class="form-text text-warning-emphasis">Es sind noch keine Fahrzeuge angelegt (Fuhrpark → Fahrzeuge).</div>
-          }
-          @if (selectedVehicle(); as v) {
-            @if (!v.has_dimensions) {
-              <div class="form-text text-warning-emphasis">Für dieses Fahrzeug fehlen Maße oder Gewicht. Die Route wird ohne diese Grenzen (Brückenhöhen, Gewicht) berechnet.</div>
-            } @else {
-              <div class="form-text">Höhe, Breite, Länge und Gewicht werden bei der Route beachtet.</div>
-            }
-          } @else {
-            <div class="form-text">Freiwillig: Dann beachtet die Route die Maße und zeigt die Fahrzeugkosten.</div>
-          }
-        </div>
-</ng-template>
-<ng-template #kindField>
-        <div class="col-12 col-lg-8">
-          <label class="form-label" for="tripKind">Fahrtart</label>
-          <select id="tripKind" class="form-select" [ngModel]="tripKind()" (ngModelChange)="tripKind.set($event); markTripChanged()">
-            @for (k of tripKinds(); track k.value) { <option [value]="k.value">{{ k.label }}</option> }
-            @if (!tripKinds().length) { <option value="gelegenheit">Gelegenheitsverkehr</option> }
-          </select>
-          <div class="form-text">Bestimmt den Steuersatz im Angebot.</div>
-        </div>
-</ng-template>
-
-<!-- ============ Angaben und Werte ============ -->
-<div class="mt-3">
-  @if (section(); as se) {
-    <app-section-edit-fields [edit]="se" [vehicleTypes]="vehicleTypes()" (timeChanged)="changed()">
-      <ng-container *ngTemplateOutlet="carFields" />
-      <ng-container *ngTemplateOutlet="kindField" />
-    </app-section-edit-fields>
-  } @else if (!sectionId()) {
-    <div class="row g-3">
-      <div class="col-12 col-lg-7">
-        <div class="form-area h-100">
-          <div class="section-title">Fahrt</div>
-          <div class="row g-3">
-            <div class="col-12 col-lg-8">
-              <label class="form-label" for="vehicleType">Fahrzeugtyp</label>
-              <select id="vehicleType" class="form-select" [class.is-invalid]="vehicleTypeMissing() && !vehicleType()" [ngModel]="vehicleType()" (ngModelChange)="vehicleType.set($event); markTripChanged()">
-                <option value="">Kein Typ gewählt</option>
-                @for (t of vehicleTypes(); track t.value) {
-                  <option [value]="t.value">{{ t.label }}</option>
-                }
-              </select>
-              <div class="invalid-feedback">Bitte einen Fahrzeugtyp wählen.</div>
-              <div class="form-text">Bestimmt die Preise.</div>
-            </div>
-            <div class="col-12 col-lg-4">
-              <label class="form-label" for="vehicleCount">Anzahl</label>
-              <input id="vehicleCount" type="number" min="1" max="99" step="1" class="form-control" [ngModel]="vehicleCount()" (ngModelChange)="setVehicleCount($event)" />
-            </div>
-            <ng-container *ngTemplateOutlet="kindField" />
-            <div class="col-12 col-lg-4">
-              <label class="form-label" for="startAt">Abfahrt</label>
-              <input id="startAt" type="datetime-local" class="form-control" [ngModel]="startAt()" (ngModelChange)="startAt.set($event); changed()" />
-              <div class="form-text">Freiwillig.</div>
-            </div>
-            <ng-container *ngTemplateOutlet="carFields" />
-          </div>
-        </div>
-      </div>
-
-      <!-- Angaben für das Angebot und die Vorlage; die Tasten dazu stehen in der Tastenleiste. Preise: Einstellungen › Preise -->
-      <div class="col-12 col-lg-5">
-        <div class="form-area h-100">
-          <div class="section-title d-flex align-items-center gap-2">Angebot <app-help-link topic="strecken" anchor="angebot-aus-tour" label="Angebot aus der Tour" /></div>
-          <div class="row g-3">
-            <div class="col-12 col-lg-8">
-              <label class="form-label" for="holidayState">Feiertage in</label>
-              <select id="holidayState" class="form-select" [ngModel]="holidayState()" (ngModelChange)="holidayState.set($event)">
-                <option value="">{{ companyStateLabel() ? 'Betriebssitz (' + companyStateLabel() + ')' : 'Kein Bundesland' }}</option>
-                @for (s of states(); track s.value) {
-                  <option [value]="s.value">{{ s.label }}</option>
-                }
-              </select>
-            </div>
-            <div class="col-12 col-lg-4">
-              <label class="form-label" for="surcharge">Zuschlag (%)</label>
-              <input id="surcharge" type="number" min="0" max="100" step="1" class="form-control" [ngModel]="surcharge()" (ngModelChange)="surcharge.set($event)" />
-            </div>
-          </div>
-          @if (defaultsError(); as de) {
-            <div class="form-text text-danger">{{ de }}</div>
-          } @else if (!holidayState() && !companyState()) {
-            <div class="form-text text-warning-emphasis">Ohne Bundesland werden Feiertage nicht erkannt.</div>
-          }
-          @if (reducedTooLong()) {
-            <div class="alert alert-warning py-2 small mt-3 mb-0" role="status">
-              Diese Fahrt ist länger als 50 km. Der ermäßigte Steuersatz gilt nur innerhalb einer Gemeinde oder bis 50 km Beförderungsstrecke
-              (bei Fahrten ins Ausland zählt nur der Inlandsteil). Bitte die Fahrtart und den Steuersatz im Angebot prüfen.
-            </div>
-          }
-
-          <div class="section-title mt-3">Vorlage</div>
-          <label class="form-label" for="tripTitle">Name der Vorlage</label>
-          <input id="tripTitle" type="text" maxlength="150" class="form-control" [ngModel]="tripTitle()" (ngModelChange)="tripTitle.set($event)" />
-          @if (titleSuggestion(); as ts) {
-            <div class="form-text">
-              Die Strecke heißt jetzt anders. Vorschlag: „{{ ts }}“
-              <button type="button" class="btn btn-link btn-sm p-0 align-baseline" (click)="acceptTitleSuggestion(ts)">Als Namen übernehmen</button>
-            </div>
-          } @else if (!tripTitle().trim()) {
-            <div class="form-text">Wird nach dem Berechnen vorgeschlagen.</div>
-          }
-          @if (depotChoice() === 'other') { <div class="form-text">Ein „anderer Ort“ als Betriebshof wird nicht mitgespeichert.</div> }
-          @if (!canStore()) {
-            <div class="form-text">Zum Speichern braucht es Von und Nach, oder einen Ort und einen Betriebshof der Firma.</div>
-          }
-        </div>
-      </div>
-    </div>
-  }
-</div>
-
-@if (result(); as r) {
-  <div class="mt-3">
-    @if (!sectionId() && journeyPanel()) {
-    <div id="journeyPanel" class="form-area mb-3">
-      <div class="section-title d-flex align-items-center gap-2">Zur Reise hinzufügen <app-help-link topic="belege" anchor="mehrere-strecken" label="Strecken der Reise" /></div>
-      <div class="row g-3">
-        <div class="col-12 col-lg-4">
-          <label class="form-label" for="targetJourney">Reise</label>
-          <select id="targetJourney" class="form-select" [ngModel]="targetChoice()" (ngModelChange)="targetChoice.set($event)">
-            <option value="new">Neue Reise anlegen</option>
-            @for (j of journeys(); track j.id) { <option [value]="j.id">{{ j.title }}</option> }
-          </select>
-        </div>
-        <div class="col-12 col-lg-4">
-          <label class="form-label" for="targetKind">Art der Strecke</label>
-          <select id="targetKind" class="form-select" [ngModel]="targetKind()" (ngModelChange)="targetKind.set($event)">
-            @for (k of sectionKinds; track k.value) { <option [value]="k.value">{{ k.label }}</option> }
-          </select>
-        </div>
-      </div>
-      <div class="form-text mt-2">Fahrzeugtyp und Anzahl kommen von oben, der Zuschlag aus „Angaben für das Angebot“.</div>
-      <div class="d-flex flex-wrap gap-2 mt-3">
-        <button type="button" class="btn btn-primary" (click)="addToJourney()" [disabled]="addingToJourney() || quoting() || calculating() || (stale() && !canCalc())">
-          @if (addingToJourney()) { <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span> }
-          Hinzufügen
-        </button>
-        <button type="button" class="btn btn-outline-secondary" (click)="journeyPanel.set(false)">Schließen</button>
-      </div>
-    </div>
-    }
-
-    <div class="section-title">Zeitplan</div>
-    <div class="table-responsive mb-3" [class.opacity-50]="stale()">
-      <table class="table table-sm align-middle bg-white border mb-0">
-        <thead>
-          <tr><th scope="col" style="width: 11rem">{{ r.start_at ? 'Zeit' : 'Seit Beginn' }}</th><th scope="col">Was</th><th scope="col" class="text-end" style="width: 9rem">Dauer</th></tr>
-        </thead>
-        <tbody>
-          @for (e of r.schedule; track $index; let i = $index) {
-            @if (isNewDay(i)) {
-              <tr class="table-light"><td colspan="3" class="fw-semibold small">Tag {{ e.day }}</td></tr>
-            }
-            <tr [class.table-warning]="e.type === 'rest'" [class.table-info]="e.type === 'break'">
-              <td class="text-nowrap">{{ format.time(e, r) }}</td>
-              <td>{{ format.title(e, r.legs) }}</td>
-              <td class="text-end text-nowrap">{{ format.duration(e.duration_s) }}</td>
-            </tr>
-          }
-        </tbody>
-        @if (r.end_at) {
-          <tfoot><tr><td colspan="3" class="small text-body-secondary">Ende der Tour: {{ r.end_at | date: 'EE, dd.MM.yyyy HH:mm' : undefined : 'de-DE' }}</td></tr></tfoot>
-        }
-      </table>
-    </div>
-
-    <div class="section-title">Abschnitte</div>
-    <div class="table-responsive mb-3">
-      <table class="table table-sm align-middle bg-white border mb-0">
-        <thead>
-          <tr><th scope="col">Von</th><th scope="col">Nach</th><th scope="col" class="text-end">Strecke</th><th scope="col" class="text-end">Fahrzeit</th><th scope="col">Art</th></tr>
-        </thead>
-        <tbody>
-          @for (l of r.legs; track $index) {
-            <tr>
-              <td>{{ l.from.label }}</td>
-              <td>{{ l.to.label }}</td>
-              <td class="text-end text-nowrap">{{ format.km(l.distance_m) }}</td>
-              <td class="text-end text-nowrap">{{ format.duration(l.duration_s) }}</td>
-              <td>{{ l.empty ? 'Leerfahrt' : 'Besetzt' }}</td>
-            </tr>
-          }
-        </tbody>
-      </table>
-    </div>
-
-    <p class="small text-body-secondary">
-      Planungshilfe nach Verordnung (EG) Nr. 561/2006 mit der einfachen, sicheren Auslegung (Pause 45 Minuten am Stück). Nicht geprüft werden
-      Wochenlenkzeit, Wochenruhezeit und mehrere Fahrer. Sie ersetzt nicht die Auswertung des Fahrtenschreibers. Die Fahrzeit stammt aus dem
-      Lkw-Profil des Routing-Dienstes und sollte mit echten Fahrten verglichen werden.
-    </p>
-  </div>
-}
-
-<!-- Tastenleiste: die einzige Stelle für die Tasten zur Strecke. Links, wie es weitergeht, rechts Seltenes. Klebt unten, über die ganze Seite. -->
-<div class="form-bar">
-  <!-- Meldungen stehen IN der Leiste über den Tasten: So sieht man sie immer, genau dort, wo man geklickt hat. -->
-  <div id="planMessages" class="form-bar-messages" aria-live="polite">
-    @if (error(); as e) {
-      <div class="alert alert-danger py-2 small mb-2" role="alert"><i class="bi bi-exclamation-triangle-fill me-1" aria-hidden="true"></i>{{ e }}</div>
-    }
-    @if (tripError(); as te) {
-      <div class="alert alert-danger py-2 small mb-2" role="alert"><i class="bi bi-exclamation-triangle-fill me-1" aria-hidden="true"></i>{{ te }}</div>
-    }
-    @if (section()?.submitted() && section()!.problem(); as fe) {
-      <div class="alert alert-danger py-2 small mb-2" role="alert"><i class="bi bi-exclamation-triangle-fill me-1" aria-hidden="true"></i>Bitte die rot markierten Felder prüfen. {{ fe }}</div>
-    }
-    @if (quoteError(); as qe) {
-      <div class="alert alert-danger py-2 small mb-2" role="alert"><i class="bi bi-exclamation-triangle-fill me-1" aria-hidden="true"></i>{{ qe }}</div>
-    }
-    @if (tripMessage(); as tm) {
-      <div class="alert alert-success py-2 small mb-2" role="status"><i class="bi bi-check-circle-fill me-1" aria-hidden="true"></i>{{ tm }}</div>
-    }
-  </div>
-
-  @if (sectionId()) {
-    <button type="button" class="btn btn-primary" (click)="saveSection()" [disabled]="!section() || savingSection() || calculating()">
-      @if (savingSection()) { <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span> }
-      Speichern
-    </button>
-    <button type="button" class="btn btn-outline-primary" [disabled]="!section() || !needsCalc()" (click)="calculate()">
-      @if (calculating()) { <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span> }
-      Strecke berechnen
-    </button>
-    <div class="form-bar-right">
+    @if (sectionId()) {
       <button type="button" class="btn btn-outline-secondary" (click)="saveTrip()" [disabled]="!section() || saveDisabled()" title="Die Route zusätzlich im Tour-Archiv speichern, um sie wieder zu verwenden.">Als Vorlage speichern</button>
       <button type="button" class="btn btn-outline-secondary" [disabled]="savingSection()" (click)="cancelSection()">Abbrechen</button>
-    </div>
-  } @else {
-    <div class="btn-group" ngbDropdown placement="top-start" container="body">
-      <button type="button" class="btn" [class.btn-primary]="result() && !stale()" [class.btn-outline-primary]="!result() || stale()"
-              (click)="createQuote()" [disabled]="!result() || quoting() || addingToJourney() || calculating() || (stale() && !canCalc())">
-        @if (quoting() || addingToJourney()) { <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span> }
-        Angebot erstellen
+      <button type="button" class="btn btn-primary" (click)="saveSection()" [disabled]="!section() || savingSection() || calculating()">
+        @if (savingSection()) { <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span> }
+        Speichern<kbd>Strg+S</kbd>
       </button>
-      <button type="button" class="btn dropdown-toggle dropdown-toggle-split" [class.btn-primary]="result() && !stale()" [class.btn-outline-primary]="!result() || stale()"
-              ngbDropdownToggle [disabled]="!result()" style="min-width: 0" aria-label="Weitere Möglichkeiten"></button>
-      <div ngbDropdownMenu>
-        <button type="button" ngbDropdownItem (click)="openJourneyPanel()">Zur Reise hinzufügen …</button>
-      </div>
-    </div>
-
-    <button type="button" class="btn" [class.btn-primary]="!result() || stale()" [class.btn-outline-primary]="result() && !stale()" [disabled]="!needsCalc()" (click)="calculate()"
-            [attr.title]="canCalc() && !needsCalc() ? 'Das Ergebnis ist aktuell, es hat sich nichts geändert.' : null">
-      @if (calculating()) { <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span> }
-      Strecke berechnen
-    </button>
-
-    <div class="form-bar-right">
+    } @else {
+      <button type="button" class="btn btn-outline-secondary" (click)="confirmReset()">Neu beginnen</button>
       @if (currentTrip()) {
         <!-- Geladene Vorlage: Die Taste ändert sie, die seltene Kopie steckt im Menü -->
-        <div class="btn-group" ngbDropdown placement="top-end" container="body">
-          <button type="button" class="btn btn-outline-secondary" (click)="saveTrip()" [disabled]="saveDisabled()">
+        <div class="btn-group" ngbDropdown placement="bottom-end" container="body">
+          <button type="button" class="btn btn-outline-secondary" (click)="saveTrip()" [disabled]="saveDisabled()" [attr.title]="canStore() ? null : 'Zum Speichern braucht es Von und Nach, oder einen Ort und einen Betriebshof der Firma.'">
             @if (savingTrip()) { <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span> }
             Vorlage speichern
           </button>
@@ -570,14 +35,448 @@
           </div>
         </div>
       } @else {
-        <button type="button" class="btn btn-outline-secondary" (click)="saveTrip()" [disabled]="saveDisabled()">
+        <button type="button" class="btn btn-outline-secondary" (click)="saveTrip()" [disabled]="saveDisabled()" [attr.title]="canStore() ? null : 'Zum Speichern braucht es Von und Nach, oder einen Ort und einen Betriebshof der Firma.'">
           @if (savingTrip()) { <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span> }
           Als Vorlage speichern
         </button>
       }
-      <button type="button" class="btn btn-outline-secondary" (click)="confirmReset()">Neu beginnen</button>
+      <button type="button" class="btn" [class.btn-primary]="result() && !stale()" [class.btn-outline-secondary]="!result() || stale()"
+              (click)="startQuote()" [disabled]="!result() || quoting() || calculating() || (stale() && !canCalc())">
+        @if (quoting()) { <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span> }
+        Angebot erstellen
+      </button>
+    }
+  </div>
+</div>
+
+@if (section(); as se) {
+  <div class="alert alert-info py-2" role="note">
+    <i class="bi bi-signpost-split me-1" aria-hidden="true"></i>
+    @if (se.isNew) { Neue Strecke für die Reise <strong>{{ se.data.journey.title }}</strong>. }
+    @else { Sie ändern die Strecke <strong>{{ se.data.kind_label }}</strong> der Reise <strong>{{ se.data.journey.title }}</strong>. }
+    <strong>Speichern</strong> führt zurück zur Reise.
+    <app-help-link topic="belege" anchor="strecke-aendern" label="Strecken der Reise" />
+    @if (se.data.frozen_by) { <div class="small mt-1">Der festgeschriebene Beleg {{ se.data.frozen_by }} behält seinen Stand.</div> }
+    @if (se.data.tour && !se.data.plan) { <div class="small mt-1">Zu dieser älteren Strecke ist keine Karte gespeichert. Datum, Fahrzeuge und Werte ändern Sie ohne Berechnung. Für eine neue Route prüfen Sie Orte und Betriebshof und berechnen neu.</div> }
+  </div>
+}
+
+@if (tripLoadedMessage(); as tm) {
+  <div class="alert alert-success py-2" role="status"><i class="bi bi-check-circle me-1" aria-hidden="true"></i>{{ tm }}</div>
+}
+
+<div class="plan">
+<!-- ============ Eingaben ============ -->
+<div class="plan-input">
+
+  @if (archiveOpen()) {
+    <!-- Tour-Archiv: gespeicherte Touren suchen und in die Planung übernehmen -->
+    <div id="archivePanel" class="plan-panel">
+      <h2 class="section-title">Tour-Archiv</h2>
+      <label class="form-label" for="archiveSearch">Suchen</label>
+      <input id="archiveSearch" type="search" class="form-control" autocomplete="off" [ngModel]="archiveQuery()" (ngModelChange)="onArchiveQuery($event)" />
+      <div class="form-text">Name der Tour oder Ort, zum Beispiel „Wien“. Gesucht wird am Wortanfang.</div>
+
+      @if (archiveError(); as ae) {
+        <div class="alert alert-danger py-2 small mt-3" role="alert">{{ ae }}</div>
+      }
+
+      <div class="mt-3" aria-live="polite">
+        @if (archiveLoading() && !archive().length) {
+          <div class="text-body-secondary small"><span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Tour-Archiv wird geladen …</div>
+        } @else if (!archive().length && !archiveError()) {
+          <div class="text-body-secondary small">
+            @if (archiveShownQuery()) {
+              Keine gespeicherte Tour zu „{{ archiveShownQuery() }}“ gefunden.
+            } @else {
+              Noch keine Tour gespeichert. Geben Sie eine Strecke ein und wählen Sie <strong>Als Vorlage speichern</strong>.
+            }
+          </div>
+        }
+        @for (t of archive(); track t.id) {
+          <div class="plan-trip">
+            <div class="flex-grow-1">
+              <div class="fw-semibold"><app-highlight [text]="t.title" [query]="archiveShownQuery()" mode="start" /></div>
+              <div class="small text-body-secondary">
+                <app-highlight [text]="t.stops[0].label" [query]="archiveShownQuery()" mode="start" /> →
+                <app-highlight [text]="t.stops[t.stops.length - 1].label" [query]="archiveShownQuery()" mode="start" />
+                @if (t.stops.length > 2) { · {{ t.stops.length - 2 }} Zwischenhalt(e) }
+              </div>
+              <div class="small text-body-secondary">
+                {{ t.loaded_km + t.empty_km | number: '1.0-1' : 'de-DE' }} km · {{ format.duration(t.drive_s) }} Lenkzeit · {{ t.days }} {{ t.days === 1 ? 'Tag' : 'Tage' }}
+                @if (t.vehicle_type) { · {{ t.vehicle_count }} × {{ typeLabel(t.vehicle_type) }} }
+              </div>
+            </div>
+            <button type="button" class="btn btn-outline-secondary" [disabled]="loadingTrip()" (click)="loadTrip(t)">
+              @if (loadingTrip()) { <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span> }
+              Laden
+            </button>
+          </div>
+        }
+        @if (archiveTotal() > archive().length) {
+          <div class="form-text">Es werden die neuesten {{ archive().length }} von {{ archiveTotal() }} Touren gezeigt. Mit der Suche grenzen Sie die Liste ein.</div>
+        }
+      </div>
     </div>
   }
-  @if (!sectionId() && !canCalc() && !calculating() && !result()) { <span class="form-bar-hint">Bitte Von und Nach eingeben.</span> }
+
+  <section class="plan-block">
+    <h2 class="section-title">Route</h2>
+
+    @if (section(); as se) {
+      @if (se.isNew) {
+        <div class="mb-3">
+          <label class="form-label" for="sectionKind">Art der Strecke</label>
+          <select id="sectionKind" class="form-select" [ngModel]="se.kind()" (ngModelChange)="setSectionKind($event)">
+            @for (k of sectionKinds; track k.value) { <option [value]="k.value">{{ k.label }}</option> }
+          </select>
+        </div>
+      }
+    }
+
+    <!-- Wo die Fahrt beginnt, steht sichtbar über „Von“: Ein vorgewählter Betriebshof darf nie unbemerkt mitrechnen. -->
+    <div class="mb-3">
+      <label class="form-label" for="depotChoice">Betriebshof</label>
+      <select id="depotChoice" class="form-select" [ngModel]="depotChoice()" (ngModelChange)="depotTouched = true; chooseDepot($event)">
+        <option value="">Kein Betriebshof</option>
+        @for (d of depots(); track d.id) {
+          <option [value]="d.id">{{ d.name }}{{ d.is_default ? ' (Standard)' : '' }}</option>
+        }
+        <option value="other">Anderer Ort …</option>
+      </select>
+      @if (depotsError(); as de) {
+        <div class="form-text text-danger">{{ de }}</div>
+      } @else if (depots().length === 0 && depotChoice() === '') {
+        <div class="form-text">Die Tour beginnt bei „Von“. Betriebshöfe legen Sie unter Einstellungen › Betriebshöfe an.</div>
+      } @else {
+        <div class="form-text">Fahrtweg: <strong>{{ depotPath() }}</strong></div>
+      }
+      @if (depotChoice() === 'other') {
+        <div class="mt-2">
+          <app-place-field label="Anderer Ort" inputId="placeDepot" hint="Ort oder Adresse. Wird nicht als Betriebshof gespeichert."
+                           [text]="depotText()" [note]="depot()?.label ?? ''" [current]="depot()" (textChange)="setDepotText($event)" (pick)="chooseDepotPlace($event)" (enter)="calculate()" />
+        </div>
+      }
+      @if (depotChoice() !== '') {
+        <div class="form-check mt-2">
+          <input id="fromDepot" type="checkbox" class="form-check-input" [ngModel]="fromDepot()" (ngModelChange)="depotLegsTouched = true; fromDepot.set($event); changed()" />
+          <label class="form-check-label" for="fromDepot">Anfahrt vom Betriebshof zu „Von“</label>
+        </div>
+        <div class="form-check">
+          <input id="returnToDepot" type="checkbox" class="form-check-input" [disabled]="roundTrip()" [ngModel]="returnsToDepot()" (ngModelChange)="depotLegsTouched = true; returnToDepot.set($event); changed()" />
+          <label class="form-check-label" for="returnToDepot">Rückfahrt zum Betriebshof</label>
+          @if (roundTrip()) {
+            <div class="form-text">Mit „Rückfahrt zum Start (Von)“ fährt der Bus danach weiter zum Betriebshof.</div>
+          }
+        </div>
+      }
+    </div>
+
+    <!-- Routenleiste: Links verbindet eine gestrichelte Linie die Marker A, 1, 2 … Z (wie auf der Karte), so sieht man den Fahrtverlauf
+         auf einen Blick. Von und Nach sind größer und fett hervorgehoben, die Zwischenhalte kleiner. -->
+    <div class="route-rail">
+      <div class="rail-row rail-start">
+        <div class="rail-col"><span class="rail-marker rail-marker-end" aria-hidden="true">A</span></div>
+        <div class="rail-field">
+          <app-place-field label="Von" inputId="placeFrom" [emphasis]="true" hint="Ort, Adresse oder Bahnhof eingeben, z. B. „Ulm Hbf“. Dann Enter oder „Ort suchen“ und den richtigen Ort wählen."
+                           [text]="textOf(start())" [note]="usedFor(start())" [current]="coordsOf(start())" [problem]="problemOf(start())" (textChange)="setText(start().key, $event)" (pick)="choosePlace(start().key, $event)" (enter)="calculate()" />
+        </div>
+      </div>
+
+      @for (w of via(); track w.key; let i = $index; let first = $first; let last = $last) {
+        <div class="rail-row">
+          <div class="rail-col"><span class="rail-marker rail-marker-via" aria-hidden="true">{{ i + 1 }}</span></div>
+          <div class="rail-field d-flex align-items-start gap-2">
+            <div class="flex-grow-1">
+              <app-place-field [label]="'Über ' + (i + 1)" [inputId]="'placeVia' + w.key"
+                               [text]="textOf(w)" [note]="usedFor(w)" [current]="coordsOf(w)" [problem]="problemOf(w)" (textChange)="setText(w.key, $event)" (pick)="choosePlace(w.key, $event)" (enter)="calculate()" />
+            </div>
+            <div class="d-flex mt-4 pt-1" role="group" [attr.aria-label]="'Über ' + (i + 1) + ' verschieben oder entfernen'">
+              <button type="button" class="btn-action" [disabled]="first" aria-label="Nach oben" title="Nach oben" (click)="moveVia(i, -1)"><i class="bi bi-arrow-up" aria-hidden="true"></i></button>
+              <button type="button" class="btn-action" [disabled]="last" aria-label="Nach unten" title="Nach unten" (click)="moveVia(i, 1)"><i class="bi bi-arrow-down" aria-hidden="true"></i></button>
+              <button type="button" class="btn-action delete" aria-label="Entfernen" title="Entfernen" (click)="removeVia(i)"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+            </div>
+          </div>
+        </div>
+      }
+
+      <div class="rail-row rail-actions">
+        <div class="rail-col"></div>
+        <div class="rail-field d-flex flex-wrap gap-2">
+          <button type="button" class="btn btn-sm btn-outline-secondary" (click)="addVia()"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Zwischenhalt (über)</button>
+          <button type="button" class="btn btn-sm btn-outline-secondary" [disabled]="!textOf(start()).trim() && !textOf(end()).trim()" (click)="swap()" title="Von und Nach vertauschen"><i class="bi bi-arrow-down-up me-1" aria-hidden="true"></i>Tauschen</button>
+        </div>
+      </div>
+
+      <div class="rail-row rail-end">
+        <div class="rail-col"><span class="rail-marker rail-marker-end" aria-hidden="true">Z</span></div>
+        <div class="rail-field">
+          <app-place-field label="Nach" inputId="placeTo" [emphasis]="true" [text]="textOf(end())" [note]="usedFor(end())" [current]="coordsOf(end())" [problem]="problemOf(end())" (textChange)="setText(end().key, $event)" (pick)="choosePlace(end().key, $event)" (enter)="calculate()" />
+        </div>
+      </div>
+    </div>
+
+    <div class="mt-3">
+      <div class="form-check">
+        <input id="roundTrip" type="checkbox" class="form-check-input" [ngModel]="roundTrip()" (ngModelChange)="roundTrip.set($event); changed()" />
+        <label class="form-check-label" for="roundTrip">Rückfahrt zum Start (Von)</label>
+      </div>
+      <!-- Optimieren (Rundreiseproblem): immer sichtbar, damit man die Funktion kennt; wählbar ab zwei Zwischenhalten -->
+      <div class="form-check">
+        <input id="optimize" type="checkbox" class="form-check-input" [disabled]="via().length < 2" [ngModel]="optimize()"
+               (ngModelChange)="optimize.set($event); changed()" />
+        <label class="form-check-label" for="optimize">Reihenfolge der Zwischenhalte optimieren</label>
+        @if (via().length < 2) { <div class="form-text mt-0">Möglich ab zwei Zwischenhalten.</div> }
+      </div>
+    </div>
+
+    <details class="mt-3 more">
+      <summary class="fw-semibold">Aufenthalte und lange Tage</summary>
+
+      <div class="mt-2 mb-3">
+        <label class="form-label" for="extended">Lange Tage</label>
+        <select id="extended" class="form-select" [ngModel]="extendedDays()" (ngModelChange)="extendedDays.set(+$event); changed()">
+          <option [ngValue]="0">Keine</option>
+          <option [ngValue]="1">1 Tag mit 10 Std.</option>
+          <option [ngValue]="2">2 Tage mit 10 Std.</option>
+        </select>
+        <div class="form-text">Lenkzeit 10 statt 9 Stunden (je Woche höchstens zweimal).</div>
+      </div>
+
+      @if (placed().length) {
+        <div class="form-label mb-1">Aufenthalt</div>
+        @for (w of placed(); track w.key) {
+          <div class="plan-stay">
+            <div class="small text-truncate" [title]="w.place!.label"><span class="badge text-bg-secondary me-1">{{ roleOf(w) }}</span>{{ w.place!.label }}</div>
+            <div class="row g-2 mt-0 align-items-end">
+              <div class="col-6">
+                <label class="form-label small mb-0" [for]="'dwell' + w.key">Minuten</label>
+                <input [id]="'dwell' + w.key" type="number" min="0" max="1440" step="5" class="form-control form-control-sm"
+                       [ngModel]="w.dwell_minutes" (ngModelChange)="setDwell(w, $event)" />
+              </div>
+              <div class="col-6">
+                <div class="form-check mb-1">
+                  <input [id]="'free' + w.key" type="checkbox" class="form-check-input" [ngModel]="w.driver_free" (ngModelChange)="setFree(w, $event)" />
+                  <label class="form-check-label small" [for]="'free' + w.key">Fahrer frei</label>
+                </div>
+              </div>
+            </div>
+          </div>
+        }
+        <div class="form-text">Beim Start zählt der Aufenthalt als Arbeit vor der Abfahrt (z. B. Einsteigen). „Fahrer frei“: Der Fahrer hat in dieser Zeit frei, zum Beispiel während die Gäste unterwegs sind. Ab 45 Minuten zählt das als Lenkpause, ab 11 Stunden (Übernachtung) als Tagesruhezeit. Sonst zählt der Aufenthalt als Arbeitszeit.</div>
+      }
+    </details>
+  </section>
+
+  <!-- Fahrzeug und Fahrtart: in beiden Arten der Seite dieselben Felder -->
+  <ng-template #carFields>
+    <div class="col-12">
+      <label class="form-label" for="vehicle">Bestimmtes Fahrzeug</label>
+      <select id="vehicle" class="form-select" [ngModel]="vehicleId()" (ngModelChange)="chooseVehicle($event)">
+        <option value="">Kein bestimmtes Fahrzeug</option>
+        @for (v of vehicles(); track v.id) {
+          <option [value]="v.id">{{ v.display_name }} · {{ v.model }} · {{ v.seats }} Plätze</option>
+        }
+      </select>
+      @if (vehiclesError(); as ve) {
+        <div class="form-text text-danger">{{ ve }}</div>
+      } @else if (vehicles().length === 0) {
+        <div class="form-text text-warning-emphasis">Es sind noch keine Fahrzeuge angelegt (Fuhrpark → Fahrzeuge).</div>
+      }
+      @if (selectedVehicle(); as v) {
+        @if (!v.has_dimensions) {
+          <div class="form-text text-warning-emphasis">Für dieses Fahrzeug fehlen Maße oder Gewicht. Die Route wird ohne diese Grenzen (Brückenhöhen, Gewicht) berechnet.</div>
+        } @else {
+          <div class="form-text">Höhe, Breite, Länge und Gewicht werden bei der Route beachtet.</div>
+        }
+      } @else {
+        <div class="form-text">Freiwillig: Dann beachtet die Route die Maße und zeigt die Fahrzeugkosten.</div>
+      }
+    </div>
+  </ng-template>
+  <ng-template #kindField>
+    <div class="col-12">
+      <label class="form-label" for="tripKind">Fahrtart</label>
+      <select id="tripKind" class="form-select" [ngModel]="tripKind()" (ngModelChange)="tripKind.set($event); markTripChanged()">
+        @for (k of tripKinds(); track k.value) { <option [value]="k.value">{{ k.label }}</option> }
+        @if (!tripKinds().length) { <option value="gelegenheit">Gelegenheitsverkehr</option> }
+      </select>
+      <div class="form-text">Bestimmt den Steuersatz im Angebot.</div>
+    </div>
+  </ng-template>
+
+  <!-- ============ Angaben und Werte ============ -->
+  @if (section(); as se) {
+    <app-section-edit-fields [edit]="se" [vehicleTypes]="vehicleTypes()" (timeChanged)="changed()">
+      <ng-container *ngTemplateOutlet="carFields" />
+      <ng-container *ngTemplateOutlet="kindField" />
+    </app-section-edit-fields>
+  } @else if (!sectionId()) {
+    <section class="plan-block">
+      <h2 class="section-title">Fahrt</h2>
+      <div class="row g-2">
+        <div class="col-8">
+          <label class="form-label" for="vehicleType">Fahrzeugtyp</label>
+          <select id="vehicleType" class="form-select" [ngModel]="vehicleType()" (ngModelChange)="vehicleType.set($event); markTripChanged()">
+            <option value="">Kein Typ gewählt</option>
+            @for (t of vehicleTypes(); track t.value) {
+              <option [value]="t.value">{{ t.label }}</option>
+            }
+          </select>
+          <div class="form-text">Bestimmt die Preise.</div>
+        </div>
+        <div class="col-4">
+          <label class="form-label" for="vehicleCount">Anzahl</label>
+          <input id="vehicleCount" type="number" min="1" max="99" step="1" class="form-control" [ngModel]="vehicleCount()" (ngModelChange)="setVehicleCount($event)" />
+        </div>
+        <div class="col-12">
+          <label class="form-label" for="startAt">Abfahrt</label>
+          <input id="startAt" type="datetime-local" class="form-control" [ngModel]="startAt()" (ngModelChange)="startAt.set($event); changed()" />
+          <div class="form-text">Freiwillig.</div>
+        </div>
+        <ng-container *ngTemplateOutlet="kindField" />
+        <ng-container *ngTemplateOutlet="carFields" />
+      </div>
+    </section>
+
+
+  }
+
+  <!-- Klebt unten in der Eingabespalte: Meldungen und „Strecke berechnen“ sieht man immer, genau dort, wo man arbeitet. -->
+  <div class="plan-calc">
+    <div id="planMessages" class="plan-messages" aria-live="polite">
+      @if (error(); as e) {
+        <div class="alert alert-danger py-2 small mb-2" role="alert"><i class="bi bi-exclamation-triangle-fill me-1" aria-hidden="true"></i>{{ e }}</div>
+      }
+      @if (tripError(); as te) {
+        <div class="alert alert-danger py-2 small mb-2" role="alert"><i class="bi bi-exclamation-triangle-fill me-1" aria-hidden="true"></i>{{ te }}</div>
+      }
+      @if (section()?.submitted() && section()!.problem(); as fe) {
+        <div class="alert alert-danger py-2 small mb-2" role="alert"><i class="bi bi-exclamation-triangle-fill me-1" aria-hidden="true"></i>Bitte die rot markierten Felder prüfen. {{ fe }}</div>
+      }
+      @if (quoteError(); as qe) {
+        <div class="alert alert-danger py-2 small mb-2" role="alert"><i class="bi bi-exclamation-triangle-fill me-1" aria-hidden="true"></i>{{ qe }}</div>
+      }
+      @if (tripMessage(); as tm) {
+        <div class="alert alert-success py-2 small mb-2" role="status"><i class="bi bi-check-circle-fill me-1" aria-hidden="true"></i>{{ tm }}</div>
+      }
+    </div>
+    <button type="button" class="btn w-100" [class.btn-primary]="!sectionId() && (!result() || stale())" [class.btn-outline-secondary]="sectionId() || (result() && !stale())"
+            [disabled]="(sectionId() && !section()) || !needsCalc()" (click)="calculate()"
+            [attr.title]="canCalc() && !needsCalc() ? 'Das Ergebnis ist aktuell, es hat sich nichts geändert.' : null">
+      @if (calculating()) { <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span> }
+      Strecke berechnen
+    </button>
+    @if (!sectionId() && !canCalc() && !calculating() && !result()) { <div class="form-text text-center">Bitte Von und Nach eingeben.</div> }
+  </div>
+</div>
+
+<!-- ============ Karte und Ergebnis (bleiben beim Rollen stehen) ============ -->
+<div class="plan-view">
+  <div class="plan-map">
+    <app-map [markers]="markers()" [line]="line()" [dimmed]="stale()" />
+  </div>
+
+  @if (result(); as r) {
+    <div class="plan-result">
+      @if (stale()) {
+        <div class="alert alert-secondary py-2 small" role="status">
+          <i class="bi bi-info-circle me-1" aria-hidden="true"></i>Sie haben die Angaben zur Strecke geändert. Die Zahlen und der Zeitplan (abgeblendet) gehören noch zur vorherigen Eingabe. Berechnen Sie mit <strong>Strecke berechnen</strong> neu.
+        </div>
+      }
+
+      <dl class="plan-figures" [class.opacity-50]="stale()">
+        <div><dt>Strecke</dt><dd>{{ format.km(r.distance_m) }}</dd></div>
+        <div><dt>davon Leerfahrt</dt><dd>{{ format.km(r.empty_distance_m) }}</dd></div>
+        <div><dt>Lenkzeit</dt><dd>{{ format.duration(r.drive_s) }}</dd></div>
+        <div><dt>Gesamtdauer</dt><dd>{{ format.duration(r.elapsed_s) }}</dd></div>
+        <div><dt>Fahrtage</dt><dd>{{ r.days }}</dd></div>
+        @if (r.vehicle_cost !== null) {
+          <div><dt>Fahrzeugkosten</dt><dd>{{ r.vehicle_cost | number: '1.2-2' : 'de-DE' }} €</dd></div>
+        }
+      </dl>
+
+      <!-- Tipp zur Reihenfolge: nur nach einer Berechnung in dieser Sitzung (nicht bei einer geladenen Tour, deren Ergebnis schon feststeht),
+           mit mindestens zwei Zwischenhalten ohne Optimierung. Die Seite bietet es mit einem Klick an.
+           Nach der Optimierung steht, was dabei herauskam (die Reihenfolge war schon die beste, oder sie wurde geändert). -->
+      @if (!stale() && calculatedHere()) {
+        @if (!optimize() && viaCount() >= 2) {
+          <div class="alert alert-info py-2 small d-flex flex-wrap align-items-center gap-2" role="status">
+            <span class="me-auto"><i class="bi bi-lightbulb me-1" aria-hidden="true"></i><strong>Tipp:</strong> Sollte die Route nicht Ihren Vorstellungen entsprechen, versuchen Sie eine Optimierung der Zwischenstopps.</span>
+            <button type="button" class="btn btn-sm btn-outline-secondary" [disabled]="calculating()" (click)="optimizeNow()"><i class="bi bi-magic me-1" aria-hidden="true"></i>Optimieren und neu berechnen</button>
+          </div>
+        } @else if (optimize() && viaCount() >= 2) {
+          <div class="alert alert-success py-2 small" role="status">
+            <i class="bi bi-magic me-1" aria-hidden="true"></i>
+            @if (r.optimized) {
+              <strong>Optimiert:</strong> Die Reihenfolge der Zwischenhalte wurde geändert, die Ortsfelder zeigen die neue Reihenfolge mit der kürzesten Fahrzeit.
+            } @else {
+              <strong>Optimiert:</strong> Ihre Reihenfolge der Zwischenhalte war bereits die mit der kürzesten Fahrzeit.
+            }
+          </div>
+        }
+      }
+
+      @for (w of r.warnings; track w.code) {
+        <div class="alert alert-warning py-2 small" role="alert"><i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>{{ w.message }}</div>
+      }
+
+      <div class="app-tabs" role="tablist">
+        <button type="button" class="app-tab" role="tab" [class.active]="resultTab() === 'zeitplan'" [attr.aria-selected]="resultTab() === 'zeitplan'" (click)="resultTab.set('zeitplan')">Zeitplan</button>
+        <button type="button" class="app-tab" role="tab" [class.active]="resultTab() === 'abschnitte'" [attr.aria-selected]="resultTab() === 'abschnitte'" (click)="resultTab.set('abschnitte')">Abschnitte</button>
+      </div>
+
+      @if (resultTab() === 'zeitplan') {
+        <div class="table-responsive mb-3" [class.opacity-50]="stale()">
+          <table class="table table-sm align-middle mb-0">
+            <thead>
+              <tr><th scope="col" style="width: 11rem">{{ r.start_at ? 'Zeit' : 'Seit Beginn' }}</th><th scope="col">Was</th><th scope="col" class="text-end" style="width: 9rem">Dauer</th></tr>
+            </thead>
+            <tbody>
+              @for (e of r.schedule; track $index; let i = $index) {
+                @if (isNewDay(i)) {
+                  <tr class="table-light"><td colspan="3" class="fw-semibold small">Tag {{ e.day }}</td></tr>
+                }
+                <tr [class.table-warning]="e.type === 'rest'" [class.table-info]="e.type === 'break'">
+                  <td class="text-nowrap">{{ format.time(e, r) }}</td>
+                  <td>{{ format.title(e, r.legs) }}</td>
+                  <td class="text-end text-nowrap">{{ format.duration(e.duration_s) }}</td>
+                </tr>
+              }
+            </tbody>
+            @if (r.end_at) {
+              <tfoot><tr><td colspan="3" class="small text-body-secondary">Ende der Tour: {{ r.end_at | date: 'EE, dd.MM.yyyy HH:mm' : undefined : 'de-DE' }}</td></tr></tfoot>
+            }
+          </table>
+        </div>
+      } @else {
+        <div class="table-responsive mb-3" [class.opacity-50]="stale()">
+          <table class="table table-sm align-middle mb-0">
+            <thead>
+              <tr><th scope="col">Von</th><th scope="col">Nach</th><th scope="col" class="text-end">Strecke</th><th scope="col" class="text-end">Fahrzeit</th><th scope="col">Art</th></tr>
+            </thead>
+            <tbody>
+              @for (l of r.legs; track $index) {
+                <tr>
+                  <td>{{ l.from.label }}</td>
+                  <td>{{ l.to.label }}</td>
+                  <td class="text-end text-nowrap">{{ format.km(l.distance_m) }}</td>
+                  <td class="text-end text-nowrap">{{ format.duration(l.duration_s) }}</td>
+                  <td>{{ l.empty ? 'Leerfahrt' : 'Besetzt' }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+
+      <p class="small text-body-secondary">
+        Planungshilfe nach Verordnung (EG) Nr. 561/2006 mit der einfachen, sicheren Auslegung (Pause 45 Minuten am Stück). Nicht geprüft werden
+        Wochenlenkzeit, Wochenruhezeit und mehrere Fahrer. Sie ersetzt nicht die Auswertung des Fahrtenschreibers. Die Fahrzeit stammt aus dem
+        Lkw-Profil des Routing-Dienstes und sollte mit echten Fahrten verglichen werden.
+      </p>
+    </div>
+  }
+</div>
 </div>
 </div>

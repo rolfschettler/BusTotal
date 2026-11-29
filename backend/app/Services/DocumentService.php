@@ -514,16 +514,17 @@ class DocumentService
             array_push($errors, ...$this->einvoice->problems($document, $this->sellerSnapshot($company), $this->recipientSnapshot($customer)));
         }
 
+        // Gilt auch für Entwürfe, die ohne Datum entstanden sind (Angebot aus einer Tour ohne Abfahrt) und nie gespeichert wurden.
+        if ($document->type->requiresServiceDate() && $document->service_date_from === null) {
+            $errors[] = 'Bitte das Abreisedatum (Leistungszeitpunkt) angeben.';
+        }
+
         if ($isInvoice) {
             if (blank($company->name) || blank($company->street) || blank($company->postal_code) || blank($company->city)) {
                 $errors[] = 'In den Firmendaten fehlen Name oder Anschrift.';
             }
             if (blank($company->tax_number) && blank($company->vat_id)) {
                 $errors[] = 'In den Firmendaten fehlt die Steuernummer oder USt-IdNr.';
-            }
-            if ($document->type !== DocumentType::Anzahlung && $document->type !== DocumentType::Gutschrift
-                && $document->service_date_from === null) {
-                $errors[] = 'Bitte den Leistungszeitpunkt (Fahrtdatum) angeben.';
             }
             if ($document->service_date_to !== null && $document->service_date_from !== null
                 && $document->service_date_to->lt($document->service_date_from)) {

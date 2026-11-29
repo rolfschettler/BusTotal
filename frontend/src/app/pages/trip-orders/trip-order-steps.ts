@@ -56,3 +56,52 @@ export function issueSummary(o: TripOrder): string {
   ];
   return lines.join('\n');
 }
+
+export type AssignmentField = 'vehicle' | 'driver';
+
+/** Was für „Disponiert“ noch fehlt (wie auf dem Server): ein Fremdunternehmer, oder Fahrzeug und Fahrer 1. */
+export function missingAssignment(v: { vehicle_id: string; external_company: string; driver_id: string }): AssignmentField[] {
+  if (v.external_company.trim() !== '') return [];
+  return [...(v.vehicle_id ? [] : ['vehicle' as const]), ...(v.driver_id ? [] : ['driver' as const])];
+}
+
+/** Die eine Taste im Kasten „Nächster Schritt“ mit dem Satz dazu. */
+export interface NextAction {
+  kind: AssignmentField | 'save' | 'issue' | 'print' | 'fill' | 'complete';
+  label: string;
+  icon: string;
+  /** Ohne Text gilt der Satz zum Stand (nextStepText) */
+  text?: string;
+}
+
+export function nextStepAction(
+  o: StepOrder,
+  state: { missing: AssignmentField[]; dirty: boolean; canEdit: boolean; readOnly: boolean },
+): NextAction | null {
+  if (o.cancelled_at) return null;
+  if (!state.readOnly) {
+    if (o.status === 'entwurf' && state.missing.length) {
+      if (state.missing[0] === 'driver') return { kind: 'driver', label: 'Fahrer wählen', icon: 'bi-arrow-down', text: 'Es fehlt noch Fahrer 1.' };
+      return {
+        kind: 'vehicle',
+        label: 'Fahrzeug wählen',
+        icon: 'bi-arrow-down',
+        text: `${state.missing.length > 1 ? 'Wählen Sie Fahrzeug und Fahrer 1.' : 'Es fehlt noch das Fahrzeug.'} Stellt ein anderes Unternehmen den Bus, tragen Sie unten den Fremdunternehmer ein.`,
+      };
+    }
+    if (state.dirty) return { kind: 'save', label: 'Speichern', icon: 'bi-check-lg', text: 'Speichern Sie Ihre Änderungen.' };
+  }
+  if (o.status === 'disponiert' && state.canEdit && !state.readOnly) {
+    return { kind: 'issue', label: 'An Fahrer ausgeben …', icon: 'bi-check2-circle', text: nextStepText(o) };
+  }
+  if (o.status === 'ausgegeben') return { kind: 'print', label: 'Drucken', icon: 'bi-printer', text: nextStepText(o) };
+  return null;
+}
+
+/** Die Taste auf der Rückerfassung: speichern, Fehlendes eintragen oder die Fahrt abschließen. */
+export function reportAction(state: { readOnly: boolean; dirty: boolean; missing: number }): NextAction | null {
+  if (state.readOnly) return null;
+  if (state.dirty) return { kind: 'save', label: 'Speichern', icon: 'bi-check-lg' };
+  if (state.missing) return { kind: 'fill', label: 'Fehlendes eintragen', icon: 'bi-arrow-down' };
+  return { kind: 'complete', label: 'Fahrt erledigt …', icon: 'bi-check2-all' };
+}

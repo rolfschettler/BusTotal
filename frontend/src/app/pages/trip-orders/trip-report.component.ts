@@ -14,6 +14,7 @@ import { statusBadge } from '../../core/trip-order.service';
 import { HelpLinkComponent } from '../../help/help-link.component';
 import { askReason } from '../../shared/reason-modal.component';
 import { TripOrderStepsComponent } from './trip-order-steps.component';
+import { NextAction, reportAction } from './trip-order-steps';
 import { completeSummary, drivenKm, kmBetween } from './trip-report';
 
 /**
@@ -234,6 +235,24 @@ export class TripReportComponent implements OnInit {
       if (this.data() && this.form.dirty) this.save(); // save() prüft selbst, ob gesperrt ist oder schon gespeichert wird
     },
   });
+
+  /** Die eine Taste im Kasten „Nächster Schritt“ */
+  nextAction(): NextAction | null {
+    const d = this.data();
+    return d ? reportAction({ readOnly: this.readOnly(), dirty: this.form.dirty, missing: d.report.missing.length }) : null;
+  }
+
+  doNext(kind: NextAction['kind']) {
+    if (kind === 'save') this.save();
+    else if (kind === 'complete') this.complete();
+    else {
+      // Das erste leere Feld, zuerst in der Tabelle „Zeiten und Kilometer“
+      const empty = (selector: string) => Array.from(this.host.nativeElement.querySelectorAll<HTMLInputElement>(selector)).find((f) => !f.value && !f.disabled);
+      const field = empty('#reportForm table input') ?? empty('#reportForm input');
+      field?.focus({ preventScroll: true });
+      field?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  }
 
   cancel() {
     const d = this.data();

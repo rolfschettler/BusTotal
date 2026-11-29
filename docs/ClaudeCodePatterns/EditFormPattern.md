@@ -38,6 +38,24 @@ Wer ein Designproblem findet, behebt es **hier im Muster**, nicht in einem einze
   `.form-columns` und `.form-col` sind nur noch Gliederung ohne eigene Darstellung.
 - Keine Rahmen um Abschnitte, keine grauen Hintergründe hinter Formularen.
 
+## Kernblock
+
+Die Felder, auf die es bei einem Vorgang ankommt, stehen **ganz oben** in einem eigenen Abschnitt
+`<section class="form-section form-core">`: getönt, Beschriftung fett, Felder größer (kommt aus dem Muster, keine eigenen Klassen je Feld).
+
+- Nur die Kernfelder, höchstens zwei Zeilen. Alles Weitere folgt in den normalen Abschnitten.
+- Ein Formular hat höchstens einen Kernblock. Stammdaten-Formulare brauchen ihn nur, wenn der Nutzer Kernfelder benennt.
+- Welche Felder Kernfelder sind, entscheidet der Nutzer. Bisher: Beleg „Kunde und Reise“ (Kunde, Abreise, Rückkehr);
+  Fahrtauftrag „Einteilung“ (Beginn, Ende, Abfahrt, Fahrzeug, Fahrer 1, Personen).
+
+## Nächster Schritt
+
+Hat ein Vorgang einen Ablauf (Kasten mit Linienplan), muss der Benutzer von dort aus weiterkommen: Unter dem Satz „Nächster Schritt“
+steht **genau eine gefüllte Taste**, die ihn ausführt (zum fehlenden Feld springen, speichern, ausgeben, drucken). Die Tasten im
+`.head-actions` sind dann alle ungefüllt. Fehlende Kernfelder bekommen `.is-missing` und darunter `.missing-note` („fehlt noch“).
+Umgesetzt im Fahrtauftrag (`nextStepAction`), im Beleg (`documentNextAction`), in der Reise (Tastenreihe im Kasten) und in der
+Rückerfassung (`reportAction`).
+
 ## Feld, Taste, Anzeige
 
 Der Benutzer muss auf einen Blick sehen, was er ändern, was er anklicken und was er nur lesen kann:
@@ -51,6 +69,7 @@ Der Benutzer muss auf einen Blick sehen, was er ändern, was er anklicken und wa
 
 - Gesperrte (`disabled`) und schreibgeschützte (`readonly`) Felder werden von selbst zu reinem Text. Komponenten mit
   Datumsfeldern importieren `EmptyDateDirective`, damit leere Felder nicht „tt.mm.jjjj“ zeigen.
+- Eine Taste neben einem Feld (`.input-group`) bleibt ganz rund mit Abstand; das regelt das Muster, keine eigenen Klassen.
 - Reine Werte nie in einen Rahmen oder eine Fläche setzen, die wie Feld oder Taste aussieht.
 - Reiter sind Text mit Balken darunter, keine Tastenform.
 
@@ -95,7 +114,7 @@ Meldungen, die zur Leiste gehören (lange Seiten), stehen in `.form-bar-messages
 | Inline-Formular auf einer Listenseite | `.form-area` in `.list-body` (`.list-box`), Leiste `form-bar form-bar-static`: Speichern, Abbrechen. | Benutzer |
 | Werte direkt in der Zeile | Felder `form-control-sm`, je Zeile „Speichern“. | Steuersätze, Nummernkreise |
 | Positionen eines Belegs | Tabelle `.line-table`, eine Zeile je Position, Details aufklappbar; Summen als `.sum-table` in der Infospalte; Verweise auf andere Belege über `openDocument` (Rückfrage bei offenen Eingaben). | Belege |
-| Planungsseite mit Karte | `form-page form-page-wide`; Leiste über die ganze Seite. | Streckenplanung (noch nicht umgestellt) |
+| Planungsseite mit Karte | `form-page form-page-wide` mit `.plan`: `.plan-input` (Abschnitte `.plan-block`, unten klebend `.plan-calc` mit Meldungen und Berechnen) neben `.plan-view` (Karte `.plan-map`, Ergebnis `.plan-result`). Alle übrigen Tasten in `.head-actions`. | Streckenplanung |
 | Anmeldeseite | Zentrierte Karte, volle Tastenbreite. | Login |
 
 ## Prüfung

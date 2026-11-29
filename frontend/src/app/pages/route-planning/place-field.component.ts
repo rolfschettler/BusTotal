@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, inject, input, output, signal } from '@angular/core';
+import { Component, ElementRef, Injector, afterNextRender, computed, inject, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { httpErrorText } from '../../core/http-error';
 import { GeoHit, RouteService } from '../../core/route.service';
@@ -10,8 +10,10 @@ import { HelpLinkComponent } from '../../help/help-link.component';
  * geändertem Feld); das schont das Tageskontingent der Ortssuche. Der Text bleibt, wie er eingegeben wurde. Welcher Ort
  * dafür gefunden wurde, steht danach unter dem Feld ("Verwendet: …").
  *
- * Liegt der gefundene Punkt falsch (die Suche nimmt bei einem Dorf oft den Mittelpunkt der Gemeinde, der im Wald liegen kann),
- * zeigt "Anderen Ort wählen" die Treffer des Ortsdienstes zur Auswahl. Die Anfrage geht erst beim Klick hinaus.
+ * Die Taste „Ort suchen“ neben dem Feld (oder Enter) zeigt die Treffer des Ortsdienstes zur Auswahl. So wählt man gleich den
+ * richtigen Ort, statt sich auf den ersten Treffer zu verlassen (bei einem Dorf oft der Mittelpunkt der Gemeinde, der im Wald liegen
+ * kann). Bedienung ohne Maus: Enter zeigt die Treffer, Pfeiltasten und Enter wählen, danach steht der Cursor im nächsten Ortsfeld.
+ * Gilt für den Text schon ein Ort, berechnet Enter die Strecke. Die Anfrage geht erst bei Enter oder Klick hinaus.
  *
  *   <app-place-field label="Von" inputId="von" [text]="textOf(start())" [note]="usedFor(start())" [current]="coordsOf(start())"
  *                    (textChange)="setText(start().key, $event)" (pick)="choosePlace(start().key, $event)" (enter)="calculate()" />
@@ -21,47 +23,46 @@ import { HelpLinkComponent } from '../../help/help-link.component';
   imports: [FormsModule, HelpLinkComponent],
   template: `
     <label class="form-label" [class.fw-semibold]="emphasis()" [for]="inputId()">{{ label() }}</label>
-    <input [id]="inputId()" type="text" class="form-control" [class.form-control-lg]="emphasis()" autocomplete="off" [placeholder]="placeholder()" [class.is-invalid]="!!problem()"
-           [ngModel]="text()" (ngModelChange)="onText($event)" (keydown.enter)="enter.emit()" />
+    <div class="d-flex gap-2">
+      <input [id]="inputId()" type="text" class="form-control" [class.form-control-lg]="emphasis()" autocomplete="off" [placeholder]="placeholder()" [class.is-invalid]="!!problem()"
+             data-place-input [ngModel]="text()" (ngModelChange)="onText($event)" (keydown.enter)="onEnter($event)" (keydown.arrowdown)="intoHits($event)" />
+      <button type="button" class="btn btn-outline-secondary flex-shrink-0 text-nowrap place-search" [disabled]="!searchable()" [attr.aria-expanded]="open()"
+              title="Treffer zeigen und den richtigen Ort wählen (Enter)" (click)="toggle()">
+        <i class="bi bi-search me-1" aria-hidden="true"></i>Ort suchen
+      </button>
+    </div>
     @if (problem()) {
       <div class="invalid-feedback d-block"><i class="bi bi-exclamation-triangle-fill me-1" aria-hidden="true"></i>{{ problem() }}</div>
     }
     @if (note()) {
       <!-- Der gefundene Ort: gut lesbar, damit man sofort sieht, wohin die Strecke führt. Passt er offensichtlich nicht zur Eingabe,
            steht er in Warnfarbe mit Hinweis (ein „Ratetreffer“ des Dienstes, zum Beispiel ein Gebiet am anderen Ende der Welt). -->
-      <div class="d-flex gap-2 align-items-start mt-2 px-2 py-1 rounded border"
-           [class.bg-white]="plausible()" [class.border-success]="plausible()"
-           [class.bg-warning-subtle]="!plausible()" [class.border-warning]="!plausible()" role="status">
+      <div class="d-flex gap-2 align-items-start mt-1 small" [class.rounded]="!plausible()" [class.p-2]="!plausible()"
+           [class.bg-warning-subtle]="!plausible()" role="status">
         <i class="bi flex-shrink-0 mt-1" [class.bi-geo-alt-fill]="plausible()" [class.text-success]="plausible()"
            [class.bi-exclamation-triangle-fill]="!plausible()" [class.text-warning-emphasis]="!plausible()" aria-hidden="true"></i>
         <div>
           <span class="fw-semibold">Gefundener Ort:</span> {{ note() }}
           @if (!plausible()) {
-            <div class="small">Bitte prüfen: Passt dieser Ort zu Ihrer Eingabe? Wenn nicht, schreiben Sie ihn genauer oder wählen Sie unten „Anderen Ort wählen“.</div>
+            <div class="small">Bitte prüfen: Passt dieser Ort zu Ihrer Eingabe? Wenn nicht, schreiben Sie ihn genauer oder wählen Sie ihn mit „Ort suchen“.</div>
           }
         </div>
       </div>
     } @else if (hint()) {
       <div class="form-text">{{ hint() }}</div>
     }
-    <!-- Immer anbietbar, sobald ein Text da ist: auch vor dem Berechnen und wenn nichts gefunden wurde (dann mit eigener Suche) -->
-    @if (text().trim().length >= 2) {
-      <div class="form-text">
-        <button type="button" class="btn btn-link btn-sm p-0 align-baseline" [attr.aria-expanded]="open()" (click)="toggle()">
-          {{ open() ? 'Auswahl schließen' : current() ? 'Anderen Ort wählen' : 'Ort aus Trefferliste wählen' }}
-        </button>
-        <app-help-link topic="strecken" anchor="ort-waehlen" label="Ort wählen" />
-      </div>
-    }
     @if (open()) {
       <!-- Andere Suche: Kennt der Dienst die Adresse nicht, hilft oft ein Orientierungspunkt („Sattendorf Bahnhof“, „… Ossiacher See“) -->
       <div class="input-group input-group-sm mt-1">
         <input type="text" class="form-control" autocomplete="off" aria-label="Suchtext für die Auswahl" [value]="query()"
-               (input)="query.set($any($event.target).value)" (keydown.enter)="search()" />
-        <button type="button" class="btn btn-outline-secondary" (click)="search()">Suchen</button>
+               (input)="query.set($any($event.target).value)" (keydown.enter)="searchAgain()" />
+        <button type="button" class="btn btn-outline-secondary" (click)="searchAgain()">Suchen</button>
       </div>
-      <div class="form-text">Anders suchen, zum Beispiel mit einem Bahnhof oder See in der Nähe. Der Name im Feld bleibt Ihr Text.</div>
-      <div class="list-group mt-1" role="listbox" [attr.aria-label]="'Treffer für ' + label()">
+      <div class="form-text">
+        Den richtigen Ort anklicken (oder Pfeiltasten und Enter). Nicht dabei? Oben anders suchen, zum Beispiel mit einem Bahnhof in der Nähe. Der Name im Feld bleibt Ihr Text.
+        <app-help-link topic="strecken" anchor="ort-waehlen" label="Ort wählen" />
+      </div>
+      <div class="list-group mt-1 place-hits" role="listbox" [attr.aria-label]="'Treffer für ' + label()" (keydown.arrowdown)="move($event, 1)" (keydown.arrowup)="move($event, -1)">
         @if (loading()) {
           <div class="list-group-item small text-body-secondary"><span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Treffer werden gesucht …</div>
         } @else if (error()) {
@@ -80,9 +81,12 @@ import { HelpLinkComponent } from '../../help/help-link.component';
       </div>
     }
   `,
+  host: { '(keydown.escape)': 'close($event)' },
 })
 export class PlaceFieldComponent {
   private api = inject(RouteService);
+  private host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private injector = inject(Injector);
 
   label = input.required<string>();
   inputId = input.required<string>();
@@ -95,7 +99,7 @@ export class PlaceFieldComponent {
   text = input('');
   /** Fehlertext, wenn zu dem Text kein Ort gefunden wurde (das Feld wird dann rot markiert). */
   problem = input('');
-  /** Lage des Ortes, der gerade für das Feld gilt (null: noch keiner gefunden). Nur dann gibt es „Anderen Ort wählen“. */
+  /** Lage des Ortes, der gerade für das Feld gilt (null: noch keiner gefunden). Dann berechnet Enter die Strecke. */
   current = input<{ lat: number; lon: number } | null>(null);
 
   /**
@@ -110,10 +114,13 @@ export class PlaceFieldComponent {
     return words.length === 0 || words.some((w) => typed.includes(w));
   });
 
+  /** Gesucht werden kann ab zwei Zeichen. */
+  searchable = computed(() => this.text().trim().length >= 2);
+
   textChange = output<string>();
   /** Ein Treffer aus der Auswahl wurde gewählt. */
   pick = output<GeoHit>();
-  /** Enter im Feld: die Seite berechnet. */
+  /** Enter im Feld, wenn schon ein Ort gilt (oder das Feld leer ist): die Seite berechnet. */
   enter = output<void>();
 
   open = signal(false);
@@ -136,7 +143,75 @@ export class PlaceFieldComponent {
     }
     this.open.set(true);
     this.query.set(this.text().trim());
+    this.focusPending = true;
     this.search();
+  }
+
+  onEnter(event: Event) {
+    if ((event as KeyboardEvent).repeat) return;
+    if (this.open()) {
+      this.intoHits(event);
+    } else if (this.searchable() && !this.current()) {
+      event.preventDefault();
+      this.toggle();
+    } else {
+      this.enter.emit();
+    }
+  }
+
+  /** Aus dem Feld in die offene Trefferliste */
+  intoHits(event: Event) {
+    if (!this.open()) return;
+    event.preventDefault();
+    this.focusPending = true;
+    this.focusHit();
+  }
+
+  searchAgain() {
+    this.focusPending = true;
+    this.search();
+  }
+
+  /** Pfeiltasten in der Trefferliste */
+  move(event: Event, step: number) {
+    event.preventDefault();
+    const options = this.options();
+    const at = options.indexOf(event.target as HTMLElement);
+    options[Math.min(Math.max(at + step, 0), options.length - 1)]?.focus();
+  }
+
+  close(event: Event) {
+    if (!this.open()) return;
+    event.preventDefault();
+    event.stopPropagation();
+    this.open.set(false);
+    this.ownInput()?.focus();
+  }
+
+  /** Nach dem Öffnen steht der Cursor auf dem geltenden oder ersten Treffer, sobald er da ist. */
+  private focusPending = false;
+
+  private focusHit() {
+    afterNextRender(
+      () => {
+        // Nie den Cursor wegholen, wenn der Benutzer inzwischen woanders arbeitet
+        if (!this.focusPending || !this.open() || !this.host.nativeElement.contains(document.activeElement)) return;
+        const options = this.options();
+        const target = options.find((o) => o.getAttribute('aria-selected') === 'true') ?? options[0];
+        if (!target) return;
+        this.focusPending = false;
+        target.focus();
+      },
+      { injector: this.injector },
+    );
+  }
+
+  private options(): HTMLElement[] {
+    return Array.from(this.host.nativeElement.querySelectorAll<HTMLElement>('[role="option"]'));
+  }
+
+  private ownInput(): HTMLInputElement | null {
+    return this.host.nativeElement.querySelector<HTMLInputElement>('[data-place-input]');
   }
 
   /** Die Suche, zu der die angezeigten Treffer gehören: Dieselbe Suche wird nicht noch einmal angefragt (Öffnen, Schließen, Öffnen). */
@@ -148,6 +223,7 @@ export class PlaceFieldComponent {
     if (q.toLowerCase() === this.loadedQuery) {
       this.loading.set(false);
       this.error.set(null);
+      this.focusHit();
       return;
     }
     this.loading.set(true);
@@ -157,6 +233,7 @@ export class PlaceFieldComponent {
         this.hits.set(data);
         this.loadedQuery = q.toLowerCase();
         this.loading.set(false);
+        this.focusHit();
       },
       error: (err: HttpErrorResponse) => {
         this.loading.set(false);
@@ -173,5 +250,9 @@ export class PlaceFieldComponent {
   choose(h: GeoHit) {
     this.open.set(false);
     this.pick.emit(h);
+    // Weiter zum nächsten Ortsfeld; im letzten bleibt der Cursor, dort berechnet Enter die Strecke.
+    const own = this.ownInput();
+    const all = Array.from(document.querySelectorAll<HTMLInputElement>('[data-place-input]'));
+    ((own && all[all.indexOf(own) + 1]) || own)?.focus();
   }
 }

@@ -64,9 +64,9 @@
         }
         @if (openPayment(); as p) {
           <!-- Der Link springt in der Rechnung direkt zum Abschnitt „Zahlungen“ -->
-          @if (canBook()) {
+          @if (canBook() && followStep() !== 'pay') {
             <a class="alert-link" [routerLink]="['/belege', p.id]" fragment="zahlungen">Zahlungseingang zu {{ p.number }} erfassen</a>.
-          } @else {
+          } @else if (!canBook()) {
             <a class="alert-link" [routerLink]="['/belege', p.id]" fragment="zahlungen">{{ typeLabel(p.type) }} {{ p.number }}</a> ist noch nicht bezahlt.
           }
         }
@@ -96,15 +96,22 @@
         Angebot erstellen
       </button>
     } @else {
+      @let step = followStep();
+      @if (step === 'dispatch' || step === 'issue') {
+        @let count = step === 'dispatch' ? orders()!.to_plan : orders()!.planned;
+        <a class="btn btn-primary" [routerLink]="['/fahrtauftraege']" [queryParams]="{ journey_id: j.id }">
+          <i class="bi bi-bus-front me-1" aria-hidden="true"></i>{{ step === 'dispatch' ? 'Fahrer/Fahrzeug disponieren' : count === 1 ? 'Fahrtauftrag ausgeben' : 'Fahrtaufträge ausgeben' }}
+        </a>
+      } @else if (step === 'pay') {
+        <a class="btn btn-primary" [routerLink]="['/belege', openPayment()!.id]" fragment="zahlungen">
+          <i class="bi bi-cash-coin me-1" aria-hidden="true"></i>Zahlungseingang erfassen
+        </a>
+      }
       @if (confirmation(); as ab) {
-        @if (orders()?.to_plan) {
-          <a class="btn btn-primary" [routerLink]="['/fahrtauftraege']" [queryParams]="{ journey_id: j.id }">Fahrtaufträge öffnen</a>
-        }
-        <a class="btn" [class.btn-primary]="!orders()?.to_plan" [class.btn-outline-secondary]="orders()?.to_plan"
-           [routerLink]="['/belege', ab.id]">Auftragsbestätigung öffnen</a>
+        <a class="btn" [class.btn-primary]="!step" [class.btn-outline-secondary]="step" [routerLink]="['/belege', ab.id]">Auftragsbestätigung öffnen</a>
       } @else {
         @if (latest(); as d) {
-          <a class="btn btn-primary" [routerLink]="['/belege', d.id]">{{ typeLabel(d.type) }} öffnen</a>
+          <a class="btn" [class.btn-primary]="!step" [class.btn-outline-secondary]="step" [routerLink]="['/belege', d.id]">{{ typeLabel(d.type) }} öffnen</a>
         }
       }
     }

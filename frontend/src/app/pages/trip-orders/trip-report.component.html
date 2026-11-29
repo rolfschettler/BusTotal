@@ -22,7 +22,7 @@
         <button type="button" class="btn btn-outline-secondary" (click)="reopen()"><i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i>Erledigt zurücknehmen …</button>
       }
       @if (!readOnly()) {
-        <button type="button" class="btn" [class.btn-primary]="!r.report.missing.length" [class.btn-outline-secondary]="r.report.missing.length" [disabled]="saving()" (click)="complete()">
+        <button type="button" class="btn btn-outline-secondary" [disabled]="saving()" (click)="complete()">
           <i class="bi bi-check2-all me-1" aria-hidden="true"></i>Fahrt erledigt …
         </button>
       }
@@ -36,7 +36,7 @@
   @let d = data()!;
   @let o = d.order;
 
-  <app-trip-order-steps [order]="o" [missing]="d.report.editable ? d.report.missing : null" />
+  <app-trip-order-steps [order]="o" [missing]="d.report.editable ? d.report.missing : null" [action]="nextAction()" [busy]="saving()" (act)="doNext($event)" />
 
   @if (message(); as m) {
     <div class="alert py-2" [class.alert-success]="m.ok" [class.alert-danger]="!m.ok" role="status">{{ m.text }}</div>

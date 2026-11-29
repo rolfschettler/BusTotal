@@ -159,7 +159,7 @@ class TourSnapshotTest extends TestCase
         $this->assertStringNotContainsString('Fahrtbeschreibung', app(DocumentPdf::class)->html(Document::findOrFail($quote['id'])));
 
         $manual = $this->as(Role::Buchhaltung)->postJson('/api/documents', [
-            'type' => 'angebot', 'customer_id' => $this->customer->id,
+            'type' => 'angebot', 'customer_id' => $this->customer->id, 'service_date_from' => '2027-05-10',
             'lines' => [['title' => 'Busfahrt', 'quantity' => 1, 'unit' => 'Fahrt', 'unit_price' => '100', 'tax_rate' => 19]],
         ])->assertCreated()->json('id');
         $doc = $this->finalize($manual);

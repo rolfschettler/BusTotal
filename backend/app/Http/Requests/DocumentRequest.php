@@ -19,6 +19,9 @@ class DocumentRequest extends FormRequest
 
     public function rules(): array
     {
+        // Beim Anlegen steht die Belegart in der Anfrage, beim Ändern am Beleg.
+        $type = $this->isMethod('POST') ? DocumentType::tryFrom((string) $this->input('type')) : $this->route('document')?->type;
+
         return [
             // Die Belegart steht beim Anlegen fest und kann später nicht geändert werden.
             'type' => [$this->isMethod('POST') ? 'required' : 'prohibited', Rule::enum(DocumentType::class)],
@@ -28,7 +31,7 @@ class DocumentRequest extends FormRequest
             'footer_text' => ['nullable', 'string', 'max:10000'],
             'notes' => ['nullable', 'string', 'max:10000'],
             'document_date' => ['nullable', 'date'],
-            'service_date_from' => ['nullable', 'date'],
+            'service_date_from' => [$type?->requiresServiceDate() ? 'required' : 'nullable', 'date'],
             'service_date_to' => ['nullable', 'date'],
             'payment_term_days' => ['nullable', 'integer', 'min:0', 'max:365'],
 
@@ -51,6 +54,7 @@ class DocumentRequest extends FormRequest
     {
         return [
             'type.prohibited' => 'Die Belegart kann nachträglich nicht geändert werden.',
+            'service_date_from.required' => 'Bitte das Abreisedatum angeben.',
             'customer_id.exists' => 'Dieser Kunde existiert nicht oder ist archiviert.',
             'lines.*.title.required' => 'Bitte jede Position bezeichnen.',
             'lines.*.quantity.required' => 'Bitte eine Menge angeben.',

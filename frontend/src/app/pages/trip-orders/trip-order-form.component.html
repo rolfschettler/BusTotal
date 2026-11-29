@@ -10,7 +10,7 @@
     <app-help-link topic="fahrten" anchor="fahrtauftrag" label="Fahrtauftrag" />
     <p class="form-meta">{{ o.title }}, {{ o.vehicle_type_label ?? 'Fahrzeug' }}, Bus {{ o.bus_no }}</p>
   }
-  <!-- Genau eine gefüllte Taste: der nächste Schritt (ausgeben, dann drucken). Gespeichert wird in der Leiste unten. -->
+  <!-- Die gefüllte Taste steht im Kasten „Nächster Schritt“ darunter; diese hier sind Nebenwege. -->
   @if (order(); as o) {
     <div class="head-actions">
       @if (canEdit() && o.status === 'ausgegeben' && !o.cancelled_at) {
@@ -18,11 +18,11 @@
           <i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i>Ausgabe zurücknehmen …
         </button>
       }
-      <button type="button" class="btn" [class.btn-primary]="nextAction() === 'print'" [class.btn-outline-secondary]="nextAction() !== 'print'" (click)="print()" title="Fahrer-Fassung ohne Preise, mit Erfassungsblatt">
+      <button type="button" class="btn btn-outline-secondary" (click)="print()" title="Fahrer-Fassung ohne Preise, mit Erfassungsblatt">
         <i class="bi bi-printer me-1" aria-hidden="true"></i>Drucken
       </button>
       @if (canEdit() && !issued() && !o.cancelled_at) {
-        <button type="button" class="btn" [class.btn-primary]="nextAction() === 'issue'" [class.btn-outline-secondary]="nextAction() !== 'issue'"
+        <button type="button" class="btn btn-outline-secondary"
                 [disabled]="issuing() || o.status !== 'disponiert' || form.dirty"
                 [attr.title]="o.status !== 'disponiert' ? 'Zuerst Fahrzeug und Fahrer zuweisen (oder einen Fremdunternehmer eintragen).' : form.dirty ? 'Bitte zuerst speichern' : 'Vergibt die Nummer'"
                 (click)="issue()">
@@ -37,7 +37,7 @@
   <div class="d-flex justify-content-center py-5"><div class="spinner-border text-primary"></div></div>
 } @else {
 
-  @if (order(); as o) { <app-trip-order-steps [order]="o" /> }
+  @if (order(); as o) { <app-trip-order-steps [order]="o" [action]="nextAction()" [busy]="saving() || issuing()" (act)="doNext($event)" /> }
 
 <div class="form-cols">
 <div>
@@ -62,25 +62,67 @@
   }
 
   <form id="tripOrderForm" class="form-area" [formGroup]="form" (ngSubmit)="save()" novalidate>
+      <!-- Kernfelder (Formular-Muster, „Kernblock“) -->
+      <section class="form-section form-core">
+        <h2 class="section-title">Einteilung</h2>
+        <div class="row g-3">
+          <div class="col-12 col-lg-4">
+            <label class="form-label" for="date_from">Beginn</label>
+            <input type="date" class="form-control" id="date_from" formControlName="date_from" [class.is-invalid]="invalid('date_from')" />
+            <div class="invalid-feedback">{{ fieldErrors()['date_from'] }}</div>
+          </div>
+          <div class="col-12 col-lg-4">
+            <label class="form-label" for="date_to">Ende</label>
+            <input type="date" class="form-control" id="date_to" formControlName="date_to" [class.is-invalid]="invalid('date_to')" />
+            <div class="invalid-feedback">{{ fieldErrors()['date_to'] }}</div>
+          </div>
+          <div class="col-12 col-lg-4">
+            <label class="form-label" for="departure_at">Abfahrt</label>
+            <input type="datetime-local" class="form-control" id="departure_at" formControlName="departure_at" [class.is-invalid]="invalid('departure_at')" />
+            <div class="invalid-feedback">{{ fieldErrors()['departure_at'] }}</div>
+            <div class="form-text">Datum und Uhrzeit</div>
+          </div>
+          <div class="col-12 col-lg-4">
+            <label class="form-label" for="vehicle_id">Eigenes Fahrzeug</label>
+            <select class="form-select" id="vehicle_id" formControlName="vehicle_id" [class.is-invalid]="invalid('vehicle_id')" [class.is-missing]="missingFields().includes('vehicle')">
+              <option value="">– keins –</option>
+              @for (v of vehicleChoices(); track v.id) {
+                <option [value]="v.id">{{ v.display_name }} · {{ v.seats }} Plätze</option>
+              }
+              @if (order()?.vehicle; as cur) {
+                @if (!vehicleChoices().length) { <option [value]="cur.id">{{ cur.display_name }}</option> }
+              }
+            </select>
+            <div class="invalid-feedback">{{ fieldErrors()['vehicle_id'] }}</div>
+            @if (missingFields().includes('vehicle')) { <div class="missing-note">fehlt noch</div> }
+            <div class="form-text">Gebucht: {{ order()?.vehicle_type_label ?? 'Fahrzeugtyp offen' }}. Fremdes Fahrzeug: unten beim Fremdunternehmer eintragen.</div>
+          </div>
+          <div class="col-12 col-lg-4">
+            <label class="form-label" for="driver_id">Fahrer 1</label>
+            <select class="form-select" id="driver_id" formControlName="driver_id" [class.is-invalid]="invalid('driver_id')" [class.is-missing]="missingFields().includes('driver')">
+              <option value="">– offen –</option>
+              @for (d of driverChoices(); track d.id) { <option [value]="d.id">{{ d.display_name }}</option> }
+              @if (order()?.driver; as cur) {
+                @if (!driverChoices().length) { <option [value]="cur.id">{{ cur.display_name }}</option> }
+              }
+            </select>
+            <div class="invalid-feedback">{{ fieldErrors()['driver_id'] }}</div>
+            @if (missingFields().includes('driver')) { <div class="missing-note">fehlt noch</div> }
+          </div>
+          <div class="col-12 col-lg-4">
+            <label class="form-label" for="passengers">Personen</label>
+            <input class="form-control" id="passengers" formControlName="passengers" maxlength="40" [class.is-invalid]="invalid('passengers')" />
+            <div class="invalid-feedback">{{ fieldErrors()['passengers'] }}</div>
+            <div class="form-text">z. B. 20 oder ca. 20 Pers.</div>
+          </div>
+        </div>
+      </section>
+
       <div class="form-columns">
       <div class="form-col">
         <section class="form-section">
-          <h2 class="section-title">Fahrzeug</h2>
+          <h2 class="section-title">Weitere Angaben</h2>
           <div class="row g-2">
-      <div class="col-12 col-lg-4">
-        <label class="form-label" for="vehicle_id">Eigenes Fahrzeug</label>
-        <select class="form-select" id="vehicle_id" formControlName="vehicle_id" [class.is-invalid]="invalid('vehicle_id')">
-          <option value="">– keins –</option>
-          @for (v of vehicleChoices(); track v.id) {
-            <option [value]="v.id">{{ v.display_name }} · {{ v.seats }} Plätze</option>
-          }
-          @if (order()?.vehicle; as cur) {
-            @if (!vehicleChoices().length) { <option [value]="cur.id">{{ cur.display_name }}</option> }
-          }
-        </select>
-        <div class="invalid-feedback">{{ fieldErrors()['vehicle_id'] }}</div>
-        <div class="form-text">Gebucht: {{ order()?.vehicle_type_label ?? 'Fahrzeugtyp offen' }}</div>
-      </div>
       <div class="col-12 col-lg-4">
         <label class="form-label" for="external_company">Fremdunternehmer</label>
         <input class="form-control" id="external_company" formControlName="external_company" [class.is-invalid]="invalid('external_company')" />
@@ -95,17 +137,6 @@
       </div>
 
       <div class="col-12 col-lg-4">
-        <label class="form-label" for="driver_id">Fahrer 1</label>
-        <select class="form-select" id="driver_id" formControlName="driver_id" [class.is-invalid]="invalid('driver_id')">
-          <option value="">– offen –</option>
-          @for (d of driverChoices(); track d.id) { <option [value]="d.id">{{ d.display_name }}</option> }
-          @if (order()?.driver; as cur) {
-            @if (!driverChoices().length) { <option [value]="cur.id">{{ cur.display_name }}</option> }
-          }
-        </select>
-        <div class="invalid-feedback">{{ fieldErrors()['driver_id'] }}</div>
-      </div>
-      <div class="col-12 col-lg-4">
         <label class="form-label" for="driver2_id">Fahrer 2</label>
         <select class="form-select" id="driver2_id" formControlName="driver2_id" [class.is-invalid]="invalid('driver2_id')">
           <option value="">– keiner –</option>
@@ -117,38 +148,11 @@
         <div class="invalid-feedback">{{ fieldErrors()['driver2_id'] }}</div>
         <div class="form-text">bei Langstrecken</div>
       </div>
-          </div>
-        </section>
-        <section class="form-section">
-          <h2 class="section-title">Termin</h2>
-          <div class="row g-2">
-      <div class="col-12 col-lg-4">
-        <label class="form-label" for="date_from">Beginn</label>
-        <input type="date" class="form-control" id="date_from" formControlName="date_from" [class.is-invalid]="invalid('date_from')" />
-        <div class="invalid-feedback">{{ fieldErrors()['date_from'] }}</div>
-      </div>
-      <div class="col-12 col-lg-4">
-        <label class="form-label" for="date_to">Ende</label>
-        <input type="date" class="form-control" id="date_to" formControlName="date_to" [class.is-invalid]="invalid('date_to')" />
-        <div class="invalid-feedback">{{ fieldErrors()['date_to'] }}</div>
-      </div>
-      <div class="col-12 col-lg-4">
-        <label class="form-label" for="departure_at">Abfahrt</label>
-        <input type="datetime-local" class="form-control" id="departure_at" formControlName="departure_at" [class.is-invalid]="invalid('departure_at')" />
-        <div class="invalid-feedback">{{ fieldErrors()['departure_at'] }}</div>
-        <div class="form-text">Datum und Uhrzeit</div>
-      </div>
       <div class="col-12 col-lg-4">
         <label class="form-label" for="staging_time">Bereitstellung</label>
         <input type="time" class="form-control" id="staging_time" formControlName="staging_time" [class.is-invalid]="invalid('staging_time')" />
         <div class="invalid-feedback">{{ fieldErrors()['staging_time'] }}</div>
         <div class="form-text">Ab dann haben die Gäste Zugang zum Bus.</div>
-      </div>
-      <div class="col-12 col-lg-4">
-        <label class="form-label" for="passengers">Personen</label>
-        <input class="form-control" id="passengers" formControlName="passengers" maxlength="40" [class.is-invalid]="invalid('passengers')" />
-        <div class="invalid-feedback">{{ fieldErrors()['passengers'] }}</div>
-        <div class="form-text">z. B. 20 oder ca. 20 Pers.</div>
       </div>
           </div>
         </section>

@@ -37,7 +37,7 @@
           <a [href]="'/belege/' + ex.id" (click)="openDocument(ex.id, $event)">{{ ex.number ?? 'Entwurf' }}</a>
         </span>
       } @else {
-        <button type="button" class="btn" [class.btn-primary]="nextAction() === 'followup'" [class.btn-outline-secondary]="nextAction() !== 'followup'"
+        <button type="button" class="btn" [class.btn-primary]="!panelAction() && nextAction() === 'followup'" [class.btn-outline-secondary]="panelAction() || nextAction() !== 'followup'"
                 [disabled]="working()" (click)="convertTo(t)">
           <i class="bi bi-arrow-right-circle me-1" aria-hidden="true"></i>{{ typeLabel(t) }} erstellen
         </button>
@@ -48,12 +48,12 @@
       <app-help-link topic="belege" anchor="rechnung-nach-ab" label="Folgebelege: Warum keine Rechnung?" />
     }
       }
-      <button type="button" class="btn" [class.btn-primary]="nextAction() === 'print'" [class.btn-outline-secondary]="nextAction() !== 'print'"
+      <button type="button" class="btn" [class.btn-primary]="!panelAction() && nextAction() === 'print'" [class.btn-outline-secondary]="panelAction() || nextAction() !== 'print'"
               [attr.title]="form.dirty ? 'Zeigt den gespeicherten Stand. Ungespeicherte Änderungen bitte zuerst speichern.' : 'Druckvorschau öffnen'" (click)="openPdf()">
         <i class="bi bi-printer me-1" aria-hidden="true"></i>Drucken
       </button>
       @if (!readonly() && canFinalize() && !blockedByCancellation()) {
-        <button type="button" class="btn" [class.btn-primary]="nextAction() === 'finalize'" [class.btn-outline-secondary]="nextAction() !== 'finalize'"
+        <button type="button" class="btn" [class.btn-primary]="!panelAction() && nextAction() === 'finalize'" [class.btn-outline-secondary]="panelAction() || nextAction() !== 'finalize'"
                 [disabled]="saving() || working()" (click)="finalize()">
           <i class="bi bi-lock me-1" aria-hidden="true"></i>Festschreiben
         </button>
@@ -88,8 +88,16 @@
         <i class="bi bi-x-circle me-1" aria-hidden="true"></i>Die Reise ist seit {{ j.cancelled_on | date: 'dd.MM.yyyy' }} abgesagt. Angebot, Auftragsbestätigung und Anzahlung lassen sich nicht mehr erstellen oder festschreiben.
       </div>
     }
+    @if (panelAction(); as a) {
+      <div><strong>Nächster Schritt:</strong> {{ a.text }}</div>
+      <button type="button" class="btn btn-primary mt-2" [disabled]="saving() || working()" (click)="doPanelAction(a.kind)">
+        <i class="bi me-1" [class]="a.icon" aria-hidden="true"></i>{{ a.label }}
+      </button>
+    } @else {
+      @if (nextStep(); as ns) { <div><strong>Nächster Schritt:</strong> {{ ns }}</div> }
+    }
     @if (advance(); as a) {
-      <div><strong>Nächster Schritt:</strong>
+      <div class="small mt-2">
         @if (a.number) {
           Anzahlung <a [href]="'/belege/' + a.id" (click)="openDocument(a.id, $event)">{{ a.number }}</a> ist erstellt.
         } @else {
@@ -97,15 +105,12 @@
         }
       </div>
     }
-    @if (nextStep(); as ns) {
-      <div><strong>Nächster Schritt:</strong> {{ ns }}</div>
-    }
     @if (j.trip_orders; as o) {
       @if (o.count > 0) {
         <div class="small text-body-secondary mt-1">
           {{ o.count }} {{ o.count === 1 ? 'Fahrtauftrag' : 'Fahrtaufträge' }}
-          ({{ o.to_plan }} zu disponieren, {{ o.planned }} disponiert, {{ o.issued }} ausgegeben@if (o.done) {, {{ o.done }} erledigt}@if (o.cancelled) {, {{ o.cancelled }} abgesagt}):
-          <a routerLink="/fahrtauftraege" [queryParams]="{ journey_id: j.id }">Fahrtaufträge öffnen</a>
+          ({{ o.to_plan }} zu disponieren, {{ o.planned }} disponiert, {{ o.issued }} ausgegeben@if (o.done) {, {{ o.done }} erledigt}@if (o.cancelled) {, {{ o.cancelled }} abgesagt})
+          @if (panelAction()?.kind !== 'trips') { · <a routerLink="/fahrtauftraege" [queryParams]="{ journey_id: j.id }">Fahrtaufträge öffnen</a> }
         </div>
       }
       @if (o.check) {
@@ -161,6 +166,48 @@
 }
 
 <form id="belegForm" class="form-area" [formGroup]="form" (ngSubmit)="save()" novalidate>
+  <!-- Kernfelder (Formular-Muster, „Kernblock“). Abreise und Rückkehr heißen auf dem PDF „Leistung“. -->
+  <section class="form-section form-core">
+    <h2 class="section-title">Kunde und Reise</h2>
+    <div class="row g-3">
+      <div class="col-12 col-lg-6">
+        <label class="form-label" for="customerSearch">Kunde <span class="text-danger">*</span></label>
+        @if (customer(); as c) {
+          <div class="input-group">
+            <input class="form-control" id="customerSearch" [value]="c.display_name + ' (' + c.customer_number + ')'" readonly [disabled]="readonly()" />
+            @if (!readonly()) {
+              <button type="button" class="btn btn-outline-secondary" (click)="clearCustomer()">Ändern</button>
+            }
+          </div>
+        } @else {
+          <input class="form-control" id="customerSearch" autocomplete="off" [class.is-invalid]="invalid('customer_id')"
+                 [value]="customerQuery()" (input)="onCustomerSearch($any($event.target).value)" />
+          <div class="invalid-feedback">Bitte einen Kunden auswählen.</div>
+          <div class="form-text">Nachname, Kundennummer oder Ort eingeben, mindestens zwei Zeichen. Mit Komma nach Nachname und Vorname: Mustermann,Max</div>
+          @if (customerHits().length) {
+            <div class="list-group mt-1">
+              @for (h of customerHits(); track h.id) {
+                <button type="button" class="list-group-item list-group-item-action" (click)="pickCustomer(h)">
+                  <app-customer-name [customer]="h" [query]="customerQuery()" [showNumber]="true" />
+                </button>
+              }
+            </div>
+          }
+        }
+      </div>
+      <div class="col-12 col-lg-3">
+        <label class="form-label" for="service_date_from">Abreise @if (dateRequired()) { <span class="text-danger">*</span> }</label>
+        <input type="date" class="form-control" id="service_date_from" formControlName="service_date_from" [class.is-invalid]="invalid('service_date_from')" />
+        <div class="invalid-feedback">Bitte das Abreisedatum angeben.</div>
+      </div>
+      <div class="col-12 col-lg-3">
+        <label class="form-label" for="service_date_to">Rückkehr</label>
+        <input type="date" class="form-control" id="service_date_to" formControlName="service_date_to" />
+        <div class="form-text">Nur bei mehrtägigen Fahrten.</div>
+      </div>
+    </div>
+  </section>
+
   <div class="form-columns">
     <div class="form-col">
       <section class="form-section">
@@ -175,32 +222,6 @@
                 @for (t of creatable(); track t.value) { <option [value]="t.value">{{ t.label }}</option> }
               }
             </select>
-          </div>
-
-          <div class="col-12 col-lg-8">
-            <label class="form-label" for="customerSearch">Kunde <span class="text-danger">*</span></label>
-            @if (customer(); as c) {
-              <div class="input-group">
-                <input class="form-control" id="customerSearch" [value]="c.display_name + ' (' + c.customer_number + ')'" readonly [disabled]="readonly()" />
-                @if (!readonly()) {
-                  <button type="button" class="btn btn-outline-secondary" (click)="clearCustomer()">Ändern</button>
-                }
-              </div>
-            } @else {
-              <input class="form-control" id="customerSearch" autocomplete="off" [class.is-invalid]="invalid('customer_id')"
-                     [value]="customerQuery()" (input)="onCustomerSearch($any($event.target).value)" />
-              <div class="invalid-feedback">Bitte einen Kunden auswählen.</div>
-              <div class="form-text">Nachname, Kundennummer oder Ort eingeben, mindestens zwei Zeichen. Mit Komma nach Nachname und Vorname: Mustermann,Max</div>
-              @if (customerHits().length) {
-                <div class="list-group mt-1">
-                  @for (h of customerHits(); track h.id) {
-                    <button type="button" class="list-group-item list-group-item-action" (click)="pickCustomer(h)">
-                      <app-customer-name [customer]="h" [query]="customerQuery()" [showNumber]="true" />
-                    </button>
-                  }
-                </div>
-              }
-            }
           </div>
 
           <div class="col-12">
@@ -225,16 +246,6 @@
             <input type="number" min="0" max="365" class="form-control" id="payment_term_days" formControlName="payment_term_days" />
             <div class="form-text">Leer: Standard des Kunden bzw. der Firma.</div>
           </div>
-          <div class="col-12 col-lg-6">
-            <label class="form-label" for="service_date_from">Leistung von</label>
-            <input type="date" class="form-control" id="service_date_from" formControlName="service_date_from" />
-            <div class="form-text">Fahrtdatum, bei Rechnungen Pflicht.</div>
-          </div>
-          <div class="col-12 col-lg-6">
-            <label class="form-label" for="service_date_to">Leistung bis</label>
-            <input type="date" class="form-control" id="service_date_to" formControlName="service_date_to" />
-            <div class="form-text">Nur bei mehrtägigen Fahrten.</div>
-          </div>
         </div>
       </section>
     </div>
@@ -242,6 +253,20 @@
 
   <section class="form-section form-section-wide">
     <h2 class="section-title">Positionen</h2>
+
+    @if (dayRate(); as s) {
+      <!-- Nur ein Hinweis: Die Menge ändert der Benutzer selbst -->
+      <div class="alert alert-warning d-flex gap-3" role="alert">
+        <i class="bi bi-exclamation-triangle-fill fs-4" aria-hidden="true"></i>
+        <div>
+          <strong class="d-block">Bitte die Tagespauschale prüfen</strong>
+          Zeitraum laut Beleg: <strong>{{ s.days }} {{ s.days === 1 ? 'Tag' : 'Tage' }}</strong>. Tagespauschale berechnet: <strong>{{ s.current }}</strong>.
+          @if (s.several) { Es gibt mehrere Tagespauschalen. }
+          Passen Sie bei Bedarf die Menge in der Position an.
+          @if (s.weekend) { <div>Im Zeitraum liegt ein Wochenende. Prüfen Sie auch die Zuschläge.</div> }
+        </div>
+      </div>
+    }
 
     <div class="table-responsive">
       <table class="line-table">

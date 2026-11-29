@@ -47,6 +47,39 @@ describe('PlaceFieldComponent: gefundener Ort', () => {
     expect((fixture.nativeElement as HTMLElement).querySelector('[role="status"]')).toBeNull();
   });
 
+  it('Enter ohne geltenden Ort zeigt die Treffer, statt zu berechnen', () => {
+    const c = show('Regensburg Dom', '');
+    const enter = jasmine.createSpy('enter');
+    c.enter.subscribe(enter);
+
+    c.onEnter(new KeyboardEvent('keydown', { key: 'Enter' }));
+    TestBed.inject(HttpTestingController).expectOne((r) => r.url === '/api/geocode').flush({ data: [] });
+
+    expect(c.open()).toBe(true);
+    expect(enter).not.toHaveBeenCalled();
+  });
+
+  it('Enter mit geltendem Ort berechnet, ohne Anfrage an die Ortssuche', () => {
+    const c = show('Regensburg Dom', '');
+    fixture.componentRef.setInput('current', { lat: 49, lon: 12 });
+    const enter = jasmine.createSpy('enter');
+    c.enter.subscribe(enter);
+
+    c.onEnter(new KeyboardEvent('keydown', { key: 'Enter' }));
+
+    expect(enter).toHaveBeenCalled();
+    TestBed.inject(HttpTestingController).expectNone(() => true);
+  });
+
+  it('die Taste „Ort suchen“ ist erst ab zwei Zeichen wählbar', () => {
+    show('U', '');
+    const button = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('.place-search')!;
+    expect(button.disabled).toBe(true);
+    fixture.componentRef.setInput('text', 'Ulm');
+    fixture.detectChanges();
+    expect(button.disabled).toBe(false);
+  });
+
   it('Anfragen sparen: Dieselbe Suche in der Trefferliste wird nur einmal angefragt', () => {
     const c = show('Sattendorf', 'Sattendorf, KA');
     const http = TestBed.inject(HttpTestingController);

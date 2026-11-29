@@ -34,6 +34,15 @@ enum DocumentType: string
     }
 
     /**
+     * Braucht der Beleg ein Abreisedatum (Leistung von)? Pflicht schon beim Speichern. Ohne bleiben die Anzahlungsrechnung (die Fahrt
+     * kann noch ohne Termin angezahlt werden) und die Stornorechnung (sie übernimmt den Stand des stornierten Belegs).
+     */
+    public function requiresServiceDate(): bool
+    {
+        return in_array($this, [self::Angebot, self::Auftragsbestaetigung, self::Rechnung], true);
+    }
+
+    /**
      * Nummernkreis (Typ in number_ranges). Anzahlungs- und normale Rechnungen teilen sich EINEN Kreis,
      * damit die Rechnungsnummern fortlaufend bleiben (§ 14 Abs. 4 Nr. 4 UStG).
      */
