@@ -111,7 +111,13 @@ class JourneyService
                 'loaded_km' => $own['loaded_km'] ?? 0, 'drive_s' => $own['drive_s'] ?? 0, 'days' => max(1, (int) ($own['days'] ?? 1)),
             ])));
             $this->saveVehicles($section, $vehicles);
+            if ($startOn === null) {
+                app(SectionDates::class)->fillNew($section);
+            }
             $this->refreshDates(Journey::findOrFail($journeyId));
+            if ($startOn !== null) {
+                app(SectionDates::class)->toDraft($section);
+            }
 
             return $section;
         });
@@ -149,12 +155,16 @@ class JourneyService
             if (isset($data['trip_kind']) && $section->tour_data !== null) {
                 $section->tour_data = array_merge($section->tour_data, ['trip_kind' => $data['trip_kind']->value, 'trip_kind_label' => $data['trip_kind']->label()]);
             }
+            $dateChanged = $section->isDirty('start_on');
             $section->save();
             if ($vehicles !== null) {
                 $section->vehicles()->delete();
                 $this->saveVehicles($section, $vehicles);
             }
             $this->refreshDates(Journey::findOrFail($section->journey_id));
+            if ($dateChanged) {
+                app(SectionDates::class)->toDraft($section->fresh());
+            }
 
             return $section->fresh('vehicles');
         });
@@ -214,21 +224,29 @@ class JourneyService
 
     /**
      * Ein Entwurf wurde geändert: Kunde und Fahrtdatum des Belegs gelten auch für die Reise, solange es der erste Beleg ist
-     * (ein Folgebeleg ändert die Reise nicht).
+     * (ein Folgebeleg ändert die Reise nicht). Abreise und Rückkehr gehen an die Strecken weiter (siehe SectionDates).
      */
-    public function syncFromDraft(Document $document): void
+    public function syncFromDraft(Document $document, bool $fromChanged = false, bool $toChanged = false): void
     {
         if ($document->journey_id === null || $document->source_id !== null) {
             return;
         }
 
         $journey = Journey::find($document->journey_id);
-        $journey?->update([
-            'customer_id' => $document->customer_id,
-            // Ein leeres Datum im Beleg löscht nicht den Zeitraum, den die Tour mitgebracht hat.
-            'date_from' => $document->service_date_from ?? $journey->date_from,
-            'date_to' => $document->service_date_to ?? $journey->date_to,
-        ]);
+        if ($journey === null) {
+            return;
+        }
+
+        // Ein leeres Datum im Beleg löscht nicht den Zeitraum, den die Tour mitgebracht hat.
+        $from = $document->service_date_from ?? $journey->date_from;
+        $to = $document->service_date_to ?? $journey->date_to;
+        // Nach einer späteren Abreise darf das Ende nicht davor liegen.
+        if ($from !== null && $to !== null && $to->lt($from)) {
+            $to = $from;
+        }
+        $journey->update(['customer_id' => $document->customer_id, 'date_from' => $from, 'date_to' => $to]);
+
+        app(SectionDates::class)->fromDocument($journey, $document->service_date_from, $document->service_date_to, $fromChanged, $toChanged);
     }
 
     /**

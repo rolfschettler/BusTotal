@@ -50,10 +50,13 @@ class DocumentService
     {
         return DB::transaction(function () use ($document, $data, $lines) {
             $document = $this->lockDraft($document);
-            $document->fill($data)->save();
+            $document->fill($data);
+            $fromChanged = $document->isDirty('service_date_from');
+            $toChanged = $document->isDirty('service_date_to');
+            $document->save();
             $this->replaceLines($document, $lines);
-            // Kunde und Fahrtdatum des ersten Belegs gelten auch für die Reise.
-            $this->journeys->syncFromDraft($document);
+            // Kunde und Fahrtdatum des ersten Belegs gelten auch für die Reise und ihre Strecken.
+            $this->journeys->syncFromDraft($document, $fromChanged, $toChanged);
 
             return $document->fresh(['lines', 'customer']);
         });

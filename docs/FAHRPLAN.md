@@ -287,6 +287,11 @@ Quellen: Mittwald-Antworten (Ticket #6077836) und [Mittwald-Entwicklerdoku: PHP-
 
 - [x] Festgeschriebene Belege erscheinen als Belegblatt statt als gesperrtes Formular. Im Browser noch nicht geprüft.
 
+## Abreise und Streckendatum gleich (Vorgabe des Nutzers, 2026-11-29)
+
+- [x] Abreise/Rückkehr im Angebotsentwurf und das Datum der Strecken werden abgeglichen (`SectionDates`): eine Strecke = Abreise,
+  sonst Hinfahrt = Abreise, Rückfahrt = Rückkehr, vor Ort von Hand. Keine Neuberechnung von Preisen; Bestand per Migration nachgetragen.
+
 ## Nächster konkreter Schritt
 **Erledigt (2026-11-17):**
 - Phase 1.1: Lokale Umgebung, Git-Repo, Laravel (`/backend`, MySQL `bustotal_central`), Angular (`/frontend`).
