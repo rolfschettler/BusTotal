@@ -100,7 +100,10 @@
             <td>
               {{ typeLabel(d.type) }}
               @if (d.source) {
-                <div class="small text-body-secondary text-truncate">aus {{ typeLabel(d.source.type) }}{{ d.source.number ? ' ' + d.source.number : ' (Entwurf)' }}</div>
+                <!-- Nur die Nummer, damit sie nie abgeschnitten wird; die Belegart steht im Hinweis beim Überfahren -->
+                <div class="small text-body-secondary text-truncate" [title]="'aus ' + typeLabel(d.source.type) + (d.source.number ? ' ' + d.source.number : ' (Entwurf)')">
+                  aus {{ d.source.number ?? typeLabel(d.source.type) + ' (Entwurf)' }}
+                </div>
               }
             </td>
             <td [title]="recipientName(d)">

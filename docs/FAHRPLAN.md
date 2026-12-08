@@ -271,7 +271,7 @@ Quellen: Mittwald-Antworten (Ticket #6077836) und [Mittwald-Entwicklerdoku: PHP-
 - [x] Seitenleiste, neue Grundgestaltung (Segoe UI Variable, Barlow entfernt), Listen, Formulare mit Speicherleiste und Aktionen oben,
   Kundenvorschau, „Alles durchsuchen“ (Strg+K). Build und Tests grün.
 - [x] Browser-Prüfung als Disponent (2026-11-28); Benutzerliste und Betreiber-Seiten offen.
-- [ ] Positionen im Beleg bei 1366 px: Einheit und Steuersatz sind abgeschnitten.
+- [x] Positionen im Beleg bei 1366 px: Einheit und Steuersatz waren abgeschnitten (behoben 2026-12-08).
 - [x] Streckenplanung (2026-11-28): Eingaben links, Karte und Ergebnis rechts, Tasten oben. Im Browser noch nicht geprüft.
 
 ## Vorgangsliste unter „Belege“ (Vorgabe des Nutzers, 2026-11-29)
@@ -291,6 +291,19 @@ Quellen: Mittwald-Antworten (Ticket #6077836) und [Mittwald-Entwicklerdoku: PHP-
 
 - [x] Abreise/Rückkehr im Angebotsentwurf und das Datum der Strecken werden abgeglichen (`SectionDates`): eine Strecke = Abreise,
   sonst Hinfahrt = Abreise, Rückfahrt = Rückkehr, vor Ort von Hand. Keine Neuberechnung von Preisen; Bestand per Migration nachgetragen.
+
+## Browser-Prüfung Redesign (2026-12-08, als Administrator, 1920 × 1080, Stichproben 1366 × 768)
+
+Angesehen: Startseite, alle Listen, Benutzerliste, Streckenplanung mit einer echten Berechnung, Belegblatt (Anzahlungsrechnung),
+Angebotsentwurf, neuer Beleg, Reise, neue Reise, Fahrtauftrag, Rückerfassung, Kunde, Fahrzeug, Fahrer, Einstellungen (Firmendaten, Preise),
+„Alles durchsuchen“. Keine Fehler in der Konsole (außer einem Fehlversuch bei der Anmeldung). Offen:
+
+- [x] Belegblatt Anzahlungsrechnung: „Zahlung erfassen“ stand zweimal als gefüllte Taste (die Taste im Kasten öffnet jetzt das Formular).
+- [x] Vorgangsliste: Sortier-Auswahl rutschte bei 1920 in eine zweite Zeile (Suchfeld gibt zuerst Platz ab).
+- [x] Abgeschnitten bei 1920: Termin (Fahrtaufträge), „Verwendet“ (Tour-Archiv), Art (Fahrzeuge), Ursprungsbeleg (einzelne Belege, jetzt nur die Nummer).
+- [x] 1366 px: Vorgangsliste ohne waagerechtes Rollen; im Angebotsentwurf stehen Summen unter dem Formular, nichts abgeschnitten.
+- [ ] Zahlungen im Beleg: Die vier Beträge stehen in Rahmen und sehen wie Felder aus (Regel „reine Anzeige = Text ohne Kasten“).
+- [ ] Nicht geprüft: Betreiber-Seiten (kein Zugang), Druckvorschau, Hilfe-Fenster, Speichern und andere Aktionen, die Daten ändern.
 
 ## Nächster konkreter Schritt
 **Erledigt (2026-11-17):**

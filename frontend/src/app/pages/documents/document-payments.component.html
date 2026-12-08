@@ -78,7 +78,7 @@
 
     <!-- Zahlung erfassen -->
     @if (canBook() && !formOpen()) {
-      <button type="button" class="btn" [class.btn-primary]="s.state === 'offen' || s.state === 'teilweise'" [class.btn-outline-secondary]="s.state !== 'offen' && s.state !== 'teilweise'" (click)="openForm()"><i class="bi bi-plus-lg me-1"></i>Zahlung erfassen</button>
+      <button type="button" class="btn" [class.btn-primary]="!primaryElsewhere() && (s.state === 'offen' || s.state === 'teilweise')" [class.btn-outline-secondary]="primaryElsewhere() || (s.state !== 'offen' && s.state !== 'teilweise')" (click)="openForm()"><i class="bi bi-plus-lg me-1"></i>Zahlung erfassen</button>
     }
 
     @if (formOpen()) {

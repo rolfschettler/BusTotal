@@ -46,6 +46,11 @@
   .form-side { position: static; }
   .form-side:has(.side-panel-warning) { order: -1; }
 }
+// Formulare mit Positionstabelle brauchen die Breite schon früher: Summen und Aktionen stehen dann darunter
+@media (max-width: 1599.98px) {
+  .form-cols:has(.line-table) { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+  .form-cols:has(.line-table) .form-side { position: static; }
+}
 
 .side-panel {
   padding: 1.125rem 1.25rem;
@@ -244,7 +249,7 @@
     col.c-quantity { width: 4.5rem; }
     col.c-unit { width: 5rem; }
     col.c-price { width: 6.5rem; }
-    col.c-tax { width: 7.5rem; }
+    col.c-tax { width: 14rem; }
     col.c-net { width: 6.5rem; }
     th { white-space: normal; }
   }

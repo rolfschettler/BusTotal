@@ -113,7 +113,7 @@ Meldungen, die zur Leiste gehören (lange Seiten), stehen in `.form-bar-messages
 | Formular in einem Reiter | Nur der Reiter mit Formular bekommt `.form-page`. | Einstellungen |
 | Inline-Formular auf einer Listenseite | `.form-area` in `.list-body` (`.list-box`), Leiste `form-bar form-bar-static`: Speichern, Abbrechen. | Benutzer |
 | Werte direkt in der Zeile | Felder `form-control-sm`, je Zeile „Speichern“. | Steuersätze, Nummernkreise |
-| Positionen eines Belegs | Tabelle `.line-table`, eine Zeile je Position, Details aufklappbar; Summen als `.sum-table` in der Infospalte; Verweise auf andere Belege über `openDocument` (Rückfrage bei offenen Eingaben). | Belege |
+| Positionen eines Belegs | Tabelle `.line-table`, eine Zeile je Position, Details aufklappbar; Summen als `.sum-table` in der Infospalte; Verweise auf andere Belege über `openDocument` (Rückfrage bei offenen Eingaben). Unter 1600 px steht die Infospalte unter dem Formular. | Belege |
 | Planungsseite mit Karte | `form-page form-page-wide` mit `.plan`: `.plan-input` (Abschnitte `.plan-block`, unten klebend `.plan-calc` mit Meldungen und Berechnen) neben `.plan-view` (Karte `.plan-map`, Ergebnis `.plan-result`). Alle übrigen Tasten in `.head-actions`. | Streckenplanung |
 | Anmeldeseite | Zentrierte Karte, volle Tastenbreite. | Login |
 

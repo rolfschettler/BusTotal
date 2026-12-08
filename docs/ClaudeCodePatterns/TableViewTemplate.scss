@@ -24,7 +24,8 @@
   .list-actions { order: 2; display: flex; gap: 0.5rem; margin-left: auto; }
   .list-note { order: 5; flex-basis: 100%; color: var(--ui-muted); font-size: 0.875rem; }
 
-  .list-search { flex: 0 1 28rem; min-width: 16rem; }
+  // Wächst bis 28rem, gibt aber zuerst Platz ab, bevor Filter in eine zweite Zeile rutschen
+  .list-search { flex: 1 1 16rem; min-width: 16rem; max-width: 28rem; }
   .list-pick { position: relative; flex: 0 1 22rem; min-width: 16rem; }
   // Zeitraum „von … bis“ aus zwei Datumsfeldern
   .list-range { display: flex; align-items: center; gap: 0.5rem; color: var(--ui-muted); font-size: 0.875rem; white-space: nowrap; }

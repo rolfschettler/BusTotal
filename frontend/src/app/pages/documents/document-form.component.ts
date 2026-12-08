@@ -1,6 +1,6 @@
 import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, ElementRef, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, ElementRef, OnInit, computed, inject, signal, viewChild } from '@angular/core';
 import { AbstractControl, FormArray, FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { EmptyDateDirective } from '../../shared/empty-date.directive';
@@ -190,12 +190,22 @@ export class DocumentFormComponent implements OnInit {
     else if (kind === 'finalize') void this.finalize();
     else if (kind === 'order') void this.convertTo('auftragsbestaetigung');
     else if (kind === 'trips') void this.router.navigate(['/fahrtauftraege'], { queryParams: { journey_id: this.doc()!.journey!.id } });
-    else if (kind === 'pay') document.getElementById('zahlungen')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    else if (kind === 'pay') this.startPayment();
     else {
       const field = document.getElementById('customerSearch');
       field?.focus({ preventScroll: true });
       field?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
+  }
+
+  private payments = viewChild(DocumentPaymentsComponent);
+  paymentFormOpen = () => !!this.payments()?.formOpen();
+
+  /** „Zahlung erfassen“ im Kasten: Formular gleich öffnen (offene Eingaben bleiben) und dorthin springen. */
+  private startPayment() {
+    const payments = this.payments();
+    if (payments && !payments.formOpen()) payments.openForm();
+    document.getElementById('zahlungen')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
   /** Die Haltestellen der Reise für den Linienplan. */

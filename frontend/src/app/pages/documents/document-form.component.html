@@ -90,7 +90,9 @@
     }
     @if (panelAction(); as a) {
       <div><strong>Nächster Schritt:</strong> {{ a.text }}</div>
-      <button type="button" class="btn btn-primary mt-2" [disabled]="saving() || working()" (click)="doPanelAction(a.kind)">
+      <!-- Ist das Zahlungsformular offen, ist „Buchen“ die gefüllte Taste -->
+      <button type="button" class="btn mt-2" [class.btn-primary]="!(a.kind === 'pay' && paymentFormOpen())" [class.btn-outline-secondary]="a.kind === 'pay' && paymentFormOpen()"
+              [disabled]="saving() || working()" (click)="doPanelAction(a.kind)">
         <i class="bi me-1" [class]="a.icon" aria-hidden="true"></i>{{ a.label }}
       </button>
     } @else {
@@ -161,7 +163,7 @@
   @if (d.payment && readonly()) {
     <!-- Zahlungen: nur bei festgeschriebenen Rechnungen und Anzahlungsrechnungen. Sie stehen oben: Das ist dann zu tun. -->
     <div id="zahlungen">
-      <app-document-payments [documentId]="d.id" [canBook]="canFinalize()" (changed)="refreshPayment()" />
+      <app-document-payments [documentId]="d.id" [canBook]="canFinalize()" [primaryElsewhere]="panelAction()?.kind === 'pay'" (changed)="refreshPayment()" />
     </div>
   }
 }
