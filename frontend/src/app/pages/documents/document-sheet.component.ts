@@ -4,7 +4,7 @@ import { BusDocument, DocumentLine } from '../../core/document.service';
 import { HelpLinkComponent } from '../../help/help-link.component';
 import { formatDuration, formatKm } from '../route-planning/route-planning-view';
 import { daySpan } from './day-rate-suggestion';
-import { formatAmount, formatCents, summarize } from './document-calc';
+import { deductionNote, formatAmount, formatCents, summarize } from './document-calc';
 import { lineGroupTitle } from './line-group';
 
 /** „So., 15.11.2026“ */
@@ -59,6 +59,13 @@ export class DocumentSheetComponent {
   totals = computed(() => summarize(this.doc().lines ?? []));
   deductions = computed(() => this.doc().deductions ?? []);
   payable = computed(() => this.totals().gross - this.deductions().reduce((sum, d) => sum + Math.round(Number(d.gross) * 100), 0));
+  /** Mehr angezahlt als berechnet: „Guthaben“ mit positivem Betrag statt eines negativen Zahlbetrags. */
+  hasCredit = computed(() => this.doc().type === 'rechnung' && this.deductions().length > 0 && this.payable() < 0);
+  /** Durch Anzahlungen ist nichts mehr zu zahlen: kein Zahlungsziel, keine Fälligkeit. */
+  nothingDue = computed(() => this.deductions().length > 0 && this.payable() <= 0);
+  due = computed(() => (this.hasCredit() ? -this.payable() : this.payable()));
+  dueLabel = computed(() => (this.hasCredit() ? 'Guthaben' : this.deductions().length ? 'Zu zahlen' : 'Betrag brutto'));
+  readonly deductionNote = deductionNote;
 
   rows = computed(() => {
     const d = this.doc();

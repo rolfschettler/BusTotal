@@ -170,11 +170,16 @@ class EInvoiceService
 
         // ---- Zahlung (BG-16): nicht bei der Stornorechnung ----
         if (! $credit) {
+            $payable = (float) $document->payable_total;
             $b->addDocumentPaymentMeanToCreditTransfer(
                 str_replace(' ', '', (string) $seller['iban']), (string) $seller['name'], null,
                 filled($seller['bic'] ?? null) ? (string) $seller['bic'] : null,
             );
-            if ($document->due_date !== null) {
+            if ($payable < 0) {
+                $b->addDocumentPaymentTerm('Das Guthaben von '.number_format(-$payable, 2, ',', '.').' EUR wird erstattet.');
+            } elseif ($payable == 0.0 && ! empty($document->deductions)) {
+                $b->addDocumentPaymentTerm('Der Rechnungsbetrag ist durch die Anzahlung ausgeglichen.');
+            } elseif ($document->due_date !== null) {
                 $b->addDocumentPaymentTerm(
                     sprintf('Zahlbar innerhalb von %d Tagen bis zum %s ohne Abzug.', (int) $document->payment_term_days, $document->due_date->format('d.m.Y')),
                     $document->due_date,
@@ -212,22 +217,25 @@ class EInvoiceService
             }
         }
 
+        // Die Stornorechnung geht mit umgekehrten Vorzeichen hinaus (siehe oben). Alles andere behält sein Vorzeichen: Bei einem
+        // Guthaben ist der fällige Betrag negativ.
+        $amount = fn ($v) => round(($credit ? -1 : 1) * (float) $v, 2) + 0.0;
+
         // ---- Steuer je Satz (BG-23): Sätze über 0 aus der Beleg-Summe, steuerfreie Anteile je Kategorie und Grund ----
         foreach ((array) $document->tax_summary as $row) {
             if ((float) $row['rate'] > 0) {
-                $b->addDocumentTax('S', 'VAT', round(abs((float) $row['net']), 2), round(abs((float) $row['tax']), 2), round((float) $row['rate'], 2));
+                $b->addDocumentTax('S', 'VAT', $amount($row['net']), $amount($row['tax']), round((float) $row['rate'], 2));
             }
         }
         foreach ($zeroGroups as $g) {
-            $b->addDocumentTax($g['category'], 'VAT', round(abs($g['basis']), 2), 0.0, $g['category'] === 'O' ? null : 0.0, $g['reason']);
+            $b->addDocumentTax($g['category'], 'VAT', round($g['basis'], 2), 0.0, $g['category'] === 'O' ? null : 0.0, $g['reason']);
         }
 
         // ---- Summen (BG-22) ----
-        $abs = fn ($v) => round(abs((float) $v), 2);
-        $prepaid = $abs($document->deduction_gross);
+        $prepaid = $amount($document->deduction_gross);
         $b->setDocumentSummation(
-            $abs($document->gross_total), $abs($document->payable_total), $abs($document->net_total), null, null,
-            $abs($document->net_total), $abs($document->tax_total), null, $prepaid > 0 ? $prepaid : null,
+            $amount($document->gross_total), $amount($document->payable_total), $amount($document->net_total), null, null,
+            $amount($document->net_total), $amount($document->tax_total), null, $prepaid != 0.0 ? $prepaid : null,
         );
 
         $xml = $b->getContent();

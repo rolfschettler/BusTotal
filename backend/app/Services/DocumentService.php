@@ -28,6 +28,8 @@ class DocumentService
         private readonly JourneyService $journeys,
         private readonly TourSnapshotService $snapshots,
         private readonly TripOrderService $tripOrders,
+        private readonly AdvanceService $advances,
+        private readonly PaymentService $payments,
     ) {}
 
     /**
@@ -79,10 +81,14 @@ class DocumentService
      * Nummer und Sperre passieren in EINER Transaktion: Schlägt etwas fehl, bleibt der Entwurf und
      * keine Nummer wird verbraucht.
      */
-    public function finalize(Document $document): Document
+    public function finalize(Document $document, bool $acceptPartialAdvance = false): Document
     {
-        return DB::transaction(function () use ($document) {
+        return DB::transaction(function () use ($document, $acceptPartialAdvance) {
             $document = $this->lockDraft($document);
+            // Die Anzahlungen mitsperren, bevor etwas gelesen wird: Während des Festschreibens ändert sich ihr Zahlungsstand nicht.
+            if ($document->type === DocumentType::Rechnung && $document->source_id !== null) {
+                Document::where('source_id', $document->source_id)->where('type', DocumentType::Anzahlung)->lockForUpdate()->get(['id']);
+            }
             $document->load(['lines', 'customer']);
             // Zu einer abgesagten Reise entsteht keine Zusage mehr; Rechnungen (etwa über eine Stornogebühr) bleiben möglich.
             if (in_array($document->type, self::PLANNING_TYPES, true)) {
@@ -95,9 +101,16 @@ class DocumentService
             $company = CompanySetting::current();
             $customer = $document->customer;
 
-            $errors = $this->validateForFinalize($document, $company, $customer);
+            $errors = $this->validateForFinalize($document, $company, $customer, $acceptPartialAdvance);
+            // Eine Anzahlung nach der Rechnung würde nie abgezogen.
+            if ($document->type === DocumentType::Anzahlung && $document->source_id !== null && ($invoice = $this->finalizedInvoice($document->source_id))) {
+                $errors[] = "Der Auftrag ist schon abgerechnet (Rechnung {$invoice->number}). Bitte diesen Entwurf löschen.";
+            }
             if ($errors !== []) {
-                throw ValidationException::withMessages(['document' => $errors]);
+                // „advance“ nennt die Meldungen, die zur Anzahlung gehören: Die Oberfläche zeigt diese schon im Kasten „Anzahlung klären“.
+                $advance = array_values(array_intersect($errors, $this->advanceProblems($document, $acceptPartialAdvance)));
+
+                throw ValidationException::withMessages(['document' => $errors] + ($advance !== [] ? ['advance' => $advance] : []));
             }
 
             $date = $document->document_date ?? Carbon::today();
@@ -115,7 +128,13 @@ class DocumentService
                 'currency' => 'EUR',
             ]);
 
+            // Wer nur den bezahlten Teil abzieht, entscheidet das ausdrücklich; es steht im Protokoll.
+            $partial = array_values(array_filter($this->advances->open($document), fn (array $a) => $a['state'] === 'teilweise'));
+
             $document = $this->issueArchived($document);
+            if ($partial !== []) {
+                AuditLog::record('advance_partial_accepted', $document, null, ['advances' => $partial]);
+            }
 
             // Mit der Auftragsbestätigung entstehen die Fahrtaufträge als Entwürfe (je Strecke und Bus); scheitert das, bleibt der Beleg Entwurf.
             $this->tripOrders->createFromConfirmation($document);
@@ -142,6 +161,10 @@ class DocumentService
             }
             if ($original->cancelled_by_id !== null) {
                 $this->fail('Dieser Beleg ist bereits storniert.');
+            }
+
+            if ($invoice = $this->payments->deductingInvoice($original)) {
+                $this->fail("Diese Anzahlung ist in der Rechnung {$invoice['number']} abgezogen. Bitte zuerst die Rechnung stornieren.");
             }
 
             $storno = new Document;
@@ -179,6 +202,11 @@ class DocumentService
                 'net' => $this->negate((string) $d['net']),
                 'tax' => $this->negate((string) $d['tax']),
                 'gross' => $this->negate((string) $d['gross']),
+                'rates' => array_map(fn (array $r) => array_merge($r, [
+                    'net' => $this->negate((string) $r['net']),
+                    'tax' => $this->negate((string) $r['tax']),
+                    'gross' => $this->negate((string) $r['gross']),
+                ]), $d['rates'] ?? []),
             ]))->all();
             $this->replaceLines($storno, $lines);
 
@@ -196,13 +224,13 @@ class DocumentService
 
     /**
      * Arten, die es aus einem Vorgänger nur einmal (gleichzeitig gültig, auch als Entwurf) geben darf: die Auftragsbestätigung als
-     * die eine Zusage und je Auftrag eine Anzahlungsrechnung. Nach einem Storno ist der Platz wieder frei.
+     * die eine Zusage, je Auftrag eine Anzahlungsrechnung und eine Rechnung. Nach einem Storno ist der Platz wieder frei.
      */
-    private const SINGLE_FOLLOW_UP = [DocumentType::Auftragsbestaetigung, DocumentType::Anzahlung];
+    private const SINGLE_FOLLOW_UP = [DocumentType::Auftragsbestaetigung, DocumentType::Anzahlung, DocumentType::Rechnung];
 
     /**
      * Der gültige (nicht stornierte) Folgebeleg der Art `$type` zu `$source`, wenn die Art nur einmal vorkommen darf; sonst null.
-     * Rechnungen sind davon ausgenommen (Teil- und Sammelrechnungen in Etappe 4).
+     * Teil- und Sammelrechnungen folgen mit Etappe 4b und 4d.
      */
     public function activeFollowUp(Document $source, DocumentType $type): ?Document
     {
@@ -248,6 +276,9 @@ class DocumentService
             if (! in_array($target, $source->type->convertibleTo(), true)) {
                 $this->fail("Aus {$source->type->label()} kann kein(e) {$target->label()} erstellt werden.");
             }
+            if ($target === DocumentType::Anzahlung && ($invoice = $this->finalizedInvoice($source->id))) {
+                $this->fail("Der Auftrag ist schon abgerechnet (Rechnung {$invoice->number}). Eine Anzahlungsrechnung ist nicht mehr möglich.");
+            }
             if (in_array($target, self::PLANNING_TYPES, true)) {
                 $this->journeys->assertActive($source->journey_id, 'document');
             }
@@ -284,6 +315,13 @@ class DocumentService
         });
     }
 
+    /** Die gültige festgeschriebene Rechnung zu einem Auftrag. */
+    private function finalizedInvoice(string $sourceId): ?Document
+    {
+        return Document::where('source_id', $sourceId)->where('type', DocumentType::Rechnung)
+            ->where('status', DocumentStatus::Festgeschrieben)->whereNull('cancelled_by_id')->first();
+    }
+
     /** Vorbelegung der Anzahlung in Prozent des Auftrags. Im Entwurf frei änderbar. */
     public const DEFAULT_ADVANCE_PERCENT = 30.0;
 
@@ -311,49 +349,16 @@ class DocumentService
         })->all();
     }
 
-    /**
-     * Anzahlungen, die eine Schlussrechnung abzieht: festgeschriebene, nicht stornierte Anzahlungsrechnungen aus demselben
-     * Ursprungsbeleg (Angebot bzw. Auftragsbestätigung), die nicht schon eine andere gültige Schlussrechnung abzieht.
-     *
-     * @return list<array{document_id: string, number: string, document_date: ?string, net: string, tax: string, gross: string}>
-     */
-    private function deductionsFor(Document $document): array
-    {
-        if ($document->type !== DocumentType::Rechnung || $document->source_id === null) {
-            return [];
-        }
-
-        $alreadyUsed = Document::where('source_id', $document->source_id)
-            ->where('type', DocumentType::Rechnung)
-            ->where('status', DocumentStatus::Festgeschrieben)
-            ->whereNull('cancelled_by_id')
-            ->where('id', '!=', $document->id)
-            ->get()
-            ->flatMap(fn (Document $d) => collect($d->deductions ?? [])->pluck('document_id'))
-            ->all();
-
-        return Document::where('source_id', $document->source_id)
-            ->where('type', DocumentType::Anzahlung)
-            ->where('status', DocumentStatus::Festgeschrieben)
-            ->whereNull('cancelled_by_id')
-            ->whereNotIn('id', $alreadyUsed)
-            ->orderBy('finalized_at')->orderBy('id')
-            ->get()
-            ->map(fn (Document $a) => [
-                'document_id' => $a->id,
-                'number' => $a->number,
-                'document_date' => $a->document_date?->toDateString(),
-                'net' => (string) $a->net_total,
-                'tax' => (string) $a->tax_total,
-                'gross' => (string) $a->gross_total,
-            ])->all();
-    }
-
-    /** Abzüge eines Entwurfs neu bestimmen und die Summen nachrechnen. */
-    private function refreshDeductions(Document $document): void
+    /** Abzüge eines Rechnungsentwurfs nach dem heutigen Zahlungsstand neu bestimmen und die Summen nachrechnen. */
+    public function refreshDeductions(Document $document): void
     {
         if ($document->type === DocumentType::Rechnung && $document->isDraft()) {
-            $document->deductions = $this->deductionsFor($document);
+            $deductions = $this->advances->deductions($document);
+            // Nur speichern, wenn sich etwas geändert hat (die Datenbank ordnet die Schlüssel im JSON um).
+            if ($deductions == ($document->deductions ?? [])) {
+                return;
+            }
+            $document->deductions = $deductions;
             $this->calculator->apply($document);
         }
     }
@@ -470,13 +475,13 @@ class DocumentService
         }
         // Eine Schlussrechnung zieht die Anzahlungen ihres Ursprungsbelegs ab (der Storno setzt seine Abzüge selbst).
         if ($document->type === DocumentType::Rechnung && $document->isDraft()) {
-            $document->deductions = $this->deductionsFor($document);
+            $document->deductions = $this->advances->deductions($document);
         }
         $this->calculator->apply($document);
     }
 
     /** Pflichtangaben nach § 14 Abs. 4 UStG (Rechnungen) bzw. Mindestangaben (Angebot, Auftragsbestätigung). */
-    private function validateForFinalize(Document $document, CompanySetting $company, ?Customer $customer): array
+    private function validateForFinalize(Document $document, CompanySetting $company, ?Customer $customer, bool $acceptPartialAdvance): array
     {
         $errors = [];
         $isInvoice = $document->type->isInvoice();
@@ -507,10 +512,7 @@ class DocumentService
             }
         }
 
-        if ($document->type === DocumentType::Rechnung && (float) $document->payable_total < 0) {
-            $errors[] = 'Die abgezogenen Anzahlungen ('.number_format((float) $document->deduction_gross, 2, ',', '.').' €) übersteigen den Rechnungsbetrag ('
-                .number_format((float) $document->gross_total, 2, ',', '.').' €). Bitte die Positionen prüfen.';
-        }
+        array_push($errors, ...$this->advanceProblems($document, $acceptPartialAdvance));
 
         // E-Rechnung: Fehlt etwas, das die XRechnung verlangt, wird nicht festgeschrieben (keine Nummer verbraucht).
         if ($isInvoice && $customer !== null && $customer->einvoice) {
@@ -536,6 +538,18 @@ class DocumentService
         }
 
         return $errors;
+    }
+
+    /** Eine Rechnung wird erst festgeschrieben, wenn jede Anzahlung des Auftrags geklärt ist (bezahlt oder storniert). */
+    private function advanceProblems(Document $document, bool $acceptPartial): array
+    {
+        $euro = fn (string $v) => number_format((float) $v, 2, ',', '.').' €';
+
+        return array_map(fn (array $a) => match ($a['state']) {
+            'entwurf' => 'Zu diesem Auftrag gibt es noch eine Anzahlungsrechnung als Entwurf. Bitte diese festschreiben oder löschen.',
+            'offen' => "Die Anzahlungsrechnung {$a['number']} ({$euro($a['billed'])}) ist noch nicht bezahlt. Bitte die Zahlung buchen oder die Anzahlungsrechnung stornieren.",
+            default => "Von der Anzahlungsrechnung {$a['number']} sind erst {$euro($a['paid'])} von {$euro($a['billed'])} bezahlt. Bitte den Rest buchen oder „Nur den bezahlten Betrag abziehen“ ankreuzen.",
+        }, array_values(array_filter($this->advances->open($document), fn (array $a) => ! $acceptPartial || $a['state'] !== 'teilweise')));
     }
 
     public function sellerSnapshot(CompanySetting $company): array

@@ -83,8 +83,8 @@ export function orderCell(p: Process): CellLine[] {
     base.push({
       link: docLink(d),
       number: d.number ?? undefined,
-      text: !pay ? 'Anzahlung: Entwurf' : pay.state === 'bezahlt' ? 'Anzahlung bezahlt' : pay.overdue ? 'Anzahlung überfällig' : 'Anzahlung offen',
-      tone: !pay ? 'todo' : pay.state === 'bezahlt' ? 'done' : pay.overdue ? 'danger' : 'todo',
+      text: !pay ? 'Anzahlung: Entwurf' : pay.state === 'bezahlt' ? 'Anzahlung bezahlt' : pay.state === 'erledigt' ? 'Anzahlung verrechnet' : pay.overdue ? 'Anzahlung überfällig' : 'Anzahlung offen',
+      tone: !pay ? 'todo' : pay.state === 'bezahlt' || pay.state === 'erledigt' ? 'done' : pay.overdue ? 'danger' : 'todo',
     });
   }
   return base;
@@ -131,14 +131,16 @@ export function invoiceCell(p: Process): CellLine[] {
     if (pay.state === 'bezahlt') lines[0] = { ...lines[0], text: `${latest.number} bezahlt` };
     else if (pay.overdue) lines[0] = { ...lines[0], text: `${latest.number} überfällig`, tone: 'danger' };
     else lines[0] = { ...lines[0], tone: 'todo' };
-    if (pay.state !== 'bezahlt') lines.splice(2, 0, { text: `offen ${formatAmount(pay.open)}`, tone: pay.overdue ? 'danger' : 'muted' });
+    if (pay.state === 'guthaben') lines.splice(2, 0, { text: `Guthaben ${formatAmount(pay.credit)}`, tone: 'muted' });
+    else if (pay.state !== 'bezahlt') lines.splice(2, 0, { text: `offen ${formatAmount(pay.open)}`, tone: pay.overdue ? 'danger' : 'muted' });
   }
   return lines.length ? lines : OPEN;
 }
 
 /**
  * Was an diesem Vorgang als Nächstes zu tun ist, passend zu den Rechten; sonst null. Reihenfolge: offener Entwurf, offene
- * Rechnung, Fahrtaufträge nach dem Auftrag, überfällige Anzahlung, Auftragsbestätigung zum Angebot.
+ * Rechnung, Fahrtaufträge nach dem Auftrag, überfällige Anzahlung, Rechnung zum Auftrag (nach der Fahrt),
+ * Auftragsbestätigung zum Angebot.
  */
 export function nextStep(p: Process, rights: Rights, today: string): NextStep | null {
   if (p.state !== 'laufend') return null;
@@ -156,7 +158,9 @@ export function nextStep(p: Process, rights: Rights, today: string): NextStep | 
 
   const pay = (d: ProcessDocument): NextStep => ({ label: 'Zahlung erfassen', link: docLink(d), fragment: 'zahlungen' });
   const openInvoice = docs.find((d) => d.type === 'rechnung' && d.payment && d.payment.state !== 'bezahlt');
-  if (openInvoice && rights.book) return pay(openInvoice);
+  if (openInvoice && rights.book) {
+    return openInvoice.payment!.state === 'guthaben' ? { ...pay(openInvoice), label: 'Rückzahlung erfassen' } : pay(openInvoice);
+  }
 
   const confirmed = docs.some((d) => d.type === 'auftragsbestaetigung');
   if (confirmed && rights.plan) {
@@ -171,6 +175,12 @@ export function nextStep(p: Process, rights: Rights, today: string): NextStep | 
 
   const overdue = docs.find((d) => d.type === 'anzahlung' && d.payment?.overdue);
   if (overdue && rights.book) return pay(overdue);
+
+  const order = docs.find((d) => d.type === 'auftragsbestaetigung');
+  const travelled = (p.date_to ?? p.date_from ?? today) < today;
+  if (order && travelled && !docs.some((d) => d.type === 'rechnung') && (rights.plan || rights.book)) {
+    return { label: 'Rechnung erstellen', link: docLink(order) };
+  }
 
   const offer = [...docs].reverse().find((d) => d.type === 'angebot');
   if (offer && !confirmed && !docs.some((d) => d.type === 'rechnung')) return { label: 'Auftrag bestätigen', link: docLink(offer) };

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Services\DocumentService;
 use App\Enums\DocumentType;
 use App\Enums\Role;
 use App\Models\CompanySetting;
@@ -61,6 +62,13 @@ class DocumentTest extends TestCase
     /** Entwurf über die Schnittstelle anlegen und die ID zurückgeben. */
     private function draft(string $type = 'rechnung', array $override = [], Role $role = Role::Buchhaltung): string
     {
+        // Eine Anzahlungsrechnung gibt es nicht über „Neuer Beleg“; für Prüfungen am Beleg selbst entsteht sie direkt im Dienst.
+        if ($type === 'anzahlung') {
+            $data = $this->payload($type, $override);
+
+            return app(DocumentService::class)->createDraft(DocumentType::Anzahlung, $data, $data['lines'])->id;
+        }
+
         return $this->as($role)->postJson('/api/documents', $this->payload($type, $override))->assertCreated()->json('id');
     }
 
@@ -384,19 +392,20 @@ class DocumentTest extends TestCase
             ->assertCreated()->assertJsonPath('type', 'anzahlung');
     }
 
-    public function test_die_rechnung_entsteht_nicht_aus_der_belegkette(): void
+    public function test_die_rechnung_entsteht_erst_aus_der_auftragsbestaetigung(): void
     {
-        // Konzept (docs/fachlich/workflow-reisevorhaben.md): Die Rechnung kommt aus den Fahrtaufträgen (Etappe 4).
+        // Konzept (docs/fachlich/workflow-reisevorhaben.md): Aus dem Angebot entsteht weder Anzahlung noch Rechnung.
         $angebot = $this->finalized('angebot');
         $this->as(Role::Disponent)->postJson("/api/documents/{$angebot['id']}/convert", ['type' => 'rechnung'])->assertUnprocessable();
         $this->as(Role::Disponent)->postJson("/api/documents/{$angebot['id']}/convert", ['type' => 'anzahlung'])->assertUnprocessable();
 
         $ab = $this->as(Role::Disponent)->postJson("/api/documents/{$angebot['id']}/convert", ['type' => 'auftragsbestaetigung'])->json();
         $this->as(Role::Buchhaltung)->postJson("/api/documents/{$ab['id']}/finalize")->assertOk();
-        $this->as(Role::Disponent)->postJson("/api/documents/{$ab['id']}/convert", ['type' => 'rechnung'])->assertUnprocessable();
+        $this->as(Role::Disponent)->postJson("/api/documents/{$ab['id']}/convert", ['type' => 'rechnung'])
+            ->assertCreated()->assertJsonPath('type', 'rechnung');
 
         $this->assertSame([DocumentType::Auftragsbestaetigung], DocumentType::Angebot->convertibleTo());
-        $this->assertSame([DocumentType::Anzahlung], DocumentType::Auftragsbestaetigung->convertibleTo());
+        $this->assertSame([DocumentType::Anzahlung, DocumentType::Rechnung], DocumentType::Auftragsbestaetigung->convertibleTo());
         $this->assertSame([], DocumentType::Rechnung->convertibleTo());
     }
 

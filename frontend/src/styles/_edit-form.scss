@@ -270,8 +270,12 @@
   td { padding: 0.2rem 0; vertical-align: top; }
   td:last-child { padding-left: 0.75rem; text-align: right; white-space: nowrap; }
   .sum-note { display: block; color: var(--ui-muted); font-size: 0.8125rem; }
+  a { white-space: nowrap; } // Belegnummern nie am Bindestrich trennen
   .sum-total td { padding-top: 0.5rem; border-top: 1px solid #d3d8e0; font: 650 1.25rem var(--ui-font-display); }
 }
+
+// In der schmalen Infospalte bleibt auch „Gesamtbetrag brutto“ in einer Zeile
+.side-panel .sum-table .sum-total td { font-size: 1.125rem; }
 
 // ── Belegblatt: festgeschriebener Beleg als reine Anzeige ────────────
 .form-cols.form-cols-single { grid-template-columns: minmax(0, 1fr); }

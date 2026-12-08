@@ -207,6 +207,7 @@ Route::middleware(['auth:sanctum', 'account.ok'])->group(function () {
     Route::middleware('role:admin,disponent,buchhaltung')->prefix('documents')->group(function () {
         Route::get('/', [DocumentController::class, 'index']);
         Route::get('/types', [DocumentController::class, 'types']);
+        Route::get('/open-orders', [DocumentController::class, 'openOrders']);
         Route::post('/', [DocumentController::class, 'store']);
         Route::get('/{document}', [DocumentController::class, 'show']);
         Route::get('/{document}/pdf', [DocumentController::class, 'pdf']);

@@ -2,7 +2,8 @@ import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, computed, inject, input, output, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { DocumentService, Payment, PaymentsResponse } from '../../core/document.service';
+import { RouterLink } from '@angular/router';
+import { DocumentService, Payment, PaymentSummary, PaymentsResponse } from '../../core/document.service';
 import { fieldErrors, httpErrorText } from '../../core/http-error';
 import { HelpLinkComponent } from '../../help/help-link.component';
 import { formatAmount } from './document-calc';
@@ -17,7 +18,7 @@ import { formatAmount } from './document-calc';
  */
 @Component({
   selector: 'app-document-payments',
-  imports: [DatePipe, ReactiveFormsModule, HelpLinkComponent],
+  imports: [DatePipe, ReactiveFormsModule, RouterLink, HelpLinkComponent],
   templateUrl: './document-payments.component.html',
 })
 export class DocumentPaymentsComponent implements OnInit {
@@ -88,11 +89,27 @@ export class DocumentPaymentsComponent implements OnInit {
     return (p.kind === 'rueckzahlung' ? '−' : '') + formatAmount(p.amount);
   }
 
+  /** Guthaben-Rechnung: Das Geld fließt zum Kunden. Die Anzeige nennt das beim Namen, statt Minusbeträge zu zeigen. */
+  refund(s: PaymentSummary): boolean {
+    return Number(s.payable) < 0;
+  }
+  unsigned(s: PaymentSummary, value: string): number {
+    const n = Number(value);
+    return this.refund(s) ? Math.abs(n) : n;
+  }
+
   // ---------- Formular ----------
+
+  /** Ist noch etwas zu buchen (Geld erwartet oder zurückzuzahlen)? */
+  due(s: PaymentSummary): boolean {
+    return s.state === 'offen' || s.state === 'teilweise' || s.state === 'guthaben';
+  }
 
   openForm() {
     const open = Number(this.summary()?.open ?? 0);
-    this.form.reset({ kind: 'eingang', paid_on: this.today(), amount: open > 0 ? open : null, method: 'ueberweisung', reference: '', note: '' });
+    // Bei einem Guthaben ist die Rückzahlung vorbelegt
+    const credit = Number(this.summary()?.credit ?? 0);
+    this.form.reset({ kind: credit > 0 ? 'rueckzahlung' : 'eingang', paid_on: this.today(), amount: credit > 0 ? credit : open > 0 ? open : null, method: 'ueberweisung', reference: '', note: '' });
     this.fieldError.set({});
     this.submitted.set(false);
     this.message.set(null);
@@ -107,7 +124,8 @@ export class DocumentPaymentsComponent implements OnInit {
   onKindChange() {
     const paid = Number(this.summary()?.paid ?? 0);
     const open = Number(this.summary()?.open ?? 0);
-    this.form.controls.amount.setValue(this.form.controls.kind.value === 'eingang' ? (open > 0 ? open : null) : paid > 0 ? paid : null);
+    const back = Number(this.summary()?.credit ?? 0) || paid;
+    this.form.controls.amount.setValue(this.form.controls.kind.value === 'eingang' ? (open > 0 ? open : null) : back > 0 ? back : null);
   }
 
   invalid(name: 'paid_on' | 'amount'): boolean {

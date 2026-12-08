@@ -74,3 +74,12 @@ export function formatCents(cents: number): string {
 export function formatAmount(value: string | number | null | undefined): string {
   return formatCents(roundAway(num(value ?? 0) * 100));
 }
+
+/** Kleine Zeile unter einem Anzahlungsabzug: bei Teilzahlung „bezahlt X von Y“, dazu Netto und Steuer je Satz. */
+export function deductionNote(d: { net: string; tax: string; gross: string; billed?: string; rates?: { rate: string; net: string; tax: string }[] }): string {
+  const parts = d.rates?.length
+    ? d.rates.map((r) => `netto\u00a0${formatAmount(r.net)}, Steuer\u00a0${Number(r.rate).toLocaleString('de-DE')}\u00a0%\u00a0${formatAmount(r.tax)}`)
+    : [`netto\u00a0${formatAmount(d.net)}, Steuer\u00a0${formatAmount(d.tax)}`];
+  const partly = d.billed !== undefined && Math.abs(Number(d.gross)) < Math.abs(Number(d.billed));
+  return [...(partly ? [`bezahlt ${formatAmount(d.gross)} von ${formatAmount(d.billed)}`] : []), ...parts].join(' · ');
+}

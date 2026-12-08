@@ -58,10 +58,16 @@ class EInvoiceTest extends TestCase
     /** Entwurf anlegen, optional Kunde und Positionen ändern. */
     private function draft(string $type = 'rechnung', ?array $lines = null, ?Customer $customer = null): string
     {
-        return $this->as(Role::Buchhaltung)->postJson('/api/documents', [
-            'type' => $type, 'customer_id' => ($customer ?? $this->customer)->id, 'service_date_from' => '2027-05-10', 'service_date_to' => '2027-05-12',
+        $data = [
+            'customer_id' => ($customer ?? $this->customer)->id, 'service_date_from' => '2027-05-10', 'service_date_to' => '2027-05-12',
             'subject' => 'Busfahrt Mai', 'lines' => $lines ?? [$this->line()],
-        ])->assertCreated()->json('id');
+        ];
+        // Eine Anzahlungsrechnung gibt es nicht über „Neuer Beleg“; für Prüfungen an ihrer XML entsteht sie direkt im Dienst.
+        if ($type === 'anzahlung') {
+            return app(\App\Services\DocumentService::class)->createDraft(\App\Enums\DocumentType::Anzahlung, $data, $data['lines'])->id;
+        }
+
+        return $this->as(Role::Buchhaltung)->postJson('/api/documents', ['type' => $type] + $data)->assertCreated()->json('id');
     }
 
     private function finalize(string $id)
@@ -246,6 +252,7 @@ class EInvoiceTest extends TestCase
         $this->finalize($order)->assertOk();
         $advance = $this->as(Role::Buchhaltung)->postJson("/api/documents/{$order}/convert", ['type' => 'anzahlung'])->assertCreated()->json('id');
         $advanceNumber = $this->finalize($advance)->assertOk()->json('number');
+        $this->payInFull($advance);
         $final = $this->invoiceDraftFrom($order)['id'];
         $this->finalize($final)->assertOk();
 
@@ -254,6 +261,35 @@ class EInvoiceTest extends TestCase
         $this->assertSame('357.00', $this->value($xp, '//ram:TotalPrepaidAmount'));
         $this->assertSame('833.00', $this->value($xp, '//ram:DuePayableAmount'));
         $this->assertSame($advanceNumber, $this->value($xp, '//ram:InvoiceReferencedDocument/ram:IssuerAssignedID'));
+    }
+
+    public function test_guthaben_steht_als_negativer_zahlbetrag_in_der_xml_und_die_stornorechnung_dreht_ihn_um(): void
+    {
+        $offer = $this->draft('angebot');
+        $this->finalize($offer)->assertOk();
+        $order = $this->as(Role::Buchhaltung)->postJson("/api/documents/{$offer}/convert", ['type' => 'auftragsbestaetigung'])->assertCreated()->json('id');
+        $this->finalize($order)->assertOk();
+        $advance = $this->as(Role::Buchhaltung)->postJson("/api/documents/{$order}/convert", ['type' => 'anzahlung', 'percent' => 100])->assertCreated()->json('id');
+        $this->finalize($advance)->assertOk();
+        $this->payInFull($advance);
+        $draft = $this->invoiceDraftFrom($order);
+        $this->as(Role::Buchhaltung)->putJson("/api/documents/{$draft['id']}", [
+            'customer_id' => $draft['customer_id'], 'service_date_from' => $draft['service_date_from'],
+            'lines' => [$this->line(['quantity' => 1, 'unit_price' => '500', 'tax_rate' => 19])],
+        ])->assertOk();
+        $this->finalize($draft['id'])->assertOk();
+
+        $xp = $this->xp($this->xml($draft['id']));
+        $this->assertSame('595.00', $this->value($xp, '//ram:GrandTotalAmount'));
+        $this->assertSame('1190.00', $this->value($xp, '//ram:TotalPrepaidAmount'));
+        $this->assertSame('-595.00', $this->value($xp, '//ram:DuePayableAmount'));
+        $this->assertStringContainsString('erstattet', $this->value($xp, '//ram:SpecifiedTradePaymentTerms/ram:Description'));
+
+        $storno = $this->as(Role::Buchhaltung)->postJson("/api/documents/{$draft['id']}/cancel")->assertCreated()->json('id');
+        $xp = $this->xp($this->xml($storno));
+        $this->assertSame('595.00', $this->value($xp, '//ram:GrandTotalAmount'));
+        $this->assertSame('1190.00', $this->value($xp, '//ram:TotalPrepaidAmount'));
+        $this->assertSame('-595.00', $this->value($xp, '//ram:DuePayableAmount'));
     }
 
     // ---------- Steuerkategorien ----------

@@ -173,6 +173,7 @@ class JourneyListTest extends TestCase
         $this->as(Role::Buchhaltung)->postJson("/api/documents/{$advance['id']}/finalize")->assertOk();
         $this->as(Role::Buchhaltung)->getJson('/api/journeys')->assertJsonPath('data.0.stage', 'auftragsbestaetigung');   // Anzahlung zählt nicht als Stand
 
+        $this->payInFull($advance['id']);
         $invoice = $this->invoiceDraftFrom($order['id']);
         $this->as(Role::Buchhaltung)->postJson("/api/documents/{$invoice['id']}/finalize")->assertOk();
         $this->as(Role::Buchhaltung)->getJson('/api/journeys')->assertJsonPath('data.0.stage', 'rechnung')->assertJsonPath('data.0.stage_document_id', $invoice['id']);

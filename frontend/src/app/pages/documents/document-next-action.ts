@@ -16,6 +16,8 @@ export interface DocumentSituation {
   dirty: boolean;
   hasCustomer: boolean;
   canFinalize: boolean;
+  /** Rechnungsentwurf: Eine Anzahlung ist noch zu klären, Festschreiben geht noch nicht */
+  advanceOpen: boolean;
   canPlan: boolean;
   /** Zum Angebot gibt es noch keine Auftragsbestätigung */
   orderMissing: boolean;
@@ -28,7 +30,7 @@ export function documentNextAction(s: DocumentSituation): DocumentAction | null 
   if (s.draft) {
     if (!s.hasCustomer) return { kind: 'customer', label: 'Kunden wählen', icon: 'bi-arrow-down', text: 'Wählen Sie den Kunden.' };
     if (s.dirty) return { kind: 'save', label: 'Speichern', icon: 'bi-check-lg', text: 'Speichern Sie Ihre Änderungen.' };
-    return s.canFinalize ? { kind: 'finalize', label: 'Festschreiben', icon: 'bi-lock', text: 'Prüfen Sie die Positionen und schreiben Sie den Beleg fest.' } : null;
+    return s.canFinalize && !s.advanceOpen ? { kind: 'finalize', label: 'Festschreiben', icon: 'bi-lock', text: 'Prüfen Sie die Positionen und schreiben Sie den Beleg fest.' } : null;
   }
   if (s.type === 'angebot' && s.orderMissing) {
     return { kind: 'order', label: 'Auftragsbestätigung erstellen', icon: 'bi-arrow-right-circle', text: 'Hat der Kunde zugesagt? Dann erstellen Sie die Auftragsbestätigung.' };
@@ -48,6 +50,9 @@ export function documentNextAction(s: DocumentSituation): DocumentAction | null 
   }
   if (s.canFinalize && (s.paymentState === 'offen' || s.paymentState === 'teilweise')) {
     return { kind: 'pay', label: 'Zahlung erfassen', icon: 'bi-cash-coin', text: 'Tragen Sie den Zahlungseingang ein, sobald das Geld da ist.' };
+  }
+  if (s.canFinalize && s.paymentState === 'guthaben') {
+    return { kind: 'pay', label: 'Rückzahlung erfassen', icon: 'bi-cash-coin', text: 'Die Rechnung weist ein Guthaben aus. Zahlen Sie es zurück und tragen Sie die Rückzahlung ein.' };
   }
   return null;
 }

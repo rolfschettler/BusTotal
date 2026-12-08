@@ -191,6 +191,10 @@ return [
     */
 
     'attributes' => [
+        // Rechnung festschreiben
+        'accept_partial_advance' => '„Nur den bezahlten Betrag abziehen“',
+        'advance_unrelated' => '„Die Anzahlung gehört nicht zu dieser Rechnung“',
+
         // Benutzer und Anmeldung
         'name' => 'Name',
         'email' => 'E-Mail-Adresse',

@@ -100,14 +100,16 @@ Fachliche Grundlagen: `docs/fachlich/belegwesen.md` (Recherche, offene Fragen an
 
 - [ ] **PFLICHT (Vorgabe des Nutzers, 2026-11-26): Der Ablauf führt zu einer korrekten Anzahlungs- und Endrechnung.** Etappe 4 gilt erst als fertig, wenn alle Punkte durch Tests belegt sind.
   - Heute: Die Anzahlungsrechnung aus der Auftragsbestätigung geht, eine Endrechnung mit Abzug noch nicht (eine Rechnung über „Neuer Beleg“ hat keinen Ursprungsbeleg, Anzahlungen werden nicht abgezogen, sie hängt nicht an der Reise).
-  - [ ] Die Rechnung aus Fahrtaufträgen hängt an Reise und Auftragsbestätigung und findet **alle** Anzahlungen der Reise.
-  - [ ] Abgezogen wird, was **tatsächlich eingegangen** ist (Zahlungen und Rückzahlungen, auch Teilzahlungen), mit Netto und Steuer je Satz. **Heute zieht `DocumentService::deductionsFor()` jede festgeschriebene Anzahlungsrechnung voll ab, auch eine unbezahlte** (Stand vor dem Zahlungseingang). Umgang mit offenen Anzahlungen festlegen.
+  - [ ] Die Rechnung aus Fahrtaufträgen (4b) übernimmt die Werte der Rückerfassung in **die eine Rechnung des Auftrags** (keine zweite Rechnung daneben) und findet **alle** Anzahlungen der Reise.
+  - [x] Abgezogen wird, was **tatsächlich eingegangen** ist (Zahlungen und Rückzahlungen, auch Teilzahlungen), mit Netto und Steuer je Satz (`AdvanceService`, Tests `DocumentAdvanceTest`). Unbezahlt oder Entwurf sperrt das Festschreiben, teilweise bezahlt nur mit Häkchen; abgezogene Anzahlungen sind gesperrt.
   - [ ] Jede Anzahlung wird **genau einmal** abgezogen, auch bei Teilrechnungen je Strecke und Sammelrechnungen; stornierte nie; nach Storno der Endrechnung ist sie wieder frei.
   - [ ] Anzahlung höher als die Endrechnung (Rückzahlung) sowie abweichende Steuersätze und Auslandsanteil (§ 3b) zwischen Anzahlung und Endrechnung richtig behandelt.
-  - [ ] **Ablauf ohne Reise (Vorgabe des Nutzers, 2026-11-29):** Aus jeder festgeschriebenen Auftragsbestätigung ohne Reise lässt sich eine Rechnung erstellen: Positionen, Kunde, Texte, Abreise und Rückkehr werden übernommen, die Rechnung hängt über `source_id` an der Kette, die Anzahlungen werden nach denselben Regeln abgezogen. Angebot → Auftragsbestätigung → Rechnung geht damit ganz ohne Reise und Fahrtauftrag. (Heute nur Anzahlung als Folgebeleg, `DocumentType::convertibleTo`.)
-  - [ ] **Kein Weg daran vorbei:** Eine freie Rechnung an einen Kunden mit noch nicht abgezogener Anzahlung wird nicht unbemerkt festgeschrieben.
-  - [ ] PDF und E-Rechnung zeigen den Abzug richtig.
-  - [ ] Beispielrechnungen **vor** der Freigabe vom Steuerberater bestätigt.
+  - [x] **Ablauf ohne Reise (Vorgabe des Nutzers, 2026-11-29):** Aus jeder festgeschriebenen Auftragsbestätigung ohne Reise lässt sich eine Rechnung erstellen: Positionen, Kunde, Texte, Abreise und Rückkehr werden übernommen, die Rechnung hängt über `source_id` an der Kette, die Anzahlungen werden nach denselben Regeln abgezogen. Angebot → Auftragsbestätigung → Rechnung geht damit ganz ohne Reise und Fahrtauftrag. (Gebaut 2026-12-08, Etappe 4a, Plan `PLAN-ETAPPE-4a.md`.)
+  - [x] **Der Fall wird vermieden statt nachgefragt (Vorgabe des Nutzers, 2026-12-08):** Rechnung aus jeder Auftragsbestätigung (auch mit Reise), Anzahlungsrechnung nur aus der Auftragsbestätigung, unter „Neuer Beleg“ Hinweis auf offene Aufträge des Kunden. Die frühere Rückfrage „Anzahlung gehört nicht dazu“ ist entfallen. Alte Anzahlungen ohne Auftrag werden nicht abgezogen.
+  - [x] PDF und E-Rechnung zeigen den Abzug richtig (Tests; XML gegen das Schema, **nicht** mit dem KoSIT-Prüftool, besonders die Rechnung mit Guthaben).
+  - [ ] Beispielrechnungen **vor** der Freigabe vom Steuerberater bestätigt (liegen vor: `fachlich/anzahlung-beispiele.md`).
+  - [x] Etappe 4a im Browser geprüft (2026-12-08, Administrator): Kasten „Anzahlung klären“, Teilzahlung, Belegblatt, Guthaben mit Rückzahlung, freie Rechnung, beide Listen. Behoben: doppelter Hinweis beim Festschreiben, Umbrüche in der Summenspalte, Minusbeträge und Zahlungsziel bei Guthaben, abgeschnittener Text in der Belegliste.
+  - [ ] Stornierte Anzahlung mit noch nicht zurückgezahltem Geld: Sie zählt bei der Rechnung nicht; ein Hinweis „Rückzahlung offen“ fehlt.
 
 - [x] **Zwischenschritt vor Etappe 3: Reisen abschließen und absagen (aufgenommen 2026-11-26 auf Wunsch des Nutzers).** Anlass: Reisen mit festgeschriebenen Belegen bleiben wegen der Aufbewahrung erhalten, die Liste wächst damit dauerhaft, auch mit durchgeführten und abgerechneten Reisen. Eine Reise lässt sich auch nicht absagen.
   - [x] **Reisenliste mit Ansicht:** „Laufende“ (Vorgabe), „Abgeschlossen“, „Abgesagt“, „Alle“. Die Suche weist auf Treffer außerhalb der gewählten Ansicht hin. Gefiltert wird auf dem Server (mit Index), nicht im Browser.
@@ -279,7 +281,7 @@ Quellen: Mittwald-Antworten (Ticket #6077836) und [Mittwald-Entwicklerdoku: PHP-
 - [x] Eine Zeile je Fahrt (Reise oder Belegkette ohne Reise) mit allen Stationen und nächstem Schritt; Suche über Fahrtziel samt allen Orten
   (Tabelle `journey_search_terms`), Filter „Abfahrt von/bis“, Ansichten Laufende/Abgeschlossen/Abgesagt/Alle. Die bisherige Liste heißt
   „Einzelne Belege“ (`/belege/einzeln`). Im Browser noch nicht geprüft.
-- [ ] Eine von Hand angelegte Rechnung steht als eigener Vorgang, bis die Rechnung aus dem Auftrag entsteht (Etappe 4).
+- [ ] Eine von Hand angelegte Rechnung (ohne Auftrag) steht als eigener Vorgang.
 - [x] „Je Kunde mit Entstehungskette“ bei den einzelnen Belegen entfernt (Vorgabe des Nutzers). Die Liste „Reisen“ bleibt: Die Reise ist
   „Assistent“ für aufwendige Fahrten und Container, der die Vorgänge zusammenhält.
 

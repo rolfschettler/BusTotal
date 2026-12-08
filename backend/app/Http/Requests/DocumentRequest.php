@@ -24,7 +24,9 @@ class DocumentRequest extends FormRequest
 
         return [
             // Die Belegart steht beim Anlegen fest und kann später nicht geändert werden.
-            'type' => [$this->isMethod('POST') ? 'required' : 'prohibited', Rule::enum(DocumentType::class)],
+            'type' => [$this->isMethod('POST') ? 'required' : 'prohibited', Rule::enum(DocumentType::class),
+                // Eine Anzahlungsrechnung gehört immer zu einem Auftrag (convert), sonst zöge sie keine Rechnung ab.
+                Rule::notIn([DocumentType::Anzahlung->value])],
             'customer_id' => ['nullable', 'uuid', Rule::exists('customers', 'id')->whereNull('deleted_at')],
             'subject' => ['nullable', 'string', 'max:255'],
             'intro_text' => ['nullable', 'string', 'max:10000'],
@@ -54,6 +56,7 @@ class DocumentRequest extends FormRequest
     {
         return [
             'type.prohibited' => 'Die Belegart kann nachträglich nicht geändert werden.',
+            'type.not_in' => 'Eine Anzahlungsrechnung erstellen Sie aus der Auftragsbestätigung.',
             'service_date_from.required' => 'Bitte das Abreisedatum angeben.',
             'customer_id.exists' => 'Dieser Kunde existiert nicht oder ist archiviert.',
             'lines.*.title.required' => 'Bitte jede Position bezeichnen.',

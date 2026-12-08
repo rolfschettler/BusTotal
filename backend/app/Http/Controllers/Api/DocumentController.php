@@ -11,8 +11,10 @@ use App\Http\Requests\DocumentRequest;
 use App\Http\Requests\TourPayload;
 use App\Models\AuditLog;
 use App\Models\Document;
+use App\Models\Journey;
 use App\Models\JourneySection;
 use App\Models\Trip;
+use App\Services\AdvanceService;
 use App\Services\DocumentArchive;
 use App\Services\DocumentPdf;
 use App\Services\DocumentService;
@@ -59,6 +61,11 @@ class DocumentController extends Controller
     private function withHints(Document $document): Document
     {
         $document->loadMissing('lines');
+        // Rechnungsentwurf: was vor dem Festschreiben zu den Anzahlungen noch zu klären ist
+        if ($document->type === DocumentType::Rechnung && $document->isDraft()) {
+            $advances = app(AdvanceService::class);
+            $document->setAttribute('advance_check', ['open' => $advances->open($document)]);
+        }
         $document->setAttribute('payment', $this->payments->summary($document));
         $document->setAttribute('journey', app(JourneyService::class)->summary($document));
         $document->setAttribute('existing_followups', $this->documents->existingFollowUps($document));
@@ -118,9 +125,38 @@ class DocumentController extends Controller
 
         // Zahlstand je Zeile (Rechnungen und Anzahlungen): die Summen für die ganze Seite mit EINER Abfrage holen.
         $totals = $this->payments->paidTotals($result->getCollection()->pluck('id')->all());
-        $result->getCollection()->each(fn (Document $d) => $d->setAttribute('payment', $this->payments->summary($d, $totals[$d->id] ?? 0)));
+        $settled = $this->payments->deductingInvoices($result->getCollection()->toBase());
+        $result->getCollection()->each(fn (Document $d) => $d->setAttribute('payment', $this->payments->summary($d, $totals[$d->id] ?? 0, $settled)));
 
         return response()->json($result);
+    }
+
+    /**
+     * Aufträge eines Kunden ohne festgeschriebene Rechnung, für den Hinweis unter „Neuer Beleg“: Die Rechnung dazu entsteht aus dem
+     * Auftrag, nur so wird eine Anzahlung abgezogen. Abgesagte Reisen bleiben außen vor.
+     */
+    public function openOrders(Request $request): JsonResponse
+    {
+        $data = $request->validate(['customer_id' => ['required', 'uuid']]);
+        $invoices = fn () => Document::query()->where('type', DocumentType::Rechnung)->whereNull('cancelled_by_id')->whereNotNull('source_id');
+
+        $orders = Document::query()
+            ->where('customer_id', $data['customer_id'])
+            ->where('type', DocumentType::Auftragsbestaetigung)
+            ->where('status', DocumentStatus::Festgeschrieben)
+            ->whereNull('cancelled_by_id')
+            ->whereNotIn('id', $invoices()->where('status', DocumentStatus::Festgeschrieben)->select('source_id'))
+            ->where(fn ($q) => $q->whereNull('journey_id')->orWhereNotIn('journey_id', Journey::query()->whereNotNull('cancelled_on')->select('id')))
+            ->orderByDesc('service_date_from')->orderByDesc('id')
+            ->limit(5)
+            ->get();
+        $drafts = $invoices()->whereIn('source_id', $orders->pluck('id'))->pluck('id', 'source_id');
+
+        return response()->json($orders->map(fn (Document $d) => [
+            'id' => $d->id, 'number' => $d->number, 'subject' => $d->subject,
+            'service_date_from' => $d->service_date_from?->toDateString(), 'gross_total' => $d->gross_total,
+            'invoice_draft_id' => $drafts[$d->id] ?? null,
+        ])->values());
     }
 
     /**
@@ -145,6 +181,9 @@ class DocumentController extends Controller
 
     public function show(Document $document): JsonResponse
     {
+        // Seit dem letzten Speichern können Anzahlungen eingegangen sein: Ein Entwurf zeigt immer den heutigen Stand.
+        $this->documents->refreshDeductions($document);
+
         return response()->json($this->withHints($document->load(['lines', 'customer', 'source:id,type,number', 'cancelledBy:id,number'])));
     }
 
@@ -171,9 +210,13 @@ class DocumentController extends Controller
     }
 
     /** Festschreiben: vergibt die Nummer und sperrt den Beleg. */
-    public function finalize(Document $document): JsonResponse
+    public function finalize(Request $request, Document $document): JsonResponse
     {
-        return response()->json($this->withHints($this->documents->finalize($document)->load(['lines', 'customer'])));
+        // Antwort „Nur den bezahlten Betrag abziehen“ bei teilweise bezahlter Anzahlung
+        $data = $request->validate(['accept_partial_advance' => ['nullable', 'boolean']]);
+        $document = $this->documents->finalize($document, (bool) ($data['accept_partial_advance'] ?? false));
+
+        return response()->json($this->withHints($document->load(['lines', 'customer'])));
     }
 
     /** Stornieren: erzeugt die Stornorechnung und gibt sie zurück. */

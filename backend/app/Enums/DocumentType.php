@@ -55,15 +55,15 @@ enum DocumentType: string
     }
 
     /**
-     * Welche Belegarten dürfen aus diesem Beleg abgeleitet werden. Festgelegt 2026-11-24 nach dem Konzept
-     * (docs/fachlich/workflow-reisevorhaben.md): Das Angebot führt nur zur Auftragsbestätigung, die Anzahlung gehört zur
-     * Auftragsbestätigung, und die Rechnung entsteht nicht aus der Belegkette, sondern aus den Fahrtaufträgen (Etappe 4).
+     * Welche Belegarten dürfen aus diesem Beleg abgeleitet werden (docs/fachlich/workflow-reisevorhaben.md): Das Angebot führt nur
+     * zur Auftragsbestätigung, Anzahlung und Rechnung gehören zur Auftragsbestätigung (mit und ohne Reise, je
+     * Auftrag eine Rechnung). Eine Anzahlungsrechnung entsteht nur auf diesem Weg, damit jede Rechnung sie findet.
      */
     public function convertibleTo(): array
     {
         return match ($this) {
             self::Angebot => [self::Auftragsbestaetigung],
-            self::Auftragsbestaetigung => [self::Anzahlung],
+            self::Auftragsbestaetigung => [self::Anzahlung, self::Rechnung],
             default => [],
         };
     }

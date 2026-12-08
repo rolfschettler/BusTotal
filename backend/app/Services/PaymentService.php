@@ -2,12 +2,14 @@
 
 namespace App\Services;
 
+use App\Enums\DocumentStatus;
 use App\Enums\DocumentType;
 use App\Enums\PaymentKind;
 use App\Enums\PaymentMethod;
 use App\Models\Document;
 use App\Models\DocumentPayment;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -29,11 +31,15 @@ class PaymentService
 
     /**
      * Zahlstand eines Belegs, oder null, wenn es dazu keine Zahlungen gibt.
-     * `$paidCents` spart die Abfrage, wenn die Summen für eine ganze Liste schon vorliegen.
+     * `$paidCents` und `$settlements` (aus deductingInvoices) sparen die Abfragen, wenn sie für eine ganze Liste schon vorliegen.
      *
-     * @return array{payable: string, paid: string, open: string, state: string, overdue: bool}|null
+     * `open`: was noch eingehen soll. `credit`: Guthaben des Kunden, das noch zurückzuzahlen ist (Rechnung mit negativem Betrag).
+     * Zustand `erledigt`: Anzahlung, die eine Rechnung mit dem bezahlten Teil abgezogen hat; der Rest wird nicht mehr gefordert.
+     *
+     * @param  array<string, array{id: string, number: string}>|null  $settlements
+     * @return array{payable: string, paid: string, open: string, credit: string, state: string, overdue: bool, settled_by: ?array{id: string, number: string}}|null
      */
-    public function summary(Document $document, ?int $paidCents = null): ?array
+    public function summary(Document $document, ?int $paidCents = null, ?array $settlements = null): ?array
     {
         if (! $this->applies($document)) {
             return null;
@@ -41,11 +47,20 @@ class PaymentService
 
         $payable = $this->cents($document->payable_total);
         $paid = $paidCents ?? $this->paidCents($document);
-        $open = max(0, $payable - $paid);
         $cancelled = $document->cancelled_by_id !== null;
+        $settledBy = ($settlements ?? $this->deductingInvoices(collect([$document])))[$document->id] ?? null;
+        $open = max(0, $payable - $paid);
+        $credit = $payable < 0 ? max(0, $paid - $payable) : 0;
+        $settled = $settledBy !== null && $open > 0;
+        if ($cancelled || $settled) {
+            $open = 0;
+            $credit = 0;
+        }
 
         $state = match (true) {
             $cancelled => 'storniert',
+            $settled => 'erledigt',
+            $credit > 0 => 'guthaben',
             $open === 0 => 'bezahlt',
             $paid > 0 => 'teilweise',
             default => 'offen',
@@ -54,10 +69,12 @@ class PaymentService
         return [
             'payable' => $this->money($payable),
             'paid' => $this->money($paid),
-            'open' => $this->money($cancelled ? 0 : $open),
+            'open' => $this->money($open),
+            'credit' => $this->money($credit),
             'state' => $state,
             // überfällig: noch etwas offen und die Fälligkeit liegt vor heute
-            'overdue' => ! $cancelled && $open > 0 && $document->due_date !== null && $document->due_date->lt(Carbon::today()),
+            'overdue' => $open > 0 && $document->due_date !== null && $document->due_date->lt(Carbon::today()),
+            'settled_by' => $settledBy,
         ];
     }
 
@@ -90,6 +107,41 @@ class PaymentService
     }
 
     /**
+     * Welche gültige Rechnung zieht welche Anzahlung ab? Mit EINER Abfrage für beliebig viele Belege.
+     *
+     * @param  Collection<int, Document>  $documents  nur die Anzahlungsrechnungen darin werden betrachtet
+     * @return array<string, array{id: string, number: string}> Schlüssel: ID der Anzahlung
+     */
+    public function deductingInvoices(Collection $documents): array
+    {
+        $advances = $documents->filter(fn (Document $d) => $d->type === DocumentType::Anzahlung && $d->source_id !== null);
+        if ($advances->isEmpty()) {
+            return [];
+        }
+
+        $ids = $advances->pluck('id')->flip();
+        $out = [];
+        $invoices = Document::whereIn('source_id', $advances->pluck('source_id')->unique()->values())
+            ->where('type', DocumentType::Rechnung)->where('status', DocumentStatus::Festgeschrieben)->whereNull('cancelled_by_id')
+            ->get(['id', 'number', 'deductions']);
+        foreach ($invoices as $invoice) {
+            foreach ($invoice->deductions ?? [] as $d) {
+                if ($ids->has($d['document_id'])) {
+                    $out[$d['document_id']] = ['id' => $invoice->id, 'number' => $invoice->number];
+                }
+            }
+        }
+
+        return $out;
+    }
+
+    /** @return array{id: string, number: string}|null die gültige Rechnung, die diese Anzahlung abzieht */
+    public function deductingInvoice(Document $document): ?array
+    {
+        return $this->deductingInvoices(collect([$document]))[$document->id] ?? null;
+    }
+
+    /**
      * Zahlung buchen.
      *
      * @param  array{kind?: string, paid_on: string, amount: string|float|int, method?: ?string, reference?: ?string, note?: ?string}  $data
@@ -113,20 +165,31 @@ class PaymentService
                 $this->fail('paid_on', 'Das Zahlungsdatum darf nicht in der Zukunft liegen.');
             }
 
+            $this->assertNotDeducted($locked, 'amount');
+
             $paid = $this->paidCents($locked);
+            $payable = $this->cents($locked->payable_total);
+            $cancelled = $locked->cancelled_by_id !== null;
             if ($kind === PaymentKind::Eingang) {
-                if ($locked->cancelled_by_id !== null) {
+                // Auf einen stornierten Beleg geht nur ein, was vorher als Guthaben ausgezahlt wurde.
+                if ($cancelled && $paid >= 0) {
                     $this->fail('amount', 'Dieser Beleg ist storniert. Ein Zahlungseingang kann nicht mehr gebucht werden, nur eine Rückzahlung.');
                 }
-                $open = $this->cents($locked->payable_total) - $paid;
+                $open = ($cancelled ? 0 : $payable) - $paid;
                 if ($open <= 0) {
-                    $this->fail('amount', 'Dieser Beleg ist bereits vollständig bezahlt.');
+                    $this->fail('amount', $payable < 0 ? 'Diese Rechnung weist ein Guthaben aus. Hier wird nur die Rückzahlung gebucht.' : 'Dieser Beleg ist bereits vollständig bezahlt.');
                 }
                 if ($cents > $open) {
                     $this->fail('amount', 'Der Betrag ist höher als der offene Betrag von '.$this->display($open).'.');
                 }
-            } elseif ($cents > $paid) {
-                $this->fail('amount', 'Es wurden erst '.$this->display(max(0, $paid)).' bezahlt. Mehr kann nicht zurückgezahlt werden.');
+            } else {
+                // Zurückzahlen lässt sich, was eingegangen ist, und bei einer gültigen Rechnung zusätzlich ihr Guthaben.
+                $most = max(0, $paid - ($cancelled ? 0 : min(0, $payable)));
+                if ($cents > $most) {
+                    $this->fail('amount', $payable < 0
+                        ? 'Höchstens '.$this->display($most).' können noch zurückgezahlt werden.'
+                        : 'Es wurden erst '.$this->display($most).' bezahlt. Mehr kann nicht zurückgezahlt werden.');
+                }
             }
 
             return DocumentPayment::create([
@@ -156,9 +219,10 @@ class PaymentService
 
             // Würde die Stornierung einer Rückzahlung den bezahlten Betrag über den Rechnungsbetrag heben, ginge das nicht auf.
             $document = Document::lockForUpdate()->findOrFail($locked->document_id);
+            $this->assertNotDeducted($document, 'reason');
             if ($locked->kind === PaymentKind::Rueckzahlung) {
                 $after = $this->paidCents($document) + $this->cents((string) $locked->amount);
-                if ($after > $this->cents($document->payable_total)) {
+                if ($after > max(0, $this->cents($document->payable_total))) {
                     $this->fail('reason', 'Diese Rückzahlung lässt sich nicht stornieren: Sonst wäre mehr bezahlt als berechnet.');
                 }
             }
@@ -174,6 +238,14 @@ class PaymentService
     }
 
     // ---------- intern ----------
+
+    /** Eine abgezogene Anzahlung ist gesperrt: Ihr Zahlungsstand steht so auf der Rechnung. */
+    private function assertNotDeducted(Document $document, string $field): void
+    {
+        if ($invoice = $this->deductingInvoice($document)) {
+            $this->fail($field, "Diese Anzahlung ist in der Rechnung {$invoice['number']} abgezogen. Buchungen sind erst nach dem Storno der Rechnung wieder möglich.");
+        }
+    }
 
     private function cents(string|int|float|null $amount): int
     {

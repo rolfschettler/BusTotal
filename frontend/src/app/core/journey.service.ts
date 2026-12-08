@@ -125,7 +125,7 @@ export interface JourneyDetail {
     gross_total: string;
     subject: string | null;
     /** nur bei festgeschriebenen Rechnungen und Anzahlungsrechnungen */
-    payment_state?: 'offen' | 'teilweise' | 'bezahlt' | 'storniert' | null;
+    payment_state?: 'offen' | 'teilweise' | 'bezahlt' | 'storniert' | 'erledigt' | 'guthaben' | null;
   }[];
   stage: DocumentTypeValue | null;
   stage_document_id: string | null;

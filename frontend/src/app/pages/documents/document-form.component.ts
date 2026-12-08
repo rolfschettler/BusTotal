@@ -1,6 +1,6 @@
 import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, ElementRef, OnInit, computed, inject, signal, viewChild } from '@angular/core';
+import { Component, ElementRef, OnInit, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { AbstractControl, FormArray, FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { EmptyDateDirective } from '../../shared/empty-date.directive';
@@ -9,7 +9,7 @@ import { AuthService } from '../../core/auth.service';
 import { ConfirmService } from '../../core/confirm.service';
 import { ListMemory } from '../../core/list-memory.service';
 import { CustomerService } from '../../core/customer.service';
-import { BusDocument, DocumentInput, DocumentService, DocumentTypeInfo, DocumentTypeValue, TripKindValue } from '../../core/document.service';
+import { BusDocument, DocumentInput, DocumentService, DocumentTypeInfo, DocumentTypeValue, OpenOrder, TripKindValue } from '../../core/document.service';
 import { useFormPage } from '../../core/form-page';
 import { fieldErrors, httpErrorText } from '../../core/http-error';
 import { PricingService, PricingSettings } from '../../core/pricing.service';
@@ -18,7 +18,7 @@ import { PrintPreviewService } from '../../core/print-preview.service';
 import { CustomerNameComponent } from '../../shared/customer-name.component';
 import { HelpLinkComponent } from '../../help/help-link.component';
 import { RouteLineComponent } from '../../shared/route-line.component';
-import { CalcLine, formatAmount, formatCents, summarize } from './document-calc';
+import { CalcLine, deductionNote, formatAmount, formatCents, summarize } from './document-calc';
 import { DayRateLine, DayRateSuggestion, suggestDayRate } from './day-rate-suggestion';
 import { documentLine } from './document-line';
 import { DocumentAction, documentNextAction } from './document-next-action';
@@ -96,6 +96,7 @@ export class DocumentFormComponent implements OnInit {
   /** Betrag mit umgekehrtem Vorzeichen: Ein Abzug von 357 € steht als „−357,00 €“, bei einem Storno (negativ) als positiver Betrag. */
   minus = (v: string) => formatCents(-Math.round(Number(v) * 100));
   readonly amount = formatAmount;
+  readonly deductionNote = deductionNote;
 
   form = this.fb.nonNullable.group({
     type: ['angebot' as DocumentTypeValue, Validators.required],
@@ -130,15 +131,27 @@ export class DocumentFormComponent implements OnInit {
   deductionGross = computed(() => this.deductionCents('gross'));
   /** Zu zahlen: Brutto der Vorschau minus Anzahlungen. */
   payable = computed(() => this.totals().gross - this.deductionGross());
+  /** Mehr angezahlt als berechnet: Die Rechnung weist ein Guthaben aus. */
+  hasCredit = computed(() => this.typeValue() === 'rechnung' && this.deductions().length > 0 && this.payable() < 0);
+
+  /** Häkchen zu den Anzahlungen; der Server prüft sie beim Festschreiben. */
+  acceptPartial = signal(false);
+  openAdvances = computed(() => this.doc()?.advance_check?.open ?? []);
+  /** Festschreiben geht erst, wenn jede offene Anzahlung geklärt ist (der Server prüft es ebenfalls). */
+  advanceBlocks = computed(() => !this.readonly() && this.openAdvances().some((a) => a.state !== 'teilweise' || !this.acceptPartial()));
+  /** Neue Rechnung: Aufträge des gewählten Kunden, aus denen sie besser entsteht */
+  openOrders = signal<OpenOrder[]>([]);
 
   readonly = computed(() => this.doc()?.status === 'festgeschrieben');
   cancelled = computed(() => !!this.doc()?.cancelled_by_id);
   typeInfo = computed(() => this.types().find((t) => t.value === (this.doc()?.type ?? this.form.controls.type.value)));
   /** Beim Anlegen sind alle Arten außer der Gutschrift wählbar (die entsteht nur durch Storno). */
-  creatable = computed(() => this.types().filter((t) => t.value !== 'gutschrift'));
+  /** Storno entsteht nur beim Stornieren, die Anzahlungsrechnung nur aus der Auftragsbestätigung. */
+  creatable = computed(() => this.types().filter((t) => t.value !== 'gutschrift' && t.value !== 'anzahlung'));
   canCancel = computed(() => {
     const d = this.doc();
-    return !!d && this.readonly() && !this.cancelled() && !!this.typeInfo()?.invoice && d.type !== 'gutschrift' && this.canFinalize();
+    // Eine abgezogene Anzahlung lässt sich erst nach dem Storno der Rechnung stornieren
+    return !!d && this.readonly() && !this.cancelled() && !!this.typeInfo()?.invoice && d.type !== 'gutschrift' && !d.payment?.settled_by && this.canFinalize();
   });
   /** Aktionen der rechten Spalte an einem festgeschriebenen Beleg: E-Rechnung und Stornieren */
   sideActions = computed(() => this.readonly() && (!!this.typeInfo()?.invoice || this.canCancel()));
@@ -147,8 +160,17 @@ export class DocumentFormComponent implements OnInit {
   blockedByCancellation = computed(() => this.journeyCancelled() && ['angebot', 'auftragsbestaetigung', 'anzahlung'].includes(this.doc()?.type ?? ''));
   /** Die möglichen Folgebelege; bei einer abgesagten Reise nur noch Verweise auf vorhandene. */
   followUpTypes = computed(() => {
-    const types = this.typeInfo()?.convertible_to ?? [];
-    return this.journeyCancelled() ? types.filter((t) => this.doc()?.existing_followups?.[t]) : types;
+    const d = this.doc();
+    let types = this.typeInfo()?.convertible_to ?? [];
+    // Nach der festgeschriebenen Rechnung gibt es keine neue Anzahlung mehr: Sie würde nie abgezogen.
+    if (d?.existing_followups?.['rechnung']?.status === 'festgeschrieben') types = types.filter((t) => t !== 'anzahlung' || d.existing_followups?.[t]);
+    return this.journeyCancelled() ? types.filter((t) => d?.existing_followups?.[t]) : types;
+  });
+  /** Welcher Folgebeleg ist der nächste Schritt (gefüllte Taste)? Die Anzahlung ist freiwillig und nie die Haupttaste. */
+  mainFollowUp = computed<DocumentTypeValue | null>(() => {
+    const type = this.doc()?.type;
+    const main = type === 'angebot' ? 'auftragsbestaetigung' : type === 'auftragsbestaetigung' ? 'rechnung' : null;
+    return main && this.followUpTypes().includes(main) && !this.doc()?.existing_followups?.[main] ? main : null;
   });
   /** Die vorhandene Anzahlungsrechnung einer festgeschriebenen Auftragsbestätigung (je Auftrag gibt es nur eine). */
   advance = computed(() => {
@@ -160,9 +182,10 @@ export class DocumentFormComponent implements OnInit {
   nextStep = computed(() => {
     const d = this.doc();
     if (!d?.journey || this.cancelled() || this.journeyCancelled() || d.type === 'gutschrift') return null;
+    if (d.status === 'entwurf' && this.advanceBlocks()) return 'Klären Sie zuerst die Anzahlung im gelben Kasten darunter.';
     if (d.status === 'entwurf') return 'Kunden wählen, Positionen prüfen und den Beleg festschreiben.';
     // Was es aus diesem Beleg schon gibt (Auftragsbestätigung), ist kein nächster Schritt mehr
-    const next = (this.typeInfo()?.convertible_to ?? []).filter((t) => !d.existing_followups?.[t]);
+    const next = this.followUpTypes().filter((t) => !d.existing_followups?.[t]);
     if (this.advance()) return null; // dafür steht ein eigener Satz mit Verweis im Linienplan
     if (d.type === 'auftragsbestaetigung' && next.includes('anzahlung')) return 'Wenn Sie eine Anzahlung verlangen möchten: „Anzahlungsrechnung erstellen“ (Taste oben rechts). Das ist freiwillig.';
     return next.length ? `${next.map((t) => this.typeLabel(t)).join(' oder ')} erstellen (Tasten oben rechts).` : null;
@@ -178,6 +201,7 @@ export class DocumentFormComponent implements OnInit {
       dirty: this.form.dirty,
       hasCustomer: !!this.form.getRawValue().customer_id,
       canFinalize: this.canFinalize(),
+      advanceOpen: this.advanceBlocks(),
       canPlan: this.canPlan(),
       orderMissing: this.followUpTypes().includes('auftragsbestaetigung') && !d.existing_followups?.['auftragsbestaetigung'],
       tripOrders: d.journey.trip_orders,
@@ -221,11 +245,12 @@ export class DocumentFormComponent implements OnInit {
    */
   nextAction(): 'save' | 'finalize' | 'followup' | 'pay' | 'print' {
     if (!this.readonly()) {
-      return this.id && !this.form.dirty && this.canFinalize() && !this.blockedByCancellation() ? 'finalize' : 'save';
+      return this.id && !this.form.dirty && this.canFinalize() && !this.blockedByCancellation() && !this.advanceBlocks() ? 'finalize' : 'save';
     }
     const d = this.doc();
-    if (d?.type === 'angebot' && !this.cancelled() && this.followUpTypes().some((t) => !d.existing_followups?.[t])) return 'followup';
-    if (this.canFinalize() && (d?.payment?.state === 'offen' || d?.payment?.state === 'teilweise')) return 'pay';
+    if (!this.cancelled() && this.mainFollowUp()) return 'followup';
+    const state = d?.payment?.state;
+    if (this.canFinalize() && !d?.payment?.settled_by && (state === 'offen' || state === 'teilweise' || state === 'guthaben')) return 'pay';
     return 'print';
   }
 
@@ -304,6 +329,17 @@ export class DocumentFormComponent implements OnInit {
     return regular ? Number(regular.rate) : 19;
   }
 
+  constructor() {
+    effect((onCleanup) => {
+      const customerId = this.customer()?.id;
+      this.openOrders.set([]);
+      if (this.doc() || !customerId || this.typeValue() !== 'rechnung') return;
+      // Nur ein Hinweis: Schlägt die Abfrage fehl, bleibt das Formular wie gewohnt nutzbar
+      const request = this.api.openOrders(customerId).subscribe({ next: (list) => this.openOrders.set(list), error: () => this.openOrders.set([]) });
+      onCleanup(() => request.unsubscribe());
+    });
+  }
+
   ngOnInit() {
     this.api.types().subscribe((t) => this.types.set(t));
     this.settings.getTaxRates().subscribe((r) => this.taxRates.set(r));
@@ -331,6 +367,7 @@ export class DocumentFormComponent implements OnInit {
     this.message.set(null);
     this.formSubmitted.set(false);
     this.datesTouched.set(false);
+    this.acceptPartial.set(false);
     this.doc.set(null);
     this.customer.set(null);
     this.customerQuery.set('');
@@ -424,6 +461,13 @@ export class DocumentFormComponent implements OnInit {
     const id = this.id;
     if (!id) return;
     this.api.get(id).subscribe((d) => this.doc.update((cur) => (cur ? { ...cur, payment: d.payment, einvoice_format: d.einvoice_format } : cur)));
+  }
+
+  /** Der Kasten „Anzahlung klären“ zeigt den heutigen Stand, auch wenn sich die Anzahlung inzwischen geändert hat. */
+  private refreshAdvances() {
+    const id = this.id;
+    if (!id) return;
+    this.api.get(id).subscribe((d) => this.doc.update((cur) => (cur ? { ...cur, advance_check: d.advance_check, deductions: d.deductions } : cur)));
   }
 
   // ---------- Kunde ----------
@@ -598,10 +642,33 @@ export class DocumentFormComponent implements OnInit {
    * Verweis auf einen anderen Beleg. Die Seite bleibt dabei dieselbe Komponente, die Rückfrage der Route greift also nicht:
    * Deshalb hier fragen. Mit Strg oder mittlerer Taste öffnet der Browser den Verweis wie gewohnt.
    */
-  async openDocument(id: string, event: MouseEvent) {
+  async openDocument(id: string, event: MouseEvent, fragment?: string) {
     if (event.ctrlKey || event.metaKey || event.shiftKey) return;
     event.preventDefault();
-    if (id !== this.id && (await this.canLeave())) void this.router.navigate(['/belege', id]);
+    if (id !== this.id && (await this.canLeave())) void this.router.navigate(['/belege', id], { fragment });
+  }
+
+  /** „Rechnung zu diesem Auftrag“: vorhandenen Entwurf öffnen oder aus dem Auftrag anlegen. */
+  async invoiceFromOrder(order: OpenOrder) {
+    // Ohne eingetragene Position geht nichts verloren, dann wird nicht nachgefragt
+    if (!this.lines.getRawValue().some((l) => l['title'])) this.form.markAsPristine();
+    if (!(await this.canLeave())) return;
+    this.form.markAsPristine();
+    if (order.invoice_draft_id) {
+      void this.router.navigate(['/belege', order.invoice_draft_id]);
+      return;
+    }
+    this.working.set(true);
+    this.api.convert(order.id, 'rechnung').subscribe({
+      next: (d) => {
+        this.working.set(false);
+        void this.router.navigate(['/belege', d.id]);
+      },
+      error: (e: HttpErrorResponse) => {
+        this.working.set(false);
+        this.fail(e, 'Die Rechnung konnte nicht erstellt werden.');
+      },
+    });
   }
 
   /** Eingaben verwerfen, Formular auf den gespeicherten Stand zurücksetzen. */
@@ -634,7 +701,7 @@ export class DocumentFormComponent implements OnInit {
 
     const run = () => {
       this.working.set(true);
-      this.api.finalize(this.id!).subscribe({
+      this.api.finalize(this.id!, { accept_partial_advance: this.acceptPartial() }).subscribe({
         next: (d) => {
           this.working.set(false);
           this.apply(d);
@@ -643,6 +710,7 @@ export class DocumentFormComponent implements OnInit {
         error: (e: HttpErrorResponse) => {
           this.working.set(false);
           this.fail(e, 'Festschreiben fehlgeschlagen.');
+          if (e.error?.errors?.advance) this.refreshAdvances();
         },
       });
     };
@@ -778,7 +846,10 @@ export class DocumentFormComponent implements OnInit {
 
   private fail(err: HttpErrorResponse, fallback: string) {
     // Festschreiben und Storno melden jede fehlende Angabe einzeln (errors.document).
-    const list = (err.error?.errors?.document as string[] | undefined) ?? [];
+    let list = (err.error?.errors?.document as string[] | undefined) ?? [];
+    // Was zur Anzahlung gehört, steht schon im Kasten „Anzahlung klären“ und wird hier nicht wiederholt.
+    const advance = (err.error?.errors?.advance as string[] | undefined) ?? [];
+    if (advance.length) list = ['Noch nicht festgeschrieben: Bitte zuerst die Anzahlung klären.', ...list.filter((m) => !advance.includes(m))];
     const first = Object.values(fieldErrors(err))[0];
     if (list.length > 1) this.notify(false, 'Der Beleg ist noch nicht vollständig:', list);
     else this.notify(false, list[0] ?? (err.status === 422 ? (first ?? fallback) : httpErrorText(err, fallback)));

@@ -48,10 +48,14 @@ class PaymentTest extends TestCase
     /** Festgeschriebene Rechnung über 1.000 € netto = 1.190 € brutto. */
     private function invoice(string $type = 'rechnung'): string
     {
-        $id = $this->as(Role::Buchhaltung)->postJson('/api/documents', [
-            'type' => $type, 'customer_id' => $this->customer->id, 'service_date_from' => '2027-05-10',
+        $data = [
+            'customer_id' => $this->customer->id, 'service_date_from' => '2027-05-10',
             'lines' => [['title' => 'Busfahrt', 'quantity' => '1', 'unit' => 'Fahrt', 'unit_price' => '1000.00', 'tax_rate' => '19']],
-        ])->assertCreated()->json('id');
+        ];
+        // Eine Anzahlungsrechnung gibt es nicht über „Neuer Beleg“; hier entsteht sie direkt im Dienst.
+        $id = $type === 'anzahlung'
+            ? app(\App\Services\DocumentService::class)->createDraft(\App\Enums\DocumentType::Anzahlung, $data, $data['lines'])->id
+            : $this->as(Role::Buchhaltung)->postJson('/api/documents', ['type' => $type] + $data)->assertCreated()->json('id');
         $this->as(Role::Buchhaltung)->postJson("/api/documents/{$id}/finalize")->assertOk();
 
         return $id;
@@ -265,11 +269,11 @@ class PaymentTest extends TestCase
         $this->as(Role::Buchhaltung)->postJson("/api/documents/{$order}/finalize")->assertOk();
         $advance = $this->as(Role::Buchhaltung)->postJson("/api/documents/{$order}/convert", ['type' => 'anzahlung'])->assertCreated()->json('id');
         $this->as(Role::Buchhaltung)->postJson("/api/documents/{$advance}/finalize")->assertOk();
+        $this->pay($advance, ['amount' => '357.00'])->assertCreated()->assertJsonPath('summary.state', 'bezahlt');
         $final = $this->invoiceDraftFrom($order)['id'];
         $this->as(Role::Buchhaltung)->postJson("/api/documents/{$final}/finalize")->assertOk();
 
         $this->as(Role::Buchhaltung)->getJson("/api/documents/{$final}/payments")->assertJsonPath('summary.payable', '833.00');
         $this->pay($final, ['amount' => '833.00'])->assertCreated()->assertJsonPath('summary.state', 'bezahlt');
-        $this->pay($advance, ['amount' => '357.00'])->assertCreated()->assertJsonPath('summary.state', 'bezahlt');
     }
 }

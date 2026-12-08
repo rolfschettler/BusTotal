@@ -21,6 +21,8 @@
     ])->filter()->implode(' · ');
     $notes = $lines->filter(fn ($l) => filled($l->tax_note))->values();
     $deductions = $doc->deductions ?? [];
+    // Schlussrechnung, bei der mehr angezahlt als berechnet ist
+    $hasCredit = $doc->type === DocumentType::Rechnung && (float) $doc->payable_total < 0;
     $tourSections = $doc->tour_snapshot['sections'] ?? [];
     // Was nach den Summen kommt, bleibt mit ihnen zusammen und steht nie allein auf einer Seite (siehe Stilblatt)
     $hasTour = $tourSections !== [];
@@ -145,7 +147,7 @@
                 @if ($doc->service_date_from)
                     <tr><td>Leistung</td><td>{{ $date($doc->service_date_from) }}@if ($doc->service_date_to && $doc->service_date_to != $doc->service_date_from) – {{ $date($doc->service_date_to) }}@endif</td></tr>
                 @endif
-                @if ($isInvoice && $doc->due_date && $type !== DocumentType::Gutschrift)<tr><td>Fällig am</td><td>{{ $date($doc->due_date) }}</td></tr>@endif
+                @if ($isInvoice && $doc->due_date && $type !== DocumentType::Gutschrift && (float) $doc->payable_total > 0)<tr><td>Fällig am</td><td>{{ $date($doc->due_date) }}</td></tr>@endif
                 @if ($doc->source && $type === DocumentType::Gutschrift)<tr><td>Storno zu</td><td>{{ $doc->source->number }}</td></tr>
                 @elseif ($doc->source)<tr><td>Bezug</td><td>{{ $doc->source->type->label() }} {{ $doc->source->number }}</td></tr>@endif
             </table>
@@ -198,14 +200,20 @@
         </tr>
         @if (! empty($deductions))
             @foreach ($deductions as $d)
+                @php
+                    // Netto und Steuer je Satz; ältere Belege haben nur die Summen.
+                    $perRate = collect($d['rates'] ?? [])->map(fn ($r) => 'netto '.$money($r['net']).', '.$pct($r['rate'])."\u{00A0}%\u{00A0}MwSt.\u{00A0}".$money($r['tax']))->implode('; ');
+                    $partly = isset($d['billed']) && abs((float) $d['gross']) < abs((float) $d['billed']);
+                @endphp
                 <tr class="sum keep-next">
                     <td colspan="2"></td>
-                    <td colspan="3" class="right muted">abzüglich Anzahlung {{ $d['number'] }}@if (! empty($d['document_date'])) vom {{ $date($d['document_date']) }}@endif
-                        (netto {{ $money($d['net']) }}, MwSt. {{ $money($d['tax']) }})</td>
+                    <td colspan="3" class="right muted">abzüglich {{ $partly ? 'gezahlter Teil der Anzahlung' : 'Anzahlung' }} {{ $d['number'] }}@if (! empty($d['document_date'])) vom {{ $date($d['document_date']) }}@endif
+                        @if ($partly) <br>bezahlt {{ $money($d['gross']) }} von {{ $money($d['billed']) }} @endif
+                        <br>({{ $perRate !== '' ? $perRate : 'netto '.$money($d['net']).', MwSt. '.$money($d['tax']) }})</td>
                     <td class="right">{{ $money(-1 * (float) $d['gross']) }}</td>
                 </tr>
             @endforeach
-            <tr @class(['sum', 'total', 'keep-next' => ! $hasTour && $hasClosingParts])><td colspan="2"></td><td colspan="3" class="right">Zu zahlen</td><td class="right">{{ $money($doc->payable_total) }}</td></tr>
+            <tr @class(['sum', 'total', 'keep-next' => ! $hasTour && $hasClosingParts])><td colspan="2"></td><td colspan="3" class="right">{{ $hasCredit ? 'Guthaben' : 'Zu zahlen' }}</td><td class="right">{{ $money($hasCredit ? -1 * (float) $doc->payable_total : $doc->payable_total) }}</td></tr>
         @endif
 
         {{-- Alles nach den Summen ebenfalls als Zeilen der Tabelle: Seitenumbruch-Regeln siehe Stilblatt (keep-next, nie geteilt) --}}
@@ -255,6 +263,10 @@
                 <td colspan="6">
                     @if ($type === DocumentType::Gutschrift)
                         Dieser Beleg storniert {{ $doc->source ? $doc->source->type->label().' '.$doc->source->number : 'den Ursprungsbeleg' }} und gleicht ihn aus.
+                    @elseif ($hasCredit)
+                        Das Guthaben von {{ $money(-1 * (float) $doc->payable_total) }} erstatten wir Ihnen.
+                    @elseif (! empty($deductions) && (float) $doc->payable_total == 0.0)
+                        Der Rechnungsbetrag ist durch Ihre Anzahlung ausgeglichen. Es ist nichts mehr zu zahlen.
                     @else
                         Bitte überweisen Sie den Betrag {{ empty($deductions) ? '' : 'von '.$money($doc->payable_total).' ' }}bis zum <b>{{ $date($doc->due_date) }}</b>
                         @if (filled($seller['iban'] ?? null)) auf das Konto IBAN {{ $seller['iban'] }}@if (filled($seller['bic'] ?? null)), BIC {{ $seller['bic'] }}@endif @endif

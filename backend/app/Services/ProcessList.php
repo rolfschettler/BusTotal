@@ -143,7 +143,7 @@ class ProcessList
                     (d.type = '".DocumentType::Gutschrift->value."'), d.created_at DESC, d.id DESC) as rn,
                 CASE WHEN {$invoice} AND {$final} THEN 1 ELSE 0 END as billed,
                 CASE WHEN {$invoice} AND (NOT ({$final}) OR ROUND(d.payable_total - COALESCE((SELECT SUM(CASE WHEN p.kind = 'eingang' THEN p.amount ELSE -p.amount END)
-                    FROM document_payments p WHERE p.document_id = d.id AND p.cancelled_at IS NULL), 0), 2) > 0) THEN 1 ELSE 0 END as unpaid");
+                    FROM document_payments p WHERE p.document_id = d.id AND p.cancelled_at IS NULL), 0), 2) <> 0) THEN 1 ELSE 0 END as unpaid");
 
         return DB::query()->fromSub($members, 'x')->groupBy('root_id')->selectRaw(
             "root_id as id, 'document' as kind, MAX(root_customer) as customer_id,
@@ -195,6 +195,7 @@ class ProcessList
         $documents = Document::query()->whereIn('journey_id', $journeyIds)->orWhereIn('id', $members->keys())
             ->orderBy('created_at')->orderBy('id')->get();
         $paid = $this->payments->paidTotals($documents->pluck('id')->all());
+        $settled = $this->payments->deductingInvoices($documents->toBase());
         $byProcess = $documents->groupBy(fn (Document $d) => $d->journey_id ?? $members[$d->id]);
 
         $sectionJourney = $journeys->flatMap(fn (Journey $j) => $j->sections)->pluck('journey_id', 'id');
@@ -208,7 +209,7 @@ class ProcessList
         $chainDone = $rootIds === [] ? collect()
             : DB::query()->fromSub($this->chainHeads(), 'k')->whereIn('id', $rootIds)->where('done', 1)->pluck('id')->flip();
 
-        return $heads->map(function (object $head) use ($journeys, $completed, $chainDone, $byProcess, $paid, $orders, $customers) {
+        return $heads->map(function (object $head) use ($journeys, $completed, $chainDone, $byProcess, $paid, $settled, $orders, $customers) {
             $journey = $journeys->get($head->id);
             $docs = $byProcess->get($head->id, collect());
             $state = match (true) {
@@ -220,7 +221,9 @@ class ProcessList
             return [
                 'id' => $head->id,
                 'kind' => $head->kind,
-                'title' => $journey?->title ?? $docs->reverse()->first(fn (Document $d) => filled($d->subject))?->subject,
+                // Ohne Reise nennt der neueste Beleg die Fahrt; der Storno trägt nur „Storno zu …“ und zählt nicht.
+                'title' => $journey?->title ?? $docs->reverse()
+                    ->first(fn (Document $d) => $d->type !== DocumentType::Gutschrift && filled($d->subject))?->subject,
                 'state' => $state,
                 'date_from' => $head->date_from ? substr($head->date_from, 0, 10) : null,
                 'date_to' => $head->date_to ? substr($head->date_to, 0, 10) : null,
@@ -233,7 +236,7 @@ class ProcessList
                     'id' => $d->id, 'type' => $d->type->value, 'number' => $d->number, 'status' => $d->status->value,
                     'cancelled' => $d->cancelled_by_id !== null, 'subject' => $d->subject,
                     'document_date' => $d->document_date?->toDateString(), 'gross_total' => $d->gross_total,
-                    'payment' => $this->payments->summary($d, $paid[$d->id] ?? 0),
+                    'payment' => $this->payments->summary($d, $paid[$d->id] ?? 0, $settled),
                 ])->values()->all(),
                 'trip_orders' => $orders->get($head->id, collect())->map(fn (TripOrder $o) => [
                     'id' => $o->id, 'number' => $o->number, 'status' => $o->status->value, 'cancelled' => $o->isCancelled(),

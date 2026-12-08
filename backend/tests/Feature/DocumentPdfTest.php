@@ -177,6 +177,7 @@ class DocumentPdfTest extends TestCase
         $ab = $this->finalize($ab['id']);
         $anz = $this->as(Role::Buchhaltung)->postJson("/api/documents/{$ab['id']}/convert", ['type' => 'anzahlung'])->json();
         $anz = $this->finalize($anz['id']);
+        $this->payInFull($anz['id']);
         $schluss = $this->invoiceDraftFrom($ab['id']);
         $schluss = $this->finalize($schluss['id']);
 
@@ -185,6 +186,31 @@ class DocumentPdfTest extends TestCase
         $this->assertStringContainsString('abzüglich Anzahlung '.$anz['number'], $html);
         $this->assertStringContainsString('Zu zahlen', $html);
         $this->assertStringContainsString('833,00 €', $html);   // 1190 − 357
+    }
+
+    public function test_schlussrechnung_mit_guthaben_nennt_die_erstattung_statt_einer_zahlungsfrist(): void
+    {
+        $angebot = $this->finalize($this->draft('angebot')['id']);
+        $ab = $this->as(Role::Buchhaltung)->postJson("/api/documents/{$angebot['id']}/convert", ['type' => 'auftragsbestaetigung'])->json();
+        $ab = $this->finalize($ab['id']);
+        $anz = $this->as(Role::Buchhaltung)->postJson("/api/documents/{$ab['id']}/convert", ['type' => 'anzahlung', 'percent' => 100])->json();
+        $anz = $this->finalize($anz['id']);
+        $this->payInFull($anz['id']);
+        $draft = $this->invoiceDraftFrom($ab['id']);
+        $this->as(Role::Buchhaltung)->putJson("/api/documents/{$draft['id']}", [
+            'customer_id' => $draft['customer_id'], 'service_date_from' => $draft['service_date_from'],
+            'lines' => [['title' => 'Busfahrt', 'quantity' => 1, 'unit' => 'Fahrt', 'unit_price' => '500', 'tax_rate' => 19]],
+        ])->assertOk();
+        $schluss = $this->finalize($draft['id']);
+
+        $html = $this->html($schluss['id']);
+
+        $this->assertStringContainsString('19 % MwSt.', $html);
+        $this->assertStringContainsString('Guthaben', $html);
+        $this->assertStringContainsString('595,00 €', $html);
+        $this->assertStringContainsString('erstatten wir Ihnen', $html);
+        $this->assertStringNotContainsString('Bitte überweisen', $html);
+        $this->assertStringNotContainsString('Fällig am', $html);
     }
 
     public function test_storno_nennt_den_ursprungsbeleg(): void

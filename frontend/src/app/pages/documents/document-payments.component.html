@@ -14,17 +14,19 @@
 
     <!-- Zahlstand -->
     <div class="row g-2 mb-3">
-      <div class="col-6 col-lg-3"><div class="border rounded p-2 h-100"><div class="small text-body-secondary">Zu zahlen</div><div class="fs-5 fw-semibold">{{ amountText(s.payable) }}</div></div></div>
-      <div class="col-6 col-lg-3"><div class="border rounded p-2 h-100"><div class="small text-body-secondary">Bezahlt</div><div class="fs-5 fw-semibold">{{ amountText(s.paid) }}</div></div></div>
-      <div class="col-6 col-lg-3"><div class="border rounded p-2 h-100"><div class="small text-body-secondary">Offen</div><div class="fs-5 fw-semibold" [class.text-danger]="s.overdue">{{ amountText(s.open) }}</div></div></div>
+      <div class="col-6 col-lg-3"><div class="h-100"><div class="small text-body-secondary">{{ refund(s) ? 'Guthaben' : 'Zu zahlen' }}</div><div class="fs-5 fw-semibold">{{ amountText(unsigned(s, s.payable)) }}</div></div></div>
+      <div class="col-6 col-lg-3"><div class="h-100"><div class="small text-body-secondary">{{ refund(s) ? 'Zurückgezahlt' : 'Bezahlt' }}</div><div class="fs-5 fw-semibold">{{ amountText(unsigned(s, s.paid)) }}</div></div></div>
+      <div class="col-6 col-lg-3"><div class="h-100"><div class="small text-body-secondary">{{ s.state === 'guthaben' ? 'Zurückzuzahlen' : 'Offen' }}</div><div class="fs-5 fw-semibold" [class.text-danger]="s.overdue">{{ amountText(s.state === 'guthaben' ? s.credit : s.open) }}</div></div></div>
       <div class="col-6 col-lg-3">
-        <div class="border rounded p-2 h-100">
+        <div class="h-100">
           <div class="small text-body-secondary">Stand</div>
           <div class="fs-5">
             @switch (s.state) {
-              @case ('bezahlt') { <span class="badge text-bg-success">Bezahlt</span> }
+              @case ('bezahlt') { <span class="badge text-bg-success">{{ refund(s) ? 'Zurückgezahlt' : 'Bezahlt' }}</span> }
               @case ('teilweise') { <span class="badge text-bg-info">Teilweise bezahlt</span> }
               @case ('storniert') { <span class="badge text-bg-secondary">Storniert</span> }
+              @case ('erledigt') { <span class="badge text-bg-success">Erledigt</span> }
+              @case ('guthaben') { <span class="badge text-bg-warning">Guthaben</span> }
               @default { <span class="badge text-bg-warning">Offen</span> }
             }
             @if (s.overdue) { <span class="badge text-bg-danger ms-1">überfällig</span> }
@@ -32,6 +34,14 @@
         </div>
       </div>
     </div>
+
+    @if (s.settled_by; as by) {
+      <p>
+        @if (s.state === 'erledigt') { Mit der Rechnung <a [routerLink]="['/belege', by.id]">{{ by.number }}</a> erledigt: Sie zieht den bezahlten Teil ab, der Rest wird nicht mehr gefordert. }
+        @else { In der Rechnung <a [routerLink]="['/belege', by.id]">{{ by.number }}</a> abgezogen. }
+        Buchungen sind erst nach dem Storno der Rechnung wieder möglich.
+      </p>
+    }
 
     <!-- Buchungen -->
     @if (data()?.payments?.length) {
@@ -51,7 +61,7 @@
                 <td class="text-end text-nowrap">
                   @if (p.cancelled_at) {
                     <span class="small fst-normal text-body-secondary" style="text-decoration: none">storniert: {{ p.cancel_reason }}</span>
-                  } @else if (canBook() && cancelling() !== p.id) {
+                  } @else if (canBook() && !s.settled_by && cancelling() !== p.id) {
                     <button type="button" class="btn btn-sm btn-outline-secondary" (click)="startCancel(p)">Stornieren</button>
                   }
                 </td>
@@ -77,8 +87,8 @@
     }
 
     <!-- Zahlung erfassen -->
-    @if (canBook() && !formOpen()) {
-      <button type="button" class="btn" [class.btn-primary]="!primaryElsewhere() && (s.state === 'offen' || s.state === 'teilweise')" [class.btn-outline-secondary]="primaryElsewhere() || (s.state !== 'offen' && s.state !== 'teilweise')" (click)="openForm()"><i class="bi bi-plus-lg me-1"></i>Zahlung erfassen</button>
+    @if (canBook() && !s.settled_by && !formOpen()) {
+      <button type="button" class="btn" [class.btn-primary]="!primaryElsewhere() && due(s)" [class.btn-outline-secondary]="primaryElsewhere() || !due(s)" (click)="openForm()"><i class="bi bi-plus-lg me-1"></i>Zahlung erfassen</button>
     }
 
     @if (formOpen()) {

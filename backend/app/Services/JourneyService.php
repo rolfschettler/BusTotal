@@ -343,6 +343,7 @@ class JourneyService
 
         // Zahlstand der Rechnungen und Anzahlungen (eine Abfrage), damit „Nächster Schritt“ zum Zahlungseingang führen kann
         $paid = $this->payments->paidTotals($documents->pluck('id')->all());
+        $settled = $this->payments->deductingInvoices($documents->toBase());
 
         return [
             'id' => $journey->id,
@@ -376,7 +377,7 @@ class JourneyService
             'documents' => $documents->map(fn (Document $d) => [
                 'id' => $d->id, 'type' => $d->type->value, 'number' => $d->number, 'status' => $d->status->value, 'cancelled' => $d->cancelled_by_id !== null,
                 'document_date' => $d->document_date?->toDateString(), 'gross_total' => $d->gross_total, 'subject' => $d->subject,
-                'payment_state' => $this->payments->summary($d, $paid[$d->id] ?? 0)['state'] ?? null,
+                'payment_state' => $this->payments->summary($d, $paid[$d->id] ?? 0, $settled)['state'] ?? null,
             ])->all(),
             'trip_orders' => $this->tripOrderSummary($journey, $documents),
             'trip_order_list' => $this->tripOrderRows($journey),

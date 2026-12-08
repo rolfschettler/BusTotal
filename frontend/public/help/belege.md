@@ -9,7 +9,7 @@ Unter **Belege** sehen Sie zuerst die **Vorgänge**. Jede Zeile ist eine Fahrt m
 Ein Vorgang ist eine [Reise](#reise) mit allen ihren Belegen und Fahrtaufträgen. Die Reise ist Ihr Assistent für aufwendige Fahrten (mehrere Busse, Fahrten vor Ort, Hin- und Rückfahrt mit verschiedenen Bussen) und hält alles dazu zusammen. Ein Beleg, den Sie mit **Neuer Beleg** anlegen, gehört zu keiner Reise: Er bildet mit seinen Folgebelegen einen eigenen Vorgang.
 
 - **So lesen Sie die Spalten:** Ein Haken heißt erledigt, fett steht, was noch zu tun ist, überfällige Beträge sind rot. Unter *Auftrag* stehen auch die Anzahlungen. Bei mehreren Bussen steht unter *Fahrtauftrag* zum Beispiel „1 von 2 eingeteilt“. Stornierte Belege erscheinen nur als kleiner Hinweis.
-- **Nächster Schritt:** Die Taste führt dorthin, wo es weitergeht, zum Beispiel zum Festschreiben, zum Disponieren oder zum Zahlungseingang. Sie sehen nur Schritte, die Ihr Benutzerkonto ausführen darf. Eine Rechnung entsteht noch nicht aus dem Auftrag, siehe [Warum gibt es keine Taste „Rechnung erstellen“?](#rechnung-nach-ab). Deshalb steht eine von Hand angelegte Rechnung als eigener Vorgang in der Liste.
+- **Nächster Schritt:** Die Taste führt dorthin, wo es weitergeht, zum Beispiel zum Festschreiben, zum Disponieren oder zum Zahlungseingang. Sie sehen nur Schritte, die Ihr Benutzerkonto ausführen darf. Bei einem Auftrag ohne Reise steht nach der Fahrt **Rechnung erstellen** da. Eine von Hand angelegte Rechnung steht als eigener Vorgang in der Liste, siehe [Folgebelege und Rechnung](#rechnung-nach-ab).
 - **Öffnen:** Ein Klick auf eine Nummer öffnet den Beleg oder Fahrtauftrag. Ein Klick auf die Zeile öffnet die Reise, ohne Reise den neuesten Beleg.
 - **Suche:** Kunde, Fahrtziel (Name der Reise und alle Orte ihrer Strecken, auch Zwischenhalte), Betreff sowie Nummern von Belegen und Fahrtaufträgen, jeweils am Wortanfang. Trifft die Suche einen Ort, der nicht in der Zeile steht, nennt die Zeile ihn („Treffer im Ort“).
 - **Abfahrt von … bis:** zeigt nur Fahrten, die in diesem Zeitraum beginnen.
@@ -32,7 +32,7 @@ Ein **Angebot** entsteht auf drei Wegen: **aus einer Reise** (empfohlen bei Reis
 Wählen Sie **Neuer Beleg**, dann die Belegart und den Kunden. Die Belegarten:
 
 - **Angebot** und **Auftragsbestätigung**
-- **Anzahlungsrechnung**: für eine Anzahlung vor der Fahrt
+- Die **Anzahlungsrechnung** steht hier nicht zur Auswahl: Sie entsteht aus der [Auftragsbestätigung](#rechnung-nach-ab), damit die Rechnung sie später abzieht.
 - **Rechnung**
 - **Stornorechnung** legen Sie nicht selbst an, sie entsteht beim [Stornieren](#stornieren). Sie heißt bewusst nicht „Gutschrift“: Im Steuerrecht ist eine Gutschrift die Abrechnung des Leistungsempfängers, eine Stornierung ist eine Stornorechnung.
 
@@ -210,15 +210,15 @@ Mit **Drucken** (oben rechts im Beleg und als Druckersymbol in der Liste) wird d
 
 ## Zahlungen {#zahlungen}
 
-Zu jeder **festgeschriebenen Rechnung** und **Anzahlungsrechnung** gehört der Zahlstand. Im festgeschriebenen Beleg steht dafür oben der Abschnitt **Zahlungen**; in der Liste zeigt die Spalte **Stand** unter „Festgeschrieben“, ob der Beleg bezahlt, teilweise bezahlt, offen oder überfällig ist.
+Zu jeder **festgeschriebenen Rechnung** und **Anzahlungsrechnung** gehört der Zahlstand. Im festgeschriebenen Beleg steht dafür oben der Abschnitt **Zahlungen**; in der Liste zeigt die Spalte **Stand** unter „Festgeschrieben“, ob der Beleg bezahlt, teilweise bezahlt, offen oder überfällig ist, ein Guthaben ausweist oder (bei einer Anzahlung) mit einer Rechnung erledigt ist.
 
 - **Zahlung erfassen:** **Zahlung erfassen**, dann Datum, Betrag, Zahlungsart und Verwendungszweck eintragen. Der Betrag ist mit dem offenen Betrag vorbelegt. Mehr als der offene Betrag lässt sich nicht buchen, ein Datum in der Zukunft auch nicht. Ist der Beleg vollständig bezahlt, steht er auf **Bezahlt**.
 - **Teilzahlungen** sind möglich: Der Beleg steht dann auf **Teilweise bezahlt**, der Rest bleibt offen.
-- **Rückzahlung:** Wählen Sie bei **Art** „Rückzahlung“, wenn Sie Geld zurückgeben (Kulanz, Storno). Es lässt sich nie mehr zurückzahlen, als bezahlt wurde. Bei einem stornierten Beleg sind nur noch Rückzahlungen möglich.
+- **Rückzahlung:** Wählen Sie bei **Art** „Rückzahlung“, wenn Sie Geld zurückgeben (Kulanz, Storno). Es lässt sich nie mehr zurückzahlen, als bezahlt wurde, bei einer Rechnung mit [Guthaben](#guthaben) zusätzlich das Guthaben. Bei einem stornierten Beleg sind nur noch Rückzahlungen möglich.
 - **Überfällig** heißt: Es ist noch etwas offen und das Fälligkeitsdatum liegt vor heute.
 - **Falsch gebucht?** Eine Buchung wird nie gelöscht, sondern **storniert**, mit einem Grund. Sie bleibt grau durchgestrichen stehen und zählt nicht mehr. So ist jeder Zahlungsverlauf nachvollziehbar.
 - **Der Beleg selbst ändert sich nie.** Er bleibt festgeschrieben, auch das Archiv-PDF. Der Zahlstand ergibt sich nur aus den Buchungen.
-- **Schlussrechnung:** Gezahlt wird der Betrag **nach Abzug der Anzahlungen** („Zu zahlen“). Die Anzahlungsrechnung hat ihren eigenen Zahlstand.
+- **Schlussrechnung:** Gezahlt wird der Betrag **nach Abzug der Anzahlungen** („Zu zahlen“). Die Anzahlungsrechnung hat ihren eigenen Zahlstand. Ist sie in einer festgeschriebenen Rechnung abgezogen, sind ihre Buchungen gesperrt.
 - **Wer darf was:** Ansehen dürfen Administrator, Disponent und Buchhaltung. **Buchen und Stornieren** dürfen nur Administrator und Buchhaltung.
 - **Warum das wichtig ist:** Die Umsatzsteuer auf Anzahlungen und ihre Berichtigung hängen am tatsächlichen Zahlungsfluss (§ 13 UStG, Anwendungserlass 13.5 und 17.1). Eine spätere Auswertung für die Umsatzsteuer-Voranmeldung baut darauf auf.
 
@@ -247,45 +247,59 @@ Für Kunden mit dem Kennzeichen **E-Rechnung statt PDF** ([Kunde](/hilfe/kunden#
 Aus einem **festgeschriebenen** Beleg erstellen Sie den nächsten Schritt der Belegkette:
 
 - Aus einem Angebot: die Auftragsbestätigung
-- Aus einer Auftragsbestätigung: die Anzahlungsrechnung
+- Aus einer Auftragsbestätigung: die Anzahlungsrechnung und die [Rechnung](#schlussrechnung)
 
 Die Software legt einen neuen **Entwurf** an und übernimmt Kunde, Texte und Positionen. Sie prüfen und ändern ihn und schreiben ihn dann fest. Der Verweis auf den Ursprungsbeleg bleibt sichtbar.
 
 **Aus einem Angebot gibt es nur eine Auftragsbestätigung.** Sie ist die eine Zusage des Kunden, auf ihr bauen die Fahrtaufträge auf. Gibt es schon eine, zeigt das Angebot statt der Taste „Auftragsbestätigung erstellen“ nur einen Verweis auf die vorhandene. Ein Entwurf zählt mit: Festschreiben oder löschen Sie ihn, wenn Sie neu beginnen wollen.
 
-### Warum gibt es keine Taste „Rechnung erstellen“? {#rechnung-nach-ab}
-
-Das ist Absicht. **Die Rechnung entsteht nicht aus Angebot oder Auftragsbestätigung**, sondern aus den gefahrenen Fahrten (den Fahrtaufträgen mit ihrer Rückerfassung). Die Auftragsbestätigung nennt nur den vorläufigen Preis, die Rechnung soll zeigen, was wirklich gefahren wurde. Deshalb gibt es:
+### Folgebelege und Rechnung {#rechnung-nach-ab}
 
 | Aus | entsteht |
 |---|---|
 | Angebot | die Auftragsbestätigung (nur eine) |
 | Auftragsbestätigung | die Anzahlungsrechnung (eine) |
-| Fahrtaufträge | die Rechnung (**folgt in einer späteren Etappe**) |
+| Auftragsbestätigung (mit und ohne Reise) | die Rechnung (eine) |
 
-**Anzahlung fordern:** Öffnen Sie die Auftragsbestätigung und wählen Sie **Anzahlungsrechnung erstellen**. Die Anzahlungsrechnung bleibt mit der Auftragsbestätigung verbunden. Die Rechnung aus den Fahrtaufträgen wird sie berücksichtigen.
+**Die Rechnung beginnt beim Auftrag.** Nur so wird eine Anzahlung abgezogen. Wählen Sie unter **Belege › Neuer Beleg** die Belegart **Rechnung** und einen Kunden mit noch nicht abgerechnetem Auftrag, steht oben ein Hinweis mit der Taste **Rechnung zu diesem Auftrag erstellen**. Für etwas, das zu keinem Auftrag gehört (zum Beispiel eine Stornogebühr), füllen Sie das Formular einfach weiter aus. Eine so angelegte Rechnung zieht keine Anzahlung ab.
 
-> **Bis diese Etappe da ist:** Eine Rechnung ohne Anzahlung legen Sie über **Belege › Neuer Beleg** an und tragen die Positionen selbst ein. Für eine Reise **mit Anzahlung** ist dieser Weg nicht geeignet, denn eine so angelegte Rechnung ist nicht mit der Auftragsbestätigung verbunden.
+Bei einer **Reise** übernimmt die Rechnung die Beträge des Auftrags. Mehrkilometer, Wartezeit und Ähnliches aus der Rückerfassung tragen Sie vorerst selbst im Entwurf nach.
 
-Eine **Anzahlungsrechnung** gibt es nur zur Auftragsbestätigung, und zwar **eine** je Auftrag (auch ein Entwurf zählt). Gibt es sie schon, steht statt der Taste ein Verweis darauf. Erst nach ihrem Storno oder dem Löschen des Entwurfs lässt sich eine neue erstellen. Die Software schlägt 30 % des Auftrags vor, je Steuersatz eine Position („Anzahlung 30 % auf Auftragsbestätigung …“). Den Betrag ändern Sie im Entwurf wie jede Position.
+Eine **Anzahlungsrechnung** gibt es nur zur Auftragsbestätigung, und zwar **eine** je Auftrag (auch ein Entwurf zählt). Gibt es sie schon, steht statt der Taste ein Verweis darauf. Erst nach ihrem Storno oder dem Löschen des Entwurfs lässt sich eine neue erstellen. Die Software schlägt 30 % des Auftrags vor, je Steuersatz eine Position („Anzahlung 30 % auf Auftragsbestätigung …“). Den Betrag ändern Sie im Entwurf wie jede Position. Ist der Auftrag schon abgerechnet, gibt es keine neue Anzahlung mehr.
 
-## Schlussrechnung und Anzahlungen {#schlussrechnung}
+## Rechnung mit Anzahlung {#schlussrechnung}
 
-Die Schlussrechnung **folgt in einer späteren Etappe**, zusammen mit der [Rechnung aus den Fahrtaufträgen](#rechnung-nach-ab). So wird sie arbeiten:
+**So erstellen Sie die Rechnung:** Öffnen Sie die festgeschriebene Auftragsbestätigung und wählen Sie **Rechnung erstellen**. Kunde, Texte, Positionen, Abreise und Rückkehr werden übernommen. Prüfen Sie den Entwurf und schreiben Sie ihn fest. Je Auftrag gibt es **eine** Rechnung; nach ihrem Storno ist der Weg wieder frei.
 
-Die **Schlussrechnung** ist die Rechnung, die zu derselben Auftragsbestätigung gehört wie die Anzahlungsrechnungen. Sie zeigt die **volle Leistung** und zieht die erhaltenen Anzahlungen **getrennt** ab, nicht als negative Position:
+Die Rechnung zeigt die **volle Leistung** und zieht die Anzahlung **getrennt** ab, nicht als negative Position:
 
 - Gesamtbetrag brutto (volle Leistung, mit Steuer je Satz)
-- abzüglich Anzahlung *Nummer, Datum* (mit Netto und Steuer der Anzahlung)
+- abzüglich Anzahlung *Nummer, Datum* (mit Netto und Steuer je Satz)
 - **Zu zahlen**: der Restbetrag
 
-Welche Anzahlungen abgezogen werden:
+**Abgezogen wird nur, was eingegangen ist** (Zahlungen minus Rückzahlungen). Tragen Sie den Zahlungseingang deshalb an der Anzahlungsrechnung ein, bevor Sie die Rechnung festschreiben. Der Entwurf zeigt beim Öffnen immer den heutigen Stand.
 
-- nur **festgeschriebene** Anzahlungsrechnungen aus demselben Ursprungsbeleg, **nicht** Entwürfe und nicht stornierte;
-- jede Anzahlung nur von **einer** gültigen Schlussrechnung. Wird die Schlussrechnung storniert, ist die Anzahlung wieder frei;
-- Anzahlungen, die erst nach dem Anlegen des Entwurfs festgeschrieben werden, zählen beim Festschreiben mit.
+### Anzahlung klären {#anzahlung-klaeren}
 
-Übersteigen die Anzahlungen den Rechnungsbetrag, lässt sich die Schlussrechnung nicht festschreiben: Prüfen Sie dann die Positionen. Storniert man eine Schlussrechnung, spiegelt der Storno-Beleg auch den Abzug.
+Festschreiben lässt sich die Rechnung erst, wenn die Anzahlung geklärt ist. Der Entwurf zeigt oben den Kasten **Anzahlung klären**: Er sagt, was fehlt, und bietet die passenden Tasten an.
+
+| Stand der Anzahlung | Was tun |
+|---|---|
+| voll bezahlt | nichts, sie wird abgezogen |
+| nicht bezahlt | **Geld ist da: Zahlung buchen** oder **Geld kommt nicht: Anzahlung stornieren** |
+| teilweise bezahlt | **Ja, nur … abziehen** (Administrator und Buchhaltung) oder **Weitere Zahlung buchen** |
+| noch Entwurf | **Anzahlungsrechnung öffnen**, dann festschreiben oder löschen |
+| storniert | nichts, sie zählt nicht |
+
+Mit **Ja, nur … abziehen** wird der Rest der Anzahlung nicht mehr gefordert: Die Anzahlungsrechnung steht auf **Erledigt** („mit Rechnung … erledigt“) und ist nicht mehr überfällig. Der volle Restbetrag steht auf der Rechnung. Bis zum Festschreiben können Sie die Wahl **zurücknehmen**.
+
+### Guthaben {#guthaben}
+
+Wurde mehr angezahlt, als die Rechnung ausmacht, weist sie ein **Guthaben** aus (auf dem PDF mit dem Satz, dass Sie es erstatten). Das Geld zahlen Sie zurück und tragen die **Rückzahlung** bei den [Zahlungen](#zahlungen) der Rechnung ein.
+
+### Nach dem Festschreiben der Rechnung {#anzahlung-gesperrt}
+
+Die abgezogene Anzahlung ist **gesperrt**: keine Zahlung buchen oder stornieren und die Anzahlungsrechnung nicht stornieren. Muss daran etwas geändert werden, **stornieren Sie zuerst die Rechnung**. Dann ist die Anzahlung wieder frei. Der Storno-Beleg spiegelt auch den Abzug.
 
 > Die Steuer auf eine Anzahlung entsteht steuerlich mit dem Zahlungseingang. Den Zahlungseingang erfassen Sie an der Anzahlungsrechnung. Klären Sie mit Ihrem Steuerberater, wie Sie Anzahlungen verbuchen.
 

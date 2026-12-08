@@ -245,9 +245,9 @@ Die **Rechnung** aus diesen Angaben, die Quittung bei Barzahlung und der Ausland
 
 ## Schritt 7: Rechnung schreiben {#rechnung}
 
-**Wo:** für Rechnungen **ohne Anzahlung** unter **Belege › Neuer Beleg**, Belegart **Rechnung**. Die Rechnung aus den Fahrtaufträgen, die Anzahlungen berücksichtigt, folgt in einer späteren Etappe, siehe [Warum gibt es keine Taste „Rechnung erstellen“?](/hilfe/belege#rechnung-nach-ab).
+**Wo:** in der festgeschriebenen Auftragsbestätigung mit **Rechnung erstellen**, mit und ohne Reise. Eine Anzahlung wird dabei abgezogen, siehe [Rechnung mit Anzahlung](/hilfe/belege#schlussrechnung). Nur was zu keinem Auftrag gehört, legen Sie unter **Belege › Neuer Beleg** an, siehe [Folgebelege und Rechnung](/hilfe/belege#rechnung-nach-ab).
 
-1. Wählen Sie den Kunden und tragen Sie die Positionen mit den tatsächlichen Werten und den Zusatzleistungen ein.
+1. Prüfen Sie die übernommenen Positionen und ergänzen Sie die tatsächlichen Werte und Zusatzleistungen.
 2. Die **Abreise** ist Pflicht (bei mehrtägigen Fahrten mit **Rückkehr**). Auf der Rechnung steht sie als **Leistung**.
 3. **Festschreiben:** Die Software prüft die Pflichtangaben und nennt, was fehlt. Danach bekommt die Rechnung ihre Nummer. Fehlt etwas, wird keine Nummer verbraucht.
 4. **Drucken** oder als PDF an den Kunden.

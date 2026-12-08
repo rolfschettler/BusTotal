@@ -62,6 +62,18 @@ export interface DocumentDeduction {
   net: string;
   tax: string;
   gross: string;
+  /** Betrag der Anzahlungsrechnung; mehr als `gross`, wenn nur ein Teil bezahlt wurde (fehlt bei älteren Belegen) */
+  billed?: string;
+  /** Netto und Steuer je Satz (fehlt bei älteren Belegen) */
+  rates?: (TaxSummaryRow & { gross: string })[];
+}
+
+/** Eine Anzahlung, die vor dem Festschreiben der Rechnung zu klären ist. */
+export interface AdvanceHint {
+  document_id: string;
+  number: string | null;
+  billed: string;
+  paid: string;
 }
 
 /** Zahlstand einer Rechnung oder Anzahlungsrechnung (aus den Zahlungsbuchungen, der Beleg selbst bleibt unverändert). */
@@ -70,7 +82,12 @@ export interface PaymentSummary {
   payable: string;
   paid: string;
   open: string;
-  state: 'offen' | 'teilweise' | 'bezahlt' | 'storniert';
+  /** `erledigt`: Anzahlung, deren Rest eine Rechnung nicht mehr fordert. `guthaben`: Die Rechnung schuldet dem Kunden Geld. */
+  state: 'offen' | 'teilweise' | 'bezahlt' | 'storniert' | 'erledigt' | 'guthaben';
+  /** noch zurückzuzahlendes Guthaben */
+  credit?: string;
+  /** Rechnung, die diese Anzahlung abzieht: Dann sind ihre Buchungen gesperrt */
+  settled_by?: { id: string; number: string } | null;
   /** noch etwas offen und die Fälligkeit liegt vor heute */
   overdue: boolean;
 }
@@ -155,6 +172,20 @@ export interface BusDocument {
   cancelled_by?: { id: string; number: string | null } | null;
   /** Arten, die es aus diesem Beleg nur einmal geben darf, mit dem schon vorhandenen Beleg (statt der Taste „erstellen“) */
   existing_followups?: Partial<Record<DocumentTypeValue, { id: string; number: string | null; status: string }>>;
+  /** Nur im Rechnungsentwurf: offene Anzahlungen des Auftrags */
+  advance_check?: {
+    open: (AdvanceHint & { state: 'entwurf' | 'offen' | 'teilweise' })[];
+  };
+}
+
+/** Auftrag eines Kunden ohne festgeschriebene Rechnung (Hinweis unter „Neuer Beleg“). */
+export interface OpenOrder {
+  id: string;
+  number: string;
+  subject: string | null;
+  service_date_from: string | null;
+  gross_total: string;
+  invoice_draft_id: string | null;
 }
 
 export interface DocumentInput {
@@ -214,8 +245,12 @@ export class DocumentService {
   remove(id: string) {
     return this.http.delete(`${this.base}/${id}`);
   }
-  finalize(id: string) {
-    return this.http.post<BusDocument>(`${this.base}/${id}/finalize`, {});
+  openOrders(customerId: string) {
+    return this.http.get<OpenOrder[]>(`${this.base}/open-orders`, { params: new HttpParams().set('customer_id', customerId) });
+  }
+  /** `accept_partial_advance`: Antwort „Nur den bezahlten Betrag abziehen“ (nur bei Rechnungen). */
+  finalize(id: string, confirmed: { accept_partial_advance?: boolean } = {}) {
+    return this.http.post<BusDocument>(`${this.base}/${id}/finalize`, confirmed);
   }
   cancel(id: string) {
     return this.http.post<BusDocument>(`${this.base}/${id}/cancel`, {});

@@ -208,6 +208,7 @@ class TourSnapshotTest extends TestCase
         $advance = $this->as(Role::Buchhaltung)->postJson("/api/documents/{$order['id']}/convert", ['type' => 'anzahlung'])->assertCreated()->json();
         $this->assertNull($this->finalize($advance['id'])['tour_snapshot']);
 
+        $this->payInFull($advance['id']);
         $invoice = $this->invoiceDraftFrom($order['id']);
         $this->assertNotNull($this->finalize($invoice['id'])['tour_snapshot']);
 

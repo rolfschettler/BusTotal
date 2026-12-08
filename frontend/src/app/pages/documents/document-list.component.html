@@ -129,6 +129,10 @@
                 <div class="small mt-1">
                   @if (p.state === 'bezahlt') {
                     <span class="text-success"><i class="bi bi-check-circle"></i> bezahlt</span>
+                  } @else if (p.state === 'erledigt') {
+                    <span class="text-success" [title]="'Mit der Rechnung ' + p.settled_by?.number + ' erledigt'"><i class="bi bi-check-circle"></i> erledigt</span>
+                  } @else if (p.state === 'guthaben') {
+                    <span class="text-body-secondary">Guthaben {{ amount(p.credit) }}</span>
                   } @else if (p.state !== 'storniert') {
                     <span [class.text-danger]="p.overdue" [class.text-body-secondary]="!p.overdue">
                       {{ p.overdue ? 'überfällig' : p.state === 'teilweise' ? 'teilweise bezahlt' : 'offen' }} {{ amount(p.open) }}

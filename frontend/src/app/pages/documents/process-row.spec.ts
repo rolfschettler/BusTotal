@@ -69,6 +69,25 @@ describe('Vorgangszeile', () => {
     expect(nextStep(process({ state: 'abgesagt', documents: [doc()] }), all, today)).toBeNull();
   });
 
+  it('führt bei einem Auftrag nach der Fahrt zur Rechnung, mit und ohne Reise', () => {
+    const documents = [doc({ id: 'ab', type: 'auftragsbestaetigung' })];
+    const chain = process({ kind: 'document', documents, date_from: '2027-03-01', date_to: '2027-03-02' });
+    expect(nextStep(chain, all, today)).toEqual({ label: 'Rechnung erstellen', link: ['/belege', 'ab'] });
+    expect(nextStep(process({ kind: 'document', documents, date_from: '2027-04-01', date_to: null }), all, today)).toBeNull();
+    expect(nextStep(process({ documents, date_from: '2027-03-01' }), all, today)?.label).toBe('Rechnung erstellen');
+  });
+
+  it('nennt bei einem Guthaben die Rückzahlung und eine verrechnete Anzahlung', () => {
+    const credit = { payable: '-50.00', paid: '0.00', open: '0.00', credit: '50.00', state: 'guthaben' as const, overdue: false };
+    const invoice = process({ kind: 'document', documents: [doc({ type: 'rechnung', number: 'RE-2', payment: credit })] });
+    expect(plain(invoiceCell(invoice)[2].text)).toBe('Guthaben 50,00 €');
+    expect(nextStep(invoice, all, today)?.label).toBe('Rückzahlung erfassen');
+
+    const settled = { payable: '100.00', paid: '40.00', open: '0.00', state: 'erledigt' as const, overdue: false };
+    expect(orderCell(process({ documents: [doc({ type: 'anzahlung', number: 'RE-1', payment: settled })] })).at(-1))
+      .toEqual(jasmine.objectContaining({ text: 'Anzahlung verrechnet', tone: 'done' }));
+  });
+
   it('öffnet die Reise, ohne Reise den neuesten gültigen Beleg', () => {
     expect(processLink(process())).toEqual(['/reisen', 'p1']);
     const chain = process({ kind: 'document', documents: [doc({ id: 'a' }), doc({ id: 'b' }), doc({ id: 'c', cancelled: true })] });

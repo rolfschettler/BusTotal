@@ -83,6 +83,15 @@ class ProcessListTest extends TestCase
         $this->assertSame('2027-06-01', $page['data'][0]['date_from']);
     }
 
+    public function test_nach_einem_storno_heisst_der_vorgang_weiter_nach_der_fahrt(): void
+    {
+        $invoice = $this->document(['type' => 'rechnung', 'subject' => 'Fahrt nach Prag']);
+        $storno = $this->document(['type' => 'rechnung', 'subject' => 'Storno zu RE-2027-00001']);
+        Document::findOrFail($storno)->forceFill(['type' => 'gutschrift', 'source_id' => $invoice, 'created_at' => now()->addMinute()])->saveQuietly();
+
+        $this->assertSame('Fahrt nach Prag', $this->list()['data'][0]['title']);
+    }
+
     public function test_die_naechste_abfahrt_steht_vorn_vergangene_am_ende(): void
     {
         $past = $this->journey('Alt', '2027-01-10');

@@ -133,22 +133,7 @@ class DemoDocumentService
     /** Folgebeleg mit Datum anlegen und festschreiben. */
     private function step(Document $source, DocumentType $type, Carbon $date, ?float $percent = null): Document
     {
-        if (in_array($type, $source->type->convertibleTo(), true)) {
-            $next = $this->documents->convert($source, $type, $percent);
-        } else {
-            // Die Rechnung entsteht in der Anwendung aus den Fahrtaufträgen (Etappe 4, noch nicht gebaut), nicht aus der Belegkette.
-            // Für die Demo hängt sie mit Verweis und Positionen der Auftragsbestätigung in der Kette, damit die Liste sie zeigt.
-            $source->loadMissing('lines');
-            $next = $this->documents->createDraft($type, [
-                'customer_id' => $source->customer_id,
-                'subject' => $source->subject,
-                'service_date_from' => $source->service_date_from,
-            ], $source->lines->map(fn ($l) => [
-                'title' => $l->title, 'description' => $l->description, 'quantity' => (string) $l->quantity, 'unit' => $l->unit,
-                'unit_price' => (string) $l->unit_price, 'tax_rate' => (string) $l->tax_rate, 'tax_note' => $l->tax_note,
-            ])->all());
-            $next->forceFill(['source_id' => $source->id])->save();
-        }
+        $next = $this->documents->convert($source, $type, $percent);
         $next->forceFill(['document_date' => $date->toDateString()])->save();
 
         return $this->documents->finalize($next);

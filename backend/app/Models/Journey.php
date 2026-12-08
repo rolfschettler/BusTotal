@@ -81,7 +81,7 @@ class Journey extends Model
             ->whereNotExists(fn ($q) => $invoices($q)->where(fn ($open) => $open
                 ->where('d.status', DocumentStatus::Entwurf->value)
                 ->orWhereRaw("ROUND(d.payable_total - COALESCE((SELECT SUM(CASE WHEN p.kind = 'eingang' THEN p.amount ELSE -p.amount END)
-                    FROM document_payments p WHERE p.document_id = d.id AND p.cancelled_at IS NULL), 0), 2) > 0")));
+                    FROM document_payments p WHERE p.document_id = d.id AND p.cancelled_at IS NULL), 0), 2) <> 0")));
     }
 
     public function sections(): HasMany

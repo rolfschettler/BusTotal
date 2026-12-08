@@ -37,7 +37,8 @@
           <a [href]="'/belege/' + ex.id" (click)="openDocument(ex.id, $event)">{{ ex.number ?? 'Entwurf' }}</a>
         </span>
       } @else {
-        <button type="button" class="btn" [class.btn-primary]="!panelAction() && nextAction() === 'followup'" [class.btn-outline-secondary]="panelAction() || nextAction() !== 'followup'"
+        <button type="button" class="btn" [class.btn-primary]="!panelAction() && nextAction() === 'followup' && mainFollowUp() === t"
+                [class.btn-outline-secondary]="panelAction() || nextAction() !== 'followup' || mainFollowUp() !== t"
                 [disabled]="working()" (click)="convertTo(t)">
           <i class="bi bi-arrow-right-circle me-1" aria-hidden="true"></i>{{ typeLabel(t) }} erstellen
         </button>
@@ -45,7 +46,7 @@
     }
     @if (doc()?.type === 'angebot' || doc()?.type === 'auftragsbestaetigung') {
       <!-- Warum hier nur bestimmte Folgebelege angeboten werden -->
-      <app-help-link topic="belege" anchor="rechnung-nach-ab" label="Folgebelege: Warum keine Rechnung?" />
+      <app-help-link topic="belege" anchor="rechnung-nach-ab" label="Folgebelege und Rechnung" />
     }
       }
       <button type="button" class="btn" [class.btn-primary]="!panelAction() && nextAction() === 'print'" [class.btn-outline-secondary]="panelAction() || nextAction() !== 'print'"
@@ -54,7 +55,7 @@
       </button>
       @if (!readonly() && canFinalize() && !blockedByCancellation()) {
         <button type="button" class="btn" [class.btn-primary]="!panelAction() && nextAction() === 'finalize'" [class.btn-outline-secondary]="panelAction() || nextAction() !== 'finalize'"
-                [disabled]="saving() || working()" (click)="finalize()">
+                [disabled]="saving() || working() || advanceBlocks()" [attr.title]="advanceBlocks() ? 'Zuerst die Anzahlung klären' : null" (click)="finalize()">
           <i class="bi bi-lock me-1" aria-hidden="true"></i>Festschreiben
         </button>
       }
@@ -156,6 +157,81 @@
     <ul class="mb-0 mt-1">
       @for (w of doc()!.warnings; track w) { <li>{{ w }}</li> }
     </ul>
+  </div>
+}
+
+@if (openOrders().length) {
+  <!-- Neue Rechnung: Gibt es einen Auftrag, entsteht sie besser daraus (nur so wird eine Anzahlung abgezogen) -->
+  <div class="alert alert-info py-2" role="status">
+    <strong>{{ openOrders().length === 1 ? 'Für diesen Kunden gibt es einen Auftrag, der noch nicht abgerechnet ist' : 'Für diesen Kunden gibt es Aufträge, die noch nicht abgerechnet sind' }}</strong>
+    <app-help-link topic="belege" anchor="rechnung-nach-ab" label="Folgebelege und Rechnung" />
+    @for (o of openOrders(); track o.id) {
+      <div class="d-flex flex-wrap align-items-center gap-3 mt-2">
+        <span>
+          <a [href]="'/belege/' + o.id" (click)="openDocument(o.id, $event)">{{ o.number }}</a>
+          @if (o.subject) { · {{ o.subject }} }
+          @if (o.service_date_from) { · Abreise {{ o.service_date_from | date: 'dd.MM.yyyy' }} }
+          · {{ amount(o.gross_total) }}
+        </span>
+        <button type="button" class="btn btn-sm btn-outline-secondary" [disabled]="working()" (click)="invoiceFromOrder(o)">
+          {{ o.invoice_draft_id ? 'Rechnungsentwurf öffnen' : 'Rechnung zu diesem Auftrag erstellen' }}
+        </button>
+      </div>
+    }
+    <div class="mt-2">Für etwas anderes füllen Sie einfach das Formular weiter aus.</div>
+  </div>
+}
+
+@if (!readonly() && openAdvances().length) {
+  <!-- Rechnungsentwurf: erst was fehlt, dann die Tasten zur Lösung -->
+  <div class="alert alert-warning py-2" role="status">
+    <strong>Anzahlung klären</strong>
+    <app-help-link topic="belege" anchor="anzahlung-klaeren" label="Anzahlung klären" />
+    @for (a of openAdvances(); track a.document_id) {
+      <div class="mt-2">
+        @switch (a.state) {
+          @case ('entwurf') {
+            Zu diesem Auftrag gibt es eine Anzahlungsrechnung, die noch nicht fertig ist. Deshalb kann die Rechnung noch nicht festgeschrieben werden.
+            <div class="d-flex flex-wrap gap-2 mt-2">
+              <button type="button" class="btn btn-sm btn-outline-secondary" (click)="openDocument(a.document_id, $event)">Anzahlungsrechnung öffnen</button>
+            </div>
+          }
+          @case ('offen') {
+            Die Anzahlung {{ a.number }} über {{ amount(a.billed) }} ist noch nicht bezahlt. Deshalb kann die Rechnung noch nicht festgeschrieben werden.
+            <div class="d-flex flex-wrap gap-2 mt-2">
+              @if (canFinalize()) {
+                <button type="button" class="btn btn-sm btn-outline-secondary" (click)="openDocument(a.document_id, $event, 'zahlungen')">Geld ist da: Zahlung buchen</button>
+                <button type="button" class="btn btn-sm btn-outline-secondary" (click)="openDocument(a.document_id, $event)">Geld kommt nicht: Anzahlung stornieren</button>
+              } @else {
+                <button type="button" class="btn btn-sm btn-outline-secondary" (click)="openDocument(a.document_id, $event)">Anzahlungsrechnung öffnen</button>
+              }
+            </div>
+          }
+          @default {
+            Von der Anzahlung {{ a.number }} über {{ amount(a.billed) }} sind erst {{ amount(a.paid) }} bezahlt.
+            @if (!canFinalize()) {
+              Die Buchhaltung entscheidet, wie es weitergeht.
+            } @else if (acceptPartial()) {
+              <strong>Die Rechnung zieht nur {{ amount(a.paid) }} ab. Der Rest der Anzahlung wird nicht mehr gefordert.</strong>
+            } @else {
+              Soll die Rechnung nur diese {{ amount(a.paid) }} abziehen?
+            }
+            <div class="d-flex flex-wrap gap-2 mt-2">
+              @if (canFinalize()) {
+                <button type="button" class="btn btn-sm btn-outline-secondary" (click)="acceptPartial.set(!acceptPartial())">
+                  {{ acceptPartial() ? 'Zurücknehmen' : 'Ja, nur ' + amount(a.paid) + ' abziehen' }}
+                </button>
+                @if (!acceptPartial()) {
+                  <button type="button" class="btn btn-sm btn-outline-secondary" (click)="openDocument(a.document_id, $event, 'zahlungen')">Weitere Zahlung buchen</button>
+                }
+              } @else {
+                <button type="button" class="btn btn-sm btn-outline-secondary" (click)="openDocument(a.document_id, $event)">Anzahlungsrechnung öffnen</button>
+              }
+            </div>
+          }
+        }
+      </div>
+    }
   </div>
 }
 
@@ -440,11 +516,11 @@
           @for (d of deductions(); track d.document_id) {
             <tr>
               <td>abzüglich Anzahlung <a [href]="'/belege/' + d.document_id" (click)="openDocument(d.document_id, $event)">{{ d.number }}</a>@if (d.document_date) { vom {{ d.document_date | date: 'dd.MM.yyyy' }} }
-                <span class="sum-note">netto {{ amount(d.net) }}, Steuer {{ amount(d.tax) }}</span></td>
+                <span class="sum-note">{{ deductionNote(d) }}</span></td>
               <td>{{ minus(d.gross) }}</td>
             </tr>
           }
-          <tr class="sum-total"><td>Zu zahlen</td><td>{{ formatCents(payable()) }}</td></tr>
+          <tr class="sum-total"><td>{{ hasCredit() ? 'Guthaben' : 'Zu zahlen' }}</td><td>{{ formatCents(hasCredit() ? -payable() : payable()) }}</td></tr>
         }
       </tbody>
     </table>
