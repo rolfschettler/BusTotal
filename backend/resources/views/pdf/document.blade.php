@@ -22,14 +22,23 @@
     $notes = $lines->filter(fn ($l) => filled($l->tax_note))->values();
     $deductions = $doc->deductions ?? [];
     // Schlussrechnung, bei der mehr angezahlt als berechnet ist
-    $hasCredit = $doc->type === DocumentType::Rechnung && (float) $doc->payable_total < 0;
+    // Unterwegs bar Gezahltes mindert, was noch zu zahlen ist
+    $cash = $doc->type === DocumentType::Rechnung ? (float) $doc->cash_paid : 0.0;
+    $due = round((float) $doc->payable_total - $cash, 2);
+    $reduced = ! empty($deductions) || $cash > 0;
+    $hasCredit = $doc->type === DocumentType::Rechnung && $due < 0;
     $tourSections = $doc->tour_snapshot['sections'] ?? [];
     // Was nach den Summen kommt, bleibt mit ihnen zusammen und steht nie allein auf einer Seite (siehe Stilblatt)
     $hasTour = $tourSections !== [];
     $hasNotes = $notes->isNotEmpty();
     $hasPay = $type === DocumentType::Gutschrift || ($isInvoice && $doc->due_date);
     $hasClosing = filled($doc->footer_text);
-    $hasClosingParts = $hasNotes || $hasPay || $hasClosing;
+    $priceNote = in_array($type, [DocumentType::Angebot, DocumentType::Auftragsbestaetigung], true)
+        ? ($doc->price_mode === 'km'
+            ? 'Abrechnung nach gefahrenen Kilometern: Der Preis beruht auf der geplanten Strecke. Mehr oder weniger gefahrene Kilometer werden zum genannten Kilometerpreis berechnet. Zusätzliche Leistungen unterwegs berechnen wir gesondert.'
+            : 'Der genannte Preis ist ein Festpreis. Zusätzliche Leistungen unterwegs berechnen wir gesondert.')
+        : null;
+    $hasClosingParts = $priceNote || $hasNotes || $hasPay || $hasClosing;
     $km = fn ($v) => number_format((float) $v, 1, ',', '.').' km';
     $dur = function ($s) { $m = (int) round($s / 60); return intdiv($m, 60) > 0 ? intdiv($m, 60).' Std.'.($m % 60 ? ' '.($m % 60).' Min.' : '') : $m.' Min.'; };
 @endphp
@@ -193,12 +202,12 @@
         @foreach (($doc->tax_summary ?? []) as $row)
             <tr class="sum keep-next"><td colspan="2"></td><td colspan="3" class="right muted">zzgl. {{ $pct($row['rate']) }} % MwSt. auf {{ $money($row['net']) }}</td><td class="right">{{ $money($row['tax']) }}</td></tr>
         @endforeach
-        <tr @class(['sum', 'total' => empty($deductions), 'keep-next' => ! empty($deductions) || (! $hasTour && $hasClosingParts)])>
+        <tr @class(['sum', 'total' => ! $reduced, 'keep-next' => $reduced || (! $hasTour && $hasClosingParts)])>
             <td colspan="2"></td>
-            <td colspan="3" class="right">{{ empty($deductions) ? 'Gesamtbetrag' : 'Gesamtbetrag brutto' }}</td>
+            <td colspan="3" class="right">{{ $reduced ? 'Gesamtbetrag brutto' : 'Gesamtbetrag' }}</td>
             <td class="right">{{ $money($doc->gross_total) }}</td>
         </tr>
-        @if (! empty($deductions))
+        @if ($reduced)
             @foreach ($deductions as $d)
                 @php
                     // Netto und Steuer je Satz; ältere Belege haben nur die Summen.
@@ -213,7 +222,10 @@
                     <td class="right">{{ $money(-1 * (float) $d['gross']) }}</td>
                 </tr>
             @endforeach
-            <tr @class(['sum', 'total', 'keep-next' => ! $hasTour && $hasClosingParts])><td colspan="2"></td><td colspan="3" class="right">{{ $hasCredit ? 'Guthaben' : 'Zu zahlen' }}</td><td class="right">{{ $money($hasCredit ? -1 * (float) $doc->payable_total : $doc->payable_total) }}</td></tr>
+            @if ($cash > 0)
+                <tr class="sum keep-next"><td colspan="2"></td><td colspan="3" class="right muted">abzüglich bereits bar bezahlt</td><td class="right">{{ $money(-1 * $cash) }}</td></tr>
+            @endif
+            <tr @class(['sum', 'total', 'keep-next' => ! $hasTour && $hasClosingParts])><td colspan="2"></td><td colspan="3" class="right">{{ $hasCredit ? 'Guthaben' : 'Zu zahlen' }}</td><td class="right">{{ $money($hasCredit ? -1 * $due : $due) }}</td></tr>
         @endif
 
         {{-- Alles nach den Summen ebenfalls als Zeilen der Tabelle: Seitenumbruch-Regeln siehe Stilblatt (keep-next, nie geteilt) --}}
@@ -248,6 +260,10 @@
             </tr>
         @endforeach
 
+        @if ($priceNote)
+            <tr @class(['tail', 'keep-next' => $hasNotes || $hasPay || $hasClosing])><td colspan="6">{{ $priceNote }}</td></tr>
+        @endif
+
         @if ($hasNotes)
             <tr @class(['tail', 'keep-next' => $hasPay || $hasClosing])>
                 <td colspan="6" class="small muted">
@@ -264,11 +280,11 @@
                     @if ($type === DocumentType::Gutschrift)
                         Dieser Beleg storniert {{ $doc->source ? $doc->source->type->label().' '.$doc->source->number : 'den Ursprungsbeleg' }} und gleicht ihn aus.
                     @elseif ($hasCredit)
-                        Das Guthaben von {{ $money(-1 * (float) $doc->payable_total) }} erstatten wir Ihnen.
-                    @elseif (! empty($deductions) && (float) $doc->payable_total == 0.0)
-                        Der Rechnungsbetrag ist durch Ihre Anzahlung ausgeglichen. Es ist nichts mehr zu zahlen.
+                        Das Guthaben von {{ $money(-1 * $due) }} erstatten wir Ihnen.
+                    @elseif ($reduced && $due == 0.0)
+                        Der Rechnungsbetrag ist durch Ihre {{ $cash > 0 ? 'Zahlungen' : 'Anzahlung' }} ausgeglichen. Es ist nichts mehr zu zahlen.
                     @else
-                        Bitte überweisen Sie den Betrag {{ empty($deductions) ? '' : 'von '.$money($doc->payable_total).' ' }}bis zum <b>{{ $date($doc->due_date) }}</b>
+                        Bitte überweisen Sie den Betrag {{ $reduced ? 'von '.$money($due).' ' : '' }}bis zum <b>{{ $date($doc->due_date) }}</b>
                         @if (filled($seller['iban'] ?? null)) auf das Konto IBAN {{ $seller['iban'] }}@if (filled($seller['bic'] ?? null)), BIC {{ $seller['bic'] }}@endif @endif
                         unter Angabe der Rechnungsnummer {{ $doc->number ?? '' }}.
                     @endif

@@ -175,7 +175,7 @@ class JourneyListTest extends TestCase
 
         $this->payInFull($advance['id']);
         $invoice = $this->invoiceDraftFrom($order['id']);
-        $this->as(Role::Buchhaltung)->postJson("/api/documents/{$invoice['id']}/finalize")->assertOk();
+        $this->as(Role::Buchhaltung)->postJson("/api/documents/{$invoice['id']}/finalize", ['without_trip_values' => true])->assertOk();
         $this->as(Role::Buchhaltung)->getJson('/api/journeys')->assertJsonPath('data.0.stage', 'rechnung')->assertJsonPath('data.0.stage_document_id', $invoice['id']);
 
         // Rechnung storniert: Der Stand fällt auf die Auftragsbestätigung zurück.
@@ -189,7 +189,7 @@ class JourneyListTest extends TestCase
         $quote = $this->quote($label, $this->customer('Reisebüro '.$label));
         $this->as(Role::Buchhaltung)->postJson("/api/documents/{$quote['id']}/finalize")->assertOk();
         $invoice = $this->invoiceDraftFrom($quote['id']);
-        $this->as(Role::Buchhaltung)->postJson("/api/documents/{$invoice['id']}/finalize")->assertOk();
+        $this->as(Role::Buchhaltung)->postJson("/api/documents/{$invoice['id']}/finalize", ['without_trip_values' => true])->assertOk();
         DB::table('journeys')->where('id', $quote['journey_id'])->update(['date_from' => $dateFrom, 'date_to' => $dateTo]);
 
         return ['journey' => $quote['journey_id'], 'quote' => $quote['id'], 'invoice' => $invoice['id']];

@@ -36,6 +36,8 @@ class DocumentRequest extends FormRequest
             'service_date_from' => [$type?->requiresServiceDate() ? 'required' : 'nullable', 'date'],
             'service_date_to' => ['nullable', 'date'],
             'payment_term_days' => ['nullable', 'integer', 'min:0', 'max:365'],
+            // Festpreis oder Abrechnung nach den gefahrenen Kilometern
+            'price_mode' => ['sometimes', Rule::in(['fest', 'km'])],
 
             'lines' => ['present', 'array', 'max:200'],
             'lines.*.title' => ['required', 'string', 'max:255'],
@@ -49,6 +51,8 @@ class DocumentRequest extends FormRequest
             // Abschnitt und Fahrzeugtyp der Position (gesetzt vom Server, das Formular reicht sie nur durch)
             'lines.*.journey_section_id' => ['nullable', 'uuid', 'exists:journey_sections,id'],
             'lines.*.vehicle_type' => ['nullable', Rule::enum(VehicleType::class)],
+            // Herkunft aus der Rückerfassung (ebenfalls nur durchgereicht)
+            'lines.*.source_ref' => ['nullable', 'string', 'max:80'],
         ];
     }
 

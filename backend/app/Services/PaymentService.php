@@ -50,7 +50,8 @@ class PaymentService
         $cancelled = $document->cancelled_by_id !== null;
         $settledBy = ($settlements ?? $this->deductingInvoices(collect([$document])))[$document->id] ?? null;
         $open = max(0, $payable - $paid);
-        $credit = $payable < 0 ? max(0, $paid - $payable) : 0;
+        // Guthaben: Rechnung mit negativem Betrag, oder unterwegs mehr bar gezahlt als noch offen war
+        $credit = $payable < 0 || (float) $document->cash_paid > 0 ? max(0, $paid - $payable) : 0;
         $settled = $settledBy !== null && $open > 0;
         if ($cancelled || $settled) {
             $open = 0;

@@ -1,0 +1,36 @@
+# Verkaufsargumente
+
+Überlegungen hinter den Funktionen, als Stoff für die Funktionsliste (`frontend/public/help/funktionen.md`) und für den Vertrieb.
+Je Eintrag: das Problem im Betrieb, was die Software tut, der Nutzen. Nur Gebautes als verfügbar nennen; keine steuerlichen
+Zusagen (die Software ersetzt keine Beratung). Der Produktname steht hier bewusst nicht (`UMBENENNUNG.md`).
+
+## Abrechnung nach der Fahrt (Etappe 4b, festgehalten 2026-12-08)
+
+### Festpreis oder nach Kilometern, schon im Angebot
+- **Problem:** Manche Kunden bekommen einen festen Preis, andere zahlen, was gefahren wurde. Nach der Fahrt weiß oft niemand mehr, was
+  vereinbart war.
+- **Lösung:** Die Wahl wird im Angebot getroffen, steht auf Angebot und Auftragsbestätigung und geht bis in die Rechnung mit.
+- **Nutzen:** Kein Streit über den Preis, keine Nachfrage im Büro. „Nach Kilometern“ gilt fair in beide Richtungen: mehr gefahren wird
+  berechnet, weniger gefahren wird dem Kunden gutgeschrieben, immer zum vereinbarten Kilometerpreis.
+
+### Nichts von unterwegs geht verloren
+- **Problem:** Sonderfahrten, Wartezeiten und ausgelegte Parkgebühren stehen auf dem Zettel des Fahrers und fehlen auf der Rechnung.
+- **Lösung:** Die Rückerfassung schlägt jede dieser Leistungen im Rechnungsentwurf vor, mit einer Taste übernommen.
+- **Nutzen:** Vollständig abgerechnete Fahrten, ohne Abschreiben und Nachrechnen. Die Entscheidung bleibt beim Büro: Nichts wird von
+  selbst berechnet.
+
+### Nichts wird doppelt abgerechnet
+- **Problem:** Eine Leistung landet auf zwei Rechnungen, oder bar Bezahltes wird noch einmal verlangt.
+- **Lösung:** Zum Auftrag gibt es genau eine Rechnung. Jeder Fahrtauftrag zeigt, mit welcher Rechnung er abgerechnet ist; bar an den
+  Fahrer Gezahltes steht als „bereits bar bezahlt“ auf der Rechnung; Anzahlungen werden nach dem tatsächlichen Eingang abgezogen.
+- **Nutzen:** Korrekte Rechnungen und weniger Reklamationen.
+
+### Erst erfassen, dann abrechnen
+- **Problem:** Die Rechnung geht raus, bevor der Zettel des Fahrers im Büro ist.
+- **Lösung:** Fehlt die Rückerfassung, hält die Software das Festschreiben an und bietet beide Wege an: Fahrt erfassen oder bewusst ohne
+  Fahrtwerte abrechnen.
+- **Nutzen:** Keine vergessenen Nachberechnungen, trotzdem bleibt die Rechnung vorab möglich.
+
+## Aus früheren Etappen
+- **Anzahlung und Endrechnung (4a):** Abgezogen wird nur, was wirklich eingegangen ist; die Software führt per Taste zur Lösung, wenn
+  eine Anzahlung noch offen ist, und weist bei „Neuer Beleg“ auf Aufträge hin, die noch nicht abgerechnet sind.

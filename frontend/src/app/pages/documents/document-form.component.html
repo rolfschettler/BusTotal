@@ -55,7 +55,7 @@
       </button>
       @if (!readonly() && canFinalize() && !blockedByCancellation()) {
         <button type="button" class="btn" [class.btn-primary]="!panelAction() && nextAction() === 'finalize'" [class.btn-outline-secondary]="panelAction() || nextAction() !== 'finalize'"
-                [disabled]="saving() || working() || advanceBlocks()" [attr.title]="advanceBlocks() ? 'Zuerst die Anzahlung klären' : null" (click)="finalize()">
+                [disabled]="saving() || working() || finalizeBlocked()" [attr.title]="advanceBlocks() ? 'Zuerst die Anzahlung klären' : tripBlocks() ? 'Zuerst die Fahrt erfassen' : null" (click)="finalize()">
           <i class="bi bi-lock me-1" aria-hidden="true"></i>Festschreiben
         </button>
       }
@@ -182,6 +182,62 @@
   </div>
 }
 
+@if (!readonly() && tripCheck(); as t) {
+  <!-- Aus der Rückerfassung: Vorschläge, nichts wird von selbst berechnet -->
+  <div class="alert py-2" [class.alert-warning]="tripBlocks()" [class.alert-info]="!tripBlocks()" role="status">
+    <strong>Aus der Fahrt</strong>
+    <app-help-link topic="belege" anchor="aus-der-fahrt" label="Aus der Fahrt" />
+
+    @if (t.open_orders.length) {
+      <div class="mt-2">
+        @if (skipTrips()) {
+          <strong>Die Rechnung wird ohne die Werte dieser Fahrten festgeschrieben.</strong> Später lässt sich dazu nichts mehr nachberechnen.
+        } @else {
+          Noch nicht erfasst. Deshalb kann die Rechnung noch nicht festgeschrieben werden.
+        }
+      </div>
+      @for (o of t.open_orders; track o.id) {
+        <div class="d-flex flex-wrap align-items-center gap-3 mt-2">
+          <span>{{ o.title }} · Bus {{ o.bus_no }}@if (o.date_from) { · {{ o.date_from | date: 'dd.MM.yyyy' }} }</span>
+          <button type="button" class="btn btn-sm btn-outline-secondary" (click)="openReport(o.id, o.status)">{{ o.status === 'entwurf' ? 'Fahrtauftrag öffnen' : 'Fahrt erfassen' }}</button>
+        </div>
+      }
+      @if (canFinalize()) {
+        <button type="button" class="btn btn-sm btn-outline-secondary mt-2" (click)="skipTrips.set(!skipTrips())">{{ skipTrips() ? 'Zurücknehmen' : 'Ohne Fahrtwerte abrechnen' }}</button>
+      }
+    }
+
+    @for (s of t.suggestions; track s.ref) {
+      <div class="d-flex flex-wrap align-items-center gap-3 mt-3">
+        <span>
+          <strong>{{ s.title }}</strong>@if (s.net !== null) { · {{ s.kind === 'km' && +s.net > 0 ? '+' : '' }}{{ amount(s.net) }} netto }
+          <span class="d-block small">{{ s.detail }}</span>
+          @if (s.note) { <span class="d-block small">{{ s.note }}</span> }
+        </span>
+        @if (s.takeable) {
+          @if (s.net === null) {
+            <span class="d-flex align-items-center gap-2">
+              <label class="small" [for]="'price_' + $index">Betrag brutto (€)</label>
+              <input #price type="number" min="0" step="0.01" class="form-control form-control-sm w-auto" [id]="'price_' + $index" />
+              <button type="button" class="btn btn-sm btn-outline-secondary" [disabled]="working() || saving()" (click)="takeSuggestion(s, price.value)">Übernehmen</button>
+            </span>
+          } @else {
+            <button type="button" class="btn btn-sm btn-outline-secondary" [disabled]="working() || saving()" (click)="takeSuggestion(s, '')">Übernehmen</button>
+          }
+        } @else if (s.order_id) {
+          <button type="button" class="btn btn-sm btn-outline-secondary" (click)="openReport(s.order_id!)">Rückerfassung öffnen</button>
+        }
+      </div>
+    }
+
+    @if (t.hints.length) {
+      <ul class="mb-0 mt-2">
+        @for (h of t.hints; track h) { <li>{{ h }}</li> }
+      </ul>
+    }
+  </div>
+}
+
 @if (!readonly() && openAdvances().length) {
   <!-- Rechnungsentwurf: erst was fehlt, dann die Tasten zur Lösung -->
   <div class="alert alert-warning py-2" role="status">
@@ -239,7 +295,7 @@
   @if (d.payment && readonly()) {
     <!-- Zahlungen: nur bei festgeschriebenen Rechnungen und Anzahlungsrechnungen. Sie stehen oben: Das ist dann zu tun. -->
     <div id="zahlungen">
-      <app-document-payments [documentId]="d.id" [canBook]="canFinalize()" [primaryElsewhere]="panelAction()?.kind === 'pay'" (changed)="refreshPayment()" />
+      <app-document-payments [documentId]="d.id" [canBook]="canFinalize()" [primaryElsewhere]="panelAction()?.kind === 'pay'" [withCash]="cash() > 0" (changed)="refreshPayment()" />
     </div>
   }
 }
@@ -303,6 +359,16 @@
               }
             </select>
           </div>
+
+          @if (['angebot', 'auftragsbestaetigung', 'rechnung'].includes(typeValue())) {
+            <div class="col-12 col-lg-4">
+              <label class="form-label" for="price_mode">Preis <app-help-link topic="belege" anchor="preisart" label="Festpreis oder nach Kilometern" /></label>
+              <select class="form-select" id="price_mode" formControlName="price_mode">
+                <option value="fest">Festpreis</option>
+                <option value="km">Nach gefahrenen Kilometern</option>
+              </select>
+            </div>
+          }
 
           <div class="col-12">
             <label class="form-label" for="subject">Betreff</label>
@@ -510,8 +576,8 @@
         @for (gr of totals().groups; track gr.rate) {
           <tr><td>Steuer {{ gr.rate }} % <span class="sum-note">auf {{ formatCents(gr.net) }}</span></td><td>{{ formatCents(gr.tax) }}</td></tr>
         }
-        <tr class="sum-total"><td>{{ deductions().length ? 'Gesamtbetrag brutto' : 'Brutto' }}</td><td>{{ formatCents(totals().gross) }}</td></tr>
-        @if (deductions().length) {
+        <tr class="sum-total"><td>{{ deductions().length || cash() ? 'Gesamtbetrag brutto' : 'Brutto' }}</td><td>{{ formatCents(totals().gross) }}</td></tr>
+        @if (deductions().length || cash()) {
           <!-- Schlussrechnung: Anzahlungen getrennt ausgewiesen, mit Steuer (§ 14 Abs. 5 UStG) -->
           @for (d of deductions(); track d.document_id) {
             <tr>
@@ -520,6 +586,7 @@
               <td>{{ minus(d.gross) }}</td>
             </tr>
           }
+          @if (cash()) { <tr><td>abzüglich bereits bar bezahlt</td><td>{{ formatCents(-cash()) }}</td></tr> }
           <tr class="sum-total"><td>{{ hasCredit() ? 'Guthaben' : 'Zu zahlen' }}</td><td>{{ formatCents(hasCredit() ? -payable() : payable()) }}</td></tr>
         }
       </tbody>

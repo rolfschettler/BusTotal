@@ -20,7 +20,7 @@ Diese Seite zeigt, was {{app}} für Ihr Busunternehmen leistet: **von der Streck
 | Rückerfassung | Zeiten, Kilometer, Grenzstände, Zusatzleistungen und Kosten aus dem Erfassungsblatt eintragen | [Verfügbar](/hilfe/fahrten#rueckerfassung) |
 | Belege nach GoBD | Unveränderbare Rechnungen, lückenlose Nummern, Storno statt Löschen | Verfügbar |
 | Archiv-PDF mit Prüfsumme | Jede festgeschriebene Rechnung wird einmal gesichert, nie neu erzeugt | Verfügbar |
-| Anzahlung und Rechnung | Anzahlung zur Auftragsbestätigung; die Rechnung zieht ab, was wirklich eingegangen ist, und weist ein Guthaben aus | Verfügbar (Übernahme der Werte aus den Fahrtaufträgen in Planung) |
+| Anzahlung und Rechnung | Anzahlung zur Auftragsbestätigung; die Rechnung zieht ab, was wirklich eingegangen ist, und weist ein Guthaben aus | Verfügbar |
 | Richtiger Steuersatz je Fahrtart | Charter, Linie, Schulfahrt: Satz aus der Fahrtart, Hinweis bei Abweichung und bei mehr als 50 km | Verfügbar |
 | Auslandsanteil bei Fahrten über die Grenze | Inlandsanteil nach Streckenlänge, Grenzstände als Grundlage | In Planung |
 | Reiseleistungen nach § 25 UStG | Marge, Eigenleistung, Drittland und Rechnungstext berechnet | In Planung |
@@ -63,8 +63,7 @@ Diese Seite zeigt, was {{app}} für Ihr Busunternehmen leistet: **von der Streck
 - **Rückerfassung:** Das Büro tippt das Erfassungsblatt ab, die Software prüft Kilometerstände und Zeiten und weist auf Unstimmigkeiten hin. „Erledigt“ lässt sich mit Begründung zurücknehmen. Siehe [Rückerfassung](/hilfe/fahrten#rueckerfassung).
 
 **In Planung**
-- **Rechnung aus der Rückerfassung:** Aus den erfassten Angaben entsteht die Rechnung.
-- **Ihr Vorteil:** Keine Zettelwirtschaft zwischen Fahrer und Büro, Zusatzleistungen gehen nicht verloren, die Rechnung stimmt mit der Fahrt überein.
+- **Fahrer erfasst selbst am Handy** (Fahrerportal).
 
 ## Rechnungen nach GoBD {#rechnungen}
 
@@ -74,14 +73,16 @@ Diese Seite zeigt, was {{app}} für Ihr Busunternehmen leistet: **von der Streck
 - **Storno statt Löschen:** Eine Stornorechnung ist ein eigener Beleg, der die Rechnung spiegelt und auf sie verweist.
 - **Zahlungseingang:** Teilzahlungen, Rückzahlungen, überfällige Rechnungen. Buchungen werden nie gelöscht, nur mit Grund storniert. Die Rechnung selbst bleibt unverändert. Siehe [Zahlungen](/hilfe/belege#zahlungen).
 - **Anzahlung und Rechnung:** Die Anzahlungsrechnung schlägt 30 % vor. Aus der Auftragsbestätigung entsteht die Rechnung mit einem Klick. Sie zieht nur das **tatsächlich eingegangene** Geld ab, mit Steuer je Satz, führt bei unbezahlten Anzahlungen mit Tasten zur Lösung und weist ein Guthaben aus. Wer von Hand eine Rechnung beginnt, wird auf den offenen Auftrag hingewiesen. Siehe [Rechnung mit Anzahlung](/hilfe/belege#schlussrechnung).
+- **Festpreis oder nach Kilometern, schon im Angebot:** Die Wahl steht auf Angebot und Auftragsbestätigung und geht bis in die Rechnung mit. „Nach Kilometern“ gilt fair in beide Richtungen, zum vereinbarten Kilometerpreis. **Ihr Vorteil:** Nach der Fahrt weiß jeder, was vereinbart war. Siehe [Festpreis oder nach Kilometern](/hilfe/belege#preisart).
+- **Rechnung aus der Rückerfassung:** Gefahrene Kilometer, Sonderfahrten, Wartezeiten und weiterberechnete Kosten werden im Rechnungsentwurf vorgeschlagen und mit einer Taste übernommen. **Ihr Vorteil:** Nichts von unterwegs geht verloren, und nichts wird von selbst berechnet. Siehe [Aus der Fahrt](/hilfe/belege#aus-der-fahrt).
+- **Nichts doppelt abgerechnet:** Bar an den Fahrer Gezahltes steht als „bereits bar bezahlt“ auf der Rechnung. Jeder Fahrtauftrag zeigt, mit welcher Rechnung er abgerechnet ist.
+- **Erst erfassen, dann abrechnen:** Fehlt die Rückerfassung, hält die Software das Festschreiben an und bietet beide Wege an: Fahrt erfassen oder bewusst ohne Fahrtwerte abrechnen.
 - **Pflichtangaben-Prüfung** vor dem Festschreiben: Anschriften, Steuernummer oder USt-IdNr., Leistungszeitpunkt, Positionen.
 - **PDF der Belege und Drucken:** Briefkopf mit Logo und Markenfarbe, Steuerhinweise, Zahlungshinweis, Bankverbindung. Drucken geht direkt aus dem Beleg: am PC über die Druckvorschau des Browsers, auf Tablets über die Vorschau in der App.
 - **Archiv-PDF mit Prüfsumme:** Beim Festschreiben wird das PDF **einmal** erzeugt und mit einer Prüfsumme (SHA-256) abgelegt. Danach liefert die Software immer genau diese Datei. Wird sie verändert, schlägt die Prüfung an.
 
 **In Planung**
-- **Rechnung aus der Rückerfassung:** Die Auftragsbestätigung trägt einen *vorläufigen* Preis, die Rechnung ersetzt ihn durch die tatsächlichen Werte. Anzahlungen werden abgezogen.
 - **Gesamtrechnung je Reisevorhaben** (nach Hinfahrt, vor Ort und Rückfahrt gruppiert) **oder Sammelrechnung** über beliebige Fahrtaufträge eines Kunden, zum Beispiel **tägliche Werksfahrten, abgerechnet am Monatsende**. Zur Rechnung gehört eine **Anlage mit der Fahrtenliste** (Datum, Strecke), auf die die Rechnung ausdrücklich verweist, und der Leistungszeitraum.
-- **Abrechnungsstatus:** Jeder Fahrtauftrag zeigt, ob und mit welcher Rechnung er abgerechnet ist. Nichts wird doppelt oder vergessen.
 - **Teilgutschrift und Rechnungskorrektur** mit negativen Beträgen und Verweis auf die Ursprungsrechnung.
 
 ## Der richtige Steuersatz, auch im Ausland {#steuer-befoerderung}

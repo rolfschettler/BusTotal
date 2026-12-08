@@ -1,0 +1,296 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Enums\DocumentType;
+use App\Enums\Role;
+use App\Enums\TripOrderStatus;
+use App\Models\CompanySetting;
+use App\Models\Customer;
+use App\Models\Document;
+use App\Models\Journey;
+use App\Models\JourneySection;
+use App\Models\PricingSetting;
+use App\Models\TripOrder;
+use App\Models\User;
+use App\Services\DocumentPdf;
+use App\Services\DocumentService;
+use Database\Seeders\SettingsSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Storage;
+use Tests\TestCase;
+
+/** Etappe 4b: gefahrene Werte aus der Rückerfassung in die eine Rechnung des Auftrags. */
+class TripBillingTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private Customer $customer;
+
+    private Journey $journey;
+
+    private JourneySection $section;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Storage::fake('local');
+        $this->seed(SettingsSeeder::class);
+        PricingSetting::current()->update(['empty_km_percent' => 50]);
+        CompanySetting::current()->update([
+            'name' => 'Busreisen Muster GmbH', 'street' => 'Hafenstr. 5', 'postal_code' => '20457', 'city' => 'Hamburg', 'country' => 'DE',
+            'phone' => '040 123456', 'email' => 'rechnung@muster.test', 'tax_number' => '12/345/67890', 'vat_id' => 'DE123456789',
+            'iban' => 'DE02120300000000202051', 'payment_term_days' => 14,
+        ]);
+        $this->customer = Customer::factory()->create([
+            'company_name' => 'Reisebüro Sonnenschein', 'email' => 'einkauf@sonnenschein.test', 'street' => 'Hauptstr. 1',
+            'postal_code' => '80331', 'city' => 'München', 'country' => 'DE',
+        ]);
+        $this->journey = Journey::create(['title' => 'Wien', 'customer_id' => $this->customer->id]);
+        $this->section = $this->journey->sections()->create(['position' => 1, 'kind' => 'hinfahrt', 'title' => 'München – Wien']);
+    }
+
+    private function as(Role $role): static
+    {
+        return $this->actingAs(User::factory()->create(['role' => $role]), 'sanctum');
+    }
+
+    /** Auftrag mit 530 km zu 2,00 € (1060 € netto) und einem Fahrtauftrag; liefert die ID der Auftragsbestätigung. */
+    private function order(string $mode = 'fest'): string
+    {
+        $documents = app(DocumentService::class);
+        $offer = $documents->createDraft(DocumentType::Angebot, [
+            'customer_id' => $this->customer->id, 'service_date_from' => '2020-05-10', 'price_mode' => $mode,
+        ], [[
+            'title' => 'Fahrstrecke', 'quantity' => '530', 'unit' => 'km', 'unit_price' => '2.00', 'tax_rate' => 19,
+            'journey_section_id' => $this->section->id, 'vehicle_type' => 'reisebus',
+        ]], $this->journey->id);
+        $confirmation = $documents->finalize($documents->convert($documents->finalize($offer), DocumentType::Auftragsbestaetigung));
+
+        TripOrder::query()->delete();
+        $this->tripOrder(1);
+
+        return $confirmation->id;
+    }
+
+    private function tripOrder(int $bus, array $over = []): TripOrder
+    {
+        $order = new TripOrder;
+        $order->forceFill($over + [
+            'status' => TripOrderStatus::Ausgegeben, 'title' => 'München – Wien', 'trip_kind' => 'gelegenheit', 'vehicle_type' => 'reisebus',
+            'bus_no' => $bus, 'journey_section_id' => $this->section->id, 'date_from' => '2020-05-10', 'date_to' => '2020-05-12',
+            'route' => ['trip' => ['loaded_km' => 500, 'empty_km' => 60]],
+        ])->save();
+
+        return $order;
+    }
+
+    /** Rückerfassung eintragen und erledigen: 30 km leer hin und zurück, dazwischen mit Gästen. */
+    private function drive(int $loaded = 560, array $extras = [], array $costs = [], ?TripOrder $order = null): TripOrder
+    {
+        $order ??= TripOrder::firstOrFail();
+        $km = 1000;
+        foreach ([[null, 0], ['betriebshof', 30], ['befoerderung', $loaded], ['betriebshof', 30]] as $i => [$leg, $driven]) {
+            $km += $driven;
+            $order->times()->create(['position' => $i + 1, 'event' => "Zeile $i", 'km' => $km, 'leg' => $leg]);
+        }
+        foreach ($extras as $i => $e) {
+            $order->extras()->create($e + ['position' => $i + 1, 'title' => 'Sonderfahrt', 'amount' => '119.00', 'payment' => 'rechnung', 'tax_rate' => 19]);
+        }
+        foreach ($costs as $i => $c) {
+            $order->costs()->create($c + ['position' => $i + 1, 'category' => 'parken', 'amount' => '24.00', 'charge_customer' => true]);
+        }
+        $order->forceFill(['status' => TripOrderStatus::Erledigt])->save();
+
+        return $order;
+    }
+
+    private function invoice(string $confirmationId): array
+    {
+        return $this->as(Role::Buchhaltung)->postJson("/api/documents/{$confirmationId}/convert", ['type' => 'rechnung'])
+            ->assertCreated()->json();
+    }
+
+    private function show(string $id): array
+    {
+        return $this->as(Role::Buchhaltung)->getJson("/api/documents/{$id}")->assertOk()->json();
+    }
+
+    private function take(string $id, array $suggestion, array $more = [])
+    {
+        return $this->as(Role::Disponent)->postJson("/api/documents/{$id}/trip-lines", ['ref' => $suggestion['ref']] + $more);
+    }
+
+    private function finalize(string $id, array $body = [])
+    {
+        return $this->as(Role::Buchhaltung)->postJson("/api/documents/{$id}/finalize", $body);
+    }
+
+    private function html(string $id): string
+    {
+        return app(DocumentPdf::class)->html(Document::findOrFail($id));
+    }
+
+    public function test_die_preisart_geht_vom_angebot_bis_in_die_rechnung_und_steht_im_pdf(): void
+    {
+        $confirmation = $this->order('km');
+        $this->assertStringContainsString('Abrechnung nach gefahrenen Kilometern', $this->html($confirmation));
+
+        $invoice = $this->invoice($confirmation);
+        $this->assertSame('km', $invoice['price_mode']);
+        $this->assertStringNotContainsString('Abrechnung nach gefahrenen Kilometern', $this->html($invoice['id']));
+
+        $other = $this->as(Role::Buchhaltung)->postJson('/api/documents', ['type' => 'angebot', 'service_date_from' => '2027-05-10', 'lines' => []])
+            ->assertCreated()->json('id');
+        $this->assertStringContainsString('Festpreis', $this->html($other));
+        $this->as(Role::Buchhaltung)->putJson("/api/documents/{$other}", ['price_mode' => 'egal', 'service_date_from' => '2027-05-10', 'lines' => []])
+            ->assertUnprocessable()->assertJsonValidationErrors(['price_mode']);
+    }
+
+    public function test_beim_festpreis_kommen_nur_zusatzleistungen_und_kosten_dazu(): void
+    {
+        $confirmation = $this->order();
+        $this->drive(600, [[]], [[], ['category' => 'maut', 'charge_customer' => false]]);
+        $invoice = $this->invoice($confirmation);
+
+        $suggestions = $invoice['trip_check']['suggestions'];
+        $this->assertSame(['extra', 'cost'], array_column($suggestions, 'kind'));
+        $this->assertSame(['100.00', '20.17'], array_column($suggestions, 'net'));
+
+        $this->take($invoice['id'], $suggestions[0])->assertOk();
+        $after = $this->take($invoice['id'], $suggestions[1])->assertOk()->json();
+        $this->assertSame([], $after['trip_check']['suggestions']);
+        $this->assertCount(3, $after['lines']);
+        $this->assertSame('1180.17', $after['net_total']);
+        $this->take($invoice['id'], $suggestions[0])->assertUnprocessable();
+
+        // Speichern behält die Herkunft; eine entfernte Position wird wieder vorgeschlagen.
+        $lines = array_slice($after['lines'], 0, 2);
+        $saved = $this->as(Role::Buchhaltung)->putJson("/api/documents/{$invoice['id']}", [
+            'customer_id' => $this->customer->id, 'service_date_from' => '2020-05-10', 'lines' => $lines,
+        ])->assertOk()->json();
+        $this->assertSame(['cost'], array_column($saved['trip_check']['suggestions'], 'kind'));
+    }
+
+    public function test_nach_kilometern_wird_in_beide_richtungen_gerechnet(): void
+    {
+        $confirmation = $this->order('km');
+        $order = $this->drive(560);   // 560 mit Gästen + 60 leer zu 50 % = 590 km
+        $invoice = $this->invoice($confirmation);
+
+        $km = $invoice['trip_check']['suggestions'][0];
+        $this->assertSame('km', $km['kind']);
+        $this->assertSame('120.00', $km['net']);
+        $after = $this->take($invoice['id'], $km)->assertOk()->json();
+        $this->assertSame(590.0, (float) $after['lines'][0]['quantity']);
+        $this->assertSame('1180.00', $after['net_total']);
+        $this->assertStringContainsString('590 km statt 530 km', $after['lines'][0]['description']);
+        $this->assertSame([], $after['trip_check']['suggestions']);
+
+        // Weniger gefahren: 440 + 30 = 470 km
+        $this->as(Role::Buchhaltung)->deleteJson("/api/documents/{$invoice['id']}")->assertOk();
+        $order->times()->where('position', 3)->update(['km' => 1470]);
+        $order->times()->where('position', 4)->update(['km' => 1500]);
+        $less = $this->invoice($confirmation)['trip_check']['suggestions'][0];
+        $this->assertSame('-120.00', $less['net']);
+    }
+
+    public function test_festschreiben_rechnet_die_fahrt_ab_und_bucht_bar_bezahltes(): void
+    {
+        $confirmation = $this->order();
+        $order = $this->drive(extras: [['payment' => 'bar']]);
+        $invoice = $this->invoice($confirmation);
+        $draft = $this->take($invoice['id'], $invoice['trip_check']['suggestions'][0])->assertOk()->json();
+        $this->assertSame('119.00', $draft['cash_paid']);
+        $this->assertStringContainsString('abzüglich bereits bar bezahlt', $this->html($invoice['id']));
+
+        $done = $this->finalize($invoice['id'])->assertOk()->json();
+        $this->assertSame('1380.40', $done['payable_total']);   // 1160 € netto
+        $this->assertSame('teilweise', $done['payment']['state']);
+        $this->assertSame('119.00', $done['payment']['paid']);
+        $this->assertSame('1261.40', $done['payment']['open']);
+        $this->assertDatabaseHas('document_payments', ['document_id' => $invoice['id'], 'method' => 'bar', 'from_trip' => true]);
+
+        $order->refresh();
+        $this->assertSame('abgerechnet', $order->billing_status);
+        $this->assertSame($invoice['id'], $order->billing_document_id);
+        $this->as(Role::Disponent)->postJson("/api/trip-orders/{$order->id}/report/reopen", ['reason' => 'x'])->assertUnprocessable();
+
+        // Der Storno gibt alles wieder frei, die neue Rechnung bietet es erneut an.
+        $this->as(Role::Buchhaltung)->postJson("/api/documents/{$invoice['id']}/cancel")->assertCreated();
+        $order->refresh();
+        $this->assertSame('offen', $order->billing_status);
+        $this->assertNull($order->billing_document_id);
+        $this->assertDatabaseMissing('document_payments', ['document_id' => $invoice['id'], 'cancelled_at' => null]);
+        $again = $this->invoice($confirmation);
+        $this->assertCount(1, $again['trip_check']['suggestions']);
+    }
+
+    public function test_bar_bezahltes_steht_auch_in_der_e_rechnung(): void
+    {
+        $this->customer->update(['einvoice' => true]);
+        $confirmation = $this->order();
+        $this->drive(extras: [['payment' => 'bar']]);
+        $invoice = $this->invoice($confirmation);
+        $this->take($invoice['id'], $invoice['trip_check']['suggestions'][0])->assertOk();
+        $this->finalize($invoice['id'])->assertOk();
+
+        $xml = $this->as(Role::Buchhaltung)->get("/api/documents/{$invoice['id']}/einvoice")->assertOk()->getContent();
+        $this->assertMatchesRegularExpression('/<ram:TotalPrepaidAmount>119(\.00)?</', $xml);
+        $this->assertMatchesRegularExpression('/<ram:DuePayableAmount>1261\.40?</', $xml);
+    }
+
+    public function test_eine_nicht_erfasste_fahrt_haelt_das_festschreiben_an(): void
+    {
+        $invoice = $this->invoice($this->order());
+        $this->assertCount(1, $invoice['trip_check']['open_orders']);
+
+        $this->finalize($invoice['id'])->assertUnprocessable()->assertJsonValidationErrors(['trips']);
+        $this->finalize($invoice['id'], ['without_trip_values' => true])->assertOk();
+
+        // Die Fahrt gehört zur Rechnung, bleibt aber offen und lässt sich noch erfassen.
+        $order = TripOrder::firstOrFail();
+        $this->assertSame($invoice['id'], $order->billing_document_id);
+        $this->assertSame('offen', $order->billing_status);
+        $this->drive();
+        $this->assertDatabaseHas('audit_logs', ['event' => 'billed_without_trip_values', 'auditable_id' => $invoice['id']]);
+    }
+
+    public function test_fehlende_betraege_und_sammelrechnung(): void
+    {
+        $confirmation = $this->order();
+        $this->drive(extras: [['payment' => 'bar', 'amount' => null]], costs: [['amount' => null]]);
+        $this->tripOrder(2, ['collective_only' => true]);
+        $invoice = $this->invoice($confirmation);
+
+        // Der Bus der Sammelrechnung zählt nicht: nichts offen
+        $this->assertSame([], $invoice['trip_check']['open_orders']);
+        [$cash, $cost] = $invoice['trip_check']['suggestions'];
+        $this->assertFalse($cash['takeable']);
+        $this->take($invoice['id'], $cash)->assertUnprocessable();
+        $this->take($invoice['id'], $cost)->assertUnprocessable();
+        $this->assertSame('1070.00', $this->take($invoice['id'], $cost, ['price' => 11.9])->assertOk()->json('net_total'));
+    }
+
+    public function test_die_rechnung_erfasst_nur_die_strecken_ihres_auftrags(): void
+    {
+        $confirmation = $this->order();
+        $this->drive();
+        // Eine weitere Strecke derselben Reise, die zu einem anderen Auftrag gehört
+        $back = $this->journey->sections()->create(['position' => 2, 'kind' => 'rueckfahrt', 'title' => 'Wien – München']);
+        $other = $this->tripOrder(1, ['journey_section_id' => $back->id]);
+        $invoice = $this->invoice($confirmation);
+
+        $this->assertSame([], $invoice['trip_check']['open_orders']);
+        $this->finalize($invoice['id'])->assertOk();
+        $this->assertNull($other->refresh()->billing_document_id);
+    }
+
+    public function test_ohne_fahrtauftraege_gibt_es_den_kasten_nicht(): void
+    {
+        $confirmation = $this->order();
+        TripOrder::query()->delete();
+
+        $this->assertNull($this->invoice($confirmation)['trip_check']);
+    }
+}

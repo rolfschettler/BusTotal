@@ -173,7 +173,7 @@ class JourneyTest extends TestCase
         $this->as(Role::Buchhaltung)->postJson("/api/documents/{$order['id']}/finalize")->assertOk();
 
         $invoice = $this->invoiceDraftFrom($order['id']);
-        $this->as(Role::Buchhaltung)->postJson("/api/documents/{$invoice['id']}/finalize")->assertOk();
+        $this->as(Role::Buchhaltung)->postJson("/api/documents/{$invoice['id']}/finalize", ['without_trip_values' => true])->assertOk();
 
         $storno = $this->as(Role::Buchhaltung)->postJson("/api/documents/{$invoice['id']}/cancel")->assertCreated()->json();
 

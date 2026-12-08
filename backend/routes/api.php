@@ -216,6 +216,7 @@ Route::middleware(['auth:sanctum', 'account.ok'])->group(function () {
         Route::put('/{document}', [DocumentController::class, 'update']);
         Route::delete('/{document}', [DocumentController::class, 'destroy']);
         Route::post('/{document}/convert', [DocumentController::class, 'convert']);
+        Route::post('/{document}/trip-lines', [DocumentController::class, 'takeTripLine']);
         Route::get('/{document}/payments', [DocumentPaymentController::class, 'index']);
     });
     Route::middleware('role:admin,buchhaltung')->prefix('documents')->group(function () {

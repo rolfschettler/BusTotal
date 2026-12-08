@@ -58,13 +58,17 @@ export class DocumentSheetComponent {
 
   totals = computed(() => summarize(this.doc().lines ?? []));
   deductions = computed(() => this.doc().deductions ?? []);
-  payable = computed(() => this.totals().gross - this.deductions().reduce((sum, d) => sum + Math.round(Number(d.gross) * 100), 0));
+  /** Unterwegs bar an den Fahrer bezahlt */
+  cash = computed(() => Math.round(Number(this.doc().cash_paid ?? 0) * 100));
+  /** Vom Brutto geht etwas ab (Anzahlung oder Barzahlung) */
+  reduced = computed(() => this.deductions().length > 0 || this.cash() > 0);
+  payable = computed(() => this.totals().gross - this.deductions().reduce((sum, d) => sum + Math.round(Number(d.gross) * 100), 0) - this.cash());
   /** Mehr angezahlt als berechnet: „Guthaben“ mit positivem Betrag statt eines negativen Zahlbetrags. */
-  hasCredit = computed(() => this.doc().type === 'rechnung' && this.deductions().length > 0 && this.payable() < 0);
+  hasCredit = computed(() => this.doc().type === 'rechnung' && this.reduced() && this.payable() < 0);
   /** Durch Anzahlungen ist nichts mehr zu zahlen: kein Zahlungsziel, keine Fälligkeit. */
-  nothingDue = computed(() => this.deductions().length > 0 && this.payable() <= 0);
+  nothingDue = computed(() => this.reduced() && this.payable() <= 0);
   due = computed(() => (this.hasCredit() ? -this.payable() : this.payable()));
-  dueLabel = computed(() => (this.hasCredit() ? 'Guthaben' : this.deductions().length ? 'Zu zahlen' : 'Betrag brutto'));
+  dueLabel = computed(() => (this.hasCredit() ? 'Guthaben' : this.reduced() ? 'Zu zahlen' : 'Betrag brutto'));
   readonly deductionNote = deductionNote;
 
   rows = computed(() => {

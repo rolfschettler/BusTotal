@@ -53,6 +53,7 @@ export interface TripOrder {
   notes: string | null;
   collective_only: boolean;
   billing_status: string;
+  billing_document?: { id: string; number: string | null } | null;
   /** gesetzt, wenn die Reise abgesagt wurde; der Stand darunter bleibt für die Rücknahme erhalten */
   cancelled_at?: string | null;
   /** nur im Einzelabruf */

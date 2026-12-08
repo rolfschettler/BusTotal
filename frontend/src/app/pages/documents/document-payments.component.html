@@ -14,7 +14,7 @@
 
     <!-- Zahlstand -->
     <div class="row g-2 mb-3">
-      <div class="col-6 col-lg-3"><div class="h-100"><div class="small text-body-secondary">{{ refund(s) ? 'Guthaben' : 'Zu zahlen' }}</div><div class="fs-5 fw-semibold">{{ amountText(unsigned(s, s.payable)) }}</div></div></div>
+      <div class="col-6 col-lg-3"><div class="h-100"><div class="small text-body-secondary">{{ refund(s) ? 'Guthaben' : withCash() ? 'Betrag samt Barzahlung' : 'Zu zahlen' }}</div><div class="fs-5 fw-semibold">{{ amountText(unsigned(s, s.payable)) }}</div></div></div>
       <div class="col-6 col-lg-3"><div class="h-100"><div class="small text-body-secondary">{{ refund(s) ? 'Zurückgezahlt' : 'Bezahlt' }}</div><div class="fs-5 fw-semibold">{{ amountText(unsigned(s, s.paid)) }}</div></div></div>
       <div class="col-6 col-lg-3"><div class="h-100"><div class="small text-body-secondary">{{ s.state === 'guthaben' ? 'Zurückzuzahlen' : 'Offen' }}</div><div class="fs-5 fw-semibold" [class.text-danger]="s.overdue">{{ amountText(s.state === 'guthaben' ? s.credit : s.open) }}</div></div></div>
       <div class="col-6 col-lg-3">

@@ -176,6 +176,8 @@ class TripOrderController extends Controller
         if ($detail) {
             $out['warnings'] = $this->orders->warnings($order);
             $out['document_number'] = $order->document?->number;
+            $out['billing_document'] = $order->billingDocument?->only(['id', 'number']);
+            unset($out['billing_document_id']);
         }
 
         return $out;

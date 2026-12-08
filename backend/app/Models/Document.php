@@ -22,7 +22,7 @@ class Document extends Model
     /** Nur diese Felder kommen aus Formularen. Alles andere setzt der DocumentService. */
     protected $fillable = [
         'customer_id', 'subject', 'intro_text', 'footer_text', 'notes',
-        'document_date', 'service_date_from', 'service_date_to', 'payment_term_days',
+        'document_date', 'service_date_from', 'service_date_to', 'payment_term_days', 'price_mode',
     ];
 
     /** Felder, die auch nach dem Festschreiben noch gesetzt werden dürfen. */
@@ -44,6 +44,7 @@ class Document extends Model
             'tax_summary' => 'array',
             'tour_snapshot' => 'array',
             'deductions' => 'array',
+            'cash_paid' => 'decimal:2',
             'document_date' => 'date:Y-m-d',
             'service_date_from' => 'date:Y-m-d',
             'service_date_to' => 'date:Y-m-d',

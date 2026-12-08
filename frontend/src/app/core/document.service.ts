@@ -29,6 +29,8 @@ export interface DocumentLine {
   /** Strecke (Abschnitt der Reise) und Fahrzeugtyp, zu denen die Position gehört; das Formular reicht sie nur durch */
   journey_section_id?: string | null;
   vehicle_type?: string | null;
+  /** Herkunft aus der Rückerfassung; das Formular reicht sie nur durch */
+  source_ref?: string | null;
   /** vom Server berechnet */
   net_amount?: string;
 }
@@ -76,6 +78,29 @@ export interface AdvanceHint {
   paid: string;
 }
 
+/** Festpreis, oder Abrechnung nach den gefahrenen Kilometern */
+export type PriceMode = 'fest' | 'km';
+
+/** Ein Vorschlag aus der Rückerfassung für den Rechnungsentwurf. */
+export interface TripSuggestion {
+  ref: string;
+  kind: 'km' | 'extra' | 'cost';
+  title: string;
+  detail: string;
+  /** null: In der Rückerfassung fehlt der Betrag */
+  net: string | null;
+  takeable: boolean;
+  note: string | null;
+  order_id?: string;
+}
+
+/** Was vor dem Festschreiben aus der Fahrt noch zu klären ist. */
+export interface TripCheck {
+  open_orders: { id: string; number: string | null; title: string; bus_no: number; status: string; date_from: string | null }[];
+  suggestions: TripSuggestion[];
+  hints: string[];
+}
+
 /** Zahlstand einer Rechnung oder Anzahlungsrechnung (aus den Zahlungsbuchungen, der Beleg selbst bleibt unverändert). */
 export interface PaymentSummary {
   /** Zu zahlen (Brutto minus Anzahlungen) */
@@ -121,6 +146,11 @@ export interface PaymentInput {
 }
 
 export interface BusDocument {
+  price_mode?: PriceMode;
+  /** unterwegs bar an den Fahrer bezahlt (Rechnungen) */
+  cash_paid?: string;
+  /** nur beim Rechnungsentwurf eines Auftrags mit Fahrtaufträgen */
+  trip_check?: TripCheck | null;
   id: string;
   type: DocumentTypeValue;
   status: 'entwurf' | 'festgeschrieben';
@@ -189,6 +219,7 @@ export interface OpenOrder {
 }
 
 export interface DocumentInput {
+  price_mode?: PriceMode;
   type?: DocumentTypeValue;
   customer_id: string | null;
   subject: string | null;
@@ -249,8 +280,12 @@ export class DocumentService {
     return this.http.get<OpenOrder[]>(`${this.base}/open-orders`, { params: new HttpParams().set('customer_id', customerId) });
   }
   /** `accept_partial_advance`: Antwort „Nur den bezahlten Betrag abziehen“ (nur bei Rechnungen). */
-  finalize(id: string, confirmed: { accept_partial_advance?: boolean } = {}) {
+  finalize(id: string, confirmed: { accept_partial_advance?: boolean; without_trip_values?: boolean } = {}) {
     return this.http.post<BusDocument>(`${this.base}/${id}/finalize`, confirmed);
+  }
+  /** Vorschlag aus der Rückerfassung übernehmen; `price` (brutto) nur, wenn dort der Betrag fehlt. */
+  takeTripLine(id: string, ref: string, price?: number) {
+    return this.http.post<BusDocument>(`${this.base}/${id}/trip-lines`, price ? { ref, price } : { ref });
   }
   cancel(id: string) {
     return this.http.post<BusDocument>(`${this.base}/${id}/cancel`, {});

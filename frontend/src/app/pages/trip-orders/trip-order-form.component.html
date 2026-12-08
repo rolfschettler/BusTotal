@@ -45,6 +45,12 @@
     <div class="alert py-2" [class.alert-success]="m.ok" [class.alert-danger]="!m.ok" role="status">{{ m.text }}</div>
   }
 
+  @if (order()?.billing_document; as b) {
+    <div class="alert alert-info py-2" role="status">
+      {{ order()?.billing_status === 'abgerechnet' ? 'Abgerechnet mit Rechnung' : 'Ohne Fahrtwerte abgerechnet mit Rechnung' }} <a [routerLink]="['/belege', b.id]">{{ b.number }}</a>.
+    </div>
+  }
+
   @if (order()?.cancelled_at) {
     <div class="alert alert-danger py-2" role="status">
       <strong>Abgesagt:</strong> Die Reise ist abgesagt, diese Fahrt findet nicht statt. Der Fahrtauftrag lässt sich nicht ändern.

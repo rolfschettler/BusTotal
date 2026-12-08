@@ -31,6 +31,9 @@
   <div class="sheet-amount">
     <div class="sheet-label">{{ dueLabel() }}</div>
     <div class="sheet-total">{{ formatCents(due()) }}</div>
+    @if (d.type === 'angebot' || d.type === 'auftragsbestaetigung') {
+      <div class="sheet-note">{{ d.price_mode === 'km' ? 'Nach gefahrenen Kilometern' : 'Festpreis' }}</div>
+    }
   </div>
 </div>
 
@@ -72,8 +75,8 @@
     @for (g of totals().groups; track g.rate) {
       <tr><td>Steuer {{ g.rate }} % <span class="sum-note">auf {{ formatCents(g.net) }}</span></td><td>{{ formatCents(g.tax) }}</td></tr>
     }
-    <tr class="sum-total"><td>{{ deductions().length ? 'Gesamtbetrag brutto' : 'Brutto' }}</td><td>{{ formatCents(totals().gross) }}</td></tr>
-    @if (deductions().length) {
+    <tr class="sum-total"><td>{{ reduced() ? 'Gesamtbetrag brutto' : 'Brutto' }}</td><td>{{ formatCents(totals().gross) }}</td></tr>
+    @if (reduced()) {
       <!-- Schlussrechnung: Anzahlungen getrennt ausgewiesen, mit Steuer (§ 14 Abs. 5 UStG) -->
       @for (x of deductions(); track x.document_id) {
         <tr>
@@ -82,6 +85,7 @@
           <td>{{ minus(x.gross) }}</td>
         </tr>
       }
+      @if (cash()) { <tr><td>abzüglich bereits bar bezahlt</td><td>{{ formatCents(-cash()) }}</td></tr> }
       <tr class="sum-total"><td>{{ dueLabel() }}</td><td>{{ formatCents(due()) }}</td></tr>
     }
   </tbody>

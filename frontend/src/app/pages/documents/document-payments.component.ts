@@ -29,6 +29,8 @@ export class DocumentPaymentsComponent implements OnInit {
   canBook = input(false);
   /** Die gefüllte Taste steht schon im Kasten „Nächster Schritt“: hier bleibt sie ungefüllt (genau eine je Seite). */
   primaryElsewhere = input(false);
+  /** Unterwegs bar Gezahltes: Der Betrag hier enthält es noch, „Zu zahlen“ auf dem Beleg nicht mehr. */
+  withCash = input(false);
   /** Nach jeder Buchung: Der Beleg lädt seinen Zahlstand neu (Liste und Kopf zeigen ihn). */
   changed = output<void>();
 

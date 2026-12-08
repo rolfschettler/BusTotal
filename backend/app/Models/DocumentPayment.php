@@ -27,6 +27,7 @@ class DocumentPayment extends Model
             'paid_on' => 'date:Y-m-d',
             'amount' => 'decimal:2',
             'cancelled_at' => 'datetime',
+            'from_trip' => 'boolean',
         ];
     }
 

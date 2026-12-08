@@ -9,7 +9,7 @@ import { AuthService } from '../../core/auth.service';
 import { ConfirmService } from '../../core/confirm.service';
 import { ListMemory } from '../../core/list-memory.service';
 import { CustomerService } from '../../core/customer.service';
-import { BusDocument, DocumentInput, DocumentService, DocumentTypeInfo, DocumentTypeValue, OpenOrder, TripKindValue } from '../../core/document.service';
+import { BusDocument, DocumentInput, DocumentService, DocumentTypeInfo, DocumentTypeValue, OpenOrder, PriceMode, TripSuggestion, TripKindValue } from '../../core/document.service';
 import { useFormPage } from '../../core/form-page';
 import { fieldErrors, httpErrorText } from '../../core/http-error';
 import { PricingService, PricingSettings } from '../../core/pricing.service';
@@ -103,6 +103,7 @@ export class DocumentFormComponent implements OnInit {
     customer_id: ['' as string, Validators.required],
     subject: [''],
     document_date: [''],
+    price_mode: ['fest' as PriceMode],
     // Pflicht je nach Belegart (wie auf dem Server, DocumentType::requiresServiceDate)
     service_date_from: ['', (c: AbstractControl) => (needsServiceDate(c.parent?.get('type')?.value) && !c.value ? { required: true } : null)],
     service_date_to: [''],
@@ -129,16 +130,59 @@ export class DocumentFormComponent implements OnInit {
   deductionNet = computed(() => this.deductionCents('net'));
   deductionTax = computed(() => this.deductionCents('tax'));
   deductionGross = computed(() => this.deductionCents('gross'));
-  /** Zu zahlen: Brutto der Vorschau minus Anzahlungen. */
-  payable = computed(() => this.totals().gross - this.deductionGross());
+  /** Unterwegs bar Gezahltes (vom Server aus den übernommenen Positionen bestimmt) */
+  cash = computed(() => Math.round(Number(this.doc()?.cash_paid ?? 0) * 100));
+  /** Zu zahlen: Brutto der Vorschau minus Anzahlungen und Barzahlung. */
+  payable = computed(() => this.totals().gross - this.deductionGross() - this.cash());
   /** Mehr angezahlt als berechnet: Die Rechnung weist ein Guthaben aus. */
-  hasCredit = computed(() => this.typeValue() === 'rechnung' && this.deductions().length > 0 && this.payable() < 0);
+  hasCredit = computed(() => this.typeValue() === 'rechnung' && (this.deductions().length > 0 || this.cash() > 0) && this.payable() < 0);
 
   /** Häkchen zu den Anzahlungen; der Server prüft sie beim Festschreiben. */
   acceptPartial = signal(false);
   openAdvances = computed(() => this.doc()?.advance_check?.open ?? []);
   /** Festschreiben geht erst, wenn jede offene Anzahlung geklärt ist (der Server prüft es ebenfalls). */
   advanceBlocks = computed(() => !this.readonly() && this.openAdvances().some((a) => a.state !== 'teilweise' || !this.acceptPartial()));
+
+  // ---------- Aus der Fahrt (Rückerfassung) ----------
+  /** „Ohne Fahrtwerte abrechnen“; der Server prüft es beim Festschreiben. */
+  skipTrips = signal(false);
+  tripCheck = computed(() => {
+    const t = this.doc()?.trip_check;
+    return t && (t.open_orders.length || t.suggestions.length || t.hints.length) ? t : null;
+  });
+  tripBlocks = computed(() => !this.readonly() && !!this.tripCheck()?.open_orders.length && !this.skipTrips());
+  finalizeBlocked = computed(() => this.advanceBlocks() || this.tripBlocks());
+
+  openReport(orderId: string, status?: string) {
+    // Ohne Bus und Fahrer gibt es noch keine Rückerfassung
+    void this.router.navigate(status === 'entwurf' ? ['/fahrtauftraege', orderId] : ['/fahrtauftraege', orderId, 'rueckerfassung']);
+  }
+
+  /** Vorschlag übernehmen. Offene Änderungen werden zuerst gespeichert, damit nichts verloren geht. */
+  takeSuggestion(s: TripSuggestion, price: string) {
+    const amount = price === '' ? undefined : Number(price);
+    if (s.kind !== 'km' && s.net === null && !(amount! > 0)) {
+      this.notify(false, 'Bitte zuerst den Betrag bei „' + s.title + '“ eintragen.');
+      return;
+    }
+    const run = () => {
+      this.working.set(true);
+      this.api.takeTripLine(this.id!, s.ref, amount).subscribe({
+        next: (d) => {
+          this.working.set(false);
+          this.message.set(null);
+          this.apply(d);
+        },
+        error: (e: HttpErrorResponse) => {
+          this.working.set(false);
+          this.fail(e, 'Übernehmen fehlgeschlagen.');
+        },
+      });
+    };
+    if (this.form.dirty) this.save(run);
+    else run();
+  }
+
   /** Neue Rechnung: Aufträge des gewählten Kunden, aus denen sie besser entsteht */
   openOrders = signal<OpenOrder[]>([]);
 
@@ -182,7 +226,8 @@ export class DocumentFormComponent implements OnInit {
   nextStep = computed(() => {
     const d = this.doc();
     if (!d?.journey || this.cancelled() || this.journeyCancelled() || d.type === 'gutschrift') return null;
-    if (d.status === 'entwurf' && this.advanceBlocks()) return 'Klären Sie zuerst die Anzahlung im gelben Kasten darunter.';
+    if (d.status === 'entwurf' && this.advanceBlocks()) return 'Klären Sie zuerst die Anzahlung (Kasten „Anzahlung klären“ darunter).';
+    if (d.status === 'entwurf' && this.tripBlocks()) return 'Erfassen Sie zuerst die Fahrt (Kasten „Aus der Fahrt“ darunter).';
     if (d.status === 'entwurf') return 'Kunden wählen, Positionen prüfen und den Beleg festschreiben.';
     // Was es aus diesem Beleg schon gibt (Auftragsbestätigung), ist kein nächster Schritt mehr
     const next = this.followUpTypes().filter((t) => !d.existing_followups?.[t]);
@@ -201,7 +246,7 @@ export class DocumentFormComponent implements OnInit {
       dirty: this.form.dirty,
       hasCustomer: !!this.form.getRawValue().customer_id,
       canFinalize: this.canFinalize(),
-      advanceOpen: this.advanceBlocks(),
+      finalizeBlocked: this.finalizeBlocked(),
       canPlan: this.canPlan(),
       orderMissing: this.followUpTypes().includes('auftragsbestaetigung') && !d.existing_followups?.['auftragsbestaetigung'],
       tripOrders: d.journey.trip_orders,
@@ -245,7 +290,7 @@ export class DocumentFormComponent implements OnInit {
    */
   nextAction(): 'save' | 'finalize' | 'followup' | 'pay' | 'print' {
     if (!this.readonly()) {
-      return this.id && !this.form.dirty && this.canFinalize() && !this.blockedByCancellation() && !this.advanceBlocks() ? 'finalize' : 'save';
+      return this.id && !this.form.dirty && this.canFinalize() && !this.blockedByCancellation() && !this.finalizeBlocked() ? 'finalize' : 'save';
     }
     const d = this.doc();
     if (!this.cancelled() && this.mainFollowUp()) return 'followup';
@@ -291,7 +336,7 @@ export class DocumentFormComponent implements OnInit {
     return this.form.controls.lines;
   }
 
-  newLine(defaults?: Partial<{ title: string; description: string; quantity: number; unit: string; trip_kind: TripKindValue | null; unit_price: number; tax_rate: number; tax_note: string; journey_section_id: string | null; vehicle_type: string | null }>) {
+  newLine(defaults?: Partial<{ title: string; description: string; quantity: number; unit: string; trip_kind: TripKindValue | null; unit_price: number; tax_rate: number; tax_note: string; journey_section_id: string | null; vehicle_type: string | null; source_ref: string | null }>) {
     return this.fb.nonNullable.group({
       title: [defaults?.title ?? '', Validators.required],
       description: [defaults?.description ?? ''],
@@ -304,6 +349,7 @@ export class DocumentFormComponent implements OnInit {
       // Gehören zur Strecke der Reise und werden nur durchgereicht (Server setzt sie)
       journey_section_id: [defaults?.journey_section_id ?? null],
       vehicle_type: [defaults?.vehicle_type ?? null],
+      source_ref: [defaults?.source_ref ?? null],
     });
   }
 
@@ -368,6 +414,7 @@ export class DocumentFormComponent implements OnInit {
     this.formSubmitted.set(false);
     this.datesTouched.set(false);
     this.acceptPartial.set(false);
+    this.skipTrips.set(false);
     this.doc.set(null);
     this.customer.set(null);
     this.customerQuery.set('');
@@ -425,7 +472,7 @@ export class DocumentFormComponent implements OnInit {
         this.newLine({
           title: l.title, description: l.description ?? '', quantity: Number(l.quantity), unit: l.unit, trip_kind: l.trip_kind ?? null,
           unit_price: Number(l.unit_price), tax_rate: Number(l.tax_rate), tax_note: l.tax_note ?? '',
-          journey_section_id: l.journey_section_id ?? null, vehicle_type: l.vehicle_type ?? null,
+          journey_section_id: l.journey_section_id ?? null, vehicle_type: l.vehicle_type ?? null, source_ref: l.source_ref ?? null,
         }),
         { emitEvent: false },
       );
@@ -439,6 +486,7 @@ export class DocumentFormComponent implements OnInit {
         service_date_from: d.service_date_from ?? '',
         service_date_to: d.service_date_to ?? '',
         payment_term_days: d.payment_term_days,
+        price_mode: d.price_mode ?? 'fest',
         intro_text: d.intro_text ?? '',
         footer_text: d.footer_text ?? '',
         notes: d.notes ?? '',
@@ -467,7 +515,7 @@ export class DocumentFormComponent implements OnInit {
   private refreshAdvances() {
     const id = this.id;
     if (!id) return;
-    this.api.get(id).subscribe((d) => this.doc.update((cur) => (cur ? { ...cur, advance_check: d.advance_check, deductions: d.deductions } : cur)));
+    this.api.get(id).subscribe((d) => this.doc.update((cur) => (cur ? { ...cur, advance_check: d.advance_check, deductions: d.deductions, trip_check: d.trip_check, cash_paid: d.cash_paid } : cur)));
   }
 
   // ---------- Kunde ----------
@@ -580,6 +628,7 @@ export class DocumentFormComponent implements OnInit {
       document_date: empty(v.document_date),
       service_date_from: empty(v.service_date_from),
       service_date_to: empty(v.service_date_to),
+      price_mode: v.price_mode,
       payment_term_days: v.payment_term_days === null || (v.payment_term_days as unknown) === '' ? null : Number(v.payment_term_days),
       lines: (v.lines as Record<string, string | number | null>[]).map((l) => ({
         title: String(l['title']),
@@ -592,6 +641,7 @@ export class DocumentFormComponent implements OnInit {
         tax_note: l['tax_note'] === '' ? null : String(l['tax_note']),
         journey_section_id: l['journey_section_id'] ? String(l['journey_section_id']) : null,
         vehicle_type: l['vehicle_type'] ? String(l['vehicle_type']) : null,
+        source_ref: l['source_ref'] ? String(l['source_ref']) : null,
       })),
     };
   }
@@ -701,7 +751,7 @@ export class DocumentFormComponent implements OnInit {
 
     const run = () => {
       this.working.set(true);
-      this.api.finalize(this.id!, { accept_partial_advance: this.acceptPartial() }).subscribe({
+      this.api.finalize(this.id!, { accept_partial_advance: this.acceptPartial(), without_trip_values: this.skipTrips() }).subscribe({
         next: (d) => {
           this.working.set(false);
           this.apply(d);
@@ -710,7 +760,7 @@ export class DocumentFormComponent implements OnInit {
         error: (e: HttpErrorResponse) => {
           this.working.set(false);
           this.fail(e, 'Festschreiben fehlgeschlagen.');
-          if (e.error?.errors?.advance) this.refreshAdvances();
+          if (e.error?.errors?.advance || e.error?.errors?.trips) this.refreshAdvances();
         },
       });
     };
@@ -850,6 +900,8 @@ export class DocumentFormComponent implements OnInit {
     // Was zur Anzahlung gehört, steht schon im Kasten „Anzahlung klären“ und wird hier nicht wiederholt.
     const advance = (err.error?.errors?.advance as string[] | undefined) ?? [];
     if (advance.length) list = ['Noch nicht festgeschrieben: Bitte zuerst die Anzahlung klären.', ...list.filter((m) => !advance.includes(m))];
+    const trips = (err.error?.errors?.trips as string[] | undefined) ?? [];
+    if (trips.length) list = [...list.filter((m) => !trips.includes(m)), 'Noch nicht festgeschrieben: Bitte zuerst die Fahrt erfassen.'];
     const first = Object.values(fieldErrors(err))[0];
     if (list.length > 1) this.notify(false, 'Der Beleg ist noch nicht vollständig:', list);
     else this.notify(false, list[0] ?? (err.status === 422 ? (first ?? fallback) : httpErrorText(err, fallback)));

@@ -30,6 +30,7 @@ class DocumentService
         private readonly TripOrderService $tripOrders,
         private readonly AdvanceService $advances,
         private readonly PaymentService $payments,
+        private readonly TripBillingService $tripBilling,
     ) {}
 
     /**
@@ -81,9 +82,9 @@ class DocumentService
      * Nummer und Sperre passieren in EINER Transaktion: Schlägt etwas fehl, bleibt der Entwurf und
      * keine Nummer wird verbraucht.
      */
-    public function finalize(Document $document, bool $acceptPartialAdvance = false): Document
+    public function finalize(Document $document, bool $acceptPartialAdvance = false, bool $withoutTripValues = false): Document
     {
-        return DB::transaction(function () use ($document, $acceptPartialAdvance) {
+        return DB::transaction(function () use ($document, $acceptPartialAdvance, $withoutTripValues) {
             $document = $this->lockDraft($document);
             // Die Anzahlungen mitsperren, bevor etwas gelesen wird: Während des Festschreibens ändert sich ihr Zahlungsstand nicht.
             if ($document->type === DocumentType::Rechnung && $document->source_id !== null) {
@@ -106,11 +107,17 @@ class DocumentService
             if ($document->type === DocumentType::Anzahlung && $document->source_id !== null && ($invoice = $this->finalizedInvoice($document->source_id))) {
                 $errors[] = "Der Auftrag ist schon abgerechnet (Rechnung {$invoice->number}). Bitte diesen Entwurf löschen.";
             }
+            // Erst erfassen, dann abrechnen; „ohne Fahrtwerte“ ist eine ausdrückliche Entscheidung.
+            $trips = $this->tripBilling->problems($document);
+            if (! $withoutTripValues) {
+                array_push($errors, ...$trips);
+            }
             if ($errors !== []) {
                 // „advance“ nennt die Meldungen, die zur Anzahlung gehören: Die Oberfläche zeigt diese schon im Kasten „Anzahlung klären“.
                 $advance = array_values(array_intersect($errors, $this->advanceProblems($document, $acceptPartialAdvance)));
 
-                throw ValidationException::withMessages(['document' => $errors] + ($advance !== [] ? ['advance' => $advance] : []));
+                throw ValidationException::withMessages(['document' => $errors] + ($advance !== [] ? ['advance' => $advance] : [])
+                    + (! $withoutTripValues && $trips !== [] ? ['trips' => $trips] : []));
             }
 
             $date = $document->document_date ?? Carbon::today();
@@ -135,6 +142,11 @@ class DocumentService
             if ($partial !== []) {
                 AuditLog::record('advance_partial_accepted', $document, null, ['advances' => $partial]);
             }
+
+            if ($withoutTripValues && $trips !== []) {
+                AuditLog::record('billed_without_trip_values', $document, null, ['open' => $trips]);
+            }
+            $this->tripBilling->bill($document);
 
             // Mit der Auftragsbestätigung entstehen die Fahrtaufträge als Entwürfe (je Strecke und Bus); scheitert das, bleibt der Beleg Entwurf.
             $this->tripOrders->createFromConfirmation($document);
@@ -175,6 +187,7 @@ class DocumentService
                 'source_id' => $original->id,
                 'journey_id' => $original->journey_id,
                 'cancels_id' => $original->id,
+                'price_mode' => $original->price_mode,
                 // Dieselben Angaben wie im Original: Absender und Empfänger werden NICHT neu aus den Stammdaten geholt.
                 'seller' => $original->seller,
                 'recipient' => $original->recipient,
@@ -213,6 +226,7 @@ class DocumentService
             $storno = $this->issueArchived($storno);
 
             $original->forceFill(['cancelled_by_id' => $storno->id])->save();
+            $this->tripBilling->release($original);
             AuditLog::record('cancelled', $original, null, ['cancelled_by_id' => $storno->id, 'number' => $storno->number]);
 
             return $storno->fresh(['lines', 'customer']);
@@ -295,6 +309,7 @@ class DocumentService
                 'footer_text' => $source->footer_text,
                 'service_date_from' => $source->service_date_from,
                 'service_date_to' => $source->service_date_to,
+                'price_mode' => $source->price_mode ?? 'fest',
             ]);
             $document->forceFill([
                 'type' => $target, 'status' => DocumentStatus::Entwurf, 'source_id' => $source->id,
@@ -349,16 +364,29 @@ class DocumentService
         })->all();
     }
 
+    /** Einen Vorschlag aus der Rückerfassung in den Rechnungsentwurf übernehmen. */
+    public function takeTripLine(Document $document, string $ref, ?string $price): Document
+    {
+        return DB::transaction(function () use ($document, $ref, $price) {
+            $document = $this->lockDraft($document);
+            $this->replaceLines($document, $this->tripBilling->take($document, $this->lineArrays($document), $ref, $price));
+
+            return $document->fresh(['lines', 'customer']);
+        });
+    }
+
     /** Abzüge eines Rechnungsentwurfs nach dem heutigen Zahlungsstand neu bestimmen und die Summen nachrechnen. */
     public function refreshDeductions(Document $document): void
     {
         if ($document->type === DocumentType::Rechnung && $document->isDraft()) {
             $deductions = $this->advances->deductions($document);
+            $cash = $this->tripBilling->cashPaid($document);
             // Nur speichern, wenn sich etwas geändert hat (die Datenbank ordnet die Schlüssel im JSON um).
-            if ($deductions == ($document->deductions ?? [])) {
+            if ($deductions == ($document->deductions ?? []) && (float) $cash === (float) $document->cash_paid) {
                 return;
             }
             $document->deductions = $deductions;
+            $document->cash_paid = $cash;
             $this->calculator->apply($document);
         }
     }
@@ -449,6 +477,7 @@ class DocumentService
     private function lineArrays(Document $document): array
     {
         return $document->lines()->get()->map(fn ($l) => [
+            'id' => $l->id, 'source_ref' => $l->source_ref,
             'title' => $l->title, 'description' => $l->description, 'quantity' => (string) $l->quantity, 'unit' => $l->unit,
             'trip_kind' => $l->trip_kind?->value, 'unit_price' => (string) $l->unit_price, 'tax_rate' => (string) $l->tax_rate,
             'tax_note' => $l->tax_note, 'journey_section_id' => $l->journey_section_id, 'vehicle_type' => $l->vehicle_type,
@@ -467,7 +496,7 @@ class DocumentService
         $document->lines()->delete();
         foreach (array_values($lines) as $i => $line) {
             $row = $document->lines()->make(array_intersect_key($line, array_flip([
-                'title', 'description', 'quantity', 'unit', 'trip_kind', 'unit_price', 'tax_rate', 'tax_note', 'journey_section_id', 'vehicle_type',
+                'title', 'description', 'quantity', 'unit', 'trip_kind', 'unit_price', 'tax_rate', 'tax_note', 'journey_section_id', 'vehicle_type', 'source_ref',
             ])));
             $row->unit = $row->unit ?: 'Stk';
             $row->position = $i + 1;
@@ -476,6 +505,7 @@ class DocumentService
         // Eine Schlussrechnung zieht die Anzahlungen ihres Ursprungsbelegs ab (der Storno setzt seine Abzüge selbst).
         if ($document->type === DocumentType::Rechnung && $document->isDraft()) {
             $document->deductions = $this->advances->deductions($document);
+            $document->cash_paid = $this->tripBilling->cashPaid($document);
         }
         $this->calculator->apply($document);
     }

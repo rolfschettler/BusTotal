@@ -58,7 +58,7 @@ Die Touren „München – Wien“ und „Wien – München“ liegen im Archiv 
 - Eine Änderung an einer Tour im Archiv ändert **keinen** festgeschriebenen Beleg. Beim Festschreiben wird der Stand im Beleg festgehalten.
 - Belege ohne Strecke (Pauschalpreise, Zusatzleistungen) legen Sie von Hand an. Sie gehören zu keiner Reise.
 - Mit der Auftragsbestätigung entsteht je Strecke und Bus ein **Fahrtauftrag**, siehe [Schritt 5](#fahrt).
-- **Nach der Fahrt** tragen Sie die [Rückerfassung](#rueckerfassung) ein (Schritt 6). Die Rechnung daraus ist noch nicht gebaut.
+- **Nach der Fahrt** tragen Sie die [Rückerfassung](#rueckerfassung) ein (Schritt 6). Die Rechnung schlägt daraus vor, was dazugehört, siehe [Aus der Fahrt](/hilfe/belege#aus-der-fahrt).
 
 ## Vorbereitung: einmal einrichten {#einrichten}
 
@@ -90,7 +90,7 @@ Bevor Sie das erste Angebot schreiben, richtet der **Administrator** diese Dinge
 | 4 | Anzahlung verlangen (optional) | **Anzahlungsrechnung erstellen** | Verfügbar |
 | 5 | Fahrt durchführen | **Fahrtaufträge**: Fahrzeug und Fahrer zuweisen, ausgeben, Fahrer-PDF drucken | Verfügbar |
 | 6 | Fahrt zurückerfassen | **Rückerfassung** im Fahrtauftrag: Zeiten, Kilometerstände, Zusatzleistungen, Kosten | Verfügbar |
-| 7 | Rechnung schreiben | **Rechnung erstellen** aus dem Auftrag | Verfügbar (aus dem Auftrag) |
+| 7 | Rechnung schreiben | **Rechnung erstellen** aus dem Auftrag | Verfügbar |
 | 8 | Zahlung erfassen | Abschnitt **Zahlungen** in der Rechnung | Verfügbar |
 | 9 | Korrigieren | **Stornieren** und neu erstellen | Verfügbar |
 
@@ -287,7 +287,7 @@ Die **Rechnung** aus diesen Angaben, die Quittung bei Barzahlung und der Ausland
 
 Diese Anleitung wird mit jeder Ausbaustufe ergänzt. Geplant sind in dieser Reihenfolge:
 
-1. **Rechnung aus Fahrtaufträgen**, **Sammelrechnung** (Werksverkehr), **Auslandsanteil** nach Streckenlänge.
+1. **Auslandsanteil** nach Streckenlänge, **Sammelrechnung** (Werksverkehr).
 2. **Reiseleistungen nach § 25 UStG** (Marge).
 3. **Voranmeldungsbericht**, Datenexport, DATEV, Aufbewahrung.
 

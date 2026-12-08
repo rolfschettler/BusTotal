@@ -41,6 +41,11 @@
   @if (message(); as m) {
     <div class="alert py-2" [class.alert-success]="m.ok" [class.alert-danger]="!m.ok" role="status">{{ m.text }}</div>
   }
+  @if (o.billing_document; as b) {
+    <div class="alert alert-info py-2" role="status">
+      {{ o.billing_status === 'abgerechnet' ? 'Abgerechnet mit Rechnung' : 'Ohne Fahrtwerte abgerechnet mit Rechnung' }} <a [routerLink]="['/belege', b.id]">{{ b.number }}</a>.
+    </div>
+  }
   @if (d.report.warnings.length) {
     <div class="alert alert-warning py-2" role="status">
       <strong>Bitte prüfen</strong> (das sind Hinweise):

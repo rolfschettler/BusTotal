@@ -263,9 +263,51 @@ Die Software legt einen neuen **Entwurf** an und übernimmt Kunde, Texte und Pos
 
 **Die Rechnung beginnt beim Auftrag.** Nur so wird eine Anzahlung abgezogen. Wählen Sie unter **Belege › Neuer Beleg** die Belegart **Rechnung** und einen Kunden mit noch nicht abgerechnetem Auftrag, steht oben ein Hinweis mit der Taste **Rechnung zu diesem Auftrag erstellen**. Für etwas, das zu keinem Auftrag gehört (zum Beispiel eine Stornogebühr), füllen Sie das Formular einfach weiter aus. Eine so angelegte Rechnung zieht keine Anzahlung ab.
 
-Bei einer **Reise** übernimmt die Rechnung die Beträge des Auftrags. Mehrkilometer, Wartezeit und Ähnliches aus der Rückerfassung tragen Sie vorerst selbst im Entwurf nach.
+Bei einer **Reise** übernimmt die Rechnung die Beträge des Auftrags. Was unterwegs dazugekommen ist, steht im Kasten [Aus der Fahrt](#aus-der-fahrt).
 
 Eine **Anzahlungsrechnung** gibt es nur zur Auftragsbestätigung, und zwar **eine** je Auftrag (auch ein Entwurf zählt). Gibt es sie schon, steht statt der Taste ein Verweis darauf. Erst nach ihrem Storno oder dem Löschen des Entwurfs lässt sich eine neue erstellen. Die Software schlägt 30 % des Auftrags vor, je Steuersatz eine Position („Anzahlung 30 % auf Auftragsbestätigung …“). Den Betrag ändern Sie im Entwurf wie jede Position. Ist der Auftrag schon abgerechnet, gibt es keine neue Anzahlung mehr.
+
+## Festpreis oder nach Kilometern {#preisart}
+
+Im Feld **Preis** legen Sie schon beim Angebot fest, was gilt. Die Wahl geht in Auftragsbestätigung und Rechnung mit und lässt sich im Entwurf ändern. Auf Angebot und Auftragsbestätigung steht sie als Satz für den Kunden.
+
+| Preis | Bedeutung |
+|---|---|
+| **Festpreis** (vorbelegt) | Der Preis des Auftrags gilt, auch wenn mehr oder weniger gefahren wurde. |
+| **Nach gefahrenen Kilometern** | Die Rechnung kann die Kilometer des Auftrags durch die gefahrenen ersetzen, nach oben **und** nach unten. Der vereinbarte Kilometerpreis bleibt. |
+
+**Beispiel:** Angeboten sind 400 km zu 1,50 €, gefahren wurden 430 km. Bei „Nach gefahrenen Kilometern“ schlägt die Rechnung 430 × 1,50 € vor. Tagespauschale, Fahrerzeit, Mindestpreis-Ausgleich und Zuschläge bleiben wie im Auftrag.
+
+Zusatzleistungen und Kosten von unterwegs kommen in **beiden** Fällen dazu.
+
+## Aus der Fahrt {#aus-der-fahrt}
+
+Eine Rechnung zu einem Auftrag mit [Reise](/hilfe/fahrten#fahrtauftrag) zeigt im Entwurf den Kasten **Aus der Fahrt**. Er liest die [Rückerfassung](/hilfe/fahrten#rueckerfassung) und schlägt vor, was noch in die Rechnung gehört. **Nichts ändert sich von selbst:** Erst **Übernehmen** schreibt den Vorschlag in die Rechnung.
+
+| Vorschlag | Was in der Rechnung entsteht |
+|---|---|
+| Gefahrene Kilometer (nur bei „Nach gefahrenen Kilometern“) | Die Menge der Kilometerposition wird ersetzt. |
+| Zusatzleistung „auf Rechnung“ | Eine Position. Fehlt der Betrag, tragen Sie den Bruttopreis beim Übernehmen ein. |
+| Zusatzleistung „bar bezahlt“ | Eine Position und in der Summe die Zeile **abzüglich bereits bar bezahlt**. |
+| Kosten „dem Kunden berechnen“ | Eine Position. Der Kunde zahlt brutto den Betrag des Belegs. |
+
+- Übernommene Positionen können Sie frei ändern oder löschen. Eine gelöschte Zusatzleistung oder Kostenposition wird nach dem Speichern wieder vorgeschlagen. Übernommene Kilometer werden nicht erneut angeboten; ändern Sie dort die Menge selbst.
+- Bei mehreren Bussen zählen die Kilometer je Strecke und Fahrzeugtyp zusammen. Leerfahrten zählen mit dem Prozentsatz aus den Preisen.
+- Fehlen Angaben (zum Beispiel Kilometerstände), steht statt des Vorschlags ein Hinweis.
+- Eine **bar bezahlte** Leistung ohne Betrag tragen Sie zuerst in der Rückerfassung nach.
+- Bar Bezahltes wird beim Festschreiben als Zahlung gebucht. Die Quittung für unterwegs erstellt die Software noch nicht.
+- **Auslandsfahrten:** Der Kasten weist darauf hin. Den Auslandsanteil rechnet die Software noch nicht; die Rechnung trägt die volle deutsche Steuer. Sprechen Sie solche Rechnungen vorher mit Ihrem Steuerberater ab.
+
+### Fahrt noch nicht erfasst {#fahrt-fehlt}
+
+Den Entwurf können Sie jederzeit anlegen. **Festschreiben** geht erst, wenn alle Fahrtaufträge des Auftrags erledigt sind. Zwei Wege, jeweils als Taste:
+
+- **Fahrt erfassen** (empfohlen, wenn die Fahrt vorbei ist).
+- **Ohne Fahrtwerte abrechnen**, zum Beispiel für eine Rechnung vor der Fahrt. Die Fahrtaufträge können Sie trotzdem später erfassen.
+
+### Abgerechnet {#abgerechnet}
+
+Nach dem Festschreiben zeigt jeder Fahrtauftrag, mit welcher Rechnung er abgerechnet ist; die Rückerfassung ist dann gesperrt. Ein **Storno** der Rechnung gibt die Fahrtaufträge wieder frei und storniert die gebuchte Barzahlung. Fahrtaufträge mit „Nur Sammelrechnung“ bleiben außen vor.
 
 ## Rechnung mit Anzahlung {#schlussrechnung}
 

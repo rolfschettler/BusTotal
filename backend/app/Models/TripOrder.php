@@ -48,7 +48,9 @@ class TripOrder extends Model
     {
         // Nach der Abrechnung ist nichts mehr änderbar, auch nicht am Modell vorbei (GoBD: Fahrtaufträge sind Aufbewahrungsunterlagen).
         static::updating(function (TripOrder $order) {
-            if ($order->getRawOriginal('billing_status') === 'abgerechnet') {
+            // Nur der Storno der Rechnung gibt den Auftrag wieder frei (TripBillingService::release).
+            $release = array_diff(array_keys($order->getDirty()), ['billing_status', 'billing_document_id', 'updated_at']) === [];
+            if ($order->getRawOriginal('billing_status') === 'abgerechnet' && ! $release) {
                 throw new LogicException('Ein abgerechneter Fahrtauftrag ist gesperrt.');
             }
         });
@@ -113,6 +115,12 @@ class TripOrder extends Model
     public function document(): BelongsTo
     {
         return $this->belongsTo(Document::class);
+    }
+
+    /** Die Rechnung, mit der dieser Auftrag abgerechnet ist (Etappe 4b). */
+    public function billingDocument(): BelongsTo
+    {
+        return $this->belongsTo(Document::class, 'billing_document_id');
     }
 
     public function customer(): BelongsTo

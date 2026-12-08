@@ -16,8 +16,8 @@ export interface DocumentSituation {
   dirty: boolean;
   hasCustomer: boolean;
   canFinalize: boolean;
-  /** Rechnungsentwurf: Eine Anzahlung ist noch zu klären, Festschreiben geht noch nicht */
-  advanceOpen: boolean;
+  /** Rechnungsentwurf: Anzahlung oder Rückerfassung noch zu klären, Festschreiben geht noch nicht */
+  finalizeBlocked: boolean;
   canPlan: boolean;
   /** Zum Angebot gibt es noch keine Auftragsbestätigung */
   orderMissing: boolean;
@@ -30,7 +30,7 @@ export function documentNextAction(s: DocumentSituation): DocumentAction | null 
   if (s.draft) {
     if (!s.hasCustomer) return { kind: 'customer', label: 'Kunden wählen', icon: 'bi-arrow-down', text: 'Wählen Sie den Kunden.' };
     if (s.dirty) return { kind: 'save', label: 'Speichern', icon: 'bi-check-lg', text: 'Speichern Sie Ihre Änderungen.' };
-    return s.canFinalize && !s.advanceOpen ? { kind: 'finalize', label: 'Festschreiben', icon: 'bi-lock', text: 'Prüfen Sie die Positionen und schreiben Sie den Beleg fest.' } : null;
+    return s.canFinalize && !s.finalizeBlocked ? { kind: 'finalize', label: 'Festschreiben', icon: 'bi-lock', text: 'Prüfen Sie die Positionen und schreiben Sie den Beleg fest.' } : null;
   }
   if (s.type === 'angebot' && s.orderMissing) {
     return { kind: 'order', label: 'Auftragsbestätigung erstellen', icon: 'bi-arrow-right-circle', text: 'Hat der Kunde zugesagt? Dann erstellen Sie die Auftragsbestätigung.' };

@@ -170,15 +170,15 @@ class EInvoiceService
 
         // ---- Zahlung (BG-16): nicht bei der Stornorechnung ----
         if (! $credit) {
-            $payable = (float) $document->payable_total;
+            $payable = round((float) $document->payable_total - (float) $document->cash_paid, 2);
             $b->addDocumentPaymentMeanToCreditTransfer(
                 str_replace(' ', '', (string) $seller['iban']), (string) $seller['name'], null,
                 filled($seller['bic'] ?? null) ? (string) $seller['bic'] : null,
             );
             if ($payable < 0) {
                 $b->addDocumentPaymentTerm('Das Guthaben von '.number_format(-$payable, 2, ',', '.').' EUR wird erstattet.');
-            } elseif ($payable == 0.0 && ! empty($document->deductions)) {
-                $b->addDocumentPaymentTerm('Der Rechnungsbetrag ist durch die Anzahlung ausgeglichen.');
+            } elseif ($payable == 0.0 && (! empty($document->deductions) || (float) $document->cash_paid > 0)) {
+                $b->addDocumentPaymentTerm((float) $document->cash_paid > 0 ? 'Der Rechnungsbetrag ist durch Zahlungen ausgeglichen.' : 'Der Rechnungsbetrag ist durch die Anzahlung ausgeglichen.');
             } elseif ($document->due_date !== null) {
                 $b->addDocumentPaymentTerm(
                     sprintf('Zahlbar innerhalb von %d Tagen bis zum %s ohne Abzug.', (int) $document->payment_term_days, $document->due_date->format('d.m.Y')),
@@ -232,9 +232,11 @@ class EInvoiceService
         }
 
         // ---- Summen (BG-22) ----
-        $prepaid = $amount($document->deduction_gross);
+        // Vorausgezahlt: Anzahlungen und unterwegs bar Gezahltes
+        $cash = (float) $document->cash_paid;
+        $prepaid = $amount((float) $document->deduction_gross + $cash);
         $b->setDocumentSummation(
-            $amount($document->gross_total), $amount($document->payable_total), $amount($document->net_total), null, null,
+            $amount($document->gross_total), $amount((float) $document->payable_total - $cash), $amount($document->net_total), null, null,
             $amount($document->net_total), $amount($document->tax_total), null, $prepaid != 0.0 ? $prepaid : null,
         );
 

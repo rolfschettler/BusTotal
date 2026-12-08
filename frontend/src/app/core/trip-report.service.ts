@@ -55,6 +55,7 @@ export interface TripReportOrder {
   status_label: string;
   cancelled_at: string | null;
   billing_status: string;
+  billing_document?: { id: string; number: string | null } | null;
   date_from: string | null;
   date_to: string | null;
   journey_id: string | null;

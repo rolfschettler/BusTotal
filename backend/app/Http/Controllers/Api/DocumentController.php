@@ -23,6 +23,7 @@ use App\Services\JourneyService;
 use App\Services\PaymentService;
 use App\Services\QuoteService;
 use App\Services\TaxHints;
+use App\Services\TripBillingService;
 use App\Support\NameSearch;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -65,6 +66,8 @@ class DocumentController extends Controller
         if ($document->type === DocumentType::Rechnung && $document->isDraft()) {
             $advances = app(AdvanceService::class);
             $document->setAttribute('advance_check', ['open' => $advances->open($document)]);
+            // … und was aus der Rückerfassung noch dazugehört (null ohne Fahrtaufträge)
+            $document->setAttribute('trip_check', app(TripBillingService::class)->check($document));
         }
         $document->setAttribute('payment', $this->payments->summary($document));
         $document->setAttribute('journey', app(JourneyService::class)->summary($document));
@@ -212,11 +215,24 @@ class DocumentController extends Controller
     /** Festschreiben: vergibt die Nummer und sperrt den Beleg. */
     public function finalize(Request $request, Document $document): JsonResponse
     {
-        // Antwort „Nur den bezahlten Betrag abziehen“ bei teilweise bezahlter Anzahlung
-        $data = $request->validate(['accept_partial_advance' => ['nullable', 'boolean']]);
-        $document = $this->documents->finalize($document, (bool) ($data['accept_partial_advance'] ?? false));
+        // Antworten „Nur den bezahlten Betrag abziehen“ (Anzahlung) und „Ohne Fahrtwerte abrechnen“
+        $data = $request->validate(['accept_partial_advance' => ['nullable', 'boolean'], 'without_trip_values' => ['nullable', 'boolean']]);
+        $document = $this->documents->finalize($document, (bool) ($data['accept_partial_advance'] ?? false), (bool) ($data['without_trip_values'] ?? false));
 
         return response()->json($this->withHints($document->load(['lines', 'customer'])));
+    }
+
+    /** Einen Vorschlag aus der Rückerfassung in den Rechnungsentwurf übernehmen. */
+    public function takeTripLine(Request $request, Document $document): JsonResponse
+    {
+        $data = $request->validate([
+            'ref' => ['required', 'string', 'max:80'],
+            // Bruttobetrag, wenn in der Rückerfassung keiner steht
+            'price' => ['nullable', 'numeric', 'gt:0', 'max:9999999'],
+        ]);
+        $this->documents->takeTripLine($document, $data['ref'], isset($data['price']) ? (string) $data['price'] : null);
+
+        return $this->show($document->fresh());
     }
 
     /** Stornieren: erzeugt die Stornorechnung und gibt sie zurück. */

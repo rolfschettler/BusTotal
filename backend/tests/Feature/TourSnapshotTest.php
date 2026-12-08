@@ -77,9 +77,9 @@ class TourSnapshotTest extends TestCase
         ])->assertCreated()->json();
     }
 
-    private function finalize(string $id): array
+    private function finalize(string $id, array $body = []): array
     {
-        return $this->as(Role::Buchhaltung)->postJson("/api/documents/$id/finalize")->assertOk()->json();
+        return $this->as(Role::Buchhaltung)->postJson("/api/documents/$id/finalize", $body)->assertOk()->json();
     }
 
     public function test_entwurf_hat_noch_keinen_schnappschuss(): void
@@ -210,7 +210,7 @@ class TourSnapshotTest extends TestCase
 
         $this->payInFull($advance['id']);
         $invoice = $this->invoiceDraftFrom($order['id']);
-        $this->assertNotNull($this->finalize($invoice['id'])['tour_snapshot']);
+        $this->assertNotNull($this->finalize($invoice['id'], ['without_trip_values' => true])['tour_snapshot']);
 
         $storno = $this->as(Role::Buchhaltung)->postJson("/api/documents/{$invoice['id']}/cancel")->assertCreated()->json();
         $this->assertNull(Document::findOrFail($storno['id'])->tour_snapshot);

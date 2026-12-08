@@ -98,6 +98,7 @@ class TripReportController extends Controller
                 'id' => $order->id, 'number' => $order->number, 'title' => $order->title, 'bus_no' => $order->bus_no,
                 'status' => $order->status->value, 'status_label' => $order->isCancelled() ? 'Abgesagt' : $order->status->label(),
                 'cancelled_at' => $order->cancelled_at?->toIso8601String(), 'billing_status' => $order->billing_status,
+                'billing_document' => $order->billingDocument?->only(['id', 'number']),
                 'date_from' => $order->date_from?->toDateString(), 'date_to' => $order->date_to?->toDateString(),
                 'journey_id' => $order->section?->journey_id, 'customer' => $order->customer?->display_name,
                 'vehicle' => $order->vehicle?->display_name, 'external_company' => $order->external_company,
