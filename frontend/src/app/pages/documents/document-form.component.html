@@ -215,7 +215,13 @@
           @if (s.note) { <span class="d-block small">{{ s.note }}</span> }
         </span>
         @if (s.takeable) {
-          @if (s.net === null) {
+          @if (s.kind === 'abroad') {
+            <span class="d-flex align-items-center gap-2">
+              <label class="small" [for]="'km_' + $index">km im Ausland (von {{ (+s.total!).toLocaleString('de-DE') }})</label>
+              <input #km type="number" min="0" step="1" class="form-control form-control-sm w-auto" [id]="'km_' + $index" [value]="s.quantity ?? ''" />
+              <button type="button" class="btn btn-sm btn-outline-secondary" [disabled]="working() || saving()" (click)="takeSuggestion(s, km.value)">Aufteilen</button>
+            </span>
+          } @else if (s.net === null) {
             <span class="d-flex align-items-center gap-2">
               <label class="small" [for]="'price_' + $index">Betrag brutto (€)</label>
               <input #price type="number" min="0" step="0.01" class="form-control form-control-sm w-auto" [id]="'price_' + $index" />

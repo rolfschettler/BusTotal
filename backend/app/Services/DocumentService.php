@@ -365,11 +365,11 @@ class DocumentService
     }
 
     /** Einen Vorschlag aus der Rückerfassung in den Rechnungsentwurf übernehmen. */
-    public function takeTripLine(Document $document, string $ref, ?string $price): Document
+    public function takeTripLine(Document $document, string $ref, ?string $price, ?string $km = null): Document
     {
-        return DB::transaction(function () use ($document, $ref, $price) {
+        return DB::transaction(function () use ($document, $ref, $price, $km) {
             $document = $this->lockDraft($document);
-            $this->replaceLines($document, $this->tripBilling->take($document, $this->lineArrays($document), $ref, $price));
+            $this->replaceLines($document, $this->tripBilling->take($document, $this->lineArrays($document), $ref, $price, $km));
 
             return $document->fresh(['lines', 'customer']);
         });

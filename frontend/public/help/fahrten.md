@@ -241,7 +241,7 @@ Der Fahrer bringt das ausgefüllte **Erfassungsblatt** zurück, Sie tippen es vo
 
 **Fehler nach „erledigt“?** Mit **Erledigt zurücknehmen** (mit Begründung) steht der Auftrag wieder auf **Ausgegeben**, Ihre Eingaben bleiben und lassen sich ändern. Alle Änderungen stehen im Änderungsprotokoll.
 
-Die **Rechnung** aus diesen Angaben, die Quittung bei Barzahlung und der Auslandsanteil folgen im nächsten Ausbauschritt. Bis dahin übertragen Sie die Angaben von Hand in die Rechnung.
+Die **Rechnung** übernimmt diese Angaben auf Wunsch, auch den [Auslandsanteil](/hilfe/belege#auslandsanteil), siehe [Aus der Fahrt](/hilfe/belege#aus-der-fahrt). Eine Quittung für Barzahlungen erstellt die Software noch nicht.
 
 ## Schritt 7: Rechnung schreiben {#rechnung}
 
@@ -287,7 +287,7 @@ Die **Rechnung** aus diesen Angaben, die Quittung bei Barzahlung und der Ausland
 
 Diese Anleitung wird mit jeder Ausbaustufe ergänzt. Geplant sind in dieser Reihenfolge:
 
-1. **Auslandsanteil** nach Streckenlänge, **Sammelrechnung** (Werksverkehr).
+1. **Sammelrechnung** (Werksverkehr).
 2. **Reiseleistungen nach § 25 UStG** (Marge).
 3. **Voranmeldungsbericht**, Datenexport, DATEV, Aufbewahrung.
 

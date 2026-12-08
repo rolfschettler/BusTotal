@@ -22,7 +22,7 @@ Diese Seite zeigt, was {{app}} für Ihr Busunternehmen leistet: **von der Streck
 | Archiv-PDF mit Prüfsumme | Jede festgeschriebene Rechnung wird einmal gesichert, nie neu erzeugt | Verfügbar |
 | Anzahlung und Rechnung | Anzahlung zur Auftragsbestätigung; die Rechnung zieht ab, was wirklich eingegangen ist, und weist ein Guthaben aus | Verfügbar |
 | Richtiger Steuersatz je Fahrtart | Charter, Linie, Schulfahrt: Satz aus der Fahrtart, Hinweis bei Abweichung und bei mehr als 50 km | Verfügbar |
-| Auslandsanteil bei Fahrten über die Grenze | Inlandsanteil nach Streckenlänge, Grenzstände als Grundlage | In Planung |
+| Auslandsanteil bei Fahrten über die Grenze | Inlandsanteil nach Streckenlänge, Grenzstände als Grundlage | Verfügbar (in der Rechnung) |
 | Reiseleistungen nach § 25 UStG | Marge, Eigenleistung, Drittland und Rechnungstext berechnet | In Planung |
 | Sammelrechnung für Werksverkehr | Eine Monatsrechnung mit Fahrtenliste als Anlage | In Planung |
 | E-Rechnung (XRechnung) | Rechnung als XML für Firmenkunden und öffentliche Auftraggeber, archiviert und geprüft | Verfügbar |
@@ -88,10 +88,10 @@ Diese Seite zeigt, was {{app}} für Ihr Busunternehmen leistet: **von der Streck
 ## Der richtige Steuersatz, auch im Ausland {#steuer-befoerderung}
 
 **Verfügbar**
+- **Auslandsanteil mit einem Klick (§ 3b UStG):** Die Software schlägt aus den Grenzständen die Kilometer im Ausland vor und teilt die Beförderung in Inland mit Steuer und Ausland „nicht steuerbar“, der Nettopreis bleibt gleich. **Ihr Vorteil:** Kein Taschenrechner und keine Steuer auf den Auslandsteil. Siehe [Fahrt ins Ausland](/hilfe/belege#auslandsanteil).
 - **Fahrtart bestimmt den Satz:** Charter, Ausflug, Gruppenfahrt und Mietbus mit Fahrer werden mit 19 % abgerechnet. 7 % gelten nur für genehmigten Linienverkehr und Schülerfahrten (Wohnung–Schule, Schulträger) innerhalb einer Gemeinde oder bis **50 km**. Die Software stellt den Satz passend ein und **warnt**, wenn ein Satz nicht zur Fahrtart passt, oder wenn die Fahrt in der Streckenplanung länger als 50 km ist. Siehe [Fahrtart und Steuersatz](/hilfe/belege#fahrtart).
 
 **In Planung**
-- **Auslandsanteil bei Fahrten über die Grenze (§ 3b UStG):** Nur der **Inlandsanteil** ist steuerbar. Die Software teilt den Preis im Verhältnis der Streckenlängen auf. Grundlage sind die **Kilometerstände an der Grenze** aus dem Fahrtauftrag. Fahrten vom und zum Betriebshof ohne Fahrgäste zählen nicht mit. Die Rechnung zeigt den Inlandsanteil mit Steuer und den Auslandsanteil als „nicht steuerbar“.
 - **Barzahlung vor Ort:** Der Fahrer kassiert eine Zusatzfahrt bar, der Kunde erhält eine Quittung (Kleinbetragsrechnung), die Schlussrechnung zeigt sie als „bereits bezahlt“.
 - **Hinweis zur Auslandssteuer:** Bei Fahrten ins Ausland erinnert die Software daran, dass im Zielland **ausländische Umsatzsteuer** anfallen kann. Gerechnet wird sie nicht.
 
@@ -124,7 +124,7 @@ Die Pflicht zur E-Rechnung an inländische Unternehmer beginnt für Aussteller m
 - **ZUGFeRD:** Die Taste **ZUGFeRD (PDF)** liefert das archivierte Beleg-PDF mit eingebetteter XRechnung.
 
 **In Planung**
-- **Anlage mit Fahrtenliste** bei der Sammelrechnung, **§ 25-Rechnungen** und der Auslandsanteil als E-Rechnung.
+- **Anlage mit Fahrtenliste** bei der Sammelrechnung, **§ 25-Rechnungen** als E-Rechnung.
 - **Versand per E-Mail** aus der Software.
 
 ## Buchhaltung und Finanzamt {#buchhaltung}

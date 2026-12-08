@@ -84,7 +84,7 @@ export type PriceMode = 'fest' | 'km';
 /** Ein Vorschlag aus der Rückerfassung für den Rechnungsentwurf. */
 export interface TripSuggestion {
   ref: string;
-  kind: 'km' | 'extra' | 'cost';
+  kind: 'km' | 'extra' | 'cost' | 'abroad';
   title: string;
   detail: string;
   /** null: In der Rückerfassung fehlt der Betrag */
@@ -92,6 +92,9 @@ export interface TripSuggestion {
   takeable: boolean;
   note: string | null;
   order_id?: string;
+  /** Fahrt ins Ausland: km im Ausland (null ohne Grenzstände) und km der Beförderung */
+  quantity?: string | null;
+  total?: string;
 }
 
 /** Was vor dem Festschreiben aus der Fahrt noch zu klären ist. */
@@ -284,8 +287,8 @@ export class DocumentService {
     return this.http.post<BusDocument>(`${this.base}/${id}/finalize`, confirmed);
   }
   /** Vorschlag aus der Rückerfassung übernehmen; `price` (brutto) nur, wenn dort der Betrag fehlt. */
-  takeTripLine(id: string, ref: string, price?: number) {
-    return this.http.post<BusDocument>(`${this.base}/${id}/trip-lines`, price ? { ref, price } : { ref });
+  takeTripLine(id: string, ref: string, value: { price?: number; km?: number } = {}) {
+    return this.http.post<BusDocument>(`${this.base}/${id}/trip-lines`, { ref, ...value });
   }
   cancel(id: string) {
     return this.http.post<BusDocument>(`${this.base}/${id}/cancel`, {});

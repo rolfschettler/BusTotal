@@ -296,7 +296,28 @@ Eine Rechnung zu einem Auftrag mit [Reise](/hilfe/fahrten#fahrtauftrag) zeigt im
 - Fehlen Angaben (zum Beispiel Kilometerstände), steht statt des Vorschlags ein Hinweis.
 - Eine **bar bezahlte** Leistung ohne Betrag tragen Sie zuerst in der Rückerfassung nach.
 - Bar Bezahltes wird beim Festschreiben als Zahlung gebucht. Die Quittung für unterwegs erstellt die Software noch nicht.
-- **Auslandsfahrten:** Der Kasten weist darauf hin. Den Auslandsanteil rechnet die Software noch nicht; die Rechnung trägt die volle deutsche Steuer. Sprechen Sie solche Rechnungen vorher mit Ihrem Steuerberater ab.
+- **Fahrten ins Ausland:** siehe [Auslandsanteil](#auslandsanteil).
+
+### Fahrt ins Ausland {#auslandsanteil}
+
+Deutsche Umsatzsteuer fällt nur für den Teil der Beförderung im Inland an (§ 3b Abs. 1 UStG). Sind alle Fahrten erfasst und ist in der Rückerfassung ein **Grenzübertritt** eingetragen, zeigt der Kasten den Vorschlag **Fahrt ins Ausland**:
+
+1. Prüfen Sie die **km im Ausland**. Die Zahl kommt aus den Grenzständen; fehlen sie, tragen Sie sie selbst ein.
+2. Klicken Sie auf **Aufteilen**.
+
+Jede Beförderungsposition wird zu einer Zeile **Inland** (mit Steuer) und einer Zeile **Ausland** (0 %, „nicht steuerbar“). Der Nettopreis bleibt gleich.
+
+**Rechenbeispiel zum Weitergeben an Ihren Steuerberater:** 2.000 € netto, 800 km Beförderung, davon 450 km in Österreich. Inland: 2.000 × 350 / 800 = 875 € mit 19 % = 166,25 €. Ausland: 1.125 € ohne deutsche Steuer.
+
+- Gezählt werden die Kilometer **ohne** die leere Fahrt vom und zum Betriebshof; Leerfahrten unterwegs zählen mit (Anwendungserlass 3b.1 Abs. 6). Ein Anteil gilt für den ganzen Auftrag.
+- Rechnen Sie nach Kilometern ab, übernehmen Sie **zuerst** die gefahrenen Kilometer.
+- **Angebot, Auftragsbestätigung und Anzahlung** rechnen mit voller deutscher Steuer. Erst die Rechnung teilt auf, der Kunde zahlt dann entsprechend weniger.
+- **Nicht automatisch:** Zusatzleistungen und Kosten von unterwegs, Positionen ohne Strecke, Sonderregeln für kurze Strecken. Ändern Sie dort bei Bedarf die Zeilen selbst.
+- **Zurück:** Löschen Sie den Entwurf und erstellen Sie die Rechnung neu, oder ändern Sie die Zeilen von Hand.
+- In der **E-Rechnung** steht der Auslandsteil als steuerfreie Zeile mit dem Grund im Text, weil die Norm „nicht steuerbar“ nicht neben besteuerten Zeilen erlaubt.
+- Ob im Reiseland **ausländische Umsatzsteuer** anfällt, berechnet die Software nicht.
+
+Die Rechenweise ist nicht steuerlich geprüft. Klären Sie sie vor der Nutzung mit Ihrem Steuerberater.
 
 ### Fahrt noch nicht erfasst {#fahrt-fehlt}
 

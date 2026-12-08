@@ -310,13 +310,21 @@ class EInvoiceTest extends TestCase
         foreach ($xp->query('//ram:ApplicableHeaderTradeSettlement/ram:ApplicableTradeTax') as $tax) {
             $categories[$xp->evaluate('string(ram:CategoryCode)', $tax)] = $xp->evaluate('string(ram:ExemptionReason)', $tax);
         }
-        $this->assertEqualsCanonicalizing(['S', 'E', 'O'], array_keys($categories));
-        $this->assertSame('Ort der Leistung im Ausland, nicht steuerbar', $categories['O']);
-        $this->assertSame('steuerfrei nach § 4 UStG', $categories['E']);
+        // „O“ darf nach EN 16931 (BR-O-11) nicht neben anderen Kategorien stehen: eine Zeile „E“ mit beiden Gründen
+        $this->assertEqualsCanonicalizing(['S', 'E'], array_keys($categories));
+        $this->assertSame('Ort der Leistung im Ausland, nicht steuerbar; steuerfrei nach § 4 UStG', $categories['E']);
 
         $reader = ZugferdDocumentReader::readAndGuessFromContent($xml);
         $xsd = (new ZugferdXsdValidator($reader))->validate();
         $this->assertTrue($xsd->hasNoValidationErrors(), implode("\n", $xsd->validationErrors()));
+    }
+
+    public function test_eine_rein_nicht_steuerbare_rechnung_behaelt_die_kategorie_o(): void
+    {
+        $id = $this->draft('rechnung', [$this->line(['tax_rate' => '0', 'tax_note' => 'Nicht steuerbar: Beförderung im Ausland'])]);
+        $this->finalize($id)->assertOk();
+
+        $this->assertSame('O', $this->value($this->xp($this->xml($id)), '//ram:ApplicableHeaderTradeSettlement/ram:ApplicableTradeTax/ram:CategoryCode'));
     }
 
     public function test_einheiten_werden_nach_un_ece_abgebildet(): void

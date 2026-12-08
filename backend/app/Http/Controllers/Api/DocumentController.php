@@ -229,8 +229,10 @@ class DocumentController extends Controller
             'ref' => ['required', 'string', 'max:80'],
             // Bruttobetrag, wenn in der Rückerfassung keiner steht
             'price' => ['nullable', 'numeric', 'gt:0', 'max:9999999'],
+            // Kilometer im Ausland beim Aufteilen
+            'km' => ['nullable', 'numeric', 'gt:0', 'max:999999'],
         ]);
-        $this->documents->takeTripLine($document, $data['ref'], isset($data['price']) ? (string) $data['price'] : null);
+        $this->documents->takeTripLine($document, $data['ref'], isset($data['price']) ? (string) $data['price'] : null, isset($data['km']) ? (string) $data['km'] : null);
 
         return $this->show($document->fresh());
     }

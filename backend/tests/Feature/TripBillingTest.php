@@ -286,6 +286,53 @@ class TripBillingTest extends TestCase
         $this->assertNull($other->refresh()->billing_document_id);
     }
 
+    public function test_fahrt_ins_ausland_wird_nach_kilometern_aufgeteilt(): void
+    {
+        $confirmation = $this->order();
+        // 560 km mit Gästen (ohne 2 × 30 km Betriebshof), davon 420 km in Österreich
+        $order = $this->drive();
+        $order->borders()->create(['position' => 1, 'country' => 'Österreich', 'km_in' => 1100, 'km_out' => 1520]);
+        $invoice = $this->invoice($confirmation);
+
+        [$abroad] = $invoice['trip_check']['suggestions'];
+        $this->assertSame(['abroad', '420', '560'], [$abroad['kind'], $abroad['quantity'], $abroad['total']]);
+        $this->take($invoice['id'], $abroad, ['km' => 561])->assertUnprocessable();
+
+        $result = $this->take($invoice['id'], $abroad)->assertOk()->json();
+        // 1060 € netto: ein Viertel Inland (265 €), drei Viertel Ausland (795 €)
+        $this->assertSame(['265.00', '795.00'], array_column($result['lines'], 'net_amount'));
+        $this->assertSame(['1060.00', '50.35', '1110.35'], [$result['net_total'], $result['tax_total'], $result['gross_total']]);
+        $this->assertSame([], $result['trip_check']['suggestions']);
+        $this->assertSame([], $result['trip_check']['hints']);
+
+        $this->finalize($invoice['id'])->assertOk();
+        $this->assertStringContainsString('§ 3b', $this->html($invoice['id']));
+        // In der E-Rechnung steht „O“ nie neben besteuerten Zeilen
+        $xml = $this->as(Role::Buchhaltung)->get("/api/documents/{$invoice['id']}/einvoice")->assertOk()->getContent();
+        $this->assertStringContainsString('<ram:CategoryCode>E</ram:CategoryCode>', $xml);
+        $this->assertStringNotContainsString('<ram:CategoryCode>O</ram:CategoryCode>', $xml);
+    }
+
+    public function test_beim_auslandsanteil_zaehlt_die_eingabe_und_zuerst_die_kilometer(): void
+    {
+        $confirmation = $this->order('km');
+        $this->drive()->borders()->create(['position' => 1, 'country' => 'Österreich']);
+        $invoice = $this->invoice($confirmation);
+
+        [$km, $abroad] = $invoice['trip_check']['suggestions'];
+        $this->assertNull($abroad['quantity']);   // Grenzstände fehlen
+        $this->assertFalse($abroad['takeable']);
+        $this->take($invoice['id'], $abroad, ['km' => 140])->assertUnprocessable();
+        $this->take($invoice['id'], $km)->assertOk();
+
+        [$abroad] = $this->show($invoice['id'])['trip_check']['suggestions'];
+        $this->take($invoice['id'], $abroad)->assertUnprocessable();   // ohne Kilometer
+        $result = $this->take($invoice['id'], $abroad, ['km' => 140])->assertOk()->json();
+        $this->assertSame($result['net_total'], number_format(array_sum(array_column($result['lines'], 'net_amount')), 2, '.', ''));
+        $this->assertCount(2, $result['lines']);
+        $this->assertSame([], $result['trip_check']['hints']);
+    }
+
     public function test_ohne_fahrtauftraege_gibt_es_den_kasten_nicht(): void
     {
         $confirmation = $this->order();

@@ -152,6 +152,8 @@ export class DocumentFormComponent implements OnInit {
   });
   tripBlocks = computed(() => !this.readonly() && !!this.tripCheck()?.open_orders.length && !this.skipTrips());
   finalizeBlocked = computed(() => this.advanceBlocks() || this.tripBlocks());
+  /** Fahrt ins Ausland noch nicht aufgeteilt (nur ein Hinweis, keine Sperre) */
+  abroadOpen = computed(() => !this.readonly() && !!this.tripCheck()?.suggestions.some((s) => s.kind === 'abroad'));
 
   openReport(orderId: string, status?: string) {
     // Ohne Bus und Fahrer gibt es noch keine Rückerfassung
@@ -159,15 +161,16 @@ export class DocumentFormComponent implements OnInit {
   }
 
   /** Vorschlag übernehmen. Offene Änderungen werden zuerst gespeichert, damit nichts verloren geht. */
-  takeSuggestion(s: TripSuggestion, price: string) {
-    const amount = price === '' ? undefined : Number(price);
-    if (s.kind !== 'km' && s.net === null && !(amount! > 0)) {
-      this.notify(false, 'Bitte zuerst den Betrag bei „' + s.title + '“ eintragen.');
+  takeSuggestion(s: TripSuggestion, input: string) {
+    const amount = input === '' ? undefined : Number(input);
+    const abroad = s.kind === 'abroad';
+    if ((abroad || (s.kind !== 'km' && s.net === null)) && !(amount! > 0)) {
+      this.notify(false, abroad ? 'Bitte zuerst die Kilometer im Ausland eintragen.' : 'Bitte zuerst den Betrag bei „' + s.title + '“ eintragen.');
       return;
     }
     const run = () => {
       this.working.set(true);
-      this.api.takeTripLine(this.id!, s.ref, amount).subscribe({
+      this.api.takeTripLine(this.id!, s.ref, amount ? (abroad ? { km: amount } : { price: amount }) : {}).subscribe({
         next: (d) => {
           this.working.set(false);
           this.message.set(null);
@@ -228,6 +231,7 @@ export class DocumentFormComponent implements OnInit {
     if (!d?.journey || this.cancelled() || this.journeyCancelled() || d.type === 'gutschrift') return null;
     if (d.status === 'entwurf' && this.advanceBlocks()) return 'Klären Sie zuerst die Anzahlung (Kasten „Anzahlung klären“ darunter).';
     if (d.status === 'entwurf' && this.tripBlocks()) return 'Erfassen Sie zuerst die Fahrt (Kasten „Aus der Fahrt“ darunter).';
+    if (d.status === 'entwurf' && this.abroadOpen()) return 'Fahrt ins Ausland: Teilen Sie zuerst im Kasten „Aus der Fahrt“ auf, sonst wird die ganze Fahrt versteuert.';
     if (d.status === 'entwurf') return 'Kunden wählen, Positionen prüfen und den Beleg festschreiben.';
     // Was es aus diesem Beleg schon gibt (Auftragsbestätigung), ist kein nächster Schritt mehr
     const next = this.followUpTypes().filter((t) => !d.existing_followups?.[t]);
@@ -247,6 +251,7 @@ export class DocumentFormComponent implements OnInit {
       hasCustomer: !!this.form.getRawValue().customer_id,
       canFinalize: this.canFinalize(),
       finalizeBlocked: this.finalizeBlocked(),
+      abroadOpen: this.abroadOpen(),
       canPlan: this.canPlan(),
       orderMissing: this.followUpTypes().includes('auftragsbestaetigung') && !d.existing_followups?.['auftragsbestaetigung'],
       tripOrders: d.journey.trip_orders,
@@ -290,7 +295,7 @@ export class DocumentFormComponent implements OnInit {
    */
   nextAction(): 'save' | 'finalize' | 'followup' | 'pay' | 'print' {
     if (!this.readonly()) {
-      return this.id && !this.form.dirty && this.canFinalize() && !this.blockedByCancellation() && !this.finalizeBlocked() ? 'finalize' : 'save';
+      return this.id && !this.form.dirty && this.canFinalize() && !this.blockedByCancellation() && !this.finalizeBlocked() && !this.abroadOpen() ? 'finalize' : 'save';
     }
     const d = this.doc();
     if (!this.cancelled() && this.mainFollowUp()) return 'followup';

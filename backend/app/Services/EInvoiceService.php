@@ -188,7 +188,10 @@ class EInvoiceService
         }
 
         // ---- Positionen (BG-25) ----
-        $zeroGroups = [];   // Steuerfreie und nicht steuerbare Positionen: Nettosumme je Kategorie und Grund
+        $zeroGroups = [];   // Steuerfreie und nicht steuerbare Positionen: je Kategorie eine Steuerzeile mit allen Gründen
+        // „Nicht steuerbar“ (O) darf nach EN 16931 (BR-O-11 bis BR-O-14) nicht neben anderen Kategorien stehen. Ist die Rechnung
+        // gemischt (Auslandsanteil), gehen diese Zeilen als E mit dem Grund im Text hinaus.
+        $onlyOutside = $document->lines->every(fn ($l) => (float) $l->tax_rate <= 0 && $this->exemptCategory($l->tax_note) === 'O');
         foreach ($document->lines as $line) {
             $rate = round((float) $line->tax_rate, 2);
             $qty = (float) $line->quantity;
@@ -200,7 +203,7 @@ class EInvoiceService
                 // Ein Einzelpreis darf in der Norm nicht negativ sein: Das Vorzeichen wandert in die Menge.
                 [$qty, $price] = [-$qty, -$price];
             }
-            $category = $rate > 0 ? 'S' : $this->exemptCategory($line->tax_note);
+            $category = $rate > 0 ? 'S' : ($onlyOutside ? 'O' : 'E');
 
             $b->addNewPosition((string) $line->position);
             $b->setDocumentPositionProductDetails((string) $line->title, filled($line->description) ? (string) $line->description : null);
@@ -211,9 +214,10 @@ class EInvoiceService
             $b->setDocumentPositionLineSummation(round($net, 2));
 
             if ($rate <= 0) {
-                $reason = trim((string) $line->tax_note) !== '' ? trim((string) $line->tax_note) : ($category === 'O' ? 'Nicht steuerbar' : 'Steuerfrei');
-                $key = $category.'|'.$reason;
-                $zeroGroups[$key] = ['category' => $category, 'reason' => $reason, 'basis' => ($zeroGroups[$key]['basis'] ?? 0.0) + $net];
+                $reason = trim((string) $line->tax_note) !== '' ? trim((string) $line->tax_note)
+                    : ($this->exemptCategory($line->tax_note) === 'O' ? 'Nicht steuerbar' : 'Steuerfrei');
+                $zeroGroups[$category]['reasons'][$reason] = true;
+                $zeroGroups[$category]['basis'] = ($zeroGroups[$category]['basis'] ?? 0.0) + $net;
             }
         }
 
@@ -227,8 +231,8 @@ class EInvoiceService
                 $b->addDocumentTax('S', 'VAT', $amount($row['net']), $amount($row['tax']), round((float) $row['rate'], 2));
             }
         }
-        foreach ($zeroGroups as $g) {
-            $b->addDocumentTax($g['category'], 'VAT', round($g['basis'], 2), 0.0, $g['category'] === 'O' ? null : 0.0, $g['reason']);
+        foreach ($zeroGroups as $category => $g) {
+            $b->addDocumentTax($category, 'VAT', round($g['basis'], 2), 0.0, $category === 'O' ? null : 0.0, implode('; ', array_keys($g['reasons'])));
         }
 
         // ---- Summen (BG-22) ----

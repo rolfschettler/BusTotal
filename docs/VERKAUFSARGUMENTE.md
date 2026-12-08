@@ -31,6 +31,11 @@ Zusagen (die Software ersetzt keine Beratung). Der Produktname steht hier bewuss
   Fahrtwerte abrechnen.
 - **Nutzen:** Keine vergessenen Nachberechnungen, trotzdem bleibt die Rechnung vorab möglich.
 
+### Fahrt ins Ausland mit einem Klick (4c)
+- **Problem:** Den Auslandsanteil rechnet man mit Zettel und Taschenrechner, oder man zahlt Steuer auf die ganze Fahrt.
+- **Lösung:** Aus den Grenzständen des Fahrers entsteht ein Vorschlag; „Aufteilen“ trennt Inland und Ausland auf den Cent.
+- **Nutzen:** Wenige Sekunden statt Nebenrechnung, nachvollziehbar auf der Rechnung.
+
 ## Aus früheren Etappen
 - **Anzahlung und Endrechnung (4a):** Abgezogen wird nur, was wirklich eingegangen ist; die Software führt per Taste zur Lösung, wenn
   eine Anzahlung noch offen ist, und weist bei „Neuer Beleg“ auf Aufträge hin, die noch nicht abgerechnet sind.
