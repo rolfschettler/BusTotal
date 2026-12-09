@@ -1,0 +1,247 @@
+<?php
+
+namespace App\Services;
+
+use App\Enums\DocumentStatus;
+use App\Enums\DocumentType;
+use App\Enums\TripKind;
+use App\Enums\TripOrderStatus;
+use App\Models\AuditLog;
+use App\Models\Document;
+use App\Models\PricingSetting;
+use App\Models\TripOrder;
+use App\Models\Vehicle;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * Regelmäßige Fahrten ohne Reise (Werksverkehr, Etappe 4d, docs/PLAN-ETAPPE-4d.md): als Serie anlegen, eine Fahrt streichen
+ * und am Monatsende in einer Rechnung mit Fahrtenliste abrechnen. Erkennbar sind sie am Preis je Fahrt (`unit_price`).
+ */
+class RegularTripService
+{
+    /** Sichtbarer Verweis auf die Anlage, auf dem PDF und in der E-Rechnung (§ 31 Abs. 1 UStDV). */
+    public const ANNEX_NOTE = 'Die einzelnen Fahrten stehen in der Anlage „Fahrtenliste“ zu dieser Rechnung.';
+
+    private const TIMEZONE = 'Europe/Berlin';
+
+    /**
+     * Je Termin ein Fahrtauftrag. Einen Termin, den es für diesen Kunden mit gleicher Bezeichnung und Abfahrt schon gibt, legt
+     * ein zweiter Klick nicht noch einmal an.
+     *
+     * @param  array{customer_id: string, title: string, unit_price: string, trip_kind: string, dates: list<string>, time: ?string, vehicle_id: ?string, driver_id: ?string}  $data
+     * @return array{created: int, skipped: int}
+     */
+    public function createSeries(array $data): array
+    {
+        return DB::transaction(function () use ($data) {
+            $vehicle = empty($data['vehicle_id']) ? null : Vehicle::findOrFail($data['vehicle_id']);
+            $created = 0;
+            $dates = collect($data['dates'])->unique()->sort()->values();
+
+            foreach ($dates as $date) {
+                $departure = empty($data['time']) ? null : Carbon::parse("{$date} {$data['time']}", self::TIMEZONE)->utc();
+                $exists = TripOrder::where('customer_id', $data['customer_id'])->whereNull('journey_section_id')
+                    ->whereNull('cancelled_at')->where('title', $data['title'])->whereDate('date_from', $date)
+                    ->when($departure, fn ($q) => $q->where('departure_at', $departure), fn ($q) => $q->whereNull('departure_at'))
+                    ->lockForUpdate()->exists();
+                if ($exists) {
+                    continue;
+                }
+
+                $order = new TripOrder;
+                $order->forceFill([
+                    'customer_id' => $data['customer_id'], 'title' => $data['title'], 'unit_price' => $data['unit_price'],
+                    'trip_kind' => $data['trip_kind'], 'vehicle_type' => $vehicle?->type, 'vehicle_id' => $vehicle?->id,
+                    'driver_id' => $data['driver_id'] ?? null, 'bus_no' => 1, 'collective_only' => true,
+                    'date_from' => $date, 'date_to' => $date, 'departure_at' => $departure,
+                    'status' => $vehicle !== null && ! empty($data['driver_id']) ? TripOrderStatus::Disponiert : TripOrderStatus::Entwurf,
+                    'created_by' => auth()->id(),
+                ])->save();
+                $created++;
+            }
+
+            return ['created' => $created, 'skipped' => $dates->count() - $created];
+        });
+    }
+
+    /** Eine Fahrt findet nicht statt (oder doch wieder): sie wird nicht disponiert und nicht abgerechnet. */
+    public function drop(TripOrder $order, bool $dropped): TripOrder
+    {
+        return DB::transaction(function () use ($order, $dropped) {
+            $order = TripOrder::lockForUpdate()->findOrFail($order->id);
+            if ($order->unit_price === null) {
+                $this->fail('Nur eine regelmäßige Fahrt lässt sich einzeln streichen. Fahrten einer Reise sagen Sie auf der Reise ab.');
+            }
+            if ($order->billing_document_id !== null) {
+                $this->fail('Diese Fahrt steht schon in einer Rechnung. Ist die Rechnung noch ein Entwurf, löschen Sie ihn zuerst.');
+            }
+            if ($order->status === TripOrderStatus::Erledigt) {
+                $this->fail('Diese Fahrt ist als erledigt erfasst.');
+            }
+            $order->forceFill(['cancelled_at' => $dropped ? now() : null])->save();
+            AuditLog::record($dropped ? 'trip_dropped' : 'trip_restored', $order, null, ['date' => $order->date_from?->toDateString()]);
+
+            return $order->fresh();
+        });
+    }
+
+    /** Regelmäßige Fahrten bis heute, die noch in keiner Rechnung stehen. */
+    private function open(): Builder
+    {
+        return TripOrder::query()->whereNotNull('unit_price')->whereNull('journey_section_id')->whereNotNull('customer_id')
+            ->whereNull('cancelled_at')->whereNull('billing_document_id')
+            ->whereDate('date_from', '<=', Carbon::today(self::TIMEZONE)->toDateString());
+    }
+
+    /**
+     * Was abzurechnen ist, je Kunde und Monat.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function groups(): array
+    {
+        return $this->open()->with(['customer', 'vehicle'])->orderBy('date_from')->orderBy('departure_at')->get()
+            ->groupBy(fn (TripOrder $o) => $o->customer_id.'|'.$o->date_from->format('Y-m'))
+            ->map(fn (Collection $orders) => [
+                'customer' => $orders->first()->customer->only([
+                    'id', 'customer_number', 'display_name', 'company_name', 'first_name', 'last_name', 'postal_code', 'city',
+                ]),
+                'month' => $orders->first()->date_from->format('Y-m'),
+                'net' => $this->money($orders->sum(fn (TripOrder $o) => $this->cents($o))),
+                'trips' => $orders->map(fn (TripOrder $o) => ['id' => $o->id] + $this->row($o))->values()->all(),
+            ])
+            ->sortBy(fn (array $g) => $g['month'].'|'.$g['customer']['display_name'])->values()->all();
+    }
+
+    /**
+     * Die Monatsrechnung als Entwurf: je Bezeichnung, Preis und Fahrtart eine Position. Die gewählten Fahrten gehören ab jetzt zu
+     * diesem Entwurf.
+     *
+     * @param  list<string>  $ids
+     */
+    public function invoice(array $ids): Document
+    {
+        return DB::transaction(function () use ($ids) {
+            $orders = $this->open()->whereIn('id', $ids)->orderBy('date_from')->orderBy('departure_at')->lockForUpdate()->get();
+            if ($orders->isEmpty() || $orders->count() !== count(array_unique($ids))) {
+                $this->fail('Die Auswahl hat sich geändert. Bitte die Seite neu laden.');
+            }
+            if ($orders->pluck('customer_id')->unique()->count() !== 1 || $orders->map(fn (TripOrder $o) => $o->date_from->format('Y-m'))->unique()->count() !== 1) {
+                $this->fail('Eine Rechnung gilt für einen Kunden und einen Monat.');
+            }
+
+            $pricing = PricingSetting::current();
+            $lines = $orders->groupBy(fn (TripOrder $o) => implode('|', [$o->title, $o->unit_price, $o->trip_kind?->value]))
+                ->map(function (Collection $group) use ($pricing) {
+                    $first = $group->first();
+
+                    return [
+                        'title' => $first->title, 'description' => null, 'quantity' => (string) $group->count(),
+                        'unit' => $group->count() === 1 ? 'Fahrt' : 'Fahrten', 'unit_price' => (string) $first->unit_price,
+                        'tax_rate' => $pricing->taxRateFor($first->trip_kind), 'tax_note' => null,
+                        'trip_kind' => ($first->trip_kind ?? TripKind::Gelegenheit)->value,
+                    ];
+                })->values()->all();
+
+            $month = $orders->first()->date_from;
+            $document = app(DocumentService::class)->createDraft(DocumentType::Rechnung, [
+                'customer_id' => $orders->first()->customer_id,
+                'subject' => 'Fahrten '.$month->locale('de')->isoFormat('MMMM YYYY'),
+                'service_date_from' => $month->copy()->startOfMonth()->toDateString(),
+                'service_date_to' => $month->copy()->endOfMonth()->toDateString(),
+            ], $lines);
+
+            foreach ($orders as $order) {
+                $order->forceFill(['billing_document_id' => $document->id])->save();
+            }
+
+            return $document;
+        });
+    }
+
+    /** @return Collection<int, TripOrder> die Fahrten dieser Monatsrechnung */
+    private function ordersOf(Document $document): Collection
+    {
+        if ($document->type !== DocumentType::Rechnung || $document->id === null) {
+            return collect();
+        }
+
+        return TripOrder::with('vehicle')->where('billing_document_id', $document->id)->whereNotNull('unit_price')
+            ->orderBy('date_from')->orderBy('departure_at')->orderBy('id')->get();
+    }
+
+    public function count(Document $document): int
+    {
+        return $this->ordersOf($document)->count();
+    }
+
+    /**
+     * Die Fahrtenliste der Anlage: bei einem festgeschriebenen Beleg der damals gespeicherte Stand, bei einem Entwurf der heutige.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function list(Document $document): array
+    {
+        if ($document->trip_list !== null || $document->status === DocumentStatus::Festgeschrieben) {
+            return $document->trip_list ?? [];
+        }
+
+        return $this->ordersOf($document)->map(fn (TripOrder $o) => $this->row($o))->values()->all();
+    }
+
+    /** @return list<string> */
+    public function problems(Document $document): array
+    {
+        return $this->ordersOf($document)->contains(fn (TripOrder $o) => $o->customer_id !== $document->customer_id)
+            ? ['Der Kunde passt nicht zu den Fahrten dieser Rechnung. Bitte den Entwurf löschen und die Monatsrechnung neu erstellen.']
+            : [];
+    }
+
+    /** Nach dem Festschreiben sind die Fahrten abgerechnet und gesperrt. Der Storno gibt sie frei (TripBillingService::release). */
+    public function bill(Document $document): void
+    {
+        foreach ($this->ordersOf($document) as $order) {
+            $order->forceFill(['billing_status' => 'abgerechnet'])->save();
+        }
+    }
+
+    /** Vor dem Löschen eines Entwurfs: Die Fahrten sind wieder offen. */
+    public function releaseDraft(Document $document): void
+    {
+        foreach ($this->ordersOf($document) as $order) {
+            $order->forceFill(['billing_document_id' => null])->save();
+        }
+    }
+
+    /** @return array{date: string, time: ?string, title: string, number: ?string, vehicle: ?string, net: string} */
+    private function row(TripOrder $order): array
+    {
+        return [
+            'date' => $order->date_from->toDateString(),
+            'time' => $order->departure_at?->copy()->timezone(self::TIMEZONE)->format('H:i'),
+            'title' => $order->title,
+            'number' => $order->number,
+            'vehicle' => $order->vehicle?->display_name ?? (trim($order->external_company.' '.$order->external_plate) ?: null),
+            'net' => (string) $order->unit_price,
+        ];
+    }
+
+    private function cents(TripOrder $order): int
+    {
+        return (int) round((float) $order->unit_price * 100);
+    }
+
+    private function money(int $cents): string
+    {
+        return number_format($cents / 100, 2, '.', '');
+    }
+
+    private function fail(string $message): never
+    {
+        throw ValidationException::withMessages(['trips' => [$message]]);
+    }
+}

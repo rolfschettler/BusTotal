@@ -11,12 +11,12 @@
   </div>
   <div>
     @if (d.service_date_from; as from) {
-      <div class="sheet-label">Reise</div>
+      <div class="sheet-label">{{ d.trip_list?.length ? 'Leistungszeitraum' : 'Reise' }}</div>
       <div class="sheet-value">
         {{ weekday(from) }}
         @if (d.service_date_to && d.service_date_to !== from) { <br />bis {{ weekday(d.service_date_to) }} }
       </div>
-      <div class="sheet-note">{{ duration_days() }}</div>
+      @if (!d.trip_list?.length) { <div class="sheet-note">{{ duration_days() }}</div> }
     }
   </div>
   <div>

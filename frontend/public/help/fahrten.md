@@ -220,6 +220,21 @@ Die **Lenk- und Ruhezeiten** der Fahrer über mehrere Fahrten prüft {{app}} hie
 
 **Abgesagte Reise:** Wird die Reise [abgesagt](/hilfe/belege#reise-absagen), tragen ihre noch nicht erledigten Fahrtaufträge den Stand **Abgesagt**. Sie lassen sich nicht mehr ändern oder ausgeben und belegen Fahrzeug und Fahrer nicht mehr. In der Liste finden Sie sie über den Filter „Abgesagt“.
 
+### Regelmäßige Fahrten (Werksverkehr) {#regelmaessige-fahrten}
+
+Für Fahrten, die sich wiederholen, brauchen Sie weder Reise noch Angebot.
+
+**Wo:** in der Liste der Fahrtaufträge die Taste **Regelmäßige Fahrten** (Administrator und Disponent).
+
+1. **Kunde**, **Bezeichnung**, **Preis je Fahrt netto** und **Fahrtart** eintragen. Schreiben Sie die Strecke in die Bezeichnung, zum Beispiel „Werksfahrt Bahnhof – Werk 2, Frühschicht“: So steht sie auf der Rechnung und in der Fahrtenliste.
+2. **Von**, **Bis**, **Abfahrt** und die **Wochentage** wählen. Darunter erscheinen die Termine; Feiertage und Ferien haken Sie ab.
+3. Wenn Sie möchten, **Fahrzeug** und **Fahrer 1** für alle Termine vorbelegen.
+4. **Fahrten anlegen:** Je Termin entsteht ein eigener Fahrtauftrag, den Sie wie jeden anderen ändern, ausgeben und drucken. Ein Termin, den es schon gibt, wird nicht doppelt angelegt.
+
+**Eine Fahrt fällt aus:** Öffnen Sie den Fahrtauftrag und wählen Sie **Fahrt entfällt**. Sie wird dann nicht berechnet. Mit **Fahrt findet doch statt** nehmen Sie das zurück.
+
+**Abrechnen:** am Monatsende mit der [Monatsrechnung](/hilfe/belege#monatsrechnung). Eine Rückerfassung ist dafür nicht nötig.
+
 ## Schritt 6: Fahrt zurückerfassen {#rueckerfassung}
 
 **Wo:** im Fahrtauftrag die Taste **Rückerfassung**, in der Liste der Fahrtaufträge das Symbol mit dem Haken oder auf der Seite der Reise der Link **Rückerfassung**. Der Filter **Noch zu erfassen** zeigt alle Fahrten, die vorbei und noch nicht erledigt sind. Eintragen dürfen Administrator, Disponent und Buchhaltung. Der Auftrag muss mindestens **Disponiert** sein.
@@ -253,7 +268,7 @@ Die **Rechnung** übernimmt diese Angaben auf Wunsch, auch den [Auslandsanteil](
 4. **Drucken** oder als PDF an den Kunden.
 5. **Hat der Kunde E-Rechnung statt PDF**, steht nach dem Festschreiben in der rechten Spalte **E-Rechnung (XML)**: Das ist die Datei, die Sie dem Kunden schicken (E-Mail oder Rechnungsportal). Was dafür beim Kunden und in den Firmendaten stehen muss, steht unter [E-Rechnung](/hilfe/belege#e-rechnung). Fehlt etwas, wird nicht festgeschrieben und die Meldung nennt es.
 
-**Bald:** Die Rechnung entsteht dann aus den zurückerfassten Fahrtaufträgen, als **Gesamtrechnung je Reise** oder als **Sammelrechnung** über mehrere Fahrten (zum Beispiel Werksverkehr am Monatsende).
+**Regelmäßige Fahrten** rechnen Sie gesammelt mit der [Monatsrechnung](/hilfe/belege#monatsrechnung) ab.
 
 ## Schritt 8: Zahlung erfassen {#zahlung}
 
@@ -287,8 +302,7 @@ Die **Rechnung** übernimmt diese Angaben auf Wunsch, auch den [Auslandsanteil](
 
 Diese Anleitung wird mit jeder Ausbaustufe ergänzt. Geplant sind in dieser Reihenfolge:
 
-1. **Sammelrechnung** (Werksverkehr).
-2. **Reiseleistungen nach § 25 UStG** (Marge).
-3. **Voranmeldungsbericht**, Datenexport, DATEV, Aufbewahrung.
+1. **Reiseleistungen nach § 25 UStG** (Marge).
+2. **Voranmeldungsbericht**, Datenexport, DATEV, Aufbewahrung.
 
 **E-Rechnung** läuft als eigene Spur und wird eingeplant, sobald die Pflicht für Ihr Unternehmen feststeht.

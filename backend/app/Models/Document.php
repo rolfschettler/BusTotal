@@ -43,6 +43,7 @@ class Document extends Model
             'recipient' => 'array',
             'tax_summary' => 'array',
             'tour_snapshot' => 'array',
+            'trip_list' => 'array',
             'deductions' => 'array',
             'cash_paid' => 'decimal:2',
             'document_date' => 'date:Y-m-d',

@@ -24,7 +24,7 @@ Diese Seite zeigt, was {{app}} für Ihr Busunternehmen leistet: **von der Streck
 | Richtiger Steuersatz je Fahrtart | Charter, Linie, Schulfahrt: Satz aus der Fahrtart, Hinweis bei Abweichung und bei mehr als 50 km | Verfügbar |
 | Auslandsanteil bei Fahrten über die Grenze | Inlandsanteil nach Streckenlänge, Grenzstände als Grundlage | Verfügbar (in der Rechnung) |
 | Reiseleistungen nach § 25 UStG | Marge, Eigenleistung, Drittland und Rechnungstext berechnet | In Planung |
-| Sammelrechnung für Werksverkehr | Eine Monatsrechnung mit Fahrtenliste als Anlage | In Planung |
+| Sammelrechnung für Werksverkehr | Regelmäßige Fahrten in Serie anlegen, eine Monatsrechnung mit Fahrtenliste als Anlage | [Verfügbar](/hilfe/belege#monatsrechnung) |
 | E-Rechnung (XRechnung) | Rechnung als XML für Firmenkunden und öffentliche Auftraggeber, archiviert und geprüft | Verfügbar |
 | E-Rechnung (ZUGFeRD) | Beleg-PDF mit eingebetteter XRechnung in einer Datei | Verfügbar |
 | Zahlungseingang erfassen | Zahlstand je Rechnung, offene und überfällige Posten in der Belegliste | Verfügbar |
@@ -81,8 +81,10 @@ Diese Seite zeigt, was {{app}} für Ihr Busunternehmen leistet: **von der Streck
 - **PDF der Belege und Drucken:** Briefkopf mit Logo und Markenfarbe, Steuerhinweise, Zahlungshinweis, Bankverbindung. Drucken geht direkt aus dem Beleg: am PC über die Druckvorschau des Browsers, auf Tablets über die Vorschau in der App.
 - **Archiv-PDF mit Prüfsumme:** Beim Festschreiben wird das PDF **einmal** erzeugt und mit einer Prüfsumme (SHA-256) abgelegt. Danach liefert die Software immer genau diese Datei. Wird sie verändert, schlägt die Prüfung an.
 
+- **Werksverkehr in wenigen Minuten:** Fahrten für Wochen in einer Maske anlegen, am Monatsende eine Rechnung mit **Fahrtenliste als Anlage** und Leistungszeitraum. **Ihr Vorteil:** Keine Strichliste, nichts vergessen, nichts doppelt. Siehe [Monatsrechnung](/hilfe/belege#monatsrechnung).
+
 **In Planung**
-- **Gesamtrechnung je Reisevorhaben** (nach Hinfahrt, vor Ort und Rückfahrt gruppiert) **oder Sammelrechnung** über beliebige Fahrtaufträge eines Kunden, zum Beispiel **tägliche Werksfahrten, abgerechnet am Monatsende**. Zur Rechnung gehört eine **Anlage mit der Fahrtenliste** (Datum, Strecke), auf die die Rechnung ausdrücklich verweist, und der Leistungszeitraum.
+- **Gesamtrechnung über mehrere Aufträge** eines Kunden, nach Hinfahrt, vor Ort und Rückfahrt gruppiert.
 - **Teilgutschrift und Rechnungskorrektur** mit negativen Beträgen und Verweis auf die Ursprungsrechnung.
 
 ## Der richtige Steuersatz, auch im Ausland {#steuer-befoerderung}
@@ -122,9 +124,10 @@ Die Pflicht zur E-Rechnung an inländische Unternehmer beginnt für Aussteller m
 - **Kundenmerkmale:** Leitweg-ID für öffentliche Auftraggeber und das Kennzeichen „E-Rechnung statt PDF“. Siehe [E-Rechnung beim Kunden](/hilfe/kunden#e-rechnung).
 - **Download am Beleg** mit der Taste **E-Rechnung (XML)**.
 - **ZUGFeRD:** Die Taste **ZUGFeRD (PDF)** liefert das archivierte Beleg-PDF mit eingebetteter XRechnung.
+- **Anlage Fahrtenliste** der Monatsrechnung, in die E-Rechnung eingebettet.
 
 **In Planung**
-- **Anlage mit Fahrtenliste** bei der Sammelrechnung, **§ 25-Rechnungen** als E-Rechnung.
+- **§ 25-Rechnungen** als E-Rechnung.
 - **Versand per E-Mail** aus der Software.
 
 ## Buchhaltung und Finanzamt {#buchhaltung}

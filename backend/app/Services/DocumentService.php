@@ -31,6 +31,7 @@ class DocumentService
         private readonly AdvanceService $advances,
         private readonly PaymentService $payments,
         private readonly TripBillingService $tripBilling,
+        private readonly RegularTripService $regularTrips,
     ) {}
 
     /**
@@ -71,6 +72,7 @@ class DocumentService
         DB::transaction(function () use ($document) {
             // Das Protokoll schreibt das Modell selbst (Auditable).
             $locked = $this->lockDraft($document);
+            $this->regularTrips->releaseDraft($locked);
             $locked->delete();
             // Ein gelöschter erster Entwurf nimmt seine Reise mit, wenn sonst kein Beleg dazugehört.
             $this->journeys->removeIfEmpty($locked->journey_id);
@@ -103,6 +105,7 @@ class DocumentService
             $customer = $document->customer;
 
             $errors = $this->validateForFinalize($document, $company, $customer, $acceptPartialAdvance);
+            array_push($errors, ...$this->regularTrips->problems($document));
             // Eine Anzahlung nach der Rechnung würde nie abgezogen.
             if ($document->type === DocumentType::Anzahlung && $document->source_id !== null && ($invoice = $this->finalizedInvoice($document->source_id))) {
                 $errors[] = "Der Auftrag ist schon abgerechnet (Rechnung {$invoice->number}). Bitte diesen Entwurf löschen.";
@@ -127,6 +130,8 @@ class DocumentService
             $document->forceFill([
                 // Die Fahrtbeschreibung der Strecken, wie sie jetzt gilt (GoBD: später nicht mehr änderbar)
                 'tour_snapshot' => $this->snapshots->build($document),
+                // Die Fahrtenliste der Monatsrechnung, vor dem Erzeugen von PDF und E-Rechnung
+                'trip_list' => $this->regularTrips->list($document) ?: null,
                 'seller' => $this->sellerSnapshot($company),
                 'recipient' => $this->recipientSnapshot($customer),
                 'document_date' => $date,
@@ -147,6 +152,7 @@ class DocumentService
                 AuditLog::record('billed_without_trip_values', $document, null, ['open' => $trips]);
             }
             $this->tripBilling->bill($document);
+            $this->regularTrips->bill($document);
 
             // Mit der Auftragsbestätigung entstehen die Fahrtaufträge als Entwürfe (je Strecke und Bus); scheitert das, bleibt der Beleg Entwurf.
             $this->tripOrders->createFromConfirmation($document);
@@ -244,7 +250,7 @@ class DocumentService
 
     /**
      * Der gültige (nicht stornierte) Folgebeleg der Art `$type` zu `$source`, wenn die Art nur einmal vorkommen darf; sonst null.
-     * Teil- und Sammelrechnungen folgen mit Etappe 4b und 4d.
+     * Die Monatsrechnung über regelmäßige Fahrten hat keinen Vorgänger (RegularTripService).
      */
     public function activeFollowUp(Document $source, DocumentType $type): ?Document
     {

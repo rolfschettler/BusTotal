@@ -179,7 +179,9 @@ class TripOrderService
     private function assertNotCancelled(TripOrder $order): void
     {
         if ($order->isCancelled()) {
-            $this->fail('Dieser Fahrtauftrag ist mit der Reise abgesagt. Nehmen Sie zuerst auf der Reise die Absage zurück.');
+            $this->fail($order->journey_section_id === null
+                ? 'Diese Fahrt ist gestrichen. Wählen Sie zuerst „Fahrt findet doch statt“.'
+                : 'Dieser Fahrtauftrag ist mit der Reise abgesagt. Nehmen Sie zuerst auf der Reise die Absage zurück.');
         }
     }
 

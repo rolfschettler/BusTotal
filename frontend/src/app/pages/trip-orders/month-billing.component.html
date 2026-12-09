@@ -1,0 +1,68 @@
+<!-- Formular-Muster, siehe docs/ClaudeCodePatterns/EditFormPattern.md. Die Optik kommt aus src/styles/_edit-form.scss. -->
+<div class="form-head">
+  <button type="button" class="btn btn-sm btn-outline-secondary" (click)="back()">
+    <i class="bi bi-chevron-left" aria-hidden="true"></i> Zurück
+  </button>
+  <h1>Monatsrechnung</h1>
+  <app-help-link topic="belege" anchor="monatsrechnung" label="Monatsrechnung" />
+  @if (group(); as g) {
+    <div class="head-actions">
+      <button type="button" class="btn btn-primary" [disabled]="working() || !chosen().length" (click)="create()">
+        <i class="bi bi-file-earmark-plus me-1" aria-hidden="true"></i>Rechnung erstellen
+      </button>
+    </div>
+  }
+</div>
+
+@if (error(); as e) {
+  <div class="alert alert-danger py-2" role="alert">{{ e }}</div>
+}
+
+@if (loading()) {
+  <div class="d-flex justify-content-center py-5"><div class="spinner-border text-primary"></div></div>
+} @else if (!groups().length) {
+  <p class="text-body-secondary">Es ist nichts abzurechnen. Hier erscheinen regelmäßige Fahrten bis heute, die noch in keiner Rechnung stehen.</p>
+} @else {
+  <div class="form-area">
+    <section class="form-section">
+      <h2 class="section-title">Kunde und Monat</h2>
+      <div class="row g-2">
+        <div class="col-12 col-lg-8">
+          <label class="form-label" for="mGroup">Abzurechnen</label>
+          <select id="mGroup" class="form-select" [ngModel]="selected()" (ngModelChange)="choose($event)">
+            @for (g of groups(); track key(g)) {
+              <option [value]="key(g)">{{ monthLabel(g.month) }} · {{ g.customer.display_name }} · {{ g.trips.length }} {{ g.trips.length === 1 ? 'Fahrt' : 'Fahrten' }}</option>
+            }
+          </select>
+        </div>
+      </div>
+    </section>
+
+    @if (group(); as g) {
+      <section class="form-section form-section-wide">
+        <h2 class="section-title">Fahrten</h2>
+        <table class="table align-middle">
+          <thead>
+            <tr><th><span class="visually-hidden">Abrechnen</span></th><th>Datum</th><th>Abfahrt</th><th>Fahrt</th><th>Fahrzeug</th><th class="text-end">Netto</th></tr>
+          </thead>
+          <tbody>
+            @for (t of g.trips; track t.id) {
+              <tr>
+                <td><input class="form-check-input" type="checkbox" [id]="'mTrip' + t.id" [checked]="!skipped().has(t.id)" (change)="toggle(t.id)" [attr.aria-label]="t.title + ' abrechnen'" /></td>
+                <td><label [for]="'mTrip' + t.id">{{ t.date | date: 'EE dd.MM.yyyy' }}</label></td>
+                <td>{{ t.time }}</td>
+                <td><a [routerLink]="['/fahrtauftraege', t.id]">{{ t.title }}</a></td>
+                <td>{{ t.vehicle }}</td>
+                <td class="text-end">{{ t.net | currency: 'EUR' }}</td>
+              </tr>
+            }
+          </tbody>
+          <tfoot>
+            <tr><th colspan="5">{{ chosen().length }} {{ chosen().length === 1 ? 'Fahrt' : 'Fahrten' }} ausgewählt, netto</th><th class="text-end">{{ sum() | currency: 'EUR' }}</th></tr>
+          </tfoot>
+        </table>
+        <div class="form-text">Fiel eine Fahrt aus, öffnen Sie sie und wählen „Fahrt entfällt“. Ein nur abgehakter Termin bleibt hier offen.</div>
+      </section>
+    }
+  </div>
+}

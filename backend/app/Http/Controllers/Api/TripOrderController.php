@@ -17,7 +17,8 @@ use Illuminate\Validation\Rule;
 
 /**
  * Fahrtaufträge: Liste, Anzeige, Disponieren (Fahrzeug, Fahrer, Eckdaten) und Ausgeben. Angelegt werden sie nicht hier, sondern mit der
- * festgeschriebenen Auftragsbestätigung (TripOrderService). Preise gibt es am Fahrtauftrag nicht.
+ * festgeschriebenen Auftragsbestätigung (TripOrderService); regelmäßige Fahrten ohne Reise legt der RegularTripController an. Nur diese
+ * tragen einen Preis je Fahrt.
  */
 class TripOrderController extends Controller
 {
@@ -46,6 +47,8 @@ class TripOrderController extends Controller
             $today = Carbon::today('Europe/Berlin')->toDateString();
             $query->whereIn('trip_orders.status', [TripOrderStatus::Disponiert->value, TripOrderStatus::Ausgegeben->value])
                 ->whereNull('trip_orders.cancelled_at')
+                // Abgerechnete regelmäßige Fahrten brauchen keine Rückerfassung mehr
+                ->where('trip_orders.billing_status', '!=', 'abgerechnet')
                 ->where(fn ($w) => $w->where(fn ($a) => $a->whereNotNull('trip_orders.date_to')->where('trip_orders.date_to', '<', $today))
                     ->orWhere(fn ($b) => $b->whereNull('trip_orders.date_to')->whereNotNull('trip_orders.date_from')->where('trip_orders.date_from', '<', $today)));
         } elseif (! empty($filters['status'])) {
@@ -172,6 +175,10 @@ class TripOrderController extends Controller
         $out['vehicle_type_label'] = $order->vehicle_type?->label();
         $out['journey_id'] = $order->section?->journey_id;
         unset($out['section']);
+        // Fahrtaufträge aus einem Auftrag tragen keinen Preis, das Feld gibt es nur bei regelmäßigen Fahrten
+        if ($order->unit_price === null) {
+            unset($out['unit_price']);
+        }
 
         if ($detail) {
             $out['warnings'] = $this->orders->warnings($order);

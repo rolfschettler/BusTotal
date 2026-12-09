@@ -73,6 +73,7 @@ class DocumentPdf
         $brand = preg_match('/^#[0-9a-fA-F]{6}$/', (string) $company->brand_color) ? $company->brand_color : '#1d4e89';
 
         return view('pdf.document', [
+            'tripList' => app(RegularTripService::class)->list($document),
             'doc' => $document,
             'type' => $document->type,
             'isDraft' => $isDraft,

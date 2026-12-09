@@ -1,0 +1,120 @@
+<!-- Formular-Muster, siehe docs/ClaudeCodePatterns/EditFormPattern.md. Die Optik kommt aus src/styles/_edit-form.scss. -->
+<div class="form-head">
+  <button type="button" class="btn btn-sm btn-outline-secondary" (click)="back()">
+    <i class="bi bi-chevron-left" aria-hidden="true"></i> Zurück
+  </button>
+  <h1>Regelmäßige Fahrten anlegen</h1>
+  <app-help-link topic="fahrten" anchor="regelmaessige-fahrten" label="Regelmäßige Fahrten" />
+</div>
+
+@if (error(); as e) {
+  <div class="alert alert-danger py-2" role="alert">{{ e }}</div>
+}
+
+<form id="seriesForm" class="form-area" (ngSubmit)="save()" novalidate>
+  <section class="form-section form-core">
+    <h2 class="section-title">Fahrt</h2>
+    <div class="row g-3">
+      <div class="col-12 col-lg-8">
+        <label class="form-label" for="sCustomer">Kunde <span class="text-danger">*</span></label>
+        <app-customer-picker inputId="sCustomer" [customer]="customer()" (picked)="customer.set($event)" (cleared)="customer.set(null)" />
+        @if (submitted() && !customer()) { <div class="text-danger small">Bitte einen Kunden wählen.</div> }
+      </div>
+      <div class="col-12 col-lg-8">
+        <label class="form-label" for="sTitle">Bezeichnung <span class="text-danger">*</span></label>
+        <input id="sTitle" name="title" class="form-control" maxlength="150" autocomplete="off" [(ngModel)]="title"
+               [class.is-invalid]="submitted() && !title.trim()" />
+        <div class="invalid-feedback">Bitte eine Bezeichnung angeben.</div>
+        <div class="form-text">Mit der Strecke, zum Beispiel „Werksfahrt Bahnhof – Werk 2, Frühschicht“. So steht sie auf der Rechnung.</div>
+      </div>
+      <div class="col-12 col-lg-4">
+        <label class="form-label" for="sPrice">Preis je Fahrt netto (€) <span class="text-danger">*</span></label>
+        <input id="sPrice" name="price" type="number" step="0.01" min="0" class="form-control" [(ngModel)]="price"
+               [class.is-invalid]="submitted() && !(price! > 0)" />
+        <div class="invalid-feedback">Bitte den Preis je Fahrt angeben.</div>
+      </div>
+      <div class="col-12 col-lg-4">
+        <label class="form-label" for="sKind">Fahrtart</label>
+        <select id="sKind" name="tripKind" class="form-select" [(ngModel)]="tripKind">
+          @for (k of tripKinds(); track k.value) { <option [value]="k.value">{{ k.label }}</option> }
+        </select>
+        <div class="form-text">Bestimmt den Steuersatz.</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="form-section">
+    <h2 class="section-title">Termine</h2>
+    <div class="row g-2">
+      <div class="col-12 col-lg-4">
+        <label class="form-label" for="sFrom">Von <span class="text-danger">*</span></label>
+        <input id="sFrom" name="from" type="date" class="form-control" [ngModel]="from()" (ngModelChange)="from.set($event)" />
+      </div>
+      <div class="col-12 col-lg-4">
+        <label class="form-label" for="sTo">Bis <span class="text-danger">*</span></label>
+        <input id="sTo" name="to" type="date" class="form-control" [ngModel]="to()" (ngModelChange)="to.set($event)" />
+      </div>
+      <div class="col-12 col-lg-4">
+        <label class="form-label" for="sTime">Abfahrt</label>
+        <input id="sTime" name="time" type="time" class="form-control" [(ngModel)]="time" />
+      </div>
+      <div class="col-12">
+        <span class="form-label d-block">Wochentage</span>
+        @for (d of days; track d.value) {
+          <div class="form-check form-check-inline">
+            <input class="form-check-input" type="checkbox" [id]="'sDay' + d.value" [checked]="weekdays().includes(d.value)" (change)="toggleDay(d.value)" />
+            <label class="form-check-label" [for]="'sDay' + d.value">{{ d.label }}</label>
+          </div>
+        }
+      </div>
+      <div class="col-12">
+        @if (dates().length) {
+          <div class="form-text mb-2">{{ chosen().length }} {{ chosen().length === 1 ? 'Fahrt' : 'Fahrten' }}. Feiertage und Ferien einfach abhaken.</div>
+          <div class="row g-1">
+            @for (d of dates(); track d) {
+              <div class="col-6 col-md-3 col-xl-2">
+                <div class="form-check">
+                  <input class="form-check-input" type="checkbox" [id]="'sDate' + d" [checked]="!skipped().has(d)" (change)="toggleDate(d)" />
+                  <label class="form-check-label" [for]="'sDate' + d">{{ d | date: 'EE dd.MM.yyyy' }}</label>
+                </div>
+              </div>
+            }
+          </div>
+        } @else {
+          <div class="form-text">Die Termine erscheinen, sobald Zeitraum und Wochentage gewählt sind.</div>
+        }
+      </div>
+    </div>
+  </section>
+
+  <section class="form-section">
+    <h2 class="section-title">Einteilung</h2>
+    <div class="row g-2">
+      <div class="col-12 col-lg-4">
+        <label class="form-label" for="sVehicle">Fahrzeug</label>
+        <select id="sVehicle" name="vehicle" class="form-select" [(ngModel)]="vehicleId">
+          <option value="">– offen –</option>
+          @for (v of vehicles(); track v.id) { <option [value]="v.id">{{ v.display_name }} · {{ v.seats }} Plätze</option> }
+        </select>
+      </div>
+      <div class="col-12 col-lg-4">
+        <label class="form-label" for="sDriver">Fahrer 1</label>
+        <select id="sDriver" name="driver" class="form-select" [(ngModel)]="driverId">
+          <option value="">– offen –</option>
+          @for (d of drivers(); track d.id) { <option [value]="d.id">{{ d.display_name }}</option> }
+        </select>
+      </div>
+      <div class="col-12">
+        <div class="form-text mt-0">Freiwillig. Gilt für alle Termine und lässt sich an jedem Fahrtauftrag ändern.</div>
+      </div>
+    </div>
+  </section>
+</form>
+
+<div class="form-bar">
+  <button type="submit" form="seriesForm" class="btn btn-primary" [disabled]="saving()">
+    @if (saving()) { <span class="spinner-border spinner-border-sm me-2"></span> }
+    {{ saving() ? 'Legt an …' : chosen().length ? chosen().length + (chosen().length === 1 ? ' Fahrt anlegen' : ' Fahrten anlegen') : 'Fahrten anlegen' }}<kbd>Strg+S</kbd>
+  </button>
+  <button type="button" class="btn btn-outline-secondary" [disabled]="saving()" (click)="back()">Abbrechen</button>
+</div>

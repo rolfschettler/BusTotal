@@ -240,7 +240,9 @@ Für Kunden mit dem Kennzeichen **E-Rechnung statt PDF** ([Kunde](/hilfe/kunden#
 
 - **ZUGFeRD (PDF):** Die Taste **ZUGFeRD (PDF)** liefert das archivierte Beleg-PDF mit der eingebetteten XRechnung, also eine Datei, die ein Mensch lesen und ein Programm einlesen kann. Sie wird bei jedem Abruf aus dem archivierten PDF und der archivierten XML zusammengesetzt, beide nach Prüfsumme. Nutzen Sie sie für Empfänger, die ein lesbares PDF mit Daten wünschen. Für Behörden und Rechnungsportale ist die reine **XML** der sichere Weg.
 
-> **Noch nicht:** Anlagen wie die Fahrtenliste einer Sammelrechnung und der Versand per E-Mail aus der Software. Ob das ZUGFeRD-PDF die strenge PDF/A-3-Prüfung besteht, ist noch nicht mit einem Prüfdienst bestätigt.
+- **Anlage:** Bei der [Monatsrechnung](#monatsrechnung) steckt die Fahrtenliste als PDF mit in der XML.
+
+> **Noch nicht:** der Versand per E-Mail aus der Software. Ob das ZUGFeRD-PDF die strenge PDF/A-3-Prüfung besteht, ist noch nicht mit einem Prüfdienst bestätigt.
 
 ## Folgebelege {#folgebelege}
 
@@ -328,7 +330,22 @@ Den Entwurf können Sie jederzeit anlegen. **Festschreiben** geht erst, wenn all
 
 ### Abgerechnet {#abgerechnet}
 
-Nach dem Festschreiben zeigt jeder Fahrtauftrag, mit welcher Rechnung er abgerechnet ist; die Rückerfassung ist dann gesperrt. Ein **Storno** der Rechnung gibt die Fahrtaufträge wieder frei und storniert die gebuchte Barzahlung. Fahrtaufträge mit „Nur Sammelrechnung“ bleiben außen vor.
+Nach dem Festschreiben zeigt jeder Fahrtauftrag, mit welcher Rechnung er abgerechnet ist; die Rückerfassung ist dann gesperrt. Ein **Storno** der Rechnung gibt die Fahrtaufträge wieder frei und storniert die gebuchte Barzahlung.
+
+## Monatsrechnung für regelmäßige Fahrten {#monatsrechnung}
+
+**Wo:** in der Liste der Fahrtaufträge die Taste **Monatsrechnung**. Abgerechnet werden [regelmäßige Fahrten](/hilfe/fahrten#regelmaessige-fahrten).
+
+1. Unter **Abzurechnen** Kunde und Monat wählen. Angeboten wird alles bis heute, das noch in keiner Rechnung steht.
+2. Alle Fahrten sind angehakt. Haken Sie nur ab, was später abgerechnet werden soll. Eine ausgefallene Fahrt öffnen Sie und wählen **Fahrt entfällt**.
+3. **Rechnung erstellen:** Es entsteht ein Entwurf mit je einer Position für gleiche Bezeichnung und gleichen Preis, zum Beispiel „Werksfahrt Frühschicht, 22 Fahrten × 180,00 €“, und dem ganzen Monat als Leistungszeitraum.
+4. Prüfen und **festschreiben** wie jede Rechnung. Zusätzliches ergänzen Sie im Entwurf als eigene Position.
+
+**Anlage Fahrtenliste:** Das PDF bekommt eine eigene Seite mit Datum, Abfahrt, Fahrt, Fahrzeug und Preis jeder Fahrt; auf der Rechnung steht der Verweis darauf. Damit ist nachprüfbar, was hinter der Sammelposition steht (§ 31 Abs. 1 UStDV, A 14.5 UStAE). Die Software ersetzt keine steuerliche Beratung.
+
+- **Andere Auswahl:** den Entwurf löschen und die Monatsrechnung neu erstellen. Die Fahrten sind dann wieder offen. Ändern Sie Mengen im Entwurf von Hand, ändert sich die Fahrtenliste nicht mit.
+- **Nach dem Festschreiben** sind die Fahrten gesperrt. Ein **Storno** gibt sie wieder frei.
+- Der Steuersatz folgt der [Fahrtart](#fahrtart).
 
 ## Rechnung mit Anzahlung {#schlussrechnung}
 

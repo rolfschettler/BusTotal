@@ -9,6 +9,8 @@ use horstoeko\zugferd\ZugferdDocumentBuilder;
 use horstoeko\zugferd\ZugferdDocumentPdfMerger;
 use horstoeko\zugferd\ZugferdProfiles;
 use horstoeko\zugferd\ZugferdXsdValidator;
+use Dompdf\Dompdf;
+use Dompdf\Options;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
 use RuntimeException;
@@ -122,6 +124,14 @@ class EInvoiceService
         $b->setDocumentBuyerReference($this->buyerReference($recipient));
         if (filled($document->subject)) {
             $b->addDocumentNote((string) $document->subject);
+        }
+
+        // ---- Anlage (BG-24): die Fahrtenliste der Monatsrechnung, eingebettet als PDF ----
+        if (! empty($document->trip_list)) {
+            $b->addDocumentNote(RegularTripService::ANNEX_NOTE);
+            $b->addDocumentAdditionalReferencedDocument(
+                'Fahrtenliste', '916', null, 'Fahrtenliste', null, null, 'Fahrtenliste.pdf', base64_encode($this->tripListPdf($document)),
+            );
         }
 
         // ---- Verkäufer (BG-4) ----
@@ -348,6 +358,23 @@ class EInvoiceService
     }
 
     // ---------- intern ----------
+
+    private function tripListPdf(Document $document): string
+    {
+        $options = new Options;
+        $options->set('isRemoteEnabled', false);
+        $options->set('isPhpEnabled', false);
+        $options->set('defaultFont', 'DejaVu Sans');
+        $pdf = new Dompdf($options);
+        $pdf->setPaper('A4');
+        $period = $document->service_date_from === null ? null
+            : $document->service_date_from->format('d.m.Y').' – '.($document->service_date_to ?? $document->service_date_from)->format('d.m.Y');
+        $body = view('pdf.trip-list', ['rows' => $document->trip_list, 'number' => $document->number, 'period' => $period])->render();
+        $pdf->loadHtml('<html><head><meta charset="utf-8"><style>body { font-family: \'DejaVu Sans\', sans-serif; font-size: 8.5pt; }</style></head><body>'.$body.'</body></html>', 'UTF-8');
+        $pdf->render();
+
+        return (string) $pdf->output();
+    }
 
     private function isLeitweg(?string $value): bool
     {

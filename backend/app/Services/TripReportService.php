@@ -286,7 +286,7 @@ class TripReportService
         $order = TripOrder::lockForUpdate()->findOrFail($order->id);
         if (! $this->editable($order)) {
             $this->fail(match (true) {
-                $order->isCancelled() => 'Dieser Fahrtauftrag ist mit der Reise abgesagt.',
+                $order->isCancelled() => $order->journey_section_id === null ? 'Diese Fahrt ist gestrichen.' : 'Dieser Fahrtauftrag ist mit der Reise abgesagt.',
                 $order->status === TripOrderStatus::Entwurf => 'Bitte zuerst Bus und Fahrer einteilen.',
                 default => 'Dieser Fahrtauftrag ist erledigt. Nehmen Sie zuerst „Erledigt“ zurück.',
             });

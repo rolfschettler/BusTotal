@@ -154,6 +154,10 @@ export interface BusDocument {
   cash_paid?: string;
   /** nur beim Rechnungsentwurf eines Auftrags mit Fahrtaufträgen */
   trip_check?: TripCheck | null;
+  /** Monatsrechnung (Entwurf): Zahl der Fahrten in der Anlage „Fahrtenliste“ */
+  regular_trips?: number;
+  /** Monatsrechnung (festgeschrieben): die Fahrtenliste der Anlage */
+  trip_list?: { date: string }[] | null;
   id: string;
   type: DocumentTypeValue;
   status: 'entwurf' | 'festgeschrieben';

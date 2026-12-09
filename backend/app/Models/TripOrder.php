@@ -41,6 +41,7 @@ class TripOrder extends Model
             'completed_at' => 'datetime',
             'collective_only' => 'boolean',
             'bus_no' => 'integer',
+            'unit_price' => 'decimal:2',
         ];
     }
 

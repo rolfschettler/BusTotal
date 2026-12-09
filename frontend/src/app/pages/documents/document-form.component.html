@@ -182,6 +182,14 @@
   </div>
 }
 
+@if (!readonly() && doc()?.regular_trips; as count) {
+  <div class="alert alert-info py-2" role="status">
+    Anlage zur Rechnung: <strong>Fahrtenliste mit {{ count }} {{ count === 1 ? 'Fahrt' : 'Fahrten' }}</strong>. Andere Auswahl: diesen Entwurf löschen und die
+    <a routerLink="/fahrtauftraege/monatsrechnung">Monatsrechnung</a> neu erstellen.
+    <app-help-link topic="belege" anchor="monatsrechnung" label="Monatsrechnung" />
+  </div>
+}
+
 @if (!readonly() && tripCheck(); as t) {
   <!-- Aus der Rückerfassung: Vorschläge, nichts wird von selbst berechnet -->
   <div class="alert py-2" [class.alert-warning]="tripBlocks()" [class.alert-info]="!tripBlocks()" role="status">
@@ -338,14 +346,14 @@
         }
       </div>
       <div class="col-12 col-lg-3">
-        <label class="form-label" for="service_date_from">Abreise @if (dateRequired()) { <span class="text-danger">*</span> }</label>
+        <label class="form-label" for="service_date_from">{{ doc()?.regular_trips ? 'Leistung von' : 'Abreise' }} @if (dateRequired()) { <span class="text-danger">*</span> }</label>
         <input type="date" class="form-control" id="service_date_from" formControlName="service_date_from" [class.is-invalid]="invalid('service_date_from')" />
         <div class="invalid-feedback">Bitte das Abreisedatum angeben.</div>
       </div>
       <div class="col-12 col-lg-3">
-        <label class="form-label" for="service_date_to">Rückkehr</label>
+        <label class="form-label" for="service_date_to">{{ doc()?.regular_trips ? 'Leistung bis' : 'Rückkehr' }}</label>
         <input type="date" class="form-control" id="service_date_to" formControlName="service_date_to" />
-        <div class="form-text">Nur bei mehrtägigen Fahrten.</div>
+        @if (!doc()?.regular_trips) { <div class="form-text">Nur bei mehrtägigen Fahrten.</div> }
       </div>
     </div>
   </section>

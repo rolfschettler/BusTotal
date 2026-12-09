@@ -12,6 +12,14 @@
   </select>
 
   <div class="list-actions">
+    <a class="btn btn-outline-secondary" routerLink="/fahrtauftraege/monatsrechnung" title="Regelmäßige Fahrten eines Monats abrechnen">
+      <i class="bi bi-receipt me-1" aria-hidden="true"></i>Monatsrechnung
+    </a>
+    @if (canCreate()) {
+      <a class="btn btn-outline-secondary" routerLink="/fahrtauftraege/regelmaessig" title="Zum Beispiel Werksfahrten, jeden Werktag">
+        <i class="bi bi-calendar-week me-1" aria-hidden="true"></i>Regelmäßige Fahrten
+      </a>
+    }
     <button type="button" class="btn btn-outline-secondary" (click)="refresh()" [disabled]="loading()" title="Liste neu laden">
       <i class="bi bi-arrow-clockwise me-1" aria-hidden="true"></i>Aktualisieren
     </button>
@@ -19,7 +27,7 @@
   @if (journeyId()) {
     <div class="list-note">Nur die Fahrtaufträge einer Reise. <button type="button" class="btn btn-link btn-sm p-0 align-baseline" (click)="showAll()">Alle anzeigen</button></div>
   } @else {
-    <div class="list-note">Fahrtaufträge entstehen mit der Auftragsbestätigung, je Strecke und Bus einer.</div>
+    <div class="list-note">Fahrtaufträge entstehen mit der Auftragsbestätigung, je Strecke und Bus einer, oder als regelmäßige Fahrten.</div>
   }
 </div>
 
@@ -58,7 +66,7 @@
               <a [routerLink]="['/fahrtauftraege', o.id]" class="fw-semibold text-decoration-none"><app-highlight [text]="o.title" [query]="shownQuery()" mode="start" /></a>
               <div class="small text-body-secondary">
                 @if (o.number) { <app-highlight [text]="o.number" [query]="shownQuery()" mode="start" />{{ ' · ' }} }
-                {{ o.vehicle_type_label ?? 'Fahrzeug' }}, Bus {{ o.bus_no }}
+                {{ o.unit_price ? 'Regelmäßige Fahrt' : (o.vehicle_type_label ?? 'Fahrzeug') + ', Bus ' + o.bus_no }}
               </div>
             </td>
             <td>

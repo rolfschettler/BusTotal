@@ -8,11 +8,22 @@
     <span class="badge" [class]="badge(o)">{{ o.status_label }}</span>
     @if (!canEdit()) { <span class="flag">Nur Ansicht</span> }
     <app-help-link topic="fahrten" anchor="fahrtauftrag" label="Fahrtauftrag" />
-    <p class="form-meta">{{ o.title }}, {{ o.vehicle_type_label ?? 'Fahrzeug' }}, Bus {{ o.bus_no }}</p>
+    <p class="form-meta">
+      @if (o.unit_price) {
+        {{ o.title }}, regelmäßige Fahrt, {{ o.unit_price | currency: 'EUR' }} netto
+      } @else {
+        {{ o.title }}, {{ o.vehicle_type_label ?? 'Fahrzeug' }}, Bus {{ o.bus_no }}
+      }
+    </p>
   }
   <!-- Die gefüllte Taste steht im Kasten „Nächster Schritt“ darunter; diese hier sind Nebenwege. -->
   @if (order(); as o) {
     <div class="head-actions">
+      @if (canEdit() && o.unit_price && !o.billing_document && o.status !== 'erledigt') {
+        <button type="button" class="btn btn-outline-secondary" [disabled]="form.dirty" [attr.title]="form.dirty ? 'Bitte zuerst speichern' : null" (click)="drop(!o.cancelled_at)">
+          <i class="bi me-1" [class.bi-x-circle]="!o.cancelled_at" [class.bi-arrow-counterclockwise]="o.cancelled_at" aria-hidden="true"></i>{{ o.cancelled_at ? 'Fahrt findet doch statt' : 'Fahrt entfällt …' }}
+        </button>
+      }
       @if (canEdit() && o.status === 'ausgegeben' && !o.cancelled_at) {
         <button type="button" class="btn btn-outline-secondary" [disabled]="form.dirty" [attr.title]="form.dirty ? 'Bitte zuerst speichern' : null" (click)="revoke()">
           <i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i>Ausgabe zurücknehmen …
@@ -47,13 +58,17 @@
 
   @if (order()?.billing_document; as b) {
     <div class="alert alert-info py-2" role="status">
-      {{ order()?.billing_status === 'abgerechnet' ? 'Abgerechnet mit Rechnung' : 'Ohne Fahrtwerte abgerechnet mit Rechnung' }} <a [routerLink]="['/belege', b.id]">{{ b.number }}</a>.
+      {{ order()?.billing_status === 'abgerechnet' ? 'Abgerechnet mit Rechnung' : order()?.unit_price ? 'Steht im Rechnungsentwurf' : 'Ohne Fahrtwerte abgerechnet mit Rechnung' }} <a [routerLink]="['/belege', b.id]">{{ b.number ?? 'öffnen' }}</a>.
     </div>
   }
 
   @if (order()?.cancelled_at) {
     <div class="alert alert-danger py-2" role="status">
-      <strong>Abgesagt:</strong> Die Reise ist abgesagt, diese Fahrt findet nicht statt. Der Fahrtauftrag lässt sich nicht ändern.
+      @if (order()?.unit_price) {
+        <strong>Entfällt:</strong> Diese Fahrt findet nicht statt und wird nicht berechnet.
+      } @else {
+        <strong>Abgesagt:</strong> Die Reise ist abgesagt, diese Fahrt findet nicht statt. Der Fahrtauftrag lässt sich nicht ändern.
+      }
       @if (order()?.journey_id; as journeyId) { <a [routerLink]="['/reisen', journeyId]">Zur Reise</a> }
     </div>
   }

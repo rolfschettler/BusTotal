@@ -52,7 +52,7 @@ export const routes: Routes = [
       {
         path: 'fahrtauftraege',
         // Lesen: Admin, Disponent, Buchhaltung; disponieren und ausgeben Admin und Disponent (das Formular sperrt sich selbst).
-        // Fahrtaufträge entstehen mit der festgeschriebenen Auftragsbestätigung, hier wird nichts angelegt.
+        // Fahrtaufträge entstehen mit der festgeschriebenen Auftragsbestätigung; nur regelmäßige Fahrten (Werksverkehr) legt man hier an.
         canActivate: [roleGuard('admin', 'disponent', 'buchhaltung')],
         children: [
           {
@@ -60,6 +60,18 @@ export const routes: Routes = [
             pathMatch: 'full',
             data: { help: 'fahrten#fahrtauftrag', fullPage: true },
             loadComponent: () => import('./pages/trip-orders/trip-order-list.component').then((m) => m.TripOrderListComponent),
+          },
+          {
+            path: 'regelmaessig',
+            canDeactivate: [unsavedGuard],
+            canActivate: [roleGuard('admin', 'disponent')],
+            data: { help: 'fahrten#regelmaessige-fahrten' },
+            loadComponent: () => import('./pages/trip-orders/regular-trips.component').then((m) => m.RegularTripsComponent),
+          },
+          {
+            path: 'monatsrechnung',
+            data: { help: 'belege#monatsrechnung' },
+            loadComponent: () => import('./pages/trip-orders/month-billing.component').then((m) => m.MonthBillingComponent),
           },
           {
             path: ':id/rueckerfassung',

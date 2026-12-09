@@ -52,9 +52,11 @@ export interface TripOrder {
   driver_note: string | null;
   notes: string | null;
   collective_only: boolean;
+  /** Netto je Fahrt, nur bei regelmäßigen Fahrten ohne Reise */
+  unit_price?: string | null;
   billing_status: string;
   billing_document?: { id: string; number: string | null } | null;
-  /** gesetzt, wenn die Reise abgesagt wurde; der Stand darunter bleibt für die Rücknahme erhalten */
+  /** gesetzt, wenn die Reise abgesagt oder die regelmäßige Fahrt gestrichen wurde; der Stand darunter bleibt für die Rücknahme erhalten */
   cancelled_at?: string | null;
   /** nur im Einzelabruf */
   warnings?: TripOrderWarning[];
@@ -78,6 +80,26 @@ export interface TripOrderInput {
   notes: string | null;
   /** Begründung, nötig bei Änderungen nach dem Ausgeben */
   reason?: string | null;
+}
+
+/** Eine Serie regelmäßiger Fahrten: je Datum entsteht ein Fahrtauftrag. */
+export interface SeriesInput {
+  customer_id: string;
+  title: string;
+  unit_price: number;
+  trip_kind: string;
+  dates: string[];
+  time: string | null;
+  vehicle_id: string | null;
+  driver_id: string | null;
+}
+
+/** Offene regelmäßige Fahrten eines Kunden in einem Monat ("JJJJ-MM"). */
+export interface BillingGroup {
+  customer: { id: string; display_name: string; customer_number: string };
+  month: string;
+  net: string;
+  trips: { id: string; date: string; time: string | null; title: string; number: string | null; vehicle: string | null; net: string }[];
 }
 
 @Injectable({ providedIn: 'root' })
@@ -108,6 +130,23 @@ export class TripOrderService {
 
   issue(id: string) {
     return this.http.post<TripOrder>(`${this.base}/${id}/issue`, {});
+  }
+
+  createSeries(data: SeriesInput) {
+    return this.http.post<{ created: number; skipped: number }>(`${this.base}/series`, data);
+  }
+
+  /** Regelmäßige Fahrt streichen (`dropped`) oder wieder aufnehmen */
+  drop(id: string, dropped: boolean) {
+    return this.http.post(`${this.base}/${id}/drop`, { dropped });
+  }
+
+  billingGroups() {
+    return this.http.get<BillingGroup[]>(`${this.base}/billing`);
+  }
+
+  createMonthInvoice(ids: string[]) {
+    return this.http.post<{ id: string }>(`${this.base}/billing`, { ids });
   }
 
   /** Fahrer-PDF (ohne Preise) für die Druckvorschau */

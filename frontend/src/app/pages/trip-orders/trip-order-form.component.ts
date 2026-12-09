@@ -1,3 +1,4 @@
+import { CurrencyPipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, ElementRef, OnInit, computed, inject, signal } from '@angular/core';
 import { FormArray, FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
@@ -31,7 +32,7 @@ const KEY = 'fahrtauftraege';
  */
 @Component({
   selector: 'app-trip-order-form',
-  imports: [ReactiveFormsModule, RouterLink, HelpLinkComponent, TripOrderStepsComponent, EmptyDateDirective],
+  imports: [CurrencyPipe, ReactiveFormsModule, RouterLink, HelpLinkComponent, TripOrderStepsComponent, EmptyDateDirective],
   templateUrl: './trip-order-form.component.html',
   host: { class: 'form-page form-page-record' },
 })
@@ -272,6 +273,24 @@ export class TripOrderFormComponent implements OnInit {
     this.fieldErrors.set({});
     this.apply(updated);
     this.notify(true, 'Ausgabe zurückgenommen. Der Fahrtauftrag lässt sich wieder ändern.');
+  }
+
+  /** Regelmäßige Fahrt streichen (mit Rückfrage) oder wieder aufnehmen. */
+  async drop(dropped: boolean) {
+    if (this.form.dirty) return;
+    if (dropped) {
+      const ok = await this.confirm.ask({
+        title: 'Fahrt entfällt',
+        message: 'Die Fahrt wird nicht disponiert und nicht berechnet. Hat der Fahrer den Auftrag schon, informieren Sie ihn bitte.',
+        confirmLabel: 'Fahrt entfällt',
+        cancelLabel: 'Abbrechen',
+      });
+      if (!ok) return;
+    }
+    this.api.drop(this.id, dropped).subscribe({
+      next: () => this.load(),
+      error: (e: HttpErrorResponse) => this.fail(e, 'Das hat nicht geklappt.', () => undefined),
+    });
   }
 
   /** Druckvorschau der Fahrer-Fassung (ohne Preise). Zeigt den gespeicherten Stand, deshalb vorher speichern. */

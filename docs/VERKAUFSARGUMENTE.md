@@ -36,6 +36,12 @@ Zusagen (die Software ersetzt keine Beratung). Der Produktname steht hier bewuss
 - **Lösung:** Aus den Grenzständen des Fahrers entsteht ein Vorschlag; „Aufteilen“ trennt Inland und Ausland auf den Cent.
 - **Nutzen:** Wenige Sekunden statt Nebenrechnung, nachvollziehbar auf der Rechnung.
 
+### Werksverkehr ohne Strichliste (4d)
+- **Problem:** Tägliche Fahrten stehen im Kalender, am Monatsende wird gezählt, nachgefragt und von Hand eine Liste getippt.
+- **Lösung:** Fahrten für Wochen in einer Maske anlegen, ausgefallene streichen, am Monatsende Kunde und Monat wählen. Die Rechnung
+  trägt die Fahrtenliste als Anlage, auch in der E-Rechnung.
+- **Nutzen:** Die Monatsrechnung in einer Minute, für den Kunden nachprüfbar, keine Fahrt vergessen oder doppelt berechnet.
+
 ## Aus früheren Etappen
 - **Anzahlung und Endrechnung (4a):** Abgezogen wird nur, was wirklich eingegangen ist; die Software führt per Taste zur Lösung, wenn
   eine Anzahlung noch offen ist, und weist bei „Neuer Beleg“ auf Aufträge hin, die noch nicht abgerechnet sind.

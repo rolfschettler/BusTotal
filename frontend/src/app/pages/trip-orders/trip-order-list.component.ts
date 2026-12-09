@@ -1,8 +1,9 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { DatePipe } from '@angular/common';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { AuthService } from '../../core/auth.service';
 import { httpErrorText } from '../../core/http-error';
 import { ListMemory } from '../../core/list-memory.service';
 import { PrintPreviewService } from '../../core/print-preview.service';
@@ -18,7 +19,7 @@ type ListParams = { q: string; status: string; page: number };
 /**
  * Fahrtaufträge nach dem Tabellen-Muster (docs/ClaudeCodePatterns/TableViewPattern.md). Der SERVER sucht und blättert.
  * Abweichung vom Muster wie bei Belegen und Reisen: feste Reihenfolge (nach Fahrtbeginn), keine sortierbaren Spaltenköpfe.
- * Fahrtaufträge werden nicht von Hand angelegt: Sie entstehen mit der festgeschriebenen Auftragsbestätigung.
+ * Fahrtaufträge entstehen mit der festgeschriebenen Auftragsbestätigung; nur regelmäßige Fahrten legt man selbst an.
  */
 @Component({
   selector: 'app-trip-order-list',
@@ -32,6 +33,9 @@ export class TripOrderListComponent implements OnInit {
   private memory = inject(ListMemory);
   private route = inject(ActivatedRoute);
   private printPreview = inject(PrintPreviewService);
+  private auth = inject(AuthService);
+
+  canCreate = computed(() => ['admin', 'disponent'].includes(this.auth.user()?.role ?? ''));
 
   q = '';
   status = '';

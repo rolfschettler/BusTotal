@@ -22,6 +22,7 @@ use App\Services\EInvoiceService;
 use App\Services\JourneyService;
 use App\Services\PaymentService;
 use App\Services\QuoteService;
+use App\Services\RegularTripService;
 use App\Services\TaxHints;
 use App\Services\TripBillingService;
 use App\Support\NameSearch;
@@ -68,6 +69,8 @@ class DocumentController extends Controller
             $document->setAttribute('advance_check', ['open' => $advances->open($document)]);
             // … und was aus der Rückerfassung noch dazugehört (null ohne Fahrtaufträge)
             $document->setAttribute('trip_check', app(TripBillingService::class)->check($document));
+            // Monatsrechnung: Zahl der Fahrten in der Anlage
+            $document->setAttribute('regular_trips', app(RegularTripService::class)->count($document));
         }
         $document->setAttribute('payment', $this->payments->summary($document));
         $document->setAttribute('journey', app(JourneyService::class)->summary($document));

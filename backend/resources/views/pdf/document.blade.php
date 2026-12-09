@@ -38,7 +38,8 @@
             ? 'Abrechnung nach gefahrenen Kilometern: Der Preis beruht auf der geplanten Strecke. Mehr oder weniger gefahrene Kilometer werden zum genannten Kilometerpreis berechnet. Zusätzliche Leistungen unterwegs berechnen wir gesondert.'
             : 'Der genannte Preis ist ein Festpreis. Zusätzliche Leistungen unterwegs berechnen wir gesondert.')
         : null;
-    $hasClosingParts = $priceNote || $hasNotes || $hasPay || $hasClosing;
+    $hasTripList = $tripList !== [];
+    $hasClosingParts = $hasTripList || $priceNote || $hasNotes || $hasPay || $hasClosing;
     $km = fn ($v) => number_format((float) $v, 1, ',', '.').' km';
     $dur = function ($s) { $m = (int) round($s / 60); return intdiv($m, 60) > 0 ? intdiv($m, 60).' Std.'.($m % 60 ? ' '.($m % 60).' Min.' : '') : $m.' Min.'; };
 @endphp
@@ -260,6 +261,10 @@
             </tr>
         @endforeach
 
+        @if ($hasTripList)
+            <tr @class(['tail', 'keep-next' => $hasNotes || $hasPay || $hasClosing])><td colspan="6">{{ \App\Services\RegularTripService::ANNEX_NOTE }}</td></tr>
+        @endif
+
         @if ($priceNote)
             <tr @class(['tail', 'keep-next' => $hasNotes || $hasPay || $hasClosing])><td colspan="6">{{ $priceNote }}</td></tr>
         @endif
@@ -297,6 +302,15 @@
         @endif
     </tbody>
 </table>
+
+@if ($hasTripList)
+    <div style="page-break-before: always">
+        @include('pdf.trip-list', [
+            'rows' => $tripList, 'number' => $doc->number,
+            'period' => $doc->service_date_from ? $date($doc->service_date_from).' – '.$date($doc->service_date_to ?? $doc->service_date_from) : null,
+        ])
+    </div>
+@endif
 
 </body>
 </html>
