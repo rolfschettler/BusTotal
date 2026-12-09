@@ -140,6 +140,7 @@ export class DocumentFormComponent implements OnInit {
   /** Häkchen zu den Anzahlungen; der Server prüft sie beim Festschreiben. */
   acceptPartial = signal(false);
   openAdvances = computed(() => this.doc()?.advance_check?.open ?? []);
+  openRefunds = computed(() => this.doc()?.advance_check?.refunds ?? []);
   /** Festschreiben geht erst, wenn jede offene Anzahlung geklärt ist (der Server prüft es ebenfalls). */
   advanceBlocks = computed(() => !this.readonly() && this.openAdvances().some((a) => a.state !== 'teilweise' || !this.acceptPartial()));
 

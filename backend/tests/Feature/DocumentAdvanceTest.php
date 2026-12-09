@@ -221,6 +221,72 @@ class DocumentAdvanceTest extends TestCase
         $this->assertCount(1, $dritte['deductions']);
     }
 
+    public function test_jede_anzahlung_wird_genau_einmal_abgezogen_auch_bei_mehreren_auftraegen(): void
+    {
+        // Zwei Aufträge desselben Kunden (zum Beispiel zwei Strecken einer Reise), jeder mit eigener Anzahlung
+        $a = $this->angebot();
+        $b = $this->angebot();
+        $advA = $this->anzahlung($a['id'], 30);
+        $advB = $this->anzahlung($b['id'], 50);
+
+        $invA = $this->convert($a['id'], 'rechnung');
+        $invB = $this->convert($b['id'], 'rechnung');
+        $this->assertSame([$advA['id']], array_column($invA['deductions'], 'document_id'));
+        $this->assertSame([$advB['id']], array_column($invB['deductions'], 'document_id'));
+
+        $festA = $this->finalize($invA['id']);
+        $festB = $this->finalize($invB['id']);
+        $this->assertSame('833.00', $festA['payable_total']);   // 1190 − 357
+        $this->assertSame('595.00', $festB['payable_total']);   // 1190 − 595
+
+        // Der Storno der einen Rechnung gibt nur ihre Anzahlung frei
+        $this->as(Role::Buchhaltung)->postJson("/api/documents/{$festA['id']}/cancel")->assertCreated();
+        $neu = $this->convert($a['id'], 'rechnung');
+        $this->assertSame([$advA['id']], array_column($neu['deductions'], 'document_id'));
+        $this->assertSame('595.00', $this->as(Role::Buchhaltung)->getJson("/api/documents/{$festB['id']}")->json('deduction_gross'));
+    }
+
+    public function test_abweichender_steuersatz_zwischen_anzahlung_und_rechnung_geht_auf(): void
+    {
+        $ab = $this->angebot([
+            ['title' => 'Fahrt', 'quantity' => 1, 'unit' => 'Fahrt', 'unit_price' => '1000', 'tax_rate' => 19],
+            ['title' => 'Transfer', 'quantity' => 1, 'unit' => 'Fahrt', 'unit_price' => '200', 'tax_rate' => 7],
+        ]);
+        $this->anzahlung($ab['id'], 50);   // 595 € (19 %) + 107 € (7 %) = 702 €
+        $schluss = $this->convert($ab['id'], 'rechnung');
+
+        // Die Leistung ändert sich: nur noch Nahverkehr zu 7 %, kein 19-%-Anteil mehr
+        $this->as(Role::Buchhaltung)->putJson("/api/documents/{$schluss['id']}", [
+            'customer_id' => $this->customer->id, 'service_date_from' => '2027-05-10',
+            'lines' => [['title' => 'Transfer', 'quantity' => 1, 'unit' => 'Fahrt', 'unit_price' => '1000', 'tax_rate' => 7]],
+        ])->assertOk();
+        $fest = $this->finalize($schluss['id']);
+
+        // 1070 € brutto abzüglich 702 € Anzahlung: Der Abzug nennt seine eigenen Sätze (19 % und 7 %)
+        $this->assertSame('1070.00', $fest['gross_total']);
+        $this->assertSame('702.00', $fest['deduction_gross']);
+        $this->assertSame('368.00', $fest['payable_total']);
+        $this->assertSame(['19.00', '7.00'], array_column($fest['deductions'][0]['rates'], 'rate'));
+        $this->assertSame('500.00', $fest['deductions'][0]['rates'][0]['net']);
+    }
+
+    public function test_hinweis_rueckzahlung_offen_bei_stornierter_bezahlter_anzahlung(): void
+    {
+        $ab = $this->angebot();
+        $anzahlung = $this->anzahlung($ab['id'], 30);
+        $this->as(Role::Buchhaltung)->postJson("/api/documents/{$anzahlung['id']}/cancel")->assertCreated();
+
+        $schluss = $this->convert($ab['id'], 'rechnung');
+        $this->assertSame([], $schluss['deductions']);   // zählt beim Abzug nie
+
+        $hint = fn () => $this->as(Role::Buchhaltung)->getJson("/api/documents/{$schluss['id']}")->json('advance_check.refunds');
+        $this->assertSame([['document_id' => $anzahlung['id'], 'number' => $anzahlung['number'], 'amount' => '357.00']], $hint());
+
+        // Nach der Rückzahlung ist der Hinweis weg; er blockiert das Festschreiben nie
+        $this->pay($anzahlung['id'], '357.00', 'rueckzahlung')->assertCreated();
+        $this->assertSame([], $hint());
+        $this->finalize($schluss['id']);
+    }
     public function test_storno_der_schlussrechnung_spiegelt_den_abzug(): void
     {
         $angebot = $this->angebot();

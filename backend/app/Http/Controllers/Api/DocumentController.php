@@ -66,7 +66,7 @@ class DocumentController extends Controller
         // Rechnungsentwurf: was vor dem Festschreiben zu den Anzahlungen noch zu klären ist
         if ($document->type === DocumentType::Rechnung && $document->isDraft()) {
             $advances = app(AdvanceService::class);
-            $document->setAttribute('advance_check', ['open' => $advances->open($document)]);
+            $document->setAttribute('advance_check', ['open' => $advances->open($document), 'refunds' => $advances->refundsOpen($document)]);
             // … und was aus der Rückerfassung noch dazugehört (null ohne Fahrtaufträge)
             $document->setAttribute('trip_check', app(TripBillingService::class)->check($document));
             // Monatsrechnung: Zahl der Fahrten in der Anlage

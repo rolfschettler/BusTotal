@@ -212,6 +212,8 @@ export interface BusDocument {
   /** Nur im Rechnungsentwurf: offene Anzahlungen des Auftrags */
   advance_check?: {
     open: (AdvanceHint & { state: 'entwurf' | 'offen' | 'teilweise' })[];
+    /** Stornierte Anzahlungen mit Geld, das noch nicht zurückgezahlt ist (nur Hinweis) */
+    refunds?: { document_id: string; number: string | null; amount: string }[];
   };
 }
 

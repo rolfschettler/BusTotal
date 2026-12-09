@@ -368,6 +368,7 @@ Festschreiben lässt sich die Rechnung erst, wenn die Anzahlung geklärt ist. De
 | voll bezahlt | nichts, sie wird abgezogen |
 | nicht bezahlt | **Geld ist da: Zahlung buchen** oder **Geld kommt nicht: Anzahlung stornieren** |
 | teilweise bezahlt | **Ja, nur … abziehen** (Administrator und Buchhaltung) oder **Weitere Zahlung buchen** |
+| storniert, Geld schon da | blaues Feld **Rückzahlung buchen**: Die Rechnung zieht dieses Geld nicht ab, bis zur Rückzahlung bleibt es als Erinnerung stehen (das Festschreiben wird nicht gesperrt) |
 | noch Entwurf | **Anzahlungsrechnung öffnen**, dann festschreiben oder löschen |
 | storniert | nichts, sie zählt nicht |
 
