@@ -13,10 +13,10 @@ Voraussetzungen auf dem PC: Windows 10/11 mit `ssh`, `scp`, `robocopy` (Bordmitt
 1. Frontend bauen (`ng build --configuration production`).
 2. Zwei ZIP-Pakete schnüren: **Backend** (ohne `vendor`, `.env`, `storage`, Tests, `public`) und **Web** (Angular-Build, `.htaccess`, `index.php`).
 3. Per `scp` hochladen, dann per `ssh` auf dem Server: Wartungsmodus an → Code ersetzen (`app`, `routes`, `database`, `config`, `resources`, `lang`) →
-   `composer install --no-dev` → zentrale Datenbank migrieren → `tenant:migrate` (alle Firmen) → Webdateien ersetzen → `config:cache`, `route:cache` → Wartungsmodus aus.
+   `composer install --no-dev` → **alle Datenbanken sichern** (`backup:create --type=deploy`, siehe `docs/DATENSICHERUNG.md`) → zentrale Datenbank migrieren → `tenant:migrate` (alle Firmen) → Webdateien ersetzen → `config:cache`, `route:cache` → Wartungsmodus aus.
 4. Bei einem Fehler bricht es ab und lässt den **Wartungsmodus an**, damit nie neuer Code auf alter Datenbank läuft. Fehler beheben, Skript erneut starten.
 
-**Nie angefasst:** `.env`, `vendor` (nur Composer), `storage` (Logo, Logs), alle Daten.
+**Nie angefasst:** `.env`, `vendor` (nur Composer), `storage` (Logo, Logs, Sicherungen), alle Daten.
 Die Passwörter fragt `ssh` ab (zweimal: Hochladen, Ausführen). Mit einem SSH-Schlüssel entfällt das; auf dem mStudio ist das ohnehin die Anmeldeart.
 
 ## Einstellungen je Server: `deploy\targets.json`
