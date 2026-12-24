@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Enums\TripOrderStatus;
 use App\Models\AuditLog;
 use App\Models\TripOrder;
+use App\Models\TripOrderTime;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -44,6 +45,8 @@ class TripReportService
             'costs' => $order->costs->toArray(),
             'actual_passengers' => $order->actual_passengers,
             'report_notes' => $order->report_notes,
+            // Geplante Zeit je Ereignis („Ende am Betriebshof“ => „10.05.2027 18:30“), steht neben der tatsächlichen
+            'planned_times' => (object) array_filter(array_column($this->sheet->eventRows($order), 'planned', 'event')),
             'planned_km' => $this->plannedKm($order),
             'editable' => $this->editable($order),
             'missing' => $this->missing($order),
@@ -234,14 +237,16 @@ class TripReportService
     }
 
     /**
-     * Die Zeilen wie auf dem Erfassungsblatt: Datum und Ort vorbelegt, der Betriebshof nur bei einer Leerfahrt dorthin. Die erste
-     * Zeile ist der Anfang, die letzte das Ende der Fahrt.
+     * Die Zeilen wie auf dem Erfassungsblatt: Datum und Ort vorbelegt, der Betriebshof bei einer Leerfahrt dorthin oder geplanten
+     * Zeiten. Die erste Zeile ist der Anfang, die letzte das Ende der Fahrt.
      *
      * @return list<array<string, mixed>>
      */
     private function prefilledTimes(TripOrder $order): array
     {
-        [$depotOut, $start, $destination, $back, $depotIn] = $this->sheet->eventRows($order);
+        $sheet = collect($this->sheet->eventRows($order))->keyBy('event');
+        [$depotOut, $staging, $start] = [$sheet['Abfahrt Betriebshof'], $sheet->get(TripOrderTime::STAGING), $sheet['Abfahrt erster Halt']];
+        [$destination, $back, $depotIn] = [$sheet['Ankunft Ziel'], $sheet['Abfahrt Rückreise'], $sheet['Ende am Betriebshof']];
         $rows = [];
         $add = function (string $event, array $from, ?string $leg) use (&$rows) {
             $rows[] = [
@@ -251,14 +256,17 @@ class TripReportService
             ];
         };
 
-        if ($depotOut['place'] !== '') {
-            $add($depotOut['event'], ['date' => $start['date'], 'place' => $depotOut['place']], null);
+        if ($depotOut['place'] !== '' || $depotOut['date'] !== null) {
+            $add($depotOut['event'], ['date' => $depotOut['date'] ?? $start['date'], 'place' => $depotOut['place']], null);
+        }
+        if ($staging !== null) {
+            $add($staging['event'], $staging, $rows === [] ? null : 'betriebshof');
         }
         $add($start['event'], $start, $rows === [] ? null : 'betriebshof');
         $add($destination['event'], $destination, 'befoerderung');
         $add($back['event'], $back, 'befoerderung');
-        $depot = $depotIn['place'] !== '';
-        $add($depot ? $depotIn['event'] : 'Ende der Fahrt', ['date' => $destination['date'], 'place' => $depotIn['place']], $depot ? 'betriebshof' : 'befoerderung');
+        $depot = $depotIn['place'] !== '' || $depotIn['date'] !== null;
+        $add($depot ? $depotIn['event'] : 'Ende der Fahrt', ['date' => $depotIn['date'] ?? $destination['date'], 'place' => $depotIn['place']], $depot ? 'betriebshof' : 'befoerderung');
 
         return $rows;
     }

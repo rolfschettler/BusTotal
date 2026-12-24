@@ -130,18 +130,21 @@ class TripOrderPdfTest extends TestCase
 
     public function test_pdf_nennt_bereitstellung_personen_als_text_zustiegsstellen_und_den_auftraggeber_auf_dem_erfassungsblatt(): void
     {
-        $order = $this->order(['staging_time' => '06:00', 'passengers' => 'ca. 20 Pers.']);
+        $order = $this->order(['staging_at' => '2027-05-10 04:00:00', 'depot_departure_at' => '2027-05-10 03:15:00', 'depot_return_at' => '2027-05-12 17:45:00', 'passengers' => 'ca. 20 Pers.']);
         $order->boardings()->create(['position' => 1, 'place' => 'Ulm Hbf', 'time' => '06:30', 'passengers' => '5']);
         $order->boardings()->create(['position' => 2, 'kind' => 'ausstieg', 'place' => 'Neu-Ulm Bahnhof', 'time' => null, 'passengers' => 'ca. 8 Pers.']);
 
         $html = app(TripOrderPdf::class)->html($order->fresh());
 
-        foreach (['Bereitstellung', '06:00 Uhr', 'ca. 20 Pers.', 'Zu- und Ausstiege', 'Zustieg', 'Ausstieg', 'Ulm Hbf', '06:30 Uhr', 'Neu-Ulm Bahnhof', 'ca. 8 Pers.'] as $needle) {
+        foreach (['Abfahrt Betriebshof', '10.05.2027 05:15 Uhr', 'Rückkehr Betriebshof', '12.05.2027 19:45 Uhr', 'Bereitstellung', '10.05.2027 06:00 Uhr', 'ca. 20 Pers.', 'Zu- und Ausstiege', 'Zustieg', 'Ausstieg', 'Ulm Hbf', '06:30 Uhr', 'Neu-Ulm Bahnhof', 'ca. 8 Pers.'] as $needle) {
             $this->assertStringContainsString($needle, $html, $needle);
         }
         // Der Auftraggeber steht auch auf dem Erfassungsblatt (es wird getrennt vom Rest abgegeben)
         $sheet = substr($html, (int) strpos($html, 'Erfassungsblatt'));
         $this->assertStringContainsString('Reisebüro Sonnenschein', $sheet);
+        // Tage sind vorbelegt, die geplanten Uhrzeiten stehen nur vorn
+        $this->assertStringContainsString('Bereitstellung beim Kunden', $sheet);
+        $this->assertStringNotContainsString('19:45', $sheet);
 
         // Ohne Zustiegsstellen und Bereitstellung erscheinen die Abschnitte nicht
         $plain = app(TripOrderPdf::class)->html($this->order());
@@ -216,7 +219,7 @@ class TripOrderPdfTest extends TestCase
         }
 
         foreach ([2, 12, 45] as $stops) {
-            $pages = $this->pages($this->order(['number' => 'FA-2027-0000'.$stops, 'departure_at' => '2027-05-10 04:00:00'], $stops));
+            $pages = $this->pages($this->order(['number' => 'FA-2027-0000'.$stops, 'departure_at' => '2027-05-10 04:00:00', 'staging_at' => '2027-05-10 03:45:00'], $stops));
             $total = count($pages);
 
             $this->assertGreaterThanOrEqual(2, $total, "$stops Halte");

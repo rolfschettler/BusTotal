@@ -53,3 +53,13 @@ Zusagen (die Software ersetzt keine Beratung). Der Produktname steht hier bewuss
 - **Lösung:** Die Startseite zeigt mit Zahlen, was zu tun ist und was nachzufassen ist. Ein Angebot ohne Antwort meldet sich nach 7 Tagen von selbst,
   Zahlungen 3 Tage vor Fälligkeit. Kontakte mit dem Kunden (Telefon, E-Mail, persönlich) werden am Angebot festgehalten, mit Wiedervorlage.
 - **Nutzen:** Der Chef sieht morgens in einer Minute, wo er dran ist und wo der Kunde. Absagen schließen den Vorgang mit Begründung ab.
+
+## Plantafel (festgehalten 2026-12-24)
+
+### Doppelbelegungen sehen, bevor sie entstehen
+- **Problem:** Wer mit Kalender oder Tabelle plant, merkt oft erst am Morgen der Fahrt, dass der Bus zweimal vergeben oder der Fahrer im
+  Urlaub ist.
+- **Lösung:** Zwei Wochen auf einen Blick, je Bus oder Fahrer eine Zeile. Schon beim Ziehen und in jeder Auswahl steht, wer frei, belegt
+  oder abwesend ist. Offene Fahrten stehen in einer eigenen Liste daneben.
+- **Nutzen:** Keine vergessene Fahrt, weniger Telefonate, und auch zwei Personen können gleichzeitig planen, ohne sich zu überschreiben.
+  Die Entscheidung bleibt beim Disponenten: Die Software weist hin, sie sperrt nicht. (Lenk- und Ruhezeiten je Woche prüft sie noch nicht.)

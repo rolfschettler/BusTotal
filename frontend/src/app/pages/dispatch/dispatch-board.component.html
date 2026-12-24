@@ -1,0 +1,217 @@
+<!-- Plantafel. Kopf und Fuß wie im Tabellen-Muster, die Tafel selbst aus src/styles/_board.scss. -->
+<div class="list-head">
+  <h1 class="list-title">Plantafel</h1>
+  <app-help-link topic="fahrten" anchor="plantafel" label="Plantafel" />
+
+  <div class="btn-group" role="group" aria-label="Zeitraum">
+    <button type="button" class="btn btn-outline-secondary" (click)="move(-7)" title="Eine Woche zurück"><i class="bi bi-chevron-left" aria-hidden="true"></i> Zurück</button>
+    <button type="button" class="btn btn-outline-secondary" (click)="showFrom(today)">Heute</button>
+    <button type="button" class="btn btn-outline-secondary" (click)="move(7)" title="Eine Woche weiter">Weiter <i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+  </div>
+  <span class="list-range">
+    <label for="boardFrom">Zwei Wochen ab</label>
+    <input type="date" class="form-control" id="boardFrom" [value]="from()" (change)="showFrom($any($event.target).value)" title="Die Tafel beginnt am Montag dieser Woche" />
+  </span>
+  @if (board()?.drivers) {
+    <div class="btn-group" role="group" aria-label="Ansicht">
+      <button type="button" class="btn btn-outline-secondary" [class.active]="view() === 'vehicles'" [attr.aria-pressed]="view() === 'vehicles'" (click)="showView('vehicles')"
+              [title]="clashes().vehicles ? clashes().vehicles + (clashes().vehicles === 1 ? ' Bus' : ' Busse') + ' mit Terminkonflikt' : ''">
+        Busse@if (clashes().vehicles; as n) { <span class="ms-1" [class.board-clash]="view() !== 'vehicles'"><i class="bi bi-exclamation-octagon-fill" aria-hidden="true"></i> {{ n }}<span class="visually-hidden"> mit Terminkonflikt</span></span> }
+      </button>
+      <button type="button" class="btn btn-outline-secondary" [class.active]="view() === 'drivers'" [attr.aria-pressed]="view() === 'drivers'" (click)="showView('drivers')"
+              [title]="clashes().drivers ? clashes().drivers + (clashes().drivers === 1 ? ' Fahrer' : ' Fahrer') + ' mit Terminkonflikt' : ''">
+        Fahrer@if (clashes().drivers; as n) { <span class="ms-1" [class.board-clash]="view() !== 'drivers'"><i class="bi bi-exclamation-octagon-fill" aria-hidden="true"></i> {{ n }}<span class="visually-hidden"> mit Terminkonflikt</span></span> }
+      </button>
+    </div>
+  }
+
+  <div class="list-actions">
+    <button type="button" class="btn btn-outline-secondary" (click)="load()" [disabled]="loading()" title="Tafel neu laden">
+      <i class="bi bi-arrow-clockwise me-1" aria-hidden="true"></i>Aktualisieren
+    </button>
+  </div>
+</div>
+
+@if (error()) { <div class="alert alert-danger py-2 mx-4" role="alert">{{ error() }}</div> }
+
+@if (board(); as b) {
+  <div class="board" [class.with-panel]="selected()">
+    <aside class="board-side" aria-labelledby="openTitle">
+      <h2 id="openTitle">Noch einzuteilen <span class="list-count">{{ open().length }}</span></h2>
+      @for (t of open(); track t.id) {
+        <div class="board-open" role="button" tabindex="0" [class.current]="t.id === selectedId()" [attr.aria-pressed]="t.id === selectedId()"
+             [attr.draggable]="canEdit()" (dragstart)="dragStart($event, t, null)" (dragend)="dragEnd()"
+             (click)="select(t)" (keydown.enter)="select(t)" (keydown.space)="select(t); $event.preventDefault()">
+          <strong>{{ t.title }}</strong>
+          <span>{{ period(t) }}</span>
+          @if (t.customer) { <span>{{ t.customer }}</span> }
+          <span class="step-todo">{{ missing(t) }}</span>
+        </div>
+      } @empty {
+        <p>In diesen zwei Wochen ist alles eingeteilt.</p>
+      }
+      @if (undated().length) {
+        <h2 class="mt-4">Ohne Datum <span class="list-count">{{ undated().length }}</span></h2>
+        <p>{{ canEdit() ? 'Klicken Sie eine Fahrt an und tragen Sie das Datum ein. Danach lässt sie sich einteilen.' : 'Diese Fahrten haben noch keinen Tag auf der Tafel.' }}</p>
+        @for (t of undated(); track t.id) {
+          <div class="board-open" role="button" tabindex="0" [class.current]="t.id === selectedId()" [attr.aria-pressed]="t.id === selectedId()"
+               (click)="select(t)" (keydown.enter)="select(t)" (keydown.space)="select(t); $event.preventDefault()">
+            <strong>{{ t.title }}</strong>
+            @if (t.customer) { <span>{{ t.customer }}</span> }
+            <span class="step-todo">{{ missing(t) }}</span>
+          </div>
+        }
+      }
+      @if (b.earlier.count) {
+        <button type="button" class="btn btn-link btn-sm p-0 text-start d-block mb-2" (click)="showFrom(b.earlier.date!)">
+          {{ b.earlier.count === 1 ? 'Eine frühere Fahrt' : b.earlier.count + ' frühere Fahrten' }}, zuletzt {{ b.earlier.date | date: 'dd.MM.yyyy' }}
+        </button>
+      }
+      @if (b.later.count) {
+        <button type="button" class="btn btn-link btn-sm p-0 text-start d-block" (click)="showFrom(b.later.date!)">
+          {{ b.later.count === 1 ? 'Eine weitere Fahrt' : b.later.count + ' weitere Fahrten' }} ab {{ b.later.date | date: 'dd.MM.yyyy' }}
+        </button>
+      }
+    </aside>
+
+    <div class="board-main" [class.dimmed]="loading()">
+      <div class="board-row board-days">
+        <div class="board-name">{{ view() === 'vehicles' ? 'Bus' : 'Fahrer' }}</div>
+        @for (d of days(); track d.day; let i = $index) {
+          <div class="board-day" [class.drag-day]="isDragDay(i)" [class.weekend]="d.weekend" [class.today]="d.day === today" [attr.aria-current]="d.day === today ? 'date' : null">
+            {{ d.day | date: 'EEEEEE' }} <strong>{{ d.day | date: 'dd.MM.' }}</strong>
+          </div>
+        }
+      </div>
+
+      @for (r of rows(); track r.id) {
+        <div class="board-row" [class.drop-over]="over() === r.id && rowUsable(r.id)" [style.grid-template-rows]="'repeat(' + r.lanes + ', auto)'"
+             (dragover)="dragOver($event, r.id)" (drop)="drop($event, r.id)">
+          <div class="board-name">
+            <strong>{{ r.name }}</strong>
+            @if (rowState(r.id); as s) {
+              <span [class]="s.css" [title]="s.title">{{ s.text }}</span>
+            } @else {
+              <span>{{ r.archived ? 'archiviert' : r.detail }}</span>
+              @for (c of conflicts(r, view()); track c.text) { <span [class]="c.css">{{ c.text }}</span> }
+            }
+          </div>
+          @for (d of days(); track d.day; let i = $index) {
+            <div class="board-cell" [class.weekend]="d.weekend" [class.today]="d.day === today" [style.grid-column]="i + 2"></div>
+          }
+          @if (showsPreview(r.id) && dragDays(); as p) {
+            <div class="board-preview" aria-hidden="true" [style.grid-column]="p.start + 2 + ' / span ' + p.span">
+              <span>{{ drag()?.trip?.title }}</span>
+            </div>
+          }
+          @for (bar of r.bars; track bar.key) {
+            @if (bar.trip; as t) {
+              <div class="board-bar" role="button" tabindex="0" [class]="state(t).css" [class.is-clash]="clash(t, view(), r.id)" [class.current]="t.id === selectedId()" [class.before]="bar.before" [class.after]="bar.after"
+                   [style.grid-column]="bar.start + 2 + ' / span ' + bar.span" [style.grid-row]="bar.lane + 1" [title]="barTitle(t)" [attr.aria-label]="barTitle(t)"
+                   [attr.draggable]="canEdit() && !t.locked" (dragstart)="dragStart($event, t, r.id)" (dragend)="dragEnd()"
+                   (click)="select(t)" (keydown.enter)="select(t)" (keydown.space)="select(t); $event.preventDefault()">
+                <span class="board-meta">
+                  <!-- Eingeteilt mit Hinweis: das Warnzeichen genügt, sonst fehlt der Platz für die Uhrzeit -->
+                  @if (t.status !== 'disponiert' || !t.warnings.length) { <i class="bi" [class]="state(t).icon" aria-hidden="true"></i> }
+                  @if (anyClash(t)) { <i class="bi bi-exclamation-octagon-fill board-clash" aria-hidden="true"></i> }
+                  @else if (t.warnings.length) { <i class="bi bi-exclamation-triangle-fill board-warn" aria-hidden="true"></i> }
+                  @if (t.time && !bar.before) { <span>{{ t.time }}</span> }
+                  @if (t.time_to && !bar.after) { <span class="board-until" [class.ms-auto]="bar.span > 1">– {{ t.time_to }}</span> }
+                </span>
+                <span>{{ t.title }}</span>
+              </div>
+            } @else if (bar.absence) {
+              <div class="board-bar is-absent" [class.before]="bar.before" [class.after]="bar.after" [title]="bar.absence.label"
+                   [style.grid-column]="bar.start + 2 + ' / span ' + bar.span" [style.grid-row]="bar.lane + 1">
+                <span>{{ bar.absence.label }}</span>
+              </div>
+            }
+          }
+        </div>
+      } @empty {
+        <p class="text-body-secondary p-4">
+          @if (view() === 'vehicles') { Noch kein Fahrzeug angelegt. <a routerLink="/fahrzeuge">Zu den Fahrzeugen</a> }
+          @else { Noch kein Fahrer angelegt. <a routerLink="/fahrer">Zu den Fahrern</a> }
+        </p>
+      }
+    </div>
+
+    @if (selected(); as t) {
+      <aside class="board-panel" aria-labelledby="panelTitle">
+        <div class="d-flex align-items-start gap-2">
+          <h2 id="panelTitle" class="me-auto">{{ t.title }}</h2>
+          <button type="button" class="btn-close" aria-label="Einteilung schließen" (click)="closePanel()"></button>
+        </div>
+        <p>
+          {{ period(t, true) }}
+          @if (t.date_from && t.times_missing) { <br /><span class="step-todo">Abfahrt und Rückkehr mit Uhrzeit fehlen noch. Bis dahin lässt sich nicht genau sagen, wer frei ist.</span> }
+          @if (t.customer) { <br />{{ t.customer }} }
+          @if (t.passengers) { <br />Personen: {{ t.passengers }} }
+          @if (t.vehicle_type_label) { <br />Gebucht: {{ t.vehicle_type_label }} }
+          <br />Stand: {{ t.status_label }}
+        </p>
+
+        @if (panelError()) { <div class="alert alert-danger py-2" role="alert">{{ panelError() }}</div> }
+        @if (saved()) { <div class="alert alert-success py-2" role="status">Gespeichert.@if (missing(t); as m) { {{ ' ' + m }} noch: Ziehen Sie die Fahrt auf eine Zeile oder wählen Sie hier. }</div> }
+        @if (t.warnings.length && !form.dirty) {
+          <div class="alert alert-warning py-2" role="status">
+            <strong>Bitte prüfen</strong>
+            <ul class="mb-0 mt-1 ps-3">@for (w of t.warnings; track $index) { <li>{{ w }}</li> }</ul>
+          </div>
+        }
+
+        @if (!t.date_from && editable()) {
+          <form [formGroup]="form" (ngSubmit)="save()">
+            <p>Wann findet die Fahrt statt? Danach erscheint sie auf der Tafel, und Sie sehen, wer frei ist.</p>
+            <app-moment-field class="mb-3" fieldId="board_from" formControlName="depot_departure_at" label="Abfahrt Betriebshof" [required]="true" />
+            <app-moment-field class="mb-3" fieldId="board_to" formControlName="depot_return_at" label="Rückkehr Betriebshof" [required]="true" [defaultDate]="startDate()" />
+            <div class="d-flex flex-wrap gap-2">
+              @if (form.dirty) { <button type="submit" class="btn btn-primary" [disabled]="saving()">Zeiten speichern</button> }
+              <a class="btn btn-outline-secondary" [routerLink]="['/fahrtauftraege', t.id]">Fahrtauftrag öffnen</a>
+            </div>
+          </form>
+        } @else if (board()!.drivers) {
+          <form [formGroup]="form" (ngSubmit)="save()">
+            @if (t.external_company) {
+              <p>Fremdunternehmer: {{ t.external_company }}</p>
+            } @else {
+              <label class="form-label" for="board_vehicle">Bus</label>
+              <app-assignment-select [unchanged]="!form.dirty" class="mb-3" fieldId="board_vehicle" formControlName="vehicle_id" [choices]="vehicleOptions()"
+                                     [availability]="availability()?.vehicles ?? null" [current]="current(t.vehicle_id, t.vehicle)" />
+            }
+            <label class="form-label" for="board_driver">Fahrer 1</label>
+            <app-assignment-select [unchanged]="!form.dirty" class="mb-3" fieldId="board_driver" formControlName="driver_id" [choices]="driverOptions()"
+                                   [availability]="availability()?.drivers ?? null" [current]="current(t.driver_id, t.driver)" />
+            <label class="form-label" for="board_driver2">Fahrer 2</label>
+            <app-assignment-select [unchanged]="!form.dirty" class="mb-3" fieldId="board_driver2" formControlName="driver2_id" emptyLabel="– keiner –" [choices]="driverOptions()"
+                                   [availability]="availability()?.drivers ?? null" [current]="current(t.driver2_id, t.driver2)" />
+            <div class="d-flex flex-wrap gap-2">
+              @if (form.dirty) {
+                <button type="submit" class="btn btn-primary" [disabled]="saving()">Speichern<kbd>Strg S</kbd></button>
+                <button type="button" class="btn btn-outline-secondary" (click)="fill()">Verwerfen</button>
+              }
+              <a class="btn btn-outline-secondary" [routerLink]="['/fahrtauftraege', t.id]">Fahrtauftrag öffnen</a>
+            </div>
+          </form>
+        } @else {
+          <p>
+            Bus: {{ t.vehicle ?? t.external_company ?? 'noch offen' }}<br />Fahrer: {{ t.driver ?? 'noch offen' }}@if (t.driver2) {<br />Fahrer 2: {{ t.driver2 }}}
+          </p>
+          <a class="btn btn-outline-secondary" [routerLink]="['/fahrtauftraege', t.id]">Fahrtauftrag öffnen</a>
+        }
+      </aside>
+    }
+  </div>
+} @else if (loading()) {
+  <div class="d-flex justify-content-center py-5"><div class="spinner-border text-primary"></div></div>
+}
+
+<div class="list-foot">
+  <span><i class="bi bi-circle-half" aria-hidden="true"></i> Bus oder Fahrer fehlt</span>
+  <span><i class="bi bi-check2" aria-hidden="true"></i> Eingeteilt</span>
+  <span><i class="bi bi-send-check" aria-hidden="true"></i> Ausgegeben</span>
+  <span><i class="bi bi-check2-all" aria-hidden="true"></i> Erledigt</span>
+  @if (canEdit()) { <span class="board-clash"><i class="bi bi-exclamation-octagon-fill" aria-hidden="true"></i> Überschneidung oder abwesend</span> }
+  @if (canEdit()) { <span><i class="bi bi-exclamation-triangle-fill board-warn" aria-hidden="true"></i> Bitte prüfen</span> }
+  <span class="ms-auto">Lenk- und Ruhezeiten prüft die Plantafel noch nicht.</span>
+</div>

@@ -1,0 +1,349 @@
+import { DatePipe } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
+import { Component, OnInit, ViewEncapsulation, computed, inject, signal } from '@angular/core';
+import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
+import { NgbModal } from '@ng-bootstrap/ng-bootstrap';
+import { AuthService } from '../../core/auth.service';
+import { ConfirmService } from '../../core/confirm.service';
+import { useFormPage } from '../../core/form-page';
+import { fieldErrors, httpErrorText } from '../../core/http-error';
+import { ListMemory } from '../../core/list-memory.service';
+import { AvailabilityResult, Board, BoardResource, BoardTrip, TripOrderService } from '../../core/trip-order.service';
+import { HelpLinkComponent } from '../../help/help-link.component';
+import { askReason } from '../../shared/reason-modal.component';
+import { Choice } from '../trip-orders/assignment-choices';
+import { MomentFieldComponent, isCompleteMoment, momentParts } from '../../shared/moment-field.component';
+import { fromLocalInput } from '../trip-orders/trip-order-time';
+import { AssignmentSelectComponent } from '../trip-orders/assignment-select.component';
+import { AssignmentChange, BOARD_DAYS, BoardView, addDays, barState, boardDays, boardRows, clashRows, daySpan, dropChange, hasAnyClash, hasClash, missingText, mondayOf, openTrips, periodText, rowConflicts, today, undatedTrips } from './board';
+
+const KEY = 'plantafel';
+type BoardParams = { from: string; view: BoardView };
+
+/**
+ * Plantafel: links was noch einzuteilen ist, in der Mitte je Bus oder Fahrer eine Zeile über zwei Wochen, rechts die Einteilung der
+ * gewählten Fahrt. Eingeteilt wird durch Ziehen auf eine Zeile oder im Feld rechts (auch ohne Maus). Das Datum bleibt fest: Es gehört
+ * zum Auftrag des Kunden. Die Buchhaltung sieht nur die Busse.
+ */
+@Component({
+  selector: 'app-dispatch-board',
+  imports: [DatePipe, ReactiveFormsModule, RouterLink, HelpLinkComponent, AssignmentSelectComponent, MomentFieldComponent],
+  templateUrl: './dispatch-board.component.html',
+  // Gemeinsame Gestaltung, aber nur mit dieser Seite geladen (hält das Startpaket klein)
+  styleUrl: '../../../styles/_board.scss',
+  encapsulation: ViewEncapsulation.None,
+  host: { class: 'list-page' },
+})
+export class DispatchBoardComponent implements OnInit {
+  private api = inject(TripOrderService);
+  private auth = inject(AuthService);
+  private confirm = inject(ConfirmService);
+  private memory = inject(ListMemory);
+  private modals = inject(NgbModal);
+  private fb = inject(FormBuilder);
+
+  canEdit = computed(() => ['admin', 'disponent'].includes(this.auth.user()?.role ?? ''));
+
+  from = signal(mondayOf(today()));
+  view = signal<BoardView>('vehicles');
+  board = signal<Board | null>(null);
+  loading = signal(false);
+  error = signal<string | null>(null);
+
+  readonly today = today();
+  readonly state = barState;
+  readonly missing = missingText;
+  readonly period = periodText;
+  readonly clash = hasClash;
+  readonly anyClash = hasAnyClash;
+  readonly conflicts = rowConflicts;
+  days = computed(() => boardDays(this.board()?.from ?? this.from()));
+  rows = computed(() => (this.board() ? boardRows(this.board()!, this.view()) : []));
+  /** Busse und Fahrer mit Terminkonflikt: steht am Umschalter, damit man auch den in der anderen Ansicht findet */
+  clashes = computed(() => ({ vehicles: this.board() ? clashRows(this.board()!, 'vehicles') : 0, drivers: this.board() ? clashRows(this.board()!, 'drivers') : 0 }));
+  open = computed(() => (this.board() ? openTrips(this.board()!) : []));
+
+  undated = computed(() => (this.board() ? undatedTrips(this.board()!) : []));
+
+  // ---------- Gewählte Fahrt ----------
+  selectedId = signal<string | null>(null);
+  selected = computed(() => this.board()?.trips.find((t) => t.id === this.selectedId()) ?? null);
+  availability = signal<AvailabilityResult | null>(null);
+  form = this.fb.nonNullable.group({ vehicle_id: [''], driver_id: [''], driver2_id: [''], depot_departure_at: [''], depot_return_at: [''] });
+  saving = signal(false);
+  saved = signal(false);
+  panelError = signal<string | null>(null);
+  editable = computed(() => this.canEdit() && !!this.selected() && !this.selected()!.locked);
+
+  vehicleOptions = computed(() => this.options(this.board()?.vehicles));
+  driverOptions = computed(() => this.options(this.board()?.drivers));
+
+  // ---------- Ziehen ----------
+  drag = signal<{ trip: BoardTrip; from: string | null } | null>(null);
+  dragAvailability = signal<AvailabilityResult | null>(null);
+  over = signal<string | null>(null);
+  /** Die Tage der gezogenen Fahrt. Das Datum bleibt fest, egal über welcher Spalte die Maus steht: Die Vorschau zeigt es dort. */
+  dragDays = computed(() => {
+    const t = this.drag()?.trip;
+    return t?.date_from && this.board() ? daySpan(this.board()!, t.date_from, t.date_to ?? t.date_from) : null;
+  });
+
+  private requestNo = 0;
+
+  ngOnInit() {
+    const saved = this.memory.params<BoardParams>(KEY);
+    if (saved) {
+      this.from.set(saved.from);
+      this.view.set(saved.view);
+    }
+    this.selectedId.set(this.memory.current(KEY));
+    this.load();
+  }
+
+  canLeave = useFormPage({ unsaved: () => this.form.dirty, save: () => this.save() });
+
+  private options(list: BoardResource[] | null | undefined): Choice[] {
+    return (list ?? []).filter((r) => !r.archived).map((r) => ({ id: r.id, label: r.detail ? `${r.name} · ${r.detail}` : r.name }));
+  }
+
+  current(id: string | null, name: string | null): Choice | null {
+    return id && name ? { id, label: name } : null;
+  }
+
+  // ---------- Zeitraum und Ansicht ----------
+
+  async showFrom(day: string) {
+    if (!day || !(await this.settled())) return;
+    this.close();
+    this.from.set(mondayOf(day));
+    this.load();
+  }
+
+  move(days: number) {
+    void this.showFrom(addDays(this.from(), days));
+  }
+
+  showView(view: BoardView) {
+    this.view.set(view);
+    this.remember();
+  }
+
+  private remember() {
+    this.memory.saveParams(KEY, { from: this.from(), view: this.view() } satisfies BoardParams);
+  }
+
+  load() {
+    this.loading.set(true);
+    this.error.set(null);
+    const request = ++this.requestNo;
+    this.api.board(this.from(), BOARD_DAYS).subscribe({
+      next: (b) => {
+        if (request !== this.requestNo) return;
+        this.loading.set(false);
+        this.board.set(b);
+        if (!b.drivers) this.view.set('vehicles');
+        this.remember();
+        if (this.selected()) {
+          // Eine angefangene Auswahl bleibt beim Aktualisieren stehen
+          if (!this.form.dirty) this.fill();
+          this.loadAvailability();
+        } else this.close();
+      },
+      error: (e: HttpErrorResponse) => {
+        if (request !== this.requestNo) return;
+        this.loading.set(false);
+        this.error.set(httpErrorText(e, 'Die Plantafel konnte nicht geladen werden.'));
+      },
+    });
+  }
+
+  // ---------- Einteilung im Feld rechts ----------
+
+  async select(t: BoardTrip) {
+    if (t.id === this.selectedId() || !(await this.settled())) return;
+    this.show(t.id);
+  }
+
+  private show(id: string) {
+    this.selectedId.set(id);
+    this.memory.select(KEY, id);
+    this.saved.set(false);
+    this.panelError.set(null);
+    this.fill();
+    this.loadAvailability();
+  }
+
+  async closePanel() {
+    if (await this.settled()) this.close();
+  }
+
+  private close() {
+    this.selectedId.set(null);
+    this.memory.select(KEY, null);
+    this.availability.set(null);
+    this.form.markAsPristine();
+  }
+
+  /** Eine angefangene Auswahl geht nie still verloren. */
+  private async settled(): Promise<boolean> {
+    if (!this.form.dirty) return true;
+    const ok = await this.confirm.ask({
+      title: 'Änderungen verwerfen?', message: 'Die Einteilung rechts ist noch nicht gespeichert.',
+      confirmLabel: 'Verwerfen', cancelLabel: 'Weiter bearbeiten', danger: true,
+    });
+    if (ok) this.fill();
+    return ok;
+  }
+
+  fill() {
+    const t = this.selected();
+    this.form.reset({ vehicle_id: t?.vehicle_id ?? '', driver_id: t?.driver_id ?? '', driver2_id: t?.driver2_id ?? '', depot_departure_at: '', depot_return_at: '' });
+    if (this.editable()) this.form.enable();
+    else this.form.disable();
+  }
+
+  private loadAvailability() {
+    this.availability.set(null);
+    const t = this.selected();
+    if (!t || !this.editable()) return;
+    this.fetchAvailability(t, (a) => {
+      if (this.selectedId() === t.id) this.availability.set(a);
+    });
+  }
+
+  /** Ohne Antwort fehlt nur der Hinweis vorab; nach dem Speichern prüft der Server ohnehin. */
+  private fetchAvailability(t: BoardTrip, done: (a: AvailabilityResult) => void) {
+    if (!t.date_from) return;
+    this.api.availability({ from: t.date_from, to: t.date_to, departureAt: t.departure_at, depotDepartureAt: t.depot_departure_at, depotReturnAt: t.depot_return_at, except: t.id }).subscribe({ next: done, error: () => undefined });
+  }
+
+  save() {
+    const t = this.selected();
+    if (!t || !this.editable() || !this.form.dirty || this.saving()) return;
+    const v = this.form.getRawValue();
+    // Erst das Datum: Ohne Tag gibt es weder einen Platz auf der Tafel noch eine Aussage, wer frei ist.
+    if (!t.date_from) {
+      if (!isCompleteMoment(v.depot_departure_at) || !isCompleteMoment(v.depot_return_at)) this.panelError.set('Bitte Abfahrt und Rückkehr mit Datum und Uhrzeit angeben.');
+      else void this.store(t, { depot_departure_at: fromLocalInput(v.depot_departure_at), depot_return_at: fromLocalInput(v.depot_return_at) }, this.startDate());
+      return;
+    }
+    const change: AssignmentChange = { driver_id: v.driver_id || null, driver2_id: v.driver2_id || null };
+    if (!t.external_company) change.vehicle_id = v.vehicle_id || null;
+    void this.store(t, change);
+  }
+
+  startDate(): string {
+    return momentParts(this.form.controls.depot_departure_at.value).date;
+  }
+
+  /** Ein Weg für Feld und Ziehen. `day`: der Tag, den eine Fahrt ohne Datum gerade bekommt. Ein ausgegebener Auftrag braucht eine Begründung. */
+  private async store(t: BoardTrip, change: AssignmentChange, day?: string) {
+    const base = { vehicle_id: t.vehicle_id, external_company: t.external_company, driver_id: t.driver_id, driver2_id: t.driver2_id };
+    this.saved.set(false);
+    this.panelError.set(null);
+    if (t.status === 'ausgegeben') {
+      const done = await askReason(this.modals, {
+        title: `Einteilung ändern: ${t.number ?? t.title}`,
+        message: 'Der Fahrtauftrag ist schon ausgegeben. Informieren Sie den Fahrer und geben Sie ihm einen neuen Ausdruck.',
+        confirmLabel: 'Ändern',
+        errorText: 'Die Einteilung konnte nicht gespeichert werden.',
+        save: (reason) => this.api.update(t.id, { ...change, base, reason }),
+      });
+      if (done) this.stored(day);
+      return;
+    }
+    this.saving.set(true);
+    this.api.update(t.id, { ...change, base }).subscribe({
+      next: () => {
+        this.saving.set(false);
+        this.stored(day);
+      },
+      error: (e: HttpErrorResponse) => {
+        this.saving.set(false);
+        this.panelError.set(httpErrorText(e, 'Die Einteilung konnte nicht gespeichert werden.'));
+        // Jemand war schneller: gleich den neuen Stand zeigen
+        if (fieldErrors(e)['conflict']) {
+          this.form.markAsPristine();
+          this.load();
+        }
+      },
+    });
+  }
+
+  private stored(day?: string) {
+    this.form.markAsPristine();
+    this.saved.set(true);
+    // Hat die Fahrt gerade ihr Datum bekommen und liegt es nicht im Bild, springt die Tafel dorthin.
+    const b = this.board();
+    if (day && b && (day < b.from || day > b.to)) this.from.set(mondayOf(day));
+    this.load();
+  }
+
+  // ---------- Ziehen ----------
+
+  dragStart(event: DragEvent, t: BoardTrip, from: string | null) {
+    if (!this.canEdit() || t.locked) return;
+    event.dataTransfer?.setData('text/plain', t.title);
+    if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
+    this.drag.set({ trip: t, from });
+    this.dragAvailability.set(null);
+    this.fetchAvailability(t, (a) => {
+      if (this.drag()?.trip.id === t.id) this.dragAvailability.set(a);
+    });
+  }
+
+  dragOver(event: DragEvent, rowId: string) {
+    if (!this.drag()) return;
+    event.preventDefault();
+    this.over.set(rowId);
+  }
+
+  dragEnd() {
+    this.drag.set(null);
+    this.over.set(null);
+  }
+
+  async drop(event: DragEvent, rowId: string) {
+    event.preventDefault();
+    const d = this.drag();
+    this.dragEnd();
+    if (!d || this.saving()) return;
+    const result = dropChange(d.trip, this.view(), rowId, d.from);
+    if (!result || !(await this.settled())) return;
+    // Die Fahrt rechts zeigen: Dort stehen die Hinweise, und dort wählt man, was noch fehlt.
+    this.show(d.trip.id);
+    if ('error' in result) this.panelError.set(result.error);
+    else void this.store(d.trip, result.change);
+  }
+
+  /** Während des Ziehens an jeder Zeile: frei, belegt oder abwesend */
+  rowState(rowId: string): { css: string; text: string; title: string } | null {
+    const found = this.dragAvailability();
+    if (!this.drag() || !found || !this.rowUsable(rowId)) return null;
+    const a = (this.view() === 'vehicles' ? found.vehicles : found.drivers)[rowId];
+    if (!a) return { css: 'step-done', text: 'frei', title: 'frei' };
+    return { css: 'step-todo', text: { busy: 'belegt', absent: 'abwesend', tight: 'knapp', same_day: 'fährt am selben Tag' }[a.state], title: a.text };
+  }
+
+  /** Auf Archivierte und Fremdunternehmer lässt sich nicht einteilen */
+  rowUsable(rowId: string): boolean {
+    return this.rows().some((r) => r.id === rowId && !r.archived && r.id !== 'fremd');
+  }
+
+  /** Gehört der Tag (Spalte ab 0) zur gezogenen Fahrt? */
+  isDragDay(i: number): boolean {
+    const d = this.dragDays();
+    return !!d && i >= d.start && i < d.start + d.span;
+  }
+
+  /** Vorschau nur in der Zeile unter der Maus, und nicht dort, wo die Fahrt schon steht */
+  showsPreview(rowId: string): boolean {
+    return this.over() === rowId && this.drag()?.from !== rowId && this.rowUsable(rowId) && !!this.dragDays();
+  }
+
+  barTitle(t: BoardTrip): string {
+    const who = [t.vehicle ?? t.external_company, t.driver, t.driver2].filter(Boolean).join(', ');
+    return [t.title, t.customer, periodText(t), who, this.state(t).label, ...t.warnings].filter(Boolean).join('\n');
+  }
+}

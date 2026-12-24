@@ -2,10 +2,13 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\Role;
 use App\Enums\TripOrderStatus;
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\TripOrder;
+use App\Services\TripAvailability;
+use App\Services\TripBoard;
 use App\Services\TripOrderPdf;
 use App\Services\TripOrderService;
 use App\Support\NameSearch;
@@ -80,6 +83,39 @@ class TripOrderController extends Controller
         return response()->json($result);
     }
 
+    /** Plantafel. Die Buchhaltung sieht nur die Busse: Fahrer und Abwesenheiten sind Personendaten (wie bei /drivers). */
+    public function board(Request $request, TripBoard $board): JsonResponse
+    {
+        $data = $request->validate(['from' => ['required', 'date_format:Y-m-d'], 'days' => ['nullable', 'integer', 'min:1', 'max:31']]);
+
+        return response()->json($board->build(
+            Carbon::parse($data['from'])->startOfDay(), (int) ($data['days'] ?? 14), $request->user()->role !== Role::Buchhaltung,
+        ));
+    }
+
+    /** Wer ist im Zeitraum einer Fahrt belegt oder abwesend? Für die Auswahl vor dem Speichern; nicht genannte sind frei. */
+    public function availability(Request $request, TripAvailability $availability): JsonResponse
+    {
+        $data = $request->validate([
+            'from' => ['required', 'date_format:Y-m-d'],
+            'to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:from'],
+            'departure_at' => ['nullable', 'date'],
+            // Zeiten am Betriebshof: Sind sie bekannt, zählt die Uhrzeit statt des ganzen Tages
+            'depot_departure_at' => ['nullable', 'date'],
+            'depot_return_at' => ['nullable', 'date'],
+            'except' => ['nullable', 'uuid'],
+        ]);
+        $moment = fn (string $key) => isset($data[$key]) ? Carbon::parse($data[$key])->utc() : null;
+        $planned = (new TripOrder)->forceFill([
+            'id' => $data['except'] ?? null, 'date_from' => $data['from'], 'date_to' => $data['to'] ?? $data['from'],
+            'departure_at' => $moment('departure_at'), 'depot_departure_at' => $moment('depot_departure_at'), 'depot_return_at' => $moment('depot_return_at'),
+        ]);
+        $found = $availability->around($planned);
+
+        // Leere Listen sollen im JSON Objekte bleiben
+        return response()->json(['vehicles' => (object) $found['vehicles'], 'drivers' => (object) $found['drivers']]);
+    }
+
     public function show(TripOrder $tripOrder): JsonResponse
     {
         return response()->json($this->present($tripOrder, true));
@@ -113,8 +149,11 @@ class TripOrderController extends Controller
             'driver2_id' => ['sometimes', 'nullable', 'uuid'],
             'date_from' => ['sometimes', 'nullable', 'date_format:Y-m-d'],
             'date_to' => ['sometimes', 'nullable', 'date_format:Y-m-d'],
+            // Pflicht, sobald das Formular sie schickt. Das Einteilen auf der Plantafel geht auch ohne: Dort fehlen sie im Auftrag nur noch.
+            'depot_departure_at' => ['sometimes', 'required', 'date'],
+            'depot_return_at' => ['sometimes', 'required', 'date'],
+            'staging_at' => ['sometimes', 'nullable', 'date'],
             'departure_at' => ['sometimes', 'nullable', 'date'],
-            'staging_time' => ['sometimes', 'nullable', 'regex:/^([01]\d|2[0-3]):[0-5]\d$/'],
             // Personenzahl als Text: „20“ ebenso wie „ca. 20 Pers.“
             'passengers' => ['sometimes', 'nullable', 'string', 'max:40'],
             // Zustiegsstellen: weitere Orte unterwegs mit Uhrzeit und, wenn bekannt, der Personenzahl dort
@@ -127,9 +166,15 @@ class TripOrderController extends Controller
             'notes' => ['sometimes', 'nullable', 'string', 'max:2000'],
             'collective_only' => ['sometimes', 'boolean'],
             'reason' => ['nullable', 'string', 'max:255'],
+            // Einteilung, die der Benutzer vor sich hatte: erkennt gleichzeitiges Einteilen
+            'base' => ['sometimes', 'array:'.implode(',', TripOrderService::BASE)],
+            'base.*' => ['nullable', 'string', 'max:150'],
+            'base.depot_departure_at' => ['nullable', 'date'],
+            'base.depot_return_at' => ['nullable', 'date'],
         ], [
             'passengers.max' => 'Die Personenzahl darf höchstens 40 Zeichen lang sein.',
-            'staging_time.regex' => 'Bitte die Uhrzeit als HH:MM angeben, zum Beispiel 06:30.',
+            'depot_departure_at.required' => 'Bitte Datum und Uhrzeit der Abfahrt am Betriebshof angeben.',
+            'depot_return_at.required' => 'Bitte Datum und Uhrzeit der Rückkehr zum Betriebshof angeben.',
             'boardings.max' => 'Es sind höchstens 30 Zu- und Ausstiege möglich.',
             'boardings.*.time.regex' => 'Bitte die Uhrzeit des Zu- oder Ausstiegs als HH:MM angeben, zum Beispiel 06:30.',
             'boardings.*.passengers.max' => 'Die Personenzahl eines Zu- oder Ausstiegs darf höchstens 40 Zeichen lang sein.',
@@ -137,7 +182,13 @@ class TripOrderController extends Controller
             'date_to.date_format' => 'Bitte das Datum als JJJJ-MM-TT angeben.',
         ]);
         $reason = $data['reason'] ?? null;
-        unset($data['reason']);
+        $base = $data['base'] ?? null;
+        unset($data['reason'], $data['base']);
+        foreach (['depot_departure_at', 'staging_at', 'departure_at', 'depot_return_at'] as $field) {
+            if (! empty($data[$field])) {
+                $data[$field] = Carbon::parse($data[$field])->utc();
+            }
+        }
 
         // Leere Fremdunternehmer-Felder zählen als nicht angegeben
         foreach (['external_company', 'external_plate'] as $field) {
@@ -146,7 +197,7 @@ class TripOrderController extends Controller
             }
         }
 
-        return response()->json($this->present($this->orders->assign($tripOrder, $data, $reason), true));
+        return response()->json($this->present($this->orders->assign($tripOrder, $data, $reason, $base), true));
     }
 
     /** Ausgeben: vergibt die Nummer. Admin und Disponent. */

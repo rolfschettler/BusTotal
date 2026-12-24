@@ -34,8 +34,8 @@
       </button>
       @if (canEdit() && !issued() && !o.cancelled_at) {
         <button type="button" class="btn btn-outline-secondary"
-                [disabled]="issuing() || o.status !== 'disponiert' || form.dirty"
-                [attr.title]="o.status !== 'disponiert' ? 'Zuerst Fahrzeug und Fahrer zuweisen (oder einen Fremdunternehmer eintragen).' : form.dirty ? 'Bitte zuerst speichern' : 'Vergibt die Nummer'"
+                [disabled]="issuing() || o.status !== 'disponiert' || form.dirty || missingFields().length > 0"
+                [attr.title]="o.status !== 'disponiert' ? 'Zuerst Fahrzeug und Fahrer zuweisen (oder einen Fremdunternehmer eintragen).' : form.dirty ? 'Bitte zuerst speichern' : missingFields().length ? 'Zuerst Abfahrt und Rückkehr am Betriebshof eintragen.' : 'Vergibt die Nummer'"
                 (click)="issue()">
           <i class="bi bi-check2-circle me-1" aria-hidden="true"></i>An Fahrer ausgeben …
         </button>
@@ -53,7 +53,10 @@
 <div class="form-cols">
 <div>
   @if (message(); as m) {
-    <div class="alert py-2" [class.alert-success]="m.ok" [class.alert-danger]="!m.ok" role="status">{{ m.text }}</div>
+    <div class="alert py-2" [class.alert-success]="m.ok" [class.alert-danger]="!m.ok" role="status">
+      {{ m.text }}
+      @if (conflict()) { <button type="button" class="btn btn-sm btn-outline-secondary ms-2" (click)="reloadAfterConflict()">Neuen Stand laden</button> }
+    </div>
   }
 
   @if (order()?.billing_document; as b) {
@@ -88,47 +91,27 @@
         <h2 class="section-title">Einteilung</h2>
         <div class="row g-3">
           <div class="col-12 col-lg-4">
-            <label class="form-label" for="date_from">Beginn</label>
-            <input type="date" class="form-control" id="date_from" formControlName="date_from" [class.is-invalid]="invalid('date_from')" />
-            <div class="invalid-feedback">{{ fieldErrors()['date_from'] }}</div>
+            <app-moment-field fieldId="depot_departure_at" formControlName="depot_departure_at" label="Abfahrt Betriebshof" [required]="true"
+                              [error]="fieldErrors()['depot_departure_at']" [missing]="missingFields().includes('times')" />
           </div>
           <div class="col-12 col-lg-4">
-            <label class="form-label" for="date_to">Ende</label>
-            <input type="date" class="form-control" id="date_to" formControlName="date_to" [class.is-invalid]="invalid('date_to')" />
-            <div class="invalid-feedback">{{ fieldErrors()['date_to'] }}</div>
+            <app-moment-field fieldId="staging_at" formControlName="staging_at" label="Bereitstellung beim Kunden" [defaultDate]="startDate()"
+                              [error]="fieldErrors()['staging_at']" hint="Ab dann haben die Gäste Zugang zum Bus." />
           </div>
           <div class="col-12 col-lg-4">
-            <label class="form-label" for="departure_at">Abfahrt</label>
-            <input type="datetime-local" class="form-control" id="departure_at" formControlName="departure_at" [class.is-invalid]="invalid('departure_at')" />
-            <div class="invalid-feedback">{{ fieldErrors()['departure_at'] }}</div>
-            <div class="form-text">Datum und Uhrzeit</div>
+            <app-moment-field fieldId="depot_return_at" formControlName="depot_return_at" label="Geplante Rückkehr Betriebshof" [required]="true" [defaultDate]="startDate()"
+                              [error]="fieldErrors()['depot_return_at']" [missing]="missingFields().includes('times')" />
           </div>
           <div class="col-12 col-lg-4">
             <label class="form-label" for="vehicle_id">Eigenes Fahrzeug</label>
-            <select class="form-select" id="vehicle_id" formControlName="vehicle_id" [class.is-invalid]="invalid('vehicle_id')" [class.is-missing]="missingFields().includes('vehicle')">
-              <option value="">– keins –</option>
-              @for (v of vehicleChoices(); track v.id) {
-                <option [value]="v.id">{{ v.display_name }} · {{ v.seats }} Plätze</option>
-              }
-              @if (order()?.vehicle; as cur) {
-                @if (!vehicleChoices().length) { <option [value]="cur.id">{{ cur.display_name }}</option> }
-              }
-            </select>
-            <div class="invalid-feedback">{{ fieldErrors()['vehicle_id'] }}</div>
-            @if (missingFields().includes('vehicle')) { <div class="missing-note">fehlt noch</div> }
+            <app-assignment-select [unchanged]="!form.dirty" fieldId="vehicle_id" formControlName="vehicle_id" emptyLabel="– keins –" [choices]="vehicleOptions()" [current]="current('vehicle')"
+                                   [availability]="availability()?.vehicles ?? null" [error]="fieldErrors()['vehicle_id']" [missing]="missingFields().includes('vehicle')" />
             <div class="form-text">Gebucht: {{ order()?.vehicle_type_label ?? 'Fahrzeugtyp offen' }}. Fremdes Fahrzeug: unten beim Fremdunternehmer eintragen.</div>
           </div>
           <div class="col-12 col-lg-4">
             <label class="form-label" for="driver_id">Fahrer 1</label>
-            <select class="form-select" id="driver_id" formControlName="driver_id" [class.is-invalid]="invalid('driver_id')" [class.is-missing]="missingFields().includes('driver')">
-              <option value="">– offen –</option>
-              @for (d of driverChoices(); track d.id) { <option [value]="d.id">{{ d.display_name }}</option> }
-              @if (order()?.driver; as cur) {
-                @if (!driverChoices().length) { <option [value]="cur.id">{{ cur.display_name }}</option> }
-              }
-            </select>
-            <div class="invalid-feedback">{{ fieldErrors()['driver_id'] }}</div>
-            @if (missingFields().includes('driver')) { <div class="missing-note">fehlt noch</div> }
+            <app-assignment-select [unchanged]="!form.dirty" fieldId="driver_id" formControlName="driver_id" [choices]="driverOptions()" [current]="current('driver')"
+                                   [availability]="availability()?.drivers ?? null" [error]="fieldErrors()['driver_id']" [missing]="missingFields().includes('driver')" />
           </div>
           <div class="col-12 col-lg-4">
             <label class="form-label" for="passengers">Personen</label>
@@ -159,21 +142,13 @@
 
       <div class="col-12 col-lg-4">
         <label class="form-label" for="driver2_id">Fahrer 2</label>
-        <select class="form-select" id="driver2_id" formControlName="driver2_id" [class.is-invalid]="invalid('driver2_id')">
-          <option value="">– keiner –</option>
-          @for (d of driverChoices(); track d.id) { <option [value]="d.id">{{ d.display_name }}</option> }
-          @if (order()?.driver2; as cur) {
-            @if (!driverChoices().length) { <option [value]="cur.id">{{ cur.display_name }}</option> }
-          }
-        </select>
-        <div class="invalid-feedback">{{ fieldErrors()['driver2_id'] }}</div>
+        <app-assignment-select [unchanged]="!form.dirty" fieldId="driver2_id" formControlName="driver2_id" emptyLabel="– keiner –" [choices]="driverOptions()" [current]="current('driver2')"
+                               [availability]="availability()?.drivers ?? null" [error]="fieldErrors()['driver2_id']" />
         <div class="form-text">bei Langstrecken</div>
       </div>
       <div class="col-12 col-lg-4">
-        <label class="form-label" for="staging_time">Bereitstellung</label>
-        <input type="time" class="form-control" id="staging_time" formControlName="staging_time" [class.is-invalid]="invalid('staging_time')" />
-        <div class="invalid-feedback">{{ fieldErrors()['staging_time'] }}</div>
-        <div class="form-text">Ab dann haben die Gäste Zugang zum Bus.</div>
+        <app-moment-field fieldId="departure_at" formControlName="departure_at" label="Abfahrt beim Kunden" [defaultDate]="startDate()"
+                          [error]="fieldErrors()['departure_at']" />
       </div>
           </div>
         </section>

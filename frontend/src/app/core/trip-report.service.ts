@@ -71,6 +71,8 @@ export interface TripReportData {
   report: ReportInput & {
     saved: boolean;
     planned_km: number | null;
+    /** geplante Zeit je Ereignis, "TT.MM.JJJJ HH:MM" */
+    planned_times: Record<string, string>;
     editable: boolean;
     /** was für „erledigt“ noch fehlt */
     missing: string[];

@@ -1,4 +1,4 @@
-import { completeSummary, drivenKm, kmBetween } from './trip-report';
+import { completeSummary, drivenKm, kmBetween, plannedText, plannedValue } from './trip-report';
 
 describe('Rückerfassung', () => {
   it('rechnet die gefahrenen Kilometer aus erster und letzter Zeile', () => {
@@ -7,6 +7,15 @@ describe('Rückerfassung', () => {
     expect(drivenKm([{ km: 1000 }])).toBeNull();
     expect(kmBetween(200, 100)).toBeNull();
     expect(kmBetween(0, 0)).toBe(0);
+  });
+
+  it('stellt die geplante Zeit neben die tatsächliche', () => {
+    const planned = { 'Ende am Betriebshof': '10.05.2027 18:30' };
+    expect(plannedText(planned, 'Ende am Betriebshof', '2027-05-10')).toBe('geplant 18:30');
+    expect(plannedText(planned, 'Ende am Betriebshof', '2027-05-11')).toBe('geplant 10.05.2027 18:30');
+    expect(plannedText(planned, 'Ankunft Ziel', '2027-05-10')).toBe('');
+    expect(plannedValue(planned, 'Ende am Betriebshof')).toEqual({ date: '2027-05-10', time: '18:30' });
+    expect(plannedValue(planned, 'Ankunft Ziel')).toBeNull();
   });
 
   it('fasst vor „Fahrt erledigt“ die Angaben zusammen', () => {

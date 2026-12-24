@@ -40,13 +40,15 @@ export function issueSummary(o: TripOrder): string {
   const period = o.date_from
     ? day(o.date_from) + (o.date_to && o.date_to !== o.date_from ? ` – ${day(o.date_to)}` : '')
     : 'noch kein Datum';
-  const departure = o.departure_at
-    ? new Date(o.departure_at).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
-    : null;
+  const at = (label: string, iso: string | null) =>
+    iso ? [`${label}: ${new Date(iso).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })} Uhr`] : [];
   const drivers = [o.driver?.display_name, o.driver2?.display_name].filter(Boolean).join(' und ');
   const lines = [
     'Bitte prüfen:',
-    `Termin: ${period}${departure ? `, Abfahrt ${departure} Uhr` : ''}`,
+    `Termin: ${period}`,
+    ...at('Abfahrt Betriebshof', o.depot_departure_at),
+    ...at('Bereitstellung beim Kunden', o.staging_at),
+    ...at('Rückkehr Betriebshof', o.depot_return_at),
     o.external_company ? `Fremdunternehmer: ${o.external_company}` : `Bus: ${o.vehicle?.display_name ?? 'noch offen'}`,
     ...(drivers ? [`Fahrer: ${drivers}`] : []),
     '',
@@ -57,7 +59,8 @@ export function issueSummary(o: TripOrder): string {
   return lines.join('\n');
 }
 
-export type AssignmentField = 'vehicle' | 'driver';
+/** times: Abfahrt und Rückkehr am Betriebshof */
+export type AssignmentField = 'times' | 'vehicle' | 'driver';
 
 /** Was für „Disponiert“ noch fehlt (wie auf dem Server): ein Fremdunternehmer, oder Fahrzeug und Fahrer 1. */
 export function missingAssignment(v: { vehicle_id: string; external_company: string; driver_id: string }): AssignmentField[] {
@@ -80,13 +83,18 @@ export function nextStepAction(
 ): NextAction | null {
   if (o.cancelled_at) return null;
   if (!state.readOnly) {
-    if (o.status === 'entwurf' && state.missing.length) {
-      if (state.missing[0] === 'driver') return { kind: 'driver', label: 'Fahrer wählen', icon: 'bi-arrow-down', text: 'Es fehlt noch Fahrer 1.' };
+    if (state.missing[0] === 'times' && ['entwurf', 'disponiert'].includes(o.status)) {
+      return { kind: 'times', label: 'Zeiten eintragen', icon: 'bi-arrow-down', text: 'Es fehlen noch Abfahrt und Rückkehr am Betriebshof mit Uhrzeit.' };
+    }
+    if (['entwurf', 'ausgegeben'].includes(o.status) && state.missing.length) {
+      // Aus einem ausgegebenen Auftrag wurden Bus oder Fahrer wieder herausgenommen: erst neu einteilen, dann drucken
+      const issued = o.status === 'ausgegeben' ? 'Der Auftrag ist schon ausgegeben, muss aber neu eingeteilt werden. ' : '';
+      if (state.missing[0] === 'driver') return { kind: 'driver', label: 'Fahrer wählen', icon: 'bi-arrow-down', text: `${issued}Es fehlt noch Fahrer 1.` };
       return {
         kind: 'vehicle',
         label: 'Fahrzeug wählen',
         icon: 'bi-arrow-down',
-        text: `${state.missing.length > 1 ? 'Wählen Sie Fahrzeug und Fahrer 1.' : 'Es fehlt noch das Fahrzeug.'} Stellt ein anderes Unternehmen den Bus, tragen Sie unten den Fremdunternehmer ein.`,
+        text: `${issued}${state.missing.length > 1 ? 'Wählen Sie Fahrzeug und Fahrer 1.' : 'Es fehlt noch das Fahrzeug.'} Stellt ein anderes Unternehmen den Bus, tragen Sie unten den Fremdunternehmer ein.`,
       };
     }
     if (state.dirty) return { kind: 'save', label: 'Speichern', icon: 'bi-check-lg', text: 'Speichern Sie Ihre Änderungen.' };

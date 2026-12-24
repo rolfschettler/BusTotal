@@ -59,6 +59,7 @@ Diese Seite zeigt, was {{app}} für Ihr Busunternehmen leistet: **von der Streck
 
 - **Reise absagen und abschließen:** Eine Absage mit Datum und Grund sagt die offenen Fahrtaufträge mit ab, zeigt schon eingegangene Beträge und lässt sich zurücknehmen. Belege bleiben erhalten. Die Reisenliste zeigt Laufende, Abgeschlossene (von selbst, sobald vorbei und bezahlt) und Abgesagte getrennt. Siehe [Reise absagen](/hilfe/belege#reise-absagen).
 - **Fahrtauftrag je Bus:** Mit der Auftragsbestätigung entstehen die Fahrtaufträge. Ablauf, Stationen, Zeiten und Fahrzeugtyp kommen aus dem Angebot. Fahrzeug (eigenes oder **Fremdunternehmer**), **Fahrer 1 und Fahrer 2** weist der Disponent zu, mit Hinweisen bei Doppelbelegung, abgelaufenen Fristen, Abwesenheit, Führerscheinklasse und Sitzplätzen. Das Fahrer-PDF zeigt keine Preise. Siehe [Der Fahrtauftrag](/hilfe/fahrten#fahrtauftrag).
+- **Plantafel:** Zwei Wochen auf einen Blick, je Bus oder Fahrer eine Zeile, mit Abwesenheiten und einer Liste der noch offenen Fahrten. Einteilen durch Ziehen oder Anklicken; wer frei, belegt oder abwesend ist, steht schon vor dem Speichern da. Siehe [Die Plantafel](/hilfe/fahrten#plantafel).
 - **Erfassungsblatt:** Auf der letzten Seite des Fahrer-PDFs notiert der Fahrer Zusatzleistungen (Sonderfahrten vor Ort), unvorhergesehene Kosten (Maut, Parken) und die **Kilometerstände bei Grenzein- und -austritt**.
 
 - **Rückerfassung:** Das Büro tippt das Erfassungsblatt ab, die Software prüft Kilometerstände und Zeiten und weist auf Unstimmigkeiten hin. „Erledigt“ lässt sich mit Begründung zurücknehmen. Siehe [Rückerfassung](/hilfe/fahrten#rueckerfassung).
@@ -155,10 +156,10 @@ Die Pflicht zur E-Rechnung an inländische Unternehmer beginnt für Aussteller m
 **Verfügbar**
 - **Fristen im Blick:** HU, SP, Fahrtenschreiber, Wartung, Führerschein, P-Schein, Fahrerkarte, Code 95 und Untersuchung. Kacheln auf der Startseite melden, was fällig wird. Siehe [Fristen](/hilfe/fuhrpark#fristen).
 - **Erinnerung ans Auslesen:** Fahrerkarte alle 28 Tage, Fahrzeugeinheit alle 90 Tage. Die Software erinnert, sie liest den Fahrtenschreiber nicht aus.
-- **Abwesenheiten:** Urlaub, Krank, Schulung. Grundlage für die spätere Einsatzplanung.
+- **Abwesenheiten:** Urlaub, Krank, Schulung. Sie erscheinen in der Plantafel und bei der Auswahl der Fahrer.
 
 **In Planung**
-- **Disposition:** Plantafel für Fahrzeuge und Fahrer, Konfliktprüfung, Fahrer-Zeitkonto je Woche.
+- **Fahrer-Zeitkonto je Woche:** Lenk- und Ruhezeiten über mehrere Fahrten.
 
 ## Mehrere Firmen, eigenes Erscheinungsbild {#firmen}
 

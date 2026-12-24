@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
 use LogicException;
 
 /**
@@ -23,7 +24,7 @@ class TripOrder extends Model
     /** Nur diese Felder kommen aus Formularen. Alles andere setzt der TripOrderService. */
     protected $fillable = [
         'vehicle_id', 'external_company', 'external_plate', 'driver_id', 'driver2_id',
-        'date_from', 'date_to', 'departure_at', 'staging_time', 'passengers', 'driver_note', 'notes', 'collective_only',
+        'date_from', 'date_to', 'depot_departure_at', 'staging_at', 'departure_at', 'depot_return_at', 'passengers', 'driver_note', 'notes', 'collective_only',
     ];
 
     protected function casts(): array
@@ -35,7 +36,10 @@ class TripOrder extends Model
             'route' => 'array',
             'date_from' => 'date:Y-m-d',
             'date_to' => 'date:Y-m-d',
+            'depot_departure_at' => 'datetime',
+            'staging_at' => 'datetime',
             'departure_at' => 'datetime',
+            'depot_return_at' => 'datetime',
             'issued_at' => 'datetime',
             'cancelled_at' => 'datetime',
             'completed_at' => 'datetime',
@@ -61,6 +65,18 @@ class TripOrder extends Model
                 throw new LogicException('Ein Fahrtauftrag mit Nummer darf nicht gelöscht werden.');
             }
         });
+    }
+
+    /** Beginn der Fahrt: ab Betriebshof, bei älteren Aufträgen ohne diese Angabe die Abfahrt beim Kunden */
+    public function startsAt(): ?Carbon
+    {
+        return $this->depot_departure_at ?? $this->departure_at;
+    }
+
+    /** Sind Abfahrt und Rückkehr am Betriebshof mit Uhrzeit bekannt? Neue Aufträge aus einer Auftragsbestätigung haben sie noch nicht. */
+    public function hasTimes(): bool
+    {
+        return $this->depot_departure_at !== null && $this->depot_return_at !== null;
     }
 
     /** Mit der Reise abgesagt: wird nicht mehr disponiert, behält aber seinen Stand für den Fall, dass die Absage zurückgenommen wird. */

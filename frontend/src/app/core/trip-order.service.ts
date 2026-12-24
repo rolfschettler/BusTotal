@@ -34,9 +34,12 @@ export interface TripOrder {
   date_from: string | null;
   date_to: string | null;
   /** Zeitpunkt (UTC, ISO); die Oberfläche zeigt und erfasst ihn in der Zeit des Browsers */
+  /** Geplante Zeiten (UTC). Beginn und Ende in Tagen leitet der Server aus Abfahrt und Rückkehr am Betriebshof ab. */
+  depot_departure_at: string | null;
+  staging_at: string | null;
+  /** Abfahrt beim Kunden */
   departure_at: string | null;
-  /** Bereitstellung: ab dieser Uhrzeit ("HH:MM") haben die Gäste Zugang zum Bus */
-  staging_time: string | null;
+  depot_return_at: string | null;
   /** Personenzahl als Text: „20“ ebenso wie „ca. 20 Pers.“ */
   passengers: string | null;
   /** weitere Zustiegsstellen unterwegs, von Hand erfasst (nur im Einzelabruf vollständig) */
@@ -63,6 +66,90 @@ export interface TripOrder {
   document_number?: string | null;
 }
 
+/** Warum ein Bus oder Fahrer im Zeitraum nicht einfach frei ist (immer ein Hinweis, nie eine Sperre). */
+export interface Availability {
+  state: 'busy' | 'absent' | 'tight' | 'same_day';
+  text: string;
+}
+
+/** Nicht genannte Busse und Fahrer sind frei. */
+export interface AvailabilityResult {
+  vehicles: Record<string, Availability>;
+  drivers: Record<string, Availability>;
+}
+
+export interface BoardConflict {
+  field: 'vehicle' | 'driver' | 'driver2';
+  state: Availability['state'];
+  /** Tag, an dem es zusammentrifft */
+  day: string;
+}
+
+/** Eine Fahrt auf der Plantafel */
+export interface BoardTrip {
+  id: string;
+  number: string | null;
+  title: string;
+  customer: string | null;
+  date_from: string | null;
+  date_to: string | null;
+  /** Beginn als Uhrzeit "HH:MM": Abfahrt am Betriebshof, sonst beim Kunden */
+  time: string | null;
+  departure_at: string | null;
+  depot_departure_at: string | null;
+  depot_return_at: string | null;
+  /** Rückkehr zum Betriebshof als Uhrzeit "HH:MM" */
+  time_to: string | null;
+  /** Abfahrt oder Rückkehr am Betriebshof hat noch keine Uhrzeit */
+  times_missing: boolean;
+  passengers: string | null;
+  vehicle_type_label: string | null;
+  status: TripOrderStatus;
+  status_label: string;
+  /** erledigt oder abgerechnet: nicht mehr umzuplanen */
+  locked: boolean;
+  vehicle_id: string | null;
+  vehicle: string | null;
+  driver_id: string | null;
+  driver: string | null;
+  driver2_id: string | null;
+  driver2: string | null;
+  external_company: string | null;
+  warnings: string[];
+  /** Terminkonflikte daraus: Bus oder Fahrer ist zur selben Zeit schon verplant oder abwesend */
+  conflicts: BoardConflict[];
+}
+
+export interface BoardResource {
+  id: string;
+  name: string;
+  detail: string;
+  archived: boolean;
+}
+
+export interface BoardAbsence {
+  driver_id: string;
+  label: string;
+  start_date: string;
+  end_date: string;
+}
+
+export interface Board {
+  from: string;
+  to: string;
+  vehicles: BoardResource[];
+  /** null: ohne Berechtigung für Personendaten (Buchhaltung) */
+  drivers: BoardResource[] | null;
+  absences: BoardAbsence[];
+  trips: BoardTrip[];
+  /** noch einzuteilende Fahrten vor und nach dem Zeitraum, mit dem nächstgelegenen Tag */
+  earlier: { count: number; date: string | null };
+  later: { count: number; date: string | null };
+}
+
+/** Einteilung, die der Benutzer beim Ändern vor sich hatte: So erkennt der Server gleichzeitiges Einteilen. */
+export type AssignmentBase = Partial<Pick<TripOrderInput, 'vehicle_id' | 'external_company' | 'driver_id' | 'driver2_id' | 'date_from' | 'date_to' | 'depot_departure_at' | 'depot_return_at'>>;
+
 /** Was das Formular an den Server schickt. Fehlende Felder bleiben unverändert. */
 export interface TripOrderInput {
   vehicle_id: string | null;
@@ -72,14 +159,19 @@ export interface TripOrderInput {
   driver2_id: string | null;
   date_from: string | null;
   date_to: string | null;
+  /** Geplante Zeiten (UTC). Beginn und Ende in Tagen leitet der Server aus Abfahrt und Rückkehr am Betriebshof ab. */
+  depot_departure_at: string | null;
+  staging_at: string | null;
+  /** Abfahrt beim Kunden */
   departure_at: string | null;
-  staging_time: string | null;
+  depot_return_at: string | null;
   passengers: string | null;
   boardings: TripOrderBoarding[];
   driver_note: string | null;
   notes: string | null;
   /** Begründung, nötig bei Änderungen nach dem Ausgeben */
   reason?: string | null;
+  base?: AssignmentBase;
 }
 
 /** Eine Serie regelmäßiger Fahrten: je Datum entsteht ein Fahrtauftrag. */
@@ -89,7 +181,11 @@ export interface SeriesInput {
   unit_price: number;
   trip_kind: string;
   dates: string[];
+  /** Uhrzeiten "HH:MM"; früher als die Abfahrt am Betriebshof heißt: am nächsten Tag */
+  depot_time: string;
+  staging_time: string | null;
   time: string | null;
+  return_time: string;
   vehicle_id: string | null;
   driver_id: string | null;
 }
@@ -121,6 +217,21 @@ export class TripOrderService {
 
   update(id: string, data: Partial<TripOrderInput>) {
     return this.http.put<TripOrder>(`${this.base}/${id}`, data);
+  }
+
+  /** Plantafel ab einem Tag ("JJJJ-MM-TT") */
+  board(from: string, days: number) {
+    return this.http.get<Board>(`${this.base}/board`, { params: { from, days } });
+  }
+
+  /** Wer ist im Zeitraum belegt oder abwesend? `except`: die Fahrt selbst zählt nicht. */
+  availability(o: { from: string; to: string | null; departureAt: string | null; depotDepartureAt: string | null; depotReturnAt: string | null; except: string }) {
+    let params = new HttpParams().set('from', o.from).set('except', o.except);
+    if (o.to) params = params.set('to', o.to);
+    if (o.departureAt) params = params.set('departure_at', o.departureAt);
+    if (o.depotDepartureAt) params = params.set('depot_departure_at', o.depotDepartureAt);
+    if (o.depotReturnAt) params = params.set('depot_return_at', o.depotReturnAt);
+    return this.http.get<AvailabilityResult>(`${this.base}/availability`, { params });
   }
 
   /** Ausgabe zurücknehmen: wieder frei änderbar, die Nummer bleibt. */

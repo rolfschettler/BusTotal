@@ -40,7 +40,10 @@ export class RegularTripsComponent implements OnInit {
   title = '';
   price: number | null = null;
   tripKind: TripKindValue = 'gelegenheit';
+  depotTime = '';
+  stagingTime = '';
   time = '';
+  returnTime = '';
   vehicleId = '';
   driverId = '';
   from = signal('');
@@ -85,6 +88,10 @@ export class RegularTripsComponent implements OnInit {
       this.error.set('Bitte Kunde, Bezeichnung und Preis je Fahrt angeben.');
       return;
     }
+    if (!this.depotTime || !this.returnTime) {
+      this.error.set('Bitte Abfahrt und Rückkehr am Betriebshof angeben.');
+      return;
+    }
     if (!this.chosen().length) {
       this.error.set('Bitte Zeitraum und Wochentage wählen, sodass mindestens ein Termin entsteht.');
       return;
@@ -93,7 +100,8 @@ export class RegularTripsComponent implements OnInit {
     this.api
       .createSeries({
         customer_id: customer.id, title: this.title.trim(), unit_price: this.price!, trip_kind: this.tripKind,
-        dates: this.chosen(), time: this.time || null, vehicle_id: this.vehicleId || null, driver_id: this.driverId || null,
+        dates: this.chosen(),
+        depot_time: this.depotTime, staging_time: this.stagingTime || null, time: this.time || null, return_time: this.returnTime, vehicle_id: this.vehicleId || null, driver_id: this.driverId || null,
       })
       .subscribe({
         next: () => {

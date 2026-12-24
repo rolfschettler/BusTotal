@@ -171,12 +171,14 @@ Route::middleware(['auth:sanctum', 'account.ok'])->group(function () {
 
     // Fahrtaufträge: lesen Admin, Disponent, Buchhaltung; disponieren und ausgeben Admin und Disponent.
     // Sie entstehen mit der festgeschriebenen Auftragsbestätigung; nur regelmäßige Fahrten (Werksverkehr) werden hier angelegt.
-    // Feste Pfade (billing, series) stehen VOR /trip-orders/{tripOrder}.
+    // Feste Pfade (billing, board, availability, series) stehen VOR /trip-orders/{tripOrder}.
     Route::middleware('role:admin,disponent,buchhaltung')->group(function () {
+        Route::get('/trip-orders/board', [TripOrderController::class, 'board']);
         Route::get('/trip-orders/billing', [RegularTripController::class, 'billing']);
         Route::post('/trip-orders/billing', [RegularTripController::class, 'invoice']);
     });
     Route::middleware('role:admin,disponent')->group(function () {
+        Route::get('/trip-orders/availability', [TripOrderController::class, 'availability']);
         Route::post('/trip-orders/series', [RegularTripController::class, 'store']);
         Route::post('/trip-orders/{tripOrder}/drop', [RegularTripController::class, 'drop']);
     });

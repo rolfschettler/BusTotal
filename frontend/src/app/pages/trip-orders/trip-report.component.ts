@@ -15,7 +15,7 @@ import { HelpLinkComponent } from '../../help/help-link.component';
 import { askReason } from '../../shared/reason-modal.component';
 import { TripOrderStepsComponent } from './trip-order-steps.component';
 import { NextAction, reportAction } from './trip-order-steps';
-import { completeSummary, drivenKm, kmBetween } from './trip-report';
+import { completeSummary, drivenKm, kmBetween, plannedText, plannedValue } from './trip-report';
 
 /**
  * Rückerfassung (Formular-Muster): das Erfassungsblatt des Fahrers in derselben Reihenfolge abtippen. Speichern geht beliebig
@@ -123,6 +123,20 @@ export class TripReportComponent implements OnInit {
 
   driven(): number | null {
     return drivenKm(this.list('times').getRawValue() as ReportTime[]);
+  }
+
+  planned(i: number): string {
+    const row = this.list('times').at(i).getRawValue() as ReportTime;
+    return plannedText(this.data()?.report.planned_times ?? {}, row.event, row.date);
+  }
+
+  /** Klick auf „geplant 07:30“: Die Fahrt lief wie geplant, Datum und Uhrzeit kommen in die Zeile. */
+  takePlanned(i: number) {
+    const row = this.list('times').at(i);
+    const value = plannedValue(this.data()?.report.planned_times ?? {}, (row.getRawValue() as ReportTime).event);
+    if (!value || this.readOnly()) return;
+    row.patchValue(value);
+    row.markAsDirty();
   }
 
   abroad(i: number): number | null {

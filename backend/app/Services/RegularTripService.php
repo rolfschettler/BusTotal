@@ -32,7 +32,7 @@ class RegularTripService
      * Je Termin ein Fahrtauftrag. Einen Termin, den es für diesen Kunden mit gleicher Bezeichnung und Abfahrt schon gibt, legt
      * ein zweiter Klick nicht noch einmal an.
      *
-     * @param  array{customer_id: string, title: string, unit_price: string, trip_kind: string, dates: list<string>, time: ?string, vehicle_id: ?string, driver_id: ?string}  $data
+     * @param  array{customer_id: string, title: string, unit_price: string, trip_kind: string, dates: list<string>, depot_time: string, staging_time: ?string, time: ?string, return_time: string, vehicle_id: ?string, driver_id: ?string}  $data
      * @return array{created: int, skipped: int}
      */
     public function createSeries(array $data): array
@@ -43,10 +43,26 @@ class RegularTripService
             $dates = collect($data['dates'])->unique()->sort()->values();
 
             foreach ($dates as $date) {
-                $departure = empty($data['time']) ? null : Carbon::parse("{$date} {$data['time']}", self::TIMEZONE)->utc();
+                // Der Termin ist der Tag der Abfahrt am Betriebshof. Eine frühere Uhrzeit danach liegt am nächsten Tag (Nachtschicht).
+                $start = Carbon::parse("{$date} {$data['depot_time']}", self::TIMEZONE);
+                $moment = function (?string $time) use ($date, $start): ?Carbon {
+                    if (blank($time)) {
+                        return null;
+                    }
+                    $m = Carbon::parse("$date $time", self::TIMEZONE);
+
+                    return ($m->lt($start) ? $m->addDay() : $m)->utc();
+                };
+                [$staging, $departure, $return] = [$moment($data['staging_time'] ?? null), $moment($data['time'] ?? null), $moment($data['return_time'])];
+                if (($staging?->gt($return)) || ($departure?->gt($return)) || ($staging !== null && $departure !== null && $staging->gt($departure))) {
+                    $this->fail('Die Uhrzeiten passen nicht zusammen. Reihenfolge: Abfahrt Betriebshof, Bereitstellung, Abfahrt beim Kunden, Rückkehr zum Betriebshof.');
+                }
+                $depot = $start->copy()->utc();
                 $exists = TripOrder::where('customer_id', $data['customer_id'])->whereNull('journey_section_id')
                     ->whereNull('cancelled_at')->where('title', $data['title'])->whereDate('date_from', $date)
-                    ->when($departure, fn ($q) => $q->where('departure_at', $departure), fn ($q) => $q->whereNull('departure_at'))
+                    // Ältere Fahrten kennen nur die Abfahrt beim Kunden
+                    ->where(fn ($q) => $q->where('depot_departure_at', $depot)->orWhere(fn ($old) => $old->whereNull('depot_departure_at')
+                        ->when($departure, fn ($d) => $d->where('departure_at', $departure), fn ($d) => $d->whereNull('departure_at'))))
                     ->lockForUpdate()->exists();
                 if ($exists) {
                     continue;
@@ -57,7 +73,8 @@ class RegularTripService
                     'customer_id' => $data['customer_id'], 'title' => $data['title'], 'unit_price' => $data['unit_price'],
                     'trip_kind' => $data['trip_kind'], 'vehicle_type' => $vehicle?->type, 'vehicle_id' => $vehicle?->id,
                     'driver_id' => $data['driver_id'] ?? null, 'bus_no' => 1, 'collective_only' => true,
-                    'date_from' => $date, 'date_to' => $date, 'departure_at' => $departure,
+                    'date_from' => $date, 'date_to' => $return->copy()->setTimezone(self::TIMEZONE)->toDateString(),
+                    'depot_departure_at' => $depot, 'staging_at' => $staging, 'departure_at' => $departure, 'depot_return_at' => $return,
                     'status' => $vehicle !== null && ! empty($data['driver_id']) ? TripOrderStatus::Disponiert : TripOrderStatus::Entwurf,
                     'created_by' => auth()->id(),
                 ])->save();

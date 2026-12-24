@@ -56,7 +56,7 @@
   <form id="reportForm" class="form-area" [formGroup]="form" (ngSubmit)="save()" novalidate>
     <div class="section-title">Zeiten und Kilometer</div>
     <div class="table-responsive" formArrayName="times">
-      <table class="table table-sm align-middle bg-white border mb-2">
+      <table class="table table-sm align-top bg-white border mb-2">
         <thead>
           <tr class="small">
             <th scope="col">Ereignis</th><th scope="col">Datum</th><th scope="col">Ort</th><th scope="col">Uhrzeit</th>
@@ -69,7 +69,15 @@
               <td><input class="form-control form-control-sm" formControlName="event" maxlength="100" [attr.aria-label]="'Ereignis in Zeile ' + (i + 1)" /></td>
               <td><input type="date" class="form-control form-control-sm" formControlName="date" aria-label="Datum" /></td>
               <td><input class="form-control form-control-sm" formControlName="place" maxlength="150" aria-label="Ort" /></td>
-              <td><input type="time" class="form-control form-control-sm" formControlName="time" aria-label="Uhrzeit" /></td>
+              <td><input type="time" class="form-control form-control-sm" formControlName="time" aria-label="Uhrzeit" />
+                @if (planned(i); as p) {
+                  @if (readOnly()) {
+                    <div class="form-text mt-1">{{ p }}</div>
+                  } @else {
+                    <button type="button" class="btn btn-link btn-sm p-0 mt-1" title="Geplante Zeit übernehmen" [attr.aria-label]="p + ' Uhr übernehmen'" (click)="takePlanned(i)">{{ p }}</button>
+                  }
+                }
+              </td>
               <td><input type="number" min="0" step="1" class="form-control form-control-sm" formControlName="km" aria-label="km-Stand" /></td>
               <td>
                 @if (first) {

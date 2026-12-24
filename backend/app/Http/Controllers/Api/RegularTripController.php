@@ -24,7 +24,10 @@ class RegularTripController extends Controller
             'trip_kind' => ['required', Rule::enum(TripKind::class)],
             'dates' => ['required', 'array', 'min:1', 'max:200'],
             'dates.*' => ['required', 'date_format:Y-m-d'],
+            'depot_time' => ['required', 'regex:/^([01]\d|2[0-3]):[0-5]\d$/'],
+            'staging_time' => ['nullable', 'regex:/^([01]\d|2[0-3]):[0-5]\d$/'],
             'time' => ['nullable', 'regex:/^([01]\d|2[0-3]):[0-5]\d$/'],
+            'return_time' => ['required', 'regex:/^([01]\d|2[0-3]):[0-5]\d$/', 'different:depot_time'],
             'vehicle_id' => ['nullable', 'uuid', Rule::exists('vehicles', 'id')->whereNull('deleted_at')],
             'driver_id' => ['nullable', 'uuid', Rule::exists('drivers', 'id')->whereNull('deleted_at')],
         ], [
@@ -34,10 +37,13 @@ class RegularTripController extends Controller
             'unit_price.gt' => 'Der Preis je Fahrt muss größer als 0 sein.',
             'dates.required' => 'Bitte mindestens einen Termin wählen.',
             'dates.max' => 'Es sind höchstens 200 Termine auf einmal möglich. Bitte den Zeitraum kürzer wählen.',
-            'time.regex' => 'Bitte die Uhrzeit als HH:MM angeben, zum Beispiel 05:30.',
+            'depot_time.required' => 'Bitte die Abfahrt am Betriebshof angeben.',
+            'return_time.required' => 'Bitte die geplante Rückkehr zum Betriebshof angeben.',
+            'return_time.different' => 'Abfahrt und Rückkehr am Betriebshof sind gleich. Bitte prüfen.',
+            '*.regex' => 'Bitte die Uhrzeit als HH:MM angeben, zum Beispiel 05:30.',
         ]);
 
-        return response()->json($this->trips->createSeries($data + ['time' => null, 'vehicle_id' => null, 'driver_id' => null]), 201);
+        return response()->json($this->trips->createSeries($data + ['staging_time' => null, 'time' => null, 'vehicle_id' => null, 'driver_id' => null]), 201);
     }
 
     public function drop(Request $request, TripOrder $tripOrder): JsonResponse

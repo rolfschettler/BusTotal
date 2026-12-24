@@ -12,6 +12,7 @@ use App\Models\Journey;
 use App\Models\JourneySection;
 use App\Models\PricingSetting;
 use App\Models\TripOrder;
+use App\Models\TripOrderTime;
 use App\Models\User;
 use App\Services\DocumentPdf;
 use App\Services\DocumentService;
@@ -291,6 +292,10 @@ class TripBillingTest extends TestCase
         $confirmation = $this->order();
         // 560 km mit Gästen (ohne 2 × 30 km Betriebshof), davon 420 km in Österreich
         $order = $this->drive();
+        // Eine Bereitstellung ohne km-Stand stört die Rechnung nicht (die geplante Leerfahrt würde sonst zählen, hier absichtlich falsch)
+        $order->times()->where('position', '>', 1)->increment('position');
+        $order->times()->create(['position' => 2, 'event' => TripOrderTime::STAGING, 'leg' => 'betriebshof']);
+        $order->forceFill(['route' => ['trip' => ['loaded_km' => 500, 'empty_km' => 10]]])->save();
         $order->borders()->create(['position' => 1, 'country' => 'Österreich', 'km_in' => 1100, 'km_out' => 1520]);
         $invoice = $this->invoice($confirmation);
 

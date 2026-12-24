@@ -7,11 +7,10 @@ use App\Enums\TripOrderStatus;
 use App\Models\AuditLog;
 use App\Models\Document;
 use App\Models\Driver;
-use App\Models\DriverAbsence;
 use App\Models\TripOrder;
 use App\Models\Vehicle;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -20,10 +19,15 @@ use Illuminate\Validation\ValidationException;
  */
 class TripOrderService
 {
-    public function __construct(private readonly NumberRangeService $numbers) {}
+    public function __construct(private readonly NumberRangeService $numbers, private readonly TripAvailability $availability) {}
 
     /** Fahrzeuge bis zu so vielen Sitzplätzen dürfen mit Klasse D1 gefahren werden (höchstens 16 Fahrgäste, Klasse D1 nach FeV). */
     private const D1_MAX_SEATS = 17;
+
+    /** Daran erkennt assign(), ob inzwischen jemand anders eingeteilt hat */
+    public const BASE = ['vehicle_id', 'external_company', 'driver_id', 'driver2_id', 'date_from', 'date_to', ...self::BASE_TIMES];
+
+    public const BASE_TIMES = ['depot_departure_at', 'depot_return_at'];
 
     /**
      * Fahrzeug (eigenes oder Fremdunternehmer), Fahrer 1 und 2 und die Eckdaten zuweisen. Prüfungen sind **Warnungen** (siehe
@@ -33,14 +37,16 @@ class TripOrderService
      * protokolliert. Erledigte und abgerechnete Aufträge sind gesperrt.
      *
      * @param  array<string, mixed>  $data  Schlüssel aus TripOrder::$fillable; fehlende Schlüssel bleiben unverändert
+     * @param  array<string, ?string>|null  $base  Einteilung, die der Benutzer beim Ändern vor sich hatte (Schlüssel aus self::BASE). Hat
+     *                                             inzwischen jemand anders eingeteilt, wird nichts überschrieben.
      */
-    public function assign(TripOrder $order, array $data, ?string $reason = null): TripOrder
+    public function assign(TripOrder $order, array $data, ?string $reason = null, ?array $base = null): TripOrder
     {
         // Die Zustiegsstellen kommen als Liste unter „boardings“ und ersetzen die vorhandenen; fehlt der Schlüssel, bleiben sie.
         $boardings = array_key_exists('boardings', $data) ? $this->normalizeBoardings((array) $data['boardings']) : null;
         unset($data['boardings']);
 
-        return DB::transaction(function () use ($order, $data, $boardings, $reason) {
+        return DB::transaction(function () use ($order, $data, $boardings, $reason, $base) {
             $order = TripOrder::lockForUpdate()->findOrFail($order->id);
 
             $this->assertNotCancelled($order);
@@ -48,7 +54,10 @@ class TripOrderService
                 $this->fail('Dieser Fahrtauftrag ist erledigt und kann nicht mehr geändert werden.');
             }
 
+            $this->assertUnchangedSince($order, $base ?? []);
+
             $order->fill($data);
+            $this->syncDates($order);
             $this->validateAssignment($order);
 
             $issued = $order->isIssued();
@@ -80,6 +89,24 @@ class TripOrderService
 
             return $order->fresh(['vehicle', 'driver', 'driver2', 'boardings']);
         });
+    }
+
+    /** Zwei Benutzer teilen zur selben Zeit ein: Der zweite erfährt, was der erste gespeichert hat, statt es zu überschreiben. */
+    private function assertUnchangedSince(TripOrder $order, array $base): void
+    {
+        foreach (array_intersect_key($base, array_flip(self::BASE)) as $field => $seen) {
+            $now = $order->{$field};
+            if (in_array($field, self::BASE_TIMES, true)) {
+                $now = $now?->toIso8601String();
+                $seen = blank($seen) ? null : Carbon::parse($seen)->utc()->toIso8601String();
+            }
+            $now = $now instanceof Carbon ? $now->toDateString() : $now;
+            if (($now ?: null) !== ($seen ?: null)) {
+                $order->loadMissing(['vehicle', 'driver', 'driver2']);
+                $who = implode(', ', array_filter([$order->vehicle?->display_name ?? $order->external_company, $order->driver?->display_name, $order->driver2?->display_name]));
+                throw ValidationException::withMessages(['conflict' => ['Jemand anders hat diese Fahrt gerade geändert. Jetzt eingetragen: '.($who === '' ? 'noch niemand' : $who).'. Ihre Änderung wurde nicht gespeichert.']]);
+            }
+        }
     }
 
     /**
@@ -139,6 +166,9 @@ class TripOrderService
             if ($order->status !== TripOrderStatus::Disponiert) {
                 $this->fail('Bitte zuerst Fahrzeug und Fahrer zuweisen (oder einen Fremdunternehmer eintragen).');
             }
+            if (! $order->hasTimes()) {
+                $this->fail('Bitte zuerst Abfahrt und Rückkehr am Betriebshof mit Datum und Uhrzeit eintragen.');
+            }
 
             // Nach einem Zurücknehmen gilt die alte Nummer weiter: keine Lücke und keine zweite Nummer für denselben Auftrag.
             $number = $order->number ?? $this->numbers->next('fahrtauftrag');
@@ -191,6 +221,38 @@ class TripOrderService
         return ($order->vehicle_id !== null && $order->driver_id !== null) || filled($order->external_company);
     }
 
+    /** Beginn und Ende (Tage) folgen den Zeiten am Betriebshof, in deutscher Zeit. Listen, Plantafel und Abrechnung nutzen die Tage. */
+    private function syncDates(TripOrder $order): void
+    {
+        foreach (['date_from' => 'depot_departure_at', 'date_to' => 'depot_return_at'] as $day => $moment) {
+            if ($order->{$moment} !== null) {
+                $order->{$day} = $order->{$moment}->copy()->setTimezone(TripAvailability::TIMEZONE)->toDateString();
+            }
+        }
+    }
+
+    private function validateTimes(TripOrder $order): void
+    {
+        [$out, $back] = [$order->depot_departure_at, $order->depot_return_at];
+        if (($out === null) !== ($back === null)) {
+            $this->fail('Bitte Abfahrt und Rückkehr am Betriebshof beide angeben.');
+        }
+        if ($out === null) {
+            return;
+        }
+        if ($back->lte($out)) {
+            $this->fail('Die Rückkehr zum Betriebshof muss nach der Abfahrt am Betriebshof liegen.');
+        }
+        foreach (['staging_at' => 'Die Bereitstellung beim Kunden', 'departure_at' => 'Die Abfahrt beim Kunden'] as $field => $label) {
+            if ($order->{$field} !== null && ! $order->{$field}->betweenIncluded($out, $back)) {
+                $this->fail("$label muss zwischen der Abfahrt am Betriebshof und der Rückkehr liegen.");
+            }
+        }
+        if ($order->staging_at !== null && $order->departure_at !== null && $order->staging_at->gt($order->departure_at)) {
+            $this->fail('Die Bereitstellung beim Kunden liegt nach der Abfahrt beim Kunden.');
+        }
+    }
+
     private function validateAssignment(TripOrder $order): void
     {
         if ($order->vehicle_id !== null && filled($order->external_company)) {
@@ -210,6 +272,7 @@ class TripOrderService
         if ($order->driver_id !== null && $order->driver_id === $order->driver2_id) {
             $this->fail('Fahrer 1 und Fahrer 2 dürfen nicht dieselbe Person sein.');
         }
+        $this->validateTimes($order);
         if ($order->date_from !== null && $order->date_to !== null && $order->date_to->lt($order->date_from)) {
             $this->fail('Das Ende der Fahrt liegt vor dem Beginn.');
         }
@@ -218,9 +281,10 @@ class TripOrderService
     /**
      * Hinweise zur Zuweisung. Nie eine Sperre, jeder Hinweis nennt, was zu prüfen ist.
      *
-     * @return list<array{code: string, field: string, text: string}>
+     * @param  array{trips: Collection, absences: Collection}|null  $pool  schon geladene Fahrten und Abwesenheiten (Plantafel), sonst werden sie geladen
+     * @return list<array{code: string, field: string, text: string, state?: string, day?: string, other?: string}>  state, day und other nur bei Terminkonflikten
      */
-    public function warnings(TripOrder $order): array
+    public function warnings(TripOrder $order, ?array $pool = null): array
     {
         // Ein abgesagter Auftrag wird nicht mehr disponiert, es gibt nichts zu prüfen.
         if ($order->isCancelled()) {
@@ -229,9 +293,12 @@ class TripOrderService
         $order->loadMissing(['vehicle', 'driver', 'driver2']);
         $from = $order->date_from;
         $to = $order->date_to ?? $from;
+        if ($from !== null && ($order->vehicle_id !== null || $order->driver_id !== null)) {
+            $pool ??= ['trips' => $this->availability->nearby($from, $to), 'absences' => $this->availability->absences($from, $to)];
+        }
         $out = [];
-        $add = function (string $code, string $field, string $text) use (&$out) {
-            $out[] = ['code' => $code, 'field' => $field, 'text' => $text];
+        $add = function (string $code, string $field, string $text, array $conflict = []) use (&$out) {
+            $out[] = ['code' => $code, 'field' => $field, 'text' => $text] + $conflict;
         };
 
         $vehicle = $order->vehicle;
@@ -247,10 +314,7 @@ class TripOrderService
                 $add('vehicle_deadline', 'vehicle', "Fahrzeug {$vehicle->display_name}: $text");
             }
             if ($from !== null) {
-                $other = $this->overlapping($order, $from, $to)->where('vehicle_id', $vehicle->id)->first();
-                if ($other !== null) {
-                    $add('vehicle_busy', 'vehicle', "Das Fahrzeug {$vehicle->display_name} ist schon eingesetzt: {$this->describe($other)}.");
-                }
+                $this->addConflict($add, $from, 'vehicle', 'vehicle', "Das Fahrzeug {$vehicle->display_name}", $this->availability->vehicle($order, $vehicle->id, $pool['trips']));
             }
         }
 
@@ -265,40 +329,32 @@ class TripOrderService
                 $add('license', $field, "{$driver->display_name} hat keine passende Führerscheinklasse für {$vehicle->display_name} (nötig: ".($this->needsD($vehicle) ? 'D oder DE' : 'D1, D1E, D oder DE').').');
             }
             if ($from !== null) {
-                $absence = DriverAbsence::where('driver_id', $driver->id)
-                    ->whereDate('start_date', '<=', $to->toDateString())->whereDate('end_date', '>=', $from->toDateString())->first();
+                $absence = $this->availability->absence($order, $driver->id, $pool['absences']);
                 if ($absence !== null) {
-                    $add('absence', $field, "{$driver->display_name} ist abwesend ({$absence->type->label()} {$absence->start_date->format('d.m.Y')} bis {$absence->end_date->format('d.m.Y')}).");
+                    $add('absence', $field, "{$driver->display_name} ist abwesend ({$this->availability->describeAbsence($absence)}).", ['state' => 'absent', 'day' => $from->max($absence->start_date)->toDateString(), 'other' => $this->availability->describeAbsence($absence)]);
                 }
-                $other = $this->overlapping($order, $from, $to)
-                    ->where(fn ($q) => $q->where('driver_id', $driver->id)->orWhere('driver2_id', $driver->id))->first();
-                if ($other !== null) {
-                    $add('driver_busy', $field, "{$driver->display_name} ist schon eingesetzt: {$this->describe($other)}.");
-                }
+                $this->addConflict($add, $from, 'driver', $field, $driver->display_name, $this->availability->driver($order, $driver->id, $pool['trips']));
             }
         }
 
         return $out;
     }
 
-    /** Andere Fahrtaufträge, die sich zeitlich mit diesem überschneiden (nur mit bekanntem Beginn). */
-    private function overlapping(TripOrder $order, Carbon $from, Carbon $to): Builder
+    /** @param array{state: string, trip: TripOrder, minutes: ?int}|null $hit */
+    private function addConflict(callable $add, Carbon $from, string $code, string $field, string $who, ?array $hit): void
     {
-        return TripOrder::where('id', '!=', $order->id)
-            ->whereNull('cancelled_at')
-            ->whereNotNull('date_from')
-            ->whereDate('date_from', '<=', $to->toDateString())
-            ->whereRaw('COALESCE(date_to, date_from) >= ?', [$from->toDateString()]);
-    }
-
-    private function describe(TripOrder $other): string
-    {
-        $period = $other->date_from->format('d.m.Y');
-        if ($other->date_to !== null && ! $other->date_to->isSameDay($other->date_from)) {
-            $period .= ' bis '.$other->date_to->format('d.m.Y');
+        if ($hit === null) {
+            return;
         }
-
-        return "{$other->title} am $period";
+        // Der Tag, an dem beide Fahrten zusammentreffen: der Beginn der späteren
+        $conflict = ['state' => $hit['state'], 'day' => $from->max($hit['trip']->date_from)->toDateString(), 'other' => $this->availability->describe($hit['trip'])];
+        if ($hit['state'] === 'tight') {
+            $add("{$code}_tight", $field, "$who hat {$this->availability->describeGap($hit)}.", $conflict);
+        } elseif ($hit['state'] === 'same_day') {
+            $add("{$code}_same_day", $field, "$who fährt am selben Tag auch um {$this->availability->time($hit['trip'])}: {$hit['trip']->title}. Bitte prüfen, ob die Zeit dazwischen reicht.", $conflict);
+        } else {
+            $add("{$code}_busy", $field, "$who ist schon eingesetzt: {$this->availability->describe($hit['trip'])}.", $conflict);
+        }
     }
 
     /**

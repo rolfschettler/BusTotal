@@ -1,5 +1,6 @@
 @php
     $date = fn ($d) => $d ? \Illuminate\Support\Carbon::parse($d)->format('d.m.Y') : '';
+    $moment = fn ($m) => $m->copy()->timezone('Europe/Berlin')->format('d.m.Y H:i');
     $km = fn ($v) => number_format((float) $v, 1, ',', '.').' km';
     $dur = function ($s) { $m = (int) round($s / 60); return intdiv($m, 60) > 0 ? intdiv($m, 60).' Std.'.($m % 60 ? ' '.($m % 60).' Min.' : '') : $m.' Min.'; };
 
@@ -36,7 +37,7 @@
 
     .facts { width: 100%; }
     .facts td { padding: 1.1mm 2mm 1.1mm 0; vertical-align: top; }
-    .facts td.k { width: 32mm; color: #555; }
+    .facts td.k { width: 40mm; color: #555; }
     .facts td.v { font-weight: bold; }
 
     .list { width: 100%; }
@@ -50,7 +51,8 @@
     .fill tr { page-break-inside: avoid; }
     .notes { border: 0.4pt solid #666; height: 9mm; }
     .sheet { page-break-before: always; }
-    .sheet h2 { margin-top: 4mm; }
+    .sheet h2 { margin-top: 3mm; }
+    .sheet .fill td { height: 6mm; }
 
     footer { position: fixed; bottom: -15mm; left: 0; right: 0; font-size: 7pt; color: #555; border-top: 0.3pt solid #999; padding-top: 1.5mm; }
 </style>
@@ -86,8 +88,10 @@
 <table class="facts">
     @if ($customer)<tr><td class="k">Auftraggeber</td><td class="v">{{ $customer->display_name }}</td></tr>@endif
     @if ($period !== '')<tr><td class="k">Termin</td><td class="v">{{ $period }}</td></tr>@endif
-    @if (filled($order->staging_time))<tr><td class="k">Bereitstellung</td><td class="v">{{ $order->staging_time }} Uhr <span class="muted" style="font-weight: normal">(ab dann haben die Gäste Zugang zum Bus)</span></td></tr>@endif
-    @if ($order->departure_at)<tr><td class="k">Abfahrt</td><td class="v">{{ $order->departure_at->copy()->timezone('Europe/Berlin')->format('d.m.Y H:i') }} Uhr</td></tr>@endif
+    @if ($order->depot_departure_at)<tr><td class="k">Abfahrt Betriebshof</td><td class="v">{{ $moment($order->depot_departure_at) }} Uhr</td></tr>@endif
+    @if ($order->staging_at)<tr><td class="k">Bereitstellung</td><td class="v">{{ $moment($order->staging_at) }} Uhr <span class="muted" style="font-weight: normal">(ab dann haben die Gäste Zugang zum Bus)</span></td></tr>@endif
+    @if ($order->departure_at)<tr><td class="k">Abfahrt Kunde</td><td class="v">{{ $moment($order->departure_at) }} Uhr</td></tr>@endif
+    @if ($order->depot_return_at)<tr><td class="k">Rückkehr Betriebshof</td><td class="v">{{ $moment($order->depot_return_at) }} Uhr <span class="muted" style="font-weight: normal">(geplant)</span></td></tr>@endif
     @if (filled($order->passengers))<tr><td class="k">Personen</td><td class="v">{{ $order->passengers }}</td></tr>@endif
     @if ($order->section?->journey)<tr><td class="k">Reise</td><td>{{ $order->section->journey->title }}</td></tr>@endif
 </table>

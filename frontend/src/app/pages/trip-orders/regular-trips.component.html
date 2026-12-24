@@ -54,9 +54,26 @@
         <label class="form-label" for="sTo">Bis <span class="text-danger">*</span></label>
         <input id="sTo" name="to" type="date" class="form-control" [ngModel]="to()" (ngModelChange)="to.set($event)" />
       </div>
-      <div class="col-12 col-lg-4">
-        <label class="form-label" for="sTime">Abfahrt</label>
+      <div class="col-12 col-lg-4 d-none d-lg-block"></div>
+      <div class="col-6 col-lg-3">
+        <label class="form-label" for="sDepotTime">Abfahrt Betriebshof <span class="text-danger">*</span></label>
+        <input id="sDepotTime" name="depotTime" type="time" class="form-control" [(ngModel)]="depotTime" [class.is-invalid]="submitted() && !depotTime" />
+        <div class="invalid-feedback">Bitte die Uhrzeit angeben.</div>
+      </div>
+      <div class="col-6 col-lg-3">
+        <label class="form-label" for="sStagingTime">Bereitstellung beim Kunden</label>
+        <input id="sStagingTime" name="stagingTime" type="time" class="form-control" [(ngModel)]="stagingTime" />
+      </div>
+      <div class="col-6 col-lg-3">
+        <label class="form-label" for="sTime">Abfahrt beim Kunden</label>
         <input id="sTime" name="time" type="time" class="form-control" [(ngModel)]="time" />
+        <div class="form-text">Steht in der Fahrtenliste zur Rechnung.</div>
+      </div>
+      <div class="col-6 col-lg-3">
+        <label class="form-label" for="sReturnTime">Rückkehr Betriebshof <span class="text-danger">*</span></label>
+        <input id="sReturnTime" name="returnTime" type="time" class="form-control" [(ngModel)]="returnTime" [class.is-invalid]="submitted() && !returnTime" />
+        <div class="invalid-feedback">Bitte die Uhrzeit angeben.</div>
+        <div class="form-text">Früher als die Abfahrt am Betriebshof heißt: am nächsten Tag.</div>
       </div>
       <div class="col-12">
         <span class="form-label d-block">Wochentage</span>

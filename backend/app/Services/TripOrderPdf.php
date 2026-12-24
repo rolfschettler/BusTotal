@@ -4,8 +4,10 @@ namespace App\Services;
 
 use App\Models\CompanySetting;
 use App\Models\TripOrder;
+use App\Models\TripOrderTime;
 use Dompdf\Dompdf;
 use Dompdf\Options;
+use Illuminate\Support\Carbon;
 
 /**
  * Fahrer-Fassung des Fahrtauftrags (A4): Strecke, Fahrzeug, Fahrer, Hinweise und danach ein Erfassungsblatt zum Ausfüllen unterwegs.
@@ -35,9 +37,11 @@ class TripOrderPdf
      * Kilometerstände (die trägt der Fahrer ein). Der Ort ist der Name vor dem ersten Komma („Mietingen, Landkreis Biberach …“ → „Mietingen“).
      * - Abfahrt erster Halt: Beginn der Fahrt (bei gesetzter Abfahrt deren Tag in deutscher Zeit), Ort = erster Halt.
      * - Ankunft Ziel: Ende der Fahrt, sonst Beginn plus die Tage der Tour; Ort = letzter Halt.
-     * - Betriebshof: nur der Ort, und nur wenn die Tour eine Leerfahrt dorthin enthält. Ohne Angaben bleibt eine Zeile leer.
+     * - Betriebshof: Tag aus den geplanten Zeiten, Ort nur wenn die Tour eine Leerfahrt dorthin enthält. Ohne Angaben bleibt die Zeile leer.
+     * - Bereitstellung beim Kunden: nur wenn sie geplant ist.
+     * `planned` ist die geplante Zeit für die Rückerfassung; auf dem Blatt steht sie nicht.
      *
-     * @return list<array{event: string, date: ?string, place: string}>
+     * @return list<array{event: string, date: ?string, place: string, planned: ?string}>
      */
     public function eventRows(TripOrder $order): array
     {
@@ -47,7 +51,8 @@ class TripOrderPdf
         $legs = $trip['legs'] ?? [];
         $place = fn (?string $label) => $label === null ? '' : trim(explode(',', $label)[0]);
 
-        $from = $order->departure_at?->copy()->timezone('Europe/Berlin')->startOfDay() ?? $order->date_from?->copy();
+        $local = fn (?Carbon $m) => $m?->copy()->timezone('Europe/Berlin');
+        $from = $local($order->departure_at ?? $order->staging_at)?->startOfDay() ?? $order->date_from?->copy();
         $days = max(1, (int) ($trip['days'] ?? $route['own']['days'] ?? 1));
         $to = $order->date_to?->copy() ?? $from?->copy()->addDays($days - 1);
 
@@ -60,13 +65,18 @@ class TripOrderPdf
         $lastStop = $place($stops !== [] ? $stops[count($stops) - 1]['label'] ?? null : null);
         $fmt = fn ($d) => $d?->format('d.m.Y');
 
-        return [
-            ['event' => 'Abfahrt Betriebshof', 'date' => null, 'place' => $depotOut],
-            ['event' => 'Abfahrt erster Halt', 'date' => $fmt($from), 'place' => $firstStop],
-            ['event' => 'Ankunft Ziel', 'date' => $fmt($to), 'place' => $lastStop],
-            ['event' => 'Abfahrt Rückreise', 'date' => null, 'place' => ''],
-            ['event' => 'Ende am Betriebshof', 'date' => null, 'place' => $depotBack],
+        $row = fn (string $event, ?string $date, string $place, ?Carbon $planned = null) => [
+            'event' => $event, 'date' => $date, 'place' => $place, 'planned' => $local($planned)?->format('d.m.Y H:i'),
         ];
+
+        return array_values(array_filter([
+            $row('Abfahrt Betriebshof', $fmt($local($order->depot_departure_at)), $depotOut, $order->depot_departure_at),
+            $order->staging_at ? $row(TripOrderTime::STAGING, $fmt($local($order->staging_at)), $firstStop, $order->staging_at) : null,
+            $row('Abfahrt erster Halt', $fmt($from), $firstStop, $order->departure_at),
+            $row('Ankunft Ziel', $fmt($to), $lastStop),
+            $row('Abfahrt Rückreise', null, ''),
+            $row('Ende am Betriebshof', $fmt($local($order->depot_return_at)), $depotBack, $order->depot_return_at),
+        ]));
     }
 
     public function html(TripOrder $order): string

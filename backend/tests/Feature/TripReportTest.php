@@ -84,6 +84,19 @@ class TripReportTest extends TestCase
         $this->assertSame(['Abfahrt erster Halt', 'Ankunft Ziel', 'Abfahrt Rückreise', 'Ende der Fahrt'], array_column($rows, 'event'));
     }
 
+    public function test_geplante_zeiten_stehen_neben_den_tatsaechlichen(): void
+    {
+        $order = $this->order(['depot_departure_at' => '2020-05-09 21:00:00', 'staging_at' => '2020-05-09 22:30:00', 'depot_return_at' => '2020-05-12 16:30:00',
+            'route' => ['own' => ['loaded_km' => 40, 'days' => 1]]]);
+
+        $report = $this->as(Role::Disponent)->getJson($this->url($order))->assertOk()->json('report');
+        $this->assertSame(['Abfahrt Betriebshof', 'Bereitstellung beim Kunden', 'Abfahrt erster Halt', 'Ankunft Ziel', 'Abfahrt Rückreise', 'Ende am Betriebshof'], array_column($report['times'], 'event'));
+        $this->assertSame(['2020-05-09', '2020-05-10', '2020-05-10'], array_slice(array_column($report['times'], 'date'), 0, 3));
+        $this->assertSame('2020-05-12', $report['times'][5]['date']);
+        $this->assertSame([null], array_values(array_unique(array_column($report['times'], 'time'))));   // die tatsächliche Zeit trägt das Büro ein
+        $this->assertSame(['Abfahrt Betriebshof' => '09.05.2020 23:00', 'Bereitstellung beim Kunden' => '10.05.2020 00:30', 'Ende am Betriebshof' => '12.05.2020 18:30'], $report['planned_times']);
+    }
+
     public function test_speichern_und_erledigen_vergibt_die_nummer_und_sperrt(): void
     {
         $order = $this->order();

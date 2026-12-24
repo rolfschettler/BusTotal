@@ -11,6 +11,7 @@ use App\Models\DocumentLine;
 use App\Models\DocumentPayment;
 use App\Models\PricingSetting;
 use App\Models\TripOrder;
+use App\Models\TripOrderTime;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Validation\ValidationException;
@@ -336,10 +337,16 @@ class TripBillingService
         ]], []];
     }
 
+    /** Zeilen für die Kilometer. Eine Bereitstellung ohne km-Stand zählt nicht mit: Sie liegt am selben Ort wie die Abfahrt danach. */
+    private function measuredRows(TripOrder $order): Collection
+    {
+        return $order->times->reject(fn (TripOrderTime $t) => $t->event === TripOrderTime::STAGING && $t->km === null)->values();
+    }
+
     /** Kilometer der Beförderung eines Busses: alles außer der leeren Fahrt vom und zum Betriebshof. */
     private function passengerKm(TripOrder $order): ?float
     {
-        $rows = $order->times->values();
+        $rows = $this->measuredRows($order);
         if ($rows->count() < 2 || $rows->first()->km === null || $rows->last()->km === null) {
             return null;
         }
@@ -484,7 +491,7 @@ class TripBillingService
      */
     private function billedKm(TripOrder $order, int $emptyPercent): ?float
     {
-        $rows = $order->times->values();
+        $rows = $this->measuredRows($order);
         if ($rows->count() < 2 || $rows->first()->km === null || $rows->last()->km === null) {
             return null;
         }

@@ -50,6 +50,14 @@ export const routes: Routes = [
         ],
       },
       {
+        path: 'plantafel',
+        // Einteilen: Admin und Disponent; die Buchhaltung sieht nur die Busse
+        canActivate: [roleGuard('admin', 'disponent', 'buchhaltung')],
+        canDeactivate: [unsavedGuard],
+        data: { help: 'fahrten#plantafel', fullPage: true },
+        loadComponent: () => import('./pages/dispatch/dispatch-board.component').then((m) => m.DispatchBoardComponent),
+      },
+      {
         path: 'fahrtauftraege',
         // Lesen: Admin, Disponent, Buchhaltung; disponieren und ausgeben Admin und Disponent (das Formular sperrt sich selbst).
         // Fahrtaufträge entstehen mit der festgeschriebenen Auftragsbestätigung; nur regelmäßige Fahrten (Werksverkehr) legt man hier an.
