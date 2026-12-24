@@ -76,6 +76,8 @@
     gap: 0 2.5rem;
     align-items: start;
   }
+  // Volle Breite, die Überschrift bleibt links (Seiten ohne Eingabefelder)
+  .form-section.form-section-full { grid-template-columns: 16rem minmax(0, 1fr); }
 }
 
 .section-title { margin: 0 0 0.75rem; font: 650 1rem var(--ui-font-display); }

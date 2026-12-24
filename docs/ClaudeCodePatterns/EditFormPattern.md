@@ -35,6 +35,7 @@ Wer ein Designproblem findet, behebt es **hier im Muster**, nicht in einem einze
   Summen, Verweise, Löschen).
 - Abschnitt = `<section class="form-section"><h2 class="section-title">…</h2><div class="row g-2">…</div></section>`.
   Ab 1600 px steht die Überschrift links. Breite Inhalte (Tabellen): zusätzlich `.form-section-wide`.
+  Seiten ohne Eingabefelder: `.form-section-full` (volle Breite, Überschrift bleibt links), eine kurze Erklärung steht dann als `.small.text-body-secondary` unter der Überschrift. Beispiel: Datensicherung.
   `.form-columns` und `.form-col` sind nur noch Gliederung ohne eigene Darstellung.
 - Keine Rahmen um Abschnitte, keine grauen Hintergründe hinter Formularen.
 

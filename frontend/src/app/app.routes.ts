@@ -240,6 +240,26 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/users/users.component').then((m) => m.UsersComponent),
       },
       {
+        path: 'datensicherung',
+        canActivate: [roleGuard('admin')],
+        children: [
+          {
+            path: '',
+            pathMatch: 'full',
+            // Solange gesichert oder wiederhergestellt wird, bleibt man auf der Seite (sonst ginge das Ergebnis verloren)
+            canDeactivate: [unsavedGuard],
+            data: { help: 'datensicherung#datensicherung' },
+            loadComponent: () => import('./pages/backup/backup-page.component').then((m) => m.BackupPageComponent),
+          },
+          {
+            path: 'technik',
+            canDeactivate: [unsavedGuard],
+            data: { help: 'datensicherung#server' },
+            loadComponent: () => import('./pages/backup/backup-tech-page.component').then((m) => m.BackupTechPageComponent),
+          },
+        ],
+      },
+      {
         path: 'hilfe',
         children: [
           { path: '', pathMatch: 'full', redirectTo: 'start' },

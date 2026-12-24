@@ -7,11 +7,11 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\CustomerRequest;
 use App\Models\AuditLog;
 use App\Models\Customer;
+use App\Services\CustomerAnonymizer;
 use App\Services\CustomerService;
 use App\Support\NameSearch;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
 class CustomerController extends Controller
@@ -177,28 +177,9 @@ class CustomerController extends Controller
      * DSGVO Art. 17: personenbezogene Daten entfernen. Kunden- und Debitorennummer bleiben
      * erhalten, weil Rechnungen sie aufbewahren müssen (GoBD, 10 Jahre).
      */
-    public function anonymize(Customer $customer): JsonResponse
+    public function anonymize(Customer $customer, CustomerAnonymizer $anonymizer): JsonResponse
     {
-        DB::transaction(function () use ($customer) {
-            $customer->contacts()->delete();
-            $customer->addresses()->delete();
-
-            // saveQuietly: kein normaler Audit-Eintrag, sonst stünden die alten Daten im Protokoll.
-            $customer->forceFill([
-                'type' => $customer->type,
-                'company_name' => $customer->company_name ? 'Anonymisiert' : null,
-                'salutation' => null,
-                'first_name' => null,
-                'last_name' => $customer->company_name ? null : 'Anonymisiert',
-                'email' => null, 'phone' => null, 'mobile' => null, 'website' => null, 'vat_id' => null,
-                'street' => null, 'postal_code' => null, 'city' => null,
-                'einvoice' => false, 'buyer_reference' => null,
-                'notes' => null,
-            ])->saveQuietly();
-            $customer->delete();
-
-            AuditLog::record('anonymized', $customer);
-        });
+        $anonymizer->anonymize($customer);
 
         return response()->json(['message' => 'Kunde anonymisiert.']);
     }

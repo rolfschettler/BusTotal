@@ -2,6 +2,8 @@
 
 use App\Http\Controllers\Api\AccountController;
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\BackupController;
+use App\Http\Controllers\Api\BackupDocumentController;
 use App\Http\Controllers\Api\BrandingController;
 use App\Http\Controllers\Api\CustomerChildController;
 use App\Http\Controllers\Api\CustomerController;
@@ -19,6 +21,7 @@ use App\Http\Controllers\Api\ServiceSettingsController;
 use App\Http\Controllers\Api\SettingsController;
 use App\Http\Controllers\Api\Superadmin\AuthController as SuperadminAuthController;
 use App\Http\Controllers\Api\Superadmin\TenantController as SuperadminTenantController;
+use App\Http\Controllers\Api\SystemController;
 use App\Http\Controllers\Api\UserController;
 use App\Http\Controllers\Api\JourneyController;
 use App\Http\Controllers\Api\TripController;
@@ -62,6 +65,33 @@ Route::middleware(['auth:sanctum', 'account.ok'])->group(function () {
     Route::get('/me', [AuthController::class, 'me']);
     Route::post('/me/password', [AccountController::class, 'changePassword'])->middleware('throttle:5,1');
 
+    // Datensicherung (docs/DATENSICHERUNG.md): bleibt auch im Wartungsmodus erreichbar, damit sich ein abgebrochenes
+    // Wiederherstellen beheben lässt.
+    Route::middleware('role:admin')->group(function () {
+        Route::get('/dashboard/backup', [SystemController::class, 'reminder']);
+        Route::get('/system', [SystemController::class, 'status']);
+        Route::post('/system/update-database', [SystemController::class, 'updateDatabase']);
+        Route::post('/system/maintenance-off', [SystemController::class, 'maintenanceOff']);
+
+        Route::get('/backups', [BackupController::class, 'index']);
+        Route::post('/backups', [BackupController::class, 'store']);
+        Route::post('/backups/upload', [BackupController::class, 'upload']);
+        Route::post('/backups/restore-file', [BackupController::class, 'restoreFile']);
+        Route::get('/backups/lost-documents', [BackupController::class, 'lostDocuments']);
+        Route::get('/backups/{name}/download', [BackupController::class, 'download']);
+        Route::post('/backups/{name}/restore', [BackupController::class, 'restore']);
+
+        // Dokumente für die Sicherung auf einen PC
+        Route::get('/backup-documents', [BackupDocumentController::class, 'index']);
+        Route::get('/backup-documents/file', [BackupDocumentController::class, 'show']);
+        Route::post('/backup-documents/file', [BackupDocumentController::class, 'store']);
+        Route::post('/backup-documents/synced', [BackupDocumentController::class, 'synced']);
+    });
+});
+
+// Die fachliche API: gesperrt, solange die Datenbank der Firma ersetzt oder aktualisiert wird. Die Sperre steht vor der
+// Anmeldung, weil währenddessen auch die Benutzertabelle fehlen kann.
+Route::middleware(['no-maintenance', 'auth:sanctum', 'account.ok'])->group(function () {
     // Kacheln der Startseite: jede mit eigener Rollenprüfung.
     Route::get('/dashboard/setup', [DashboardController::class, 'setup'])->middleware('role:admin');
     Route::get('/dashboard/recent-customers', [DashboardController::class, 'recentCustomers'])

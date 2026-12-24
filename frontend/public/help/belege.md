@@ -212,12 +212,12 @@ Mit **Drucken** (oben rechts im Beleg und als Druckersymbol in der Liste) wird d
 - Das PDF zeigt immer den **gespeicherten** Stand. Speichern Sie Änderungen zuerst.
 - Ein **Entwurf** wird bei jedem Öffnen frisch erzeugt (mit den heutigen Einstellungen für Logo und Markenfarbe).
 - Beim **Festschreiben** (und beim Storno) entsteht das PDF **einmal** und wird sicher abgelegt. Jedes spätere Öffnen zeigt genau diese Datei, nie eine neu erzeugte. Änderungen an Logo, Markenfarbe, Firmendaten oder Kunde ändern sie nicht. Sie wird nie gelöscht, auch nicht, wenn der Kunde später anonymisiert wird.
-- Eine **Prüfsumme** erkennt, wenn die abgelegte Datei beschädigt oder verändert wurde. Dann erscheint eine Fehlermeldung statt eines PDFs. Bitte melden Sie das der Verwaltung, die Sicherung enthält die Datei.
+- Eine **Prüfsumme** erkennt, wenn die abgelegte Datei beschädigt oder verändert wurde. Dann erscheint eine Fehlermeldung statt eines PDFs. Bitte melden Sie das einem Administrator, die [Datensicherung auf dem PC](/hilfe/datensicherung#auf-pc) enthält die Datei.
 - Scheitert die PDF-Erzeugung beim Festschreiben, bleibt der Beleg ein Entwurf und es wird **keine Nummer verbraucht**. Versuchen Sie es später erneut.
 - Belege, die vor Einführung des Archivs festgeschrieben wurden, werden beim ersten Öffnen einmalig erzeugt und dann ebenfalls abgelegt. Logo und Markenfarbe stammen bei ihnen aus den Einstellungen dieses Tages.
 - Jedes Öffnen steht im Änderungsprotokoll.
 
-> Das Archiv-PDF liegt auf dem Server dieser Firma. Nehmen Sie es in Ihre Datensicherung auf. Ob Ihre Rechnung alle Pflichtangaben trägt, klären Sie mit Ihrem Steuerberater.
+> Das Archiv-PDF liegt auf dem Server dieser Firma. Die [Datensicherung auf den PC](/hilfe/datensicherung#auf-pc) enthält es mit. Ob Ihre Rechnung alle Pflichtangaben trägt, klären Sie mit Ihrem Steuerberater.
 
 ## Zahlungen {#zahlungen}
 

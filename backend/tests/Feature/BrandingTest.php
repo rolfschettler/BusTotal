@@ -104,7 +104,7 @@ class BrandingTest extends TestCase
         $this->assertCount(1, Storage::disk('local')->files('logos'));
     }
 
-    public function test_neues_logo_ersetzt_das_alte_datei(): void
+    public function test_dasselbe_logo_wird_nur_einmal_abgelegt(): void
     {
         $this->as(Role::Admin)->postJson('/api/settings/logo', ['logo' => $this->png('a.png')])->assertOk();
         $this->as(Role::Admin)->postJson('/api/settings/logo', ['logo' => $this->png('b.png')])->assertOk();
@@ -148,7 +148,8 @@ class BrandingTest extends TestCase
         $this->as(Role::Admin)->postJson('/api/settings/logo', ['logo' => $this->png()])->assertOk();
         $this->as(Role::Admin)->deleteJson('/api/settings/logo')->assertOk()->assertJsonPath('has_logo', false);
 
-        $this->assertCount(0, Storage::disk('local')->files('logos'));
+        // Die Datei bleibt liegen: Ein gesicherter Stand, der wiederhergestellt wird, braucht sie.
+        $this->assertCount(1, Storage::disk('local')->files('logos'));
         $this->get('/api/branding/logo')->assertNotFound();
     }
 }

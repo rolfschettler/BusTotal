@@ -274,7 +274,7 @@ class EInvoiceService
     public function archive(Document $document, ?array $recipientOverride = null): void
     {
         $xml = $this->xml($document, $recipientOverride);
-        $path = self::pathFor($document);
+        $path = DocumentArchive::freePath(self::pathFor($document));
         if (! Storage::disk('local')->put($path, $xml)) {
             throw new RuntimeException('Die E-Rechnung konnte nicht abgelegt werden.');
         }
@@ -290,7 +290,10 @@ class EInvoiceService
     /** Räumt die Datei auf, wenn das Festschreiben nach dem Ablegen noch scheitert. */
     public function discard(Document $document): void
     {
-        Storage::disk('local')->delete(self::pathFor($document));
+        // Nur die gerade abgelegte Datei, nie eine frühere (siehe DocumentArchive::freePath)
+        if ($document->einvoice_path !== null) {
+            Storage::disk('local')->delete($document->einvoice_path);
+        }
     }
 
     /**

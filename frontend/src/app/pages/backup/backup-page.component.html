@@ -1,0 +1,87 @@
+<!-- Datensicherung: Formular-Muster ohne Eingaben, alle Aktionen oben oder in der Zeile. -->
+<div class="form-head">
+  <h1>Datensicherung</h1>
+  <div class="head-actions">
+    <button type="button" class="btn btn-primary" [disabled]="busy() || !folders.supported" [attr.title]="folders.supported ? null : unsupported" (click)="save()">
+      <i class="bi bi-pc-display me-1" aria-hidden="true"></i>Auf diesen PC sichern …
+    </button>
+  </div>
+  <p class="form-meta">
+    @if (status(); as s) {
+      {{ s.last_full_backup_at ? 'Zuletzt gesichert am ' + when(s.last_full_backup_at) : 'Noch nie auf einen PC gesichert' }}
+      @if (s.last_restored; as l) { · Daten wiederhergestellt am {{ when(l.at) }}, Stand vom {{ when(l.state) }} }
+    }
+  </p>
+</div>
+
+@if (status()?.maintenance) {
+  <div class="alert alert-warning d-flex flex-wrap align-items-center gap-3" role="alert">
+    <span>Das Programm ist gesperrt, weil ein Vorgang nicht fertig geworden ist oder noch läuft. Nur Administratoren kommen auf diese Seite.</span>
+    <a class="btn btn-sm btn-outline-secondary" routerLink="/datensicherung/technik">Weitere Sicherungen anzeigen</a>
+  </div>
+}
+@if (error()) { <div class="alert alert-danger py-2" role="alert">{{ error() }}</div> }
+@if (status(); as s) {
+  @if (s.documents.missing > 0) {
+    <div class="alert alert-warning d-flex flex-wrap align-items-center gap-3" role="alert">
+      <span>{{ missingText(s.documents.missing) }}</span>
+      <button type="button" class="btn btn-sm btn-outline-secondary" [disabled]="busy() || !folders.supported" [attr.title]="folders.supported ? null : unsupported" (click)="returnMissing()">Vom PC zurückholen …</button>
+    </div>
+  }
+}
+
+<div class="form-area">
+  <section class="form-section form-section-full">
+    <div>
+      <h2 class="section-title mb-1">Gesicherte Stände <app-help-link topic="datensicherung" anchor="auf-pc" label="Auf diesen PC sichern" /></h2>
+      <p class="small text-body-secondary">Sie können die Daten von genau dem angezeigten Zeitpunkt wiederherstellen. Es bleiben die letzten 7 Stände.</p>
+    </div>
+    <div>
+      @if (!folders.supported) {
+        <div class="alert alert-warning py-2">{{ unsupported }}</div>
+      } @else {
+        <div class="d-flex flex-wrap align-items-center gap-3 mb-3">
+          @if (folders.folder(); as f) {
+            <span>Ordner auf diesem PC: <b>{{ f.name }}</b></span>
+          } @else {
+            <span>Den Ordner auf diesem PC wählen Sie beim ersten Sichern.</span>
+          }
+          <button type="button" class="btn btn-sm btn-outline-secondary" [disabled]="busy()" (click)="chooseFolder()">{{ folders.folder() ? 'Ordner ändern' : 'Vorhandenen Ordner öffnen' }}</button>
+        </div>
+        @if (versions().length) {
+          <table class="table align-middle">
+            <thead><tr><th>Stand vom</th><th>Inhalt</th><th><span class="visually-hidden">Aktion</span></th></tr></thead>
+            <tbody>
+              @for (v of versions(); track v.dir) {
+                <tr>
+                  <td class="fw-semibold text-nowrap">{{ when(v.created_at) }}</td>
+                  <td>
+                    @if (v.broken) { <span class="badge text-bg-danger">Liste der Dokumente nicht lesbar</span> } @else { {{ content(v) }} }
+                  </td>
+                  <td class="text-end">
+                    <button type="button" class="btn btn-sm btn-outline-secondary" [disabled]="busy()" [attr.aria-label]="'Stand vom ' + when(v.created_at) + ' wiederherstellen'" (click)="restore(v)">Wiederherstellen …</button>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        } @else if (folders.folder() && !readable()) {
+          <div class="d-flex flex-wrap align-items-center gap-3">
+            <span>Der Browser fragt erst, ob das Programm den Ordner lesen darf.</span>
+            <button type="button" class="btn btn-sm btn-outline-secondary" [disabled]="busy()" (click)="showVersions()">Stände anzeigen</button>
+          </div>
+        } @else {
+          <div class="card"><div class="card-body text-body-secondary">Noch kein gesicherter Stand.</div></div>
+        }
+      }
+    </div>
+  </section>
+
+  <section class="form-section form-section-full">
+    <h2 class="section-title">Weitere Sicherungen</h2>
+    <div class="d-flex flex-wrap align-items-center gap-3">
+      <a class="btn btn-outline-secondary" routerLink="/datensicherung/technik">Weitere Sicherungen anzeigen</a>
+      <span class="small text-body-secondary">Sicherungen auf dem Server. Auch hier können Sie die Daten von genau dem angezeigten Zeitpunkt wiederherstellen.</span>
+    </div>
+  </section>
+</div>

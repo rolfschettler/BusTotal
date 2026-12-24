@@ -40,7 +40,21 @@ Ist nichts mehr aufbewahrt (zum Beispiel bei einer älteren Firma) oder soll ein
 
 ## Datenbank aktualisieren {#aktualisieren}
 
-Nach jedem Update der Software brauchen die Firmen-Datenbanken neue Tabellen oder Felder. Das Symbol *Datenbank aktualisieren* erledigt das für eine Firma. Vorhandene Daten bleiben erhalten. Für alle Firmen auf einmal gibt es auf dem Server den Befehl `php artisan tenant:migrate`.
+Nach jedem Update der Software brauchen die Firmen-Datenbanken neue Tabellen oder Felder. Das Symbol *Datenbank aktualisieren* erledigt das für eine Firma. Vorhandene Daten bleiben erhalten. Vorher wird die Datenbank automatisch gesichert, und die Firma ist während der Aktualisierung kurz gesperrt. Gelingt sie nicht, bleibt die Firma gesperrt, bis sie gelingt oder die Sicherung zurückgespielt ist. Für alle Firmen auf einmal gibt es auf dem Server den Befehl `php artisan tenant:migrate`.
+
+## Datensicherung der Firmen {#datensicherung}
+
+Jede Firma sichert ihre Daten selbst auf der Seite **Datensicherung** und stellt sie dort auch wieder her. Sie sorgen dafür, dass die nächtliche Sicherung läuft: Auf dem Server muss jede Minute `php artisan schedule:run` starten. Steht bei einer Firma „Letzte nächtliche Sicherung: Noch keine“, fehlt dieser Eintrag.
+
+Für den Notfall gibt es Befehle auf dem Server:
+
+- `php artisan backup:restore --tenant=muster` listet die Sicherungen einer Firma auf. Mit einem Dateinamen dahinter wird diese zurückgespielt.
+- `php artisan backup:restore --maintenance-off --tenant=muster` hebt die Sperre einer Firma auf.
+- `php artisan backup:create` sichert alle Datenbanken sofort, auch die zentrale. Die zentrale Datenbank lässt sich nur hier zurückspielen, mit `--zentral`.
+
+Ist eine Sicherung zum Hochladen zu groß, legen Sie die Datei im Ordner `storage/app/backups/<Kennung der Firma>` ab. Sie steht dann in der Liste der Firma.
+
+Bewahren Sie den `APP_KEY` aus der `.env` getrennt auf. Ohne ihn nimmt der Server alte Sicherungen nicht mehr an.
 
 ## Administrator anlegen {#administrator}
 

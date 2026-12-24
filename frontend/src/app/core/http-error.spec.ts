@@ -20,6 +20,12 @@ describe('httpErrorText', () => {
     expect(httpErrorText(err(500, { message: 'Serverfehler' }), 'x')).toBe(MSG_SERVER_ERROR);
   });
 
+  it('Sperre während einer Rückspielung: Grund des Servers statt „nicht erreichbar“', () => {
+    const locked = err(503, { code: 'maintenance', message: 'Daten werden wiederhergestellt.' });
+    expect(httpErrorText(locked, 'x')).toBe('Daten werden wiederhergestellt.');
+    expect(isUnreachable(locked)).toBeFalse();
+  });
+
   it('zu viele Versuche', () => {
     expect(httpErrorText(err(429, { message: 'Too Many Attempts.' }), 'x')).toBe(MSG_TOO_MANY);
   });

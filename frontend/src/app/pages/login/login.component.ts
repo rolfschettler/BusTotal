@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { AfterViewInit, Component, ElementRef, inject, signal, viewChild } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { AuthService } from '../../core/auth.service';
 import { BrandService } from '../../core/brand.service';
 import { fieldErrors, httpErrorText, isUnreachable } from '../../core/http-error';
@@ -35,7 +35,11 @@ function writeLastEmail(email: string | null) {
 export class LoginComponent implements AfterViewInit {
   private auth = inject(AuthService);
   private router = inject(Router);
+  private params = inject(ActivatedRoute).snapshot.queryParamMap;
   brand = inject(BrandService);
+
+  /** Gerade wurde ein gesicherter Stand wiederhergestellt: Alle sind abgemeldet, es gelten die Zugänge von damals. */
+  restored = this.params.has('wiederhergestellt');
 
   private emailInput = viewChild.required<ElementRef<HTMLInputElement>>('emailInput');
   private passwordInput = viewChild.required<ElementRef<HTMLInputElement>>('passwordInput');
@@ -80,7 +84,8 @@ export class LoginComponent implements AfterViewInit {
     this.auth.login(email, password).subscribe({
       next: () => {
         writeLastEmail(email.trim().toLowerCase()); // erst nach Erfolg, nie das Passwort
-        this.router.navigate(['/']);
+        // Nach dem Wiederherstellen zurück zur Datensicherung: Dort steht, was jetzt gilt.
+        this.router.navigateByUrl(this.restored && this.auth.user()?.role === 'admin' ? '/datensicherung' : '/');
       },
       error: (err: HttpErrorResponse) => {
         this.busy.set(false);

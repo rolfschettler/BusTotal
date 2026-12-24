@@ -30,6 +30,8 @@ Im Änderungsprotokoll wird nur festgehalten, **dass** anonymisiert wurde, nicht
 
 > Wichtig: Das Änderungsprotokoll ist absichtlich unveränderlich. Ältere Einträge, die vor der Anonymisierung durch Änderungen entstanden sind, können frühere Feldwerte (zum Beispiel einen alten Ort) enthalten. Ob das mit Ihrer Aufbewahrungspflicht und der Löschpflicht vereinbar ist, klären Sie bitte mit Ihrem Datenschutzbeauftragten.
 
+Ältere [Datensicherungen](/hilfe/datensicherung) enthalten die Daten noch, auf dem Server höchstens 90 Tage lang. Wird ein älterer Stand wiederhergestellt, anonymisiert die Software den Kunden danach von selbst erneut.
+
 ## Änderungsprotokoll {#protokoll}
 
 Die Software führt ein Protokoll darüber, wer wann was geändert hat:
@@ -38,7 +40,7 @@ Die Software führt ein Protokoll darüber, wer wann was geändert hat:
 - Anmeldungen, Abmeldungen und fehlgeschlagene Anmeldeversuche, mit IP-Adresse und Browser,
 - Datenexporte und Anonymisierungen.
 
-Passwörter werden nie ins Protokoll geschrieben. Einträge im Protokoll können **weder geändert noch gelöscht** werden. Das ist eine Anforderung der GoBD an die Nachvollziehbarkeit.
+Passwörter werden nie ins Protokoll geschrieben. Einträge im Protokoll können **weder geändert noch gelöscht** werden. Das ist eine Anforderung der GoBD an die Nachvollziehbarkeit. Auch wenn ein früherer Stand [wiederhergestellt](/hilfe/datensicherung#wiederherstellen) wird, bleibt das Protokoll vollständig.
 
 ## Aufbewahrung von Rechnungen {#aufbewahrung}
 

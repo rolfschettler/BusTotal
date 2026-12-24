@@ -32,6 +32,7 @@ Diese Seite zeigt, was {{app}} für Ihr Busunternehmen leistet: **von der Streck
 | Voranmeldungsbericht | Umsätze nach Zahlungseingang, getrennt nach Steuersatz | In Planung |
 | Anleitung für den Alltag | Schritt für Schritt von der Tour bis zur bezahlten Rechnung | [Verfügbar](/hilfe/fahrten) |
 | Aufbewahrung und Datenschutz | Fristen im Blick, Löschung nach Fristende, Anonymisierung | Teils verfügbar |
+| Datensicherung in eigener Hand | Alle Daten und Belege auf den eigenen PC sichern, jeden gesicherten Stand selbst wiederherstellen | [Verfügbar](/hilfe/datensicherung) |
 | Fristen für Fahrzeuge und Fahrer | HU, SP, Fahrerkarte und Co. werden gemeldet, bevor sie ablaufen | Verfügbar |
 | Mehrere Firmen, eigenes Erscheinungsbild | Logo und Farbe je Firma, Daten sauber getrennt | Verfügbar |
 
@@ -146,6 +147,7 @@ Die Pflicht zur E-Rechnung an inländische Unternehmer beginnt für Aussteller m
 - **Änderungsprotokoll:** Alle wichtigen Vorgänge werden unveränderlich protokolliert. Siehe [Datenschutz und Aufbewahrung](/hilfe/datenschutz).
 - **DSGVO:** Auskunft (Export) und Anonymisierung von Kunden. Rechnungen behalten die Kopie von Name und Anschrift, weil die Aufbewahrungspflicht vorgeht.
 - **Archivieren statt Löschen** bei Kunden, Fahrzeugen und Fahrern.
+- **Datensicherung:** Alle Daten und archivierten Belege liegen mit einem Klick auf Ihrem PC. Nach einem Fehler stellen Sie einen früheren Stand selbst wieder her. **Ihr Vorteil:** Vor jedem Wiederherstellen werden die jetzigen Daten gesichert, Belegnummern werden nie doppelt vergeben, und das Änderungsprotokoll bleibt vollständig. Siehe [Datensicherung](/hilfe/datensicherung).
 
 **In Planung**
 - **Löschsperre mit Fristende:** Rechnungen, Fahrtaufträge und Kostenbelege werden standardmäßig zehn Jahre, Angebote und Auftragsbestätigungen sechs Jahre ab Jahresende aufbewahrt, einstellbar je Belegart. Danach löscht die Software mit Protokoll.

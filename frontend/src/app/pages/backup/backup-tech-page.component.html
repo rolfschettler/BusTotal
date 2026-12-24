@@ -1,0 +1,117 @@
+<div class="form-head">
+  <a class="btn btn-sm btn-outline-secondary" routerLink="/datensicherung"><i class="bi bi-chevron-left" aria-hidden="true"></i> Zurück zur Datensicherung</a>
+  <h1>Weitere Sicherungen</h1>
+  <div class="head-actions">
+    <button type="button" class="btn btn-outline-secondary" [disabled]="!!busy()" (click)="upload()"><i class="bi bi-upload me-1" aria-hidden="true"></i>Sicherung hochladen …</button>
+    <button type="button" class="btn btn-primary" [disabled]="!!busy()" (click)="create()">{{ busy() === 'create' ? 'Datenbank wird gesichert …' : 'Nur Datenbank sichern' }}</button>
+  </div>
+  <p class="form-meta">Sicherungen auf dem Server. Sie können die Daten von genau dem angezeigten Zeitpunkt wiederherstellen.</p>
+</div>
+
+@if (status()?.maintenance; as m) {
+  <div class="alert alert-warning d-flex flex-wrap align-items-center gap-3" role="alert">
+    <span>Das Programm ist seit {{ when(m.since) }} gesperrt. {{ m.reason }} Läuft nichts mehr, stellen Sie zuerst einen Stand vollständig wieder her. Die Sperre endet dann von selbst.</span>
+    <button type="button" class="btn btn-sm btn-outline-secondary" [disabled]="!!busy()" (click)="maintenanceOff()">Sperre aufheben …</button>
+  </div>
+}
+@if (error()) { <div class="alert alert-danger py-2" role="alert">{{ error() }}</div> }
+@if (message()) { <div class="alert alert-success py-2" role="status">{{ message() }}</div> }
+
+<div class="form-area">
+  <section class="form-section form-section-wide">
+    <div class="d-flex flex-wrap align-items-baseline justify-content-between gap-3">
+      <h2 class="section-title">Datenbanksicherungen auf dem Server <app-help-link topic="datensicherung" anchor="server" label="Datenbanksicherungen auf dem Server" /></h2>
+      @if (loaded() && !listError()) { <span class="small text-body-secondary">{{ countText() }}</span> }
+    </div>
+
+    @if (listError()) {
+      <div class="alert alert-danger d-flex flex-wrap align-items-center gap-3" role="alert">
+        <span>{{ listError() }}</span>
+        <button type="button" class="btn btn-sm btn-outline-secondary" (click)="load()">Erneut laden</button>
+      </div>
+    } @else if (!loaded()) {
+      <p class="text-body-secondary">Daten werden geladen …</p>
+    } @else if (backups().length === 0) {
+      <p class="text-body-secondary">Noch keine Sicherungen.</p>
+    } @else {
+      <table class="table align-middle">
+        <thead>
+          <tr><th>Erstellt</th><th>Wie entstanden</th><th>Herkunft</th><th>Zustand</th><th>Entfernt spätestens</th><th><span class="visually-hidden">Aktionen</span></th></tr>
+        </thead>
+        <tbody>
+          @for (b of backups(); track b.name) {
+            <tr>
+              <td>
+                <span class="fw-semibold">{{ when(b.created_at) }}</span>
+                <div class="small text-body-secondary">{{ b.name }} · {{ size(b.size) }}</div>
+              </td>
+              <td>
+                {{ b.type_label ?? '–' }}
+                @if (b.created_by; as u) { <div class="small text-body-secondary">{{ who(b, u.name) }}</div> }
+              </td>
+              <td>{{ origin(b) }}</td>
+              <td>
+                <span class="badge" [class.text-bg-success]="b.status === 'ok'" [class.text-bg-danger]="b.status !== 'ok'">{{ stateText(b) }}</span>
+                @if (b.problem) { <div class="small text-body-secondary">{{ b.problem }}</div> }
+              </td>
+              <td class="text-nowrap">{{ day(b.expires_at) }}</td>
+              <td class="text-end text-nowrap">
+                <button type="button" class="btn btn-sm btn-outline-secondary" [disabled]="!!busy()" [attr.aria-label]="'Sicherung vom ' + when(b.created_at) + ' herunterladen'" (click)="download(b)">Herunterladen</button>
+                <button type="button" class="btn btn-sm btn-outline-secondary ms-2" [disabled]="!!busy() || b.status !== 'ok'" [attr.title]="b.problem" [attr.aria-label]="'Stand vom ' + when(b.created_at) + ' wiederherstellen'" (click)="restore(b)">Wiederherstellen …</button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    }
+    <div class="row g-3 small text-body-secondary">
+      <div class="col-lg-6">Diese Sicherungen enthalten die Daten. Archivierte Belege liegen unabhängig davon auf dem Server und bleiben beim Wiederherstellen erhalten. Je Art bleiben die letzten 7, ältere werden von selbst entfernt.</div>
+      <div class="col-lg-3">Heruntergeladene Sicherungen bitte nach höchstens 90 Tagen vernichten (Datenschutz).</div>
+      @if (status()?.upload_limit; as limit) { <div class="col-lg-3">Hochladen geht bis {{ size(limit) }}. Größere Dateien spielt der Betreiber ein.</div> }
+    </div>
+  </section>
+
+  <section class="form-section form-section-full">
+    <div>
+      <h2 class="section-title mb-1">Programm und Datenbank</h2>
+      <p class="small text-body-secondary">Wird bei jedem Programm-Update mit aktualisiert.</p>
+    </div>
+    @if (status(); as s) {
+      <div>
+        <dl class="row g-3 mb-3">
+          <div class="col-lg-4">
+            <dt class="small fw-normal text-body-secondary">Programmstand</dt>
+            <dd class="mb-0">{{ s.build.label }}@if (s.build.deployed_at) { <span class="text-body-secondary">, installiert am {{ when(s.build.deployed_at) }}</span> }</dd>
+          </div>
+          <div class="col-lg-4">
+            <dt class="small fw-normal text-body-secondary">Automatische Datenbanksicherung</dt>
+            <dd class="mb-0">
+              @if (s.last_automatic_at) { Zuletzt {{ when(s.last_automatic_at) }} } @else { <span class="badge text-bg-warning">Noch keine</span> Bitte den Betreiber informieren. }
+            </dd>
+          </div>
+          <div class="col-lg-4">
+            <dt class="small fw-normal text-body-secondary">Dokumente auf dem Server</dt>
+            <dd class="mb-0">
+              {{ s.documents.count }} ({{ size(s.documents.size) }})
+              @if (s.documents.without_entry) {
+                <div class="small text-body-secondary">Dazu {{ s.documents.without_entry }} von Belegen, die nicht mehr im Programm sind. Sie bleiben aufbewahrt.</div>
+              }
+            </dd>
+          </div>
+          <div class="col-12">
+            <dt class="small fw-normal text-body-secondary">Datenbank</dt>
+            <dd class="mb-0">
+              @if (s.migrations.pending.length === 0) { <span class="badge text-bg-success">Aktuell</span> } @else { <span class="badge text-bg-warning">{{ pendingText() }}</span> }
+            </dd>
+          </div>
+        </dl>
+        <div class="d-flex flex-wrap align-items-center gap-3">
+          <button type="button" class="btn btn-outline-secondary" [disabled]="!!busy() || s.migrations.pending.length === 0" (click)="updateDatabase()">{{ busy() === 'update' ? 'Datenbank wird aktualisiert …' : 'Datenbank aktualisieren' }}</button>
+          <span class="small text-body-secondary">{{ s.migrations.pending.length === 0 ? 'Gesperrt: Die Datenbank ist aktuell.' : 'Vorher wird automatisch gesichert.' }}</span>
+        </div>
+      </div>
+    } @else {
+      <p class="text-body-secondary mb-0">Daten werden geladen …</p>
+    }
+  </section>
+</div>

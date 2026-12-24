@@ -13,9 +13,14 @@ export const MSG_TOO_MANY = 'Zu viele Versuche. Bitte eine Minute warten.';
 export const MSG_FORBIDDEN = 'Keine Berechtigung.';
 export const MSG_SERVER_ERROR = 'Auf dem Server ist ein Fehler aufgetreten. Bitte später noch einmal versuchen. Besteht das Problem weiter, den Betreiber informieren.';
 
+/** Die Daten der Firma werden gerade wiederhergestellt oder aktualisiert. Der Server antwortet und nennt den Grund. */
+export function isMaintenance(err: HttpErrorResponse | null | undefined): boolean {
+  return err?.status === 503 && err.error?.code === 'maintenance';
+}
+
 /** Antwortet der Server überhaupt? Nein bei: keine Verbindung (0), Gateway-Fehler, oder Serverfehler ohne eigene Meldung (Proxy). */
 export function isUnreachable(err: HttpErrorResponse | null | undefined): boolean {
-  if (!err) return false;
+  if (!err || isMaintenance(err)) return false;
   if (err.status === 0 || err.status === 502 || err.status === 503 || err.status === 504) return true;
   // Unser Server antwortet immer mit JSON und "message". Ein Serverfehler ohne das stammt von einem Vermittler (Proxy, Hoster).
   return err.status >= 500 && !serverMessage(err);
@@ -38,6 +43,7 @@ export function fieldErrors(err: HttpErrorResponse | null | undefined): Record<s
  */
 export function httpErrorText(err: HttpErrorResponse | null | undefined, fallback: string): string {
   if (!err) return fallback;
+  if (isMaintenance(err)) return serverMessage(err) ?? fallback;
   if (isUnreachable(err)) return MSG_UNREACHABLE;
   if (err.status === 429) return MSG_TOO_MANY;
   if (err.status === 403) return serverMessage(err) ?? MSG_FORBIDDEN;

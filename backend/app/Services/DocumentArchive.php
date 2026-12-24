@@ -43,7 +43,7 @@ class DocumentArchive
             throw new RuntimeException('Das Archiv-PDF konnte nicht erzeugt werden.');
         }
 
-        $path = $this->pathFor($document);
+        $path = self::freePath($this->pathFor($document));
         if (! Storage::disk('local')->put($path, $binary)) {
             throw new RuntimeException('Das Archiv-PDF konnte nicht abgelegt werden.');
         }
@@ -55,10 +55,28 @@ class DocumentArchive
         ]);
     }
 
+    /**
+     * Eine Archivdatei wird nie überschrieben. Belegt sein kann der Name nach dem Zurückspielen einer Sicherung: Dann ist ein
+     * schon festgeschriebener Beleg wieder ein Entwurf, seine frühere (verschickte) Datei liegt aber noch im Archiv.
+     */
+    public static function freePath(string $path): string
+    {
+        $disk = Storage::disk('local');
+        ['dirname' => $dir, 'filename' => $name, 'extension' => $extension] = pathinfo($path);
+        for ($i = 2; $disk->exists($path); $i++) {
+            $path = "{$dir}/{$name}-{$i}.{$extension}";
+        }
+
+        return $path;
+    }
+
     /** Räumt eine Datei auf, wenn das Festschreiben nach dem Ablegen noch scheitert (die Datei gehört dann zu keinem Beleg). */
     public function discard(Document $document): void
     {
-        Storage::disk('local')->delete($this->pathFor($document));
+        // Nur die gerade abgelegte Datei, nie eine frühere (siehe freePath)
+        if ($document->archive_path !== null) {
+            Storage::disk('local')->delete($document->archive_path);
+        }
     }
     // Die E-Rechnung (XML) hat ihr eigenes Archiv: siehe EInvoiceService.
 

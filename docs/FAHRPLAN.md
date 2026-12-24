@@ -203,7 +203,9 @@ Fachliche Grundlagen: `docs/fachlich/belegwesen.md` (Recherche, offene Fragen an
 - [ ] Fahrer-Zeitkonto je Woche aus den geplanten Einsätzen, Konfliktprüfung als Warnung mit Begründung, Zwei-Fahrer-Option, Einsatzart und Auslandsfahrt am Einsatz (Reihenfolge und Umfang nach Antworten des Verbands, siehe Fragen in der Fachdatei).
 
 ## [ ] Phase 8 – Betrieb auf Mittwald
-- Deployment-Ablauf: **Skript `deploy\deploy.ps1`** (Anleitung `docs/DEPLOY.md`, Probelauf getestet, erster echter Lauf offen); Cronjobs, Backups, Monitoring; Sicherheitsprüfung
+- Deployment-Ablauf: **Skript `deploy\deploy.ps1`** (Anleitung `docs/DEPLOY.md`, Probelauf getestet, erster echter Lauf offen); Cronjobs, Monitoring; Sicherheitsprüfung
+- [x] **Datensicherung und Rückspielung (2026-12-24), nach dem Vorbild MSS.** Beschreibung mit allen Abweichungen: `docs/DATENSICHERUNG.md`. Je Firma: Seite `/datensicherung` (nur Administratoren) sichert Daten und archivierte Belege in einen Ordner auf dem PC (Chrome, Edge) und spielt einen Stand zurück; Unterseite `/datensicherung/technik` mit den Sicherungen auf dem Server. Sicherung jede Nacht, vor jeder Rückspielung und vor jeder Aktualisierung einer Firmen-Datenbank. Nach einer Rückspielung bleiben Änderungsprotokoll, Archivdateien und Belegnummern erhalten (GoBD), nicht mehr enthaltene Belege werden vorher und nachher genannt. Kachel auf der Startseite erinnert nach 7 Tagen. Tests: `BackupTest`, `BackupDocumentTest`, `BackupTenancyTest`, `pages/backup/*.spec.ts`.
+- [ ] Datensicherung in Betrieb nehmen: Deploy-Skript sichert vor den Migrationen und schreibt `build-info.json` (2026-12-24, nur mit Probelauf und nachgestelltem Server geprüft); offen: erster echter Lauf, Cronjob `schedule:run` einrichten, danach auf dem Server eine Rückspielung mit einer Testfirma proben. Lokal im Browser geprüft (2026-12-24), Sicherung in einen echten Ordner auf dem PC vom Nutzer bestätigt.
 - Performance im Produktivbetrieb: Checkliste in `PRODUKTIV-PERFORMANCE.md` (OPcache, Caches, Produktions-Build)
 
 ## Verifikation

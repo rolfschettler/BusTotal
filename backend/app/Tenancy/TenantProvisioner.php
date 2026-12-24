@@ -7,6 +7,7 @@ use App\Models\AuditLog;
 use App\Models\CompanySetting;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Services\Backup\DatabaseUpdater;
 use App\Support\TemporaryPassword;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
@@ -57,12 +58,12 @@ class TenantProvisioner
         return $tenant;
     }
 
-    /** Datenbank der Firma auf den neuesten Stand bringen. */
+    /** Datenbank der Firma auf den neuesten Stand bringen. Vorher wird sie gesichert, solange ist die Firma gesperrt (DatabaseUpdater). */
     public function migrate(Tenant $tenant): void
     {
         try {
             $this->manager->activate($tenant);
-            Artisan::call('migrate', ['--database' => config('tenancy.tenant_connection'), '--force' => true]);
+            app(DatabaseUpdater::class)->update();
             $tenant->forceFill(['migrated_at' => now()])->save();
         } catch (Throwable $e) {
             report($e);

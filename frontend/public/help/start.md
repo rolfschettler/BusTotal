@@ -10,6 +10,7 @@ Die Startseite begrüßt Sie und zeigt Kacheln, die zu Ihrer [Rolle](/hilfe/anme
 |---|---|---|
 | Schnellzugriff | Administrator, Disponent, Buchhaltung | Suchfeld für Kunden und der Knopf **Neuer Kunde**. Mit **Suchen** landen Sie in der [Kundenliste](/hilfe/kunden#kundenliste), schon mit Ihrem Suchbegriff. |
 | Einrichtung | Administrator | Eine Checkliste, was für eine startklare Firma noch fehlt. |
+| Daten auf den PC sichern | Administrator | Erscheint 7 Tage nach der letzten [Datensicherung](/hilfe/datensicherung#erinnerung) auf einen PC. |
 | Fällige Fristen im Fuhrpark | Administrator, Disponent | Abgelaufene und in 30 Tagen fällige Prüffristen der Fahrzeuge (HU, SP, Tacho, Wartung), die dringendsten zuerst. Die Kachel erscheint nur, wenn es etwas zu tun gibt. Mehr unter [Fristen](/hilfe/fuhrpark#fristen). |
 | Fällige Fristen beim Personal | Administrator, Disponent | Abgelaufene und in 30 Tagen fällige Nachweise der Fahrer (Führerschein, P-Schein, Fahrerkarte, Code 95, Untersuchung), die dringendsten zuerst. Die Kachel erscheint nur, wenn es etwas zu tun gibt. Mehr unter [Fristen](/hilfe/fahrer#fristen). |
 | Zuletzt bearbeitete Kunden | Administrator, Disponent, Buchhaltung | Die fünf zuletzt angelegten oder geänderten Kunden mit Direktlink. Archivierte Kunden erscheinen hier nicht. |
@@ -30,7 +31,7 @@ Offene Punkte sind Verweise: Ein Klick führt Sie an die richtige Stelle, das Fr
 ## Aufbau der Oberfläche {#aufbau}
 
 - **Seitenleiste (links):** Oben steht der Firmenname (ein Klick darauf führt zur Startseite), darunter **Alles durchsuchen** und das Menü, unten die Hilfe und Ihr Benutzermenü mit **Handbuch** und **Abmelden**.
-- **Menü:** Es ist nach dem Arbeitsablauf geordnet: **Reisen**, **Belege**, **Fahrtaufträge**, **Streckenplanung** und **Tour-Archiv** (wie alles zusammenhängt: [So ist die Software aufgebaut](/hilfe/fahrten#konzept)), darunter **Kunden**, **Fahrzeuge**, **Fahrer**, darunter **Benutzer** und **Einstellungen**. Der aktuelle Bereich ist hervorgehoben. Welche Einträge Sie sehen, hängt von Ihrer [Rolle](/hilfe/anmeldung#rollen) ab.
+- **Menü:** Es ist nach dem Arbeitsablauf geordnet: **Reisen**, **Belege**, **Fahrtaufträge**, **Streckenplanung** und **Tour-Archiv** (wie alles zusammenhängt: [So ist die Software aufgebaut](/hilfe/fahrten#konzept)), darunter **Kunden**, **Fahrzeuge**, **Fahrer**, darunter **Benutzer**, **Datensicherung** und **Einstellungen**. Der aktuelle Bereich ist hervorgehoben. Welche Einträge Sie sehen, hängt von Ihrer [Rolle](/hilfe/anmeldung#rollen) ab.
 - **Arbeitsbereich (rechts daneben):** Hier erscheint die gewählte Seite. Nur dieser Bereich scrollt.
 
 Die Farbe der Oberfläche und das Logo stellt der Administrator unter [Einstellungen](/hilfe/einstellungen#erscheinungsbild) ein.

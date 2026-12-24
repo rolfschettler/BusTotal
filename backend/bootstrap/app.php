@@ -24,6 +24,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'role' => \App\Http\Middleware\EnsureRole::class,
             'account.ok' => \App\Http\Middleware\EnsureAccountUsable::class,
+            'no-maintenance' => \App\Http\Middleware\EnsureNoMaintenance::class,
             'superadmin.ok' => \App\Http\Middleware\EnsureSuperadminUsable::class,
         ]);
     })

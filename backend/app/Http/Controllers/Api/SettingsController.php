@@ -10,7 +10,6 @@ use App\Models\TaxRate;
 use App\Services\NumberRangeService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 
 class SettingsController extends Controller
@@ -78,15 +77,12 @@ class SettingsController extends Controller
         ]);
 
         $company = CompanySetting::current();
-        $old = $company->logo_path;
 
+        // Der Name ist die Prüfsumme. Frühere Logos bleiben liegen: Ein gesicherter Stand, der wiederhergestellt wird, braucht sie.
         $file = $request->file('logo');
-        $path = $file->storeAs('logos', bin2hex(random_bytes(8)).'.'.$file->extension(), 'local');
+        $path = $file->storeAs('logos', 'logo-'.hash_file('sha256', $file->getRealPath()).'.'.$file->extension(), 'local');
 
         $company->forceFill(['logo_path' => $path])->save();
-        if ($old) {
-            Storage::disk('local')->delete($old);
-        }
 
         return response()->json($company->fresh());
     }
@@ -95,7 +91,7 @@ class SettingsController extends Controller
     {
         $company = CompanySetting::current();
         if ($company->logo_path) {
-            Storage::disk('local')->delete($company->logo_path);
+            // Die Datei bleibt für gesicherte Stände liegen (siehe uploadLogo).
             $company->forceFill(['logo_path' => null])->save();
         }
 

@@ -58,6 +58,13 @@ export interface DriverDeadlines {
   items: DriverDeadlineItem[];
 }
 
+export interface BackupReminder {
+  /** Zeit für die nächste Sicherung auf den PC */
+  due: boolean;
+  due_on: string;
+  last_full_backup_at: string | null;
+}
+
 /** Daten der Startseiten-Kacheln. Jede Kachel hat ihre eigene Schnittstelle. */
 @Injectable({ providedIn: 'root' })
 export class DashboardService {
@@ -71,6 +78,9 @@ export class DashboardService {
   }
   driverDeadlines() {
     return this.http.get<DriverDeadlines>('/api/dashboard/driver-deadlines');
+  }
+  backup() {
+    return this.http.get<BackupReminder>('/api/dashboard/backup');
   }
   recentCustomers() {
     return this.http.get<RecentCustomer[]>('/api/dashboard/recent-customers');
