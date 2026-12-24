@@ -2,6 +2,7 @@ import { Type } from '@angular/core';
 import { Role } from '../../../core/auth.service';
 import { DriverDeadlinesTileComponent } from './driver-deadlines.tile';
 import { DriverTileComponent } from './driver.tile';
+import { OverviewTileComponent } from './overview.tile';
 import { QuickActionsTileComponent } from './quick-actions.tile';
 import { RecentCustomersTileComponent } from './recent-customers.tile';
 import { SetupTileComponent } from './setup.tile';
@@ -25,6 +26,7 @@ export interface TileDef {
  */
 export const TILES: TileDef[] = [
   { id: 'quick-actions', roles: ['admin', 'disponent', 'buchhaltung'], component: QuickActionsTileComponent },
+  { id: 'overview', roles: ['admin', 'disponent', 'buchhaltung'], component: OverviewTileComponent },
   { id: 'setup', roles: ['admin'], component: SetupTileComponent },
   { id: 'vehicle-deadlines', roles: ['admin', 'disponent'], component: VehicleDeadlinesTileComponent },
   { id: 'driver-deadlines', roles: ['admin', 'disponent'], component: DriverDeadlinesTileComponent },

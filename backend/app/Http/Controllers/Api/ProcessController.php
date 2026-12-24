@@ -15,7 +15,7 @@ class ProcessController extends Controller
     {
         $filter = $request->validate([
             'q' => ['nullable', 'string', 'max:100'],
-            'view' => ['nullable', Rule::in(['laufende', 'abgeschlossen', 'abgesagt', 'alle'])],
+            'view' => ['nullable', Rule::in(['laufende', 'zu_tun', 'nachfassen', 'abgeschlossen', 'abgesagt', 'alle'])],
             'from' => ['nullable', 'date_format:Y-m-d'],
             'to' => ['nullable', 'date_format:Y-m-d'],
             'sort' => ['nullable', Rule::in(['departure', 'customer'])],
@@ -27,5 +27,11 @@ class ProcessController extends Controller
         ]);
 
         return response()->json($list->page($filter, max(1, (int) $request->query('page', 1))));
+    }
+
+    /** Startseite: Zähler (zu tun, nachfassen, überfällige Zahlungen) und die dringendsten Vorgänge. */
+    public function overview(ProcessList $list): JsonResponse
+    {
+        return response()->json($list->overview());
     }
 }

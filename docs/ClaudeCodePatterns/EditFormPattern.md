@@ -53,7 +53,7 @@ Die Felder, auf die es bei einem Vorgang ankommt, stehen **ganz oben** in einem 
 Hat ein Vorgang einen Ablauf (Kasten mit Linienplan), muss der Benutzer von dort aus weiterkommen: Unter dem Satz „Nächster Schritt“
 steht **genau eine gefüllte Taste**, die ihn ausführt (zum fehlenden Feld springen, speichern, ausgeben, drucken). Die Tasten im
 `.head-actions` sind dann alle ungefüllt. Fehlende Kernfelder bekommen `.is-missing` und darunter `.missing-note` („fehlt noch“).
-Umgesetzt im Fahrtauftrag (`nextStepAction`), im Beleg (`documentNextAction`), in der Reise (Tastenreihe im Kasten) und in der
+Umgesetzt im Fahrtauftrag (`nextStepAction`), im Beleg (`documentNextAction`, ohne Reise `chainStep`), in der Reise (Tastenreihe im Kasten) und in der
 Rückerfassung (`reportAction`).
 
 ## Feld, Taste, Anzeige

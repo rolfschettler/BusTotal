@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Enums\DocumentStatus;
 use App\Enums\DocumentType;
+use App\Models\ContactNote;
 use App\Models\Customer;
 use App\Models\Document;
 use App\Models\Journey;
@@ -49,6 +50,14 @@ class ProcessList
         $q = trim((string) ($filter['q'] ?? ''));
 
         $query = $this->filtered($view, $filter);
+        // „Zu tun“ und „Nachfassen“ sind Ausschnitte der laufenden Vorgänge; die Regel steht in ProcessAttention.
+        if (in_array($view, ['zu_tun', 'nachfassen'], true)) {
+            $ids = $this->attentionRows($filter)->filter(fn (array $r) => $view === 'zu_tun' ? $r['attention']['todo'] !== [] : $r['attention']['follow_up'] !== [])
+                ->pluck('id')->all();
+            $query = $this->filtered('laufende', $filter);
+            $ids === [] ? $query->whereRaw('1 = 0') : $query->whereIn('u.id', $ids);
+            $view = 'laufende';
+        }
         $total = (clone $query)->count();
         $other = $q !== '' && $view !== 'alle' ? max(0, $this->filtered('alle', $filter)->count() - $total) : 0;
 
@@ -58,6 +67,40 @@ class ProcessList
         $result = new LengthAwarePaginator($this->rows($heads), $total, self::PER_PAGE, $page);
 
         return $result->toArray() + ['other_matches' => $other];
+    }
+
+    /**
+     * Alle laufenden Vorgänge, die zu Suche und Zeitraum passen, mit ihrer Zeile samt `attention` (zu tun, nachfassen).
+     * In Stücken gelesen; für den Filter „Zu tun“ und „Nachfassen“ und die Zähler der Startseite.
+     *
+     * @param  array<string, mixed>  $filter
+     * @return Collection<int, array<string, mixed>>
+     */
+    public function attentionRows(array $filter = []): Collection
+    {
+        $heads = $this->filtered('laufende', $filter)->select('u.*')->get();
+
+        return $heads->chunk(100)->flatMap(fn ($chunk) => $this->rows($chunk))->values();
+    }
+
+    /** Zähler und die dringendsten Vorgänge für die Startseite. */
+    public function overview(int $limit = 5): array
+    {
+        $rows = $this->attentionRows();
+        $todo = $rows->filter(fn (array $r) => $r['attention']['todo'] !== [])->sortBy(fn (array $r) => $r['date_from'] ?? '9999')->values();
+        $follow = $rows->filter(fn (array $r) => $r['attention']['follow_up'] !== [])
+            ->sortByDesc(fn (array $r) => max(array_column($r['attention']['follow_up'], 'days')))->values();
+        $overdue = $follow->filter(fn (array $r) => collect($r['attention']['follow_up'])->contains(fn ($f) => $f['kind'] === 'zahlung'));
+        $slim = fn (Collection $c) => $c->take($limit)->map(fn (array $r) => [
+            'id' => $r['id'], 'kind' => $r['kind'], 'title' => $r['title'], 'date_from' => $r['date_from'],
+            'customer' => $r['customer'], 'attention' => $r['attention'], 'documents' => $r['documents'],
+        ])->values()->all();
+
+        return [
+            'counts' => ['todo' => $todo->count(), 'follow_up' => $follow->count(), 'overdue_payments' => $overdue->count()],
+            'todo' => $slim($todo),
+            'follow_up' => $slim($follow),
+        ];
     }
 
     /** Alle Vorgänge der Ansicht, die zu Suche und Zeitraum passen (Tabelle `u`, Kunde als `c`). */
@@ -128,7 +171,8 @@ class ProcessList
 
     /**
      * Je Belegkette ohne Reise eine Zeile. Kunde vom ersten Beleg, Fahrtdatum vom neuesten gültigen Beleg mit Datum.
-     * `done`: wie bei der Reise (Journey::completionRule) vorbei, Rechnung festgeschrieben und keine Rechnung offen.
+     * `done`: wie bei der Reise (Journey::completionRule) vorbei, Rechnung festgeschrieben und keine Rechnung offen,
+     * oder das Angebot ist vom Kunden abgelehnt (letzter Kontakt „sagt ab“) und es gibt weder Auftrag noch Rechnung.
      */
     private function chainHeads(): Builder
     {
@@ -142,6 +186,9 @@ class ProcessList
                 ROW_NUMBER() OVER (PARTITION BY m.root_id ORDER BY (d.service_date_from IS NULL), (d.cancelled_by_id IS NOT NULL),
                     (d.type = '".DocumentType::Gutschrift->value."'), d.created_at DESC, d.id DESC) as rn,
                 CASE WHEN {$invoice} AND {$final} THEN 1 ELSE 0 END as billed,
+                CASE WHEN d.type = '".DocumentType::Auftragsbestaetigung->value."' AND d.cancelled_by_id IS NULL THEN 1 ELSE 0 END as ordered,
+                CASE WHEN d.type = '".DocumentType::Angebot->value."' AND d.cancelled_by_id IS NULL AND (SELECT n.result FROM contact_notes n
+                    WHERE n.document_id = d.id ORDER BY n.contacted_on DESC, n.created_at DESC, n.id DESC LIMIT 1) = 'abgesagt' THEN 1 ELSE 0 END as rejected,
                 CASE WHEN {$invoice} AND (NOT ({$final}) OR ROUND(d.payable_total - COALESCE((SELECT SUM(CASE WHEN p.kind = 'eingang' THEN p.amount ELSE -p.amount END)
                     FROM document_payments p WHERE p.document_id = d.id AND p.cancelled_at IS NULL), 0), 2) <> 0) THEN 1 ELSE 0 END as unpaid");
 
@@ -150,8 +197,9 @@ class ProcessList
              MAX(CASE WHEN rn = 1 THEN service_date_from END) as date_from,
              MAX(CASE WHEN rn = 1 THEN COALESCE(service_date_to, service_date_from) END) as date_to,
              MIN(created_at) as created_at,
-             CASE WHEN MAX(CASE WHEN rn = 1 THEN COALESCE(service_date_to, service_date_from) END) < ?
-                   AND SUM(billed) > 0 AND SUM(unpaid) = 0 THEN 1 ELSE 0 END as done",
+             CASE WHEN (MAX(CASE WHEN rn = 1 THEN COALESCE(service_date_to, service_date_from) END) < ?
+                   AND SUM(billed) > 0 AND SUM(unpaid) = 0)
+                   OR (SUM(rejected) > 0 AND SUM(ordered) = 0 AND SUM(billed) = 0) THEN 1 ELSE 0 END as done",
             [$this->today()],
         );
     }
@@ -196,6 +244,9 @@ class ProcessList
             ->orderBy('created_at')->orderBy('id')->get();
         $paid = $this->payments->paidTotals($documents->pluck('id')->all());
         $settled = $this->payments->deductingInvoices($documents->toBase());
+        // Letzter Kontakt je Angebot (Reaktion des Kunden, Wiedervorlage)
+        $contacts = ContactNote::whereIn('document_id', $documents->where('type', DocumentType::Angebot)->pluck('id'))
+            ->orderBy('contacted_on')->orderBy('created_at')->orderBy('id')->get()->keyBy('document_id');
         $byProcess = $documents->groupBy(fn (Document $d) => $d->journey_id ?? $members[$d->id]);
 
         $sectionJourney = $journeys->flatMap(fn (Journey $j) => $j->sections)->pluck('journey_id', 'id');
@@ -209,7 +260,7 @@ class ProcessList
         $chainDone = $rootIds === [] ? collect()
             : DB::query()->fromSub($this->chainHeads(), 'k')->whereIn('id', $rootIds)->where('done', 1)->pluck('id')->flip();
 
-        return $heads->map(function (object $head) use ($journeys, $completed, $chainDone, $byProcess, $paid, $settled, $orders, $customers) {
+        return $heads->map(function (object $head) use ($journeys, $completed, $chainDone, $byProcess, $paid, $settled, $orders, $customers, $contacts) {
             $journey = $journeys->get($head->id);
             $docs = $byProcess->get($head->id, collect());
             $state = match (true) {
@@ -218,7 +269,7 @@ class ProcessList
                 default => 'laufend',
             };
 
-            return [
+            $row = [
                 'id' => $head->id,
                 'kind' => $head->kind,
                 // Ohne Reise nennt der neueste Beleg die Fahrt; der Storno trägt nur „Storno zu …“ und zählt nicht.
@@ -236,7 +287,11 @@ class ProcessList
                     'id' => $d->id, 'type' => $d->type->value, 'number' => $d->number, 'status' => $d->status->value,
                     'cancelled' => $d->cancelled_by_id !== null, 'subject' => $d->subject,
                     'document_date' => $d->document_date?->toDateString(), 'gross_total' => $d->gross_total,
+                    'due_date' => $d->due_date?->toDateString(),
                     'payment' => $this->payments->summary($d, $paid[$d->id] ?? 0, $settled),
+                    'contact' => ($n = $contacts->get($d->id)) ? [
+                        'result' => $n->result, 'contacted_on' => $n->contacted_on->toDateString(), 'follow_up_on' => $n->follow_up_on?->toDateString(),
+                    ] : null,
                 ])->values()->all(),
                 'trip_orders' => $orders->get($head->id, collect())->map(fn (TripOrder $o) => [
                     'id' => $o->id, 'number' => $o->number, 'status' => $o->status->value, 'cancelled' => $o->isCancelled(),
@@ -245,6 +300,8 @@ class ProcessList
                     'drivers' => array_values(array_filter([$o->driver?->display_name, $o->driver2?->display_name])),
                 ])->values()->all(),
             ];
+
+            return $row + ['attention' => ProcessAttention::of($row, $this->today())];
         })->all();
     }
 

@@ -288,6 +288,18 @@ Quellen: Mittwald-Antworten (Ticket #6077836) und [Mittwald-Entwicklerdoku: PHP-
 - [x] „Je Kunde mit Entstehungskette“ bei den einzelnen Belegen entfernt (Vorgabe des Nutzers). Die Liste „Reisen“ bleibt: Die Reise ist
   „Assistent“ für aufwendige Fahrten und Container, der die Vorgänge zusammenhält.
 
+## Überblick: zu tun, erledigt, nachfassen (Vorgabe des Nutzers, 2026-12-09, **sehr wichtig**)
+
+- [x] Umgesetzt (2026-12-09, Plan `PLAN-UEBERBLICK.md` freigegeben): Server-Regel `ProcessAttention` (zu tun, nachfassen, abgelehnt), Tabelle `contact_notes` mit
+  Schnittstelle `/documents/{id}/contacts`, Ansichten „Zu tun“ und „Nachfassen“ in der Vorgangsliste, Kachel „Überblick“ auf der Startseite
+  (`/processes/overview`), Kasten „Kunde und Nachfassen“ am festgeschriebenen Angebot. Absage = erledigt, neuer Kontakt öffnet wieder. Tests:
+  `ProcessAttentionTest`, `process-row.spec.ts`. Im Browser geprüft am 2026-12-24. Ursprüngliche Vorgabe: Der Aufbau des Programms soll jederzeit zeigen, was zu tun ist, was erledigt ist
+  und was nachgefasst werden muss (Angebot ohne Antwort, Zahlung ausstehend). Fehlt heute: Nachfassen beim Angebot, Übersicht auf der Startseite,
+  „bald fällig“, durchgehende Führung bei Belegen ohne Reise.
+- [x] Schritt 5 vollständig (2026-12-24): Linienplan und Kasten „Nächster Schritt“ auch bei Belegen ohne Reise. Der Server liefert die Belegkette
+  (`DocumentService::chain`, Feld `chain`), `document-chain.ts` macht daraus Haltestellen, Satz und genau eine Taste. Ersetzt die gelben Hinweise und
+  den Kasten zur Anzahlung vom 2026-12-09. Tests: `document-chain.spec.ts`, `ProcessAttentionTest`. Im Browser geprüft (2026-12-24, nur ansehen; Kontakt, Festschreiben und Zahlung nicht gebucht).
+
 ## Belegblatt (Vorgabe des Nutzers, 2026-11-29)
 
 - [x] Festgeschriebene Belege erscheinen als Belegblatt statt als gesperrtes Formular. Im Browser noch nicht geprüft.

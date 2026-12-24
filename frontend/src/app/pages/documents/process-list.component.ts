@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth.service';
 import { httpErrorText } from '../../core/http-error';
 import { ListMemory } from '../../core/list-memory.service';
@@ -24,6 +24,8 @@ interface Row {
   dates: string;
   cells: CellLine[][];
   next: NextStep | null;
+  /** Was nachzufassen ist (Angebot ohne Antwort, Zahlung überfällig oder bald fällig) */
+  follow: { text: string; tone: 'danger' | 'warn' }[];
   /** Ort, den die Suche trifft, obwohl er in der Zeile nicht steht */
   hiddenPlace: string | null;
 }
@@ -41,11 +43,14 @@ interface Row {
 export class ProcessListComponent implements OnInit {
   private api = inject(ProcessService);
   private router = inject(Router);
+  private route = inject(ActivatedRoute);
   private memory = inject(ListMemory);
   private auth = inject(AuthService);
 
   readonly views: { value: ProcessView; label: string }[] = [
     { value: 'laufende', label: 'Laufende' },
+    { value: 'zu_tun', label: 'Zu tun' },
+    { value: 'nachfassen', label: 'Nachfassen' },
     { value: 'abgeschlossen', label: 'Abgeschlossen' },
     { value: 'abgesagt', label: 'Abgesagt' },
     { value: 'alle', label: 'Alle' },
@@ -80,6 +85,7 @@ export class ProcessListComponent implements OnInit {
         : 'Noch ohne Datum',
       cells: [offerCell(p), orderCell(p), tripCell(p), invoiceCell(p)],
       next: nextStep(p, rights, today),
+      follow: p.attention.follow_up.map((f) => ({ text: f.text, tone: f.kind === 'zahlung' ? 'danger' as const : 'warn' as const })),
       hiddenPlace: this.hiddenPlace(p),
     }));
   });
@@ -96,6 +102,12 @@ export class ProcessListComponent implements OnInit {
       this.view.set(saved.view);
       this.order = saved.order;
       this.page.set(saved.page);
+    }
+    // Sprung von der Startseite: /belege?ansicht=zu_tun oder nachfassen
+    const wanted = this.route.snapshot.queryParamMap.get('ansicht') as ProcessView | null;
+    if (wanted && this.views.some((v) => v.value === wanted)) {
+      this.view.set(wanted);
+      this.page.set(1);
     }
     this.load();
   }

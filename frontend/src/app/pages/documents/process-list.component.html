@@ -58,7 +58,7 @@
       <col style="width: 15%">
       <col style="width: 16%">
       <col style="width: 15%">
-      <col style="width: 235px">
+      <col style="width: 285px">
     </colgroup>
 
     <thead>
@@ -111,6 +111,9 @@
             </td>
           }
           <td>
+            @for (f of row.follow; track f.text) {
+              <div class="mb-1"><span class="flag" [class.flag-danger]="f.tone === 'danger'" [class.flag-warn]="f.tone === 'warn'">{{ f.text }}</span></div>
+            }
             @if (row.next; as n) {
               <a class="btn btn-sm btn-outline-primary" [routerLink]="n.link" [queryParams]="n.queryParams" [fragment]="n.fragment">{{ n.label }}</a>
             } @else {

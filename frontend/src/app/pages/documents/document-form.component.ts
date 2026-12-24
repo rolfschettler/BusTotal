@@ -21,7 +21,9 @@ import { RouteLineComponent } from '../../shared/route-line.component';
 import { CalcLine, deductionNote, formatAmount, formatCents, summarize } from './document-calc';
 import { DayRateLine, DayRateSuggestion, suggestDayRate } from './day-rate-suggestion';
 import { documentLine } from './document-line';
+import { chainLine, chainStep, finalizeText } from './document-chain';
 import { DocumentAction, documentNextAction } from './document-next-action';
+import { DocumentContactsComponent } from './document-contacts.component';
 import { DocumentPaymentsComponent } from './document-payments.component';
 import { DocumentSheetComponent } from './document-sheet.component';
 import { lineGroupTitle } from './line-group';
@@ -49,7 +51,7 @@ const needsServiceDate = (type: unknown): boolean => ['angebot', 'auftragsbestae
  */
 @Component({
   selector: 'app-document-form',
-  imports: [DatePipe, ReactiveFormsModule, RouterLink, CustomerNameComponent, HelpLinkComponent, DocumentPaymentsComponent, RouteLineComponent, EmptyDateDirective, DocumentSheetComponent],
+  imports: [DatePipe, ReactiveFormsModule, RouterLink, CustomerNameComponent, HelpLinkComponent, DocumentPaymentsComponent, DocumentContactsComponent, RouteLineComponent, EmptyDateDirective, DocumentSheetComponent],
   templateUrl: './document-form.component.html',
   host: { class: 'form-page form-page-record' },
 })
@@ -226,13 +228,21 @@ export class DocumentFormComponent implements OnInit {
     if (d?.type !== 'auftragsbestaetigung' || d.status !== 'festgeschrieben' || this.cancelled() || this.journeyCancelled()) return null;
     return d.existing_followups?.['anzahlung'] ?? null;
   });
-  /** Kurzer Hinweis zum nächsten Schritt in der Reise-Leiste (nur bei Belegen einer Reise). */
+  /** Beleg ohne Reise, festgeschrieben: Satz und Taste aus der Belegkette. */
+  chainStep = computed(() => {
+    const d = this.doc();
+    if (!d?.chain || d.status === 'entwurf') return null;
+    const date = d.service_date_to ?? d.service_date_from;
+    return chainStep(d.chain, d.id, { canBook: this.canFinalize(), tripOver: !date || date.slice(0, 10) < new Date().toLocaleDateString('sv-SE') });
+  });
+  /** Kurzer Hinweis zum nächsten Schritt im Kasten, wenn es dafür keine Taste gibt. */
   nextStep = computed(() => {
     const d = this.doc();
-    if (!d?.journey || this.cancelled() || this.journeyCancelled() || d.type === 'gutschrift') return null;
+    if (!d || (!d.journey && d.status !== 'entwurf') || this.cancelled() || this.journeyCancelled() || d.type === 'gutschrift') return null;
     if (d.status === 'entwurf' && this.advanceBlocks()) return 'Klären Sie zuerst die Anzahlung (Kasten „Anzahlung klären“ darunter).';
     if (d.status === 'entwurf' && this.tripBlocks()) return 'Erfassen Sie zuerst die Fahrt (Kasten „Aus der Fahrt“ darunter).';
     if (d.status === 'entwurf' && this.abroadOpen()) return 'Fahrt ins Ausland: Teilen Sie zuerst im Kasten „Aus der Fahrt“ auf, sonst wird die ganze Fahrt versteuert.';
+    if (d.status === 'entwurf' && !d.journey && !this.canFinalize()) return 'Der Beleg ist fertig zum Festschreiben. Das machen Administrator oder Buchhaltung.';
     if (d.status === 'entwurf') return 'Kunden wählen, Positionen prüfen und den Beleg festschreiben.';
     // Was es aus diesem Beleg schon gibt (Auftragsbestätigung), ist kein nächster Schritt mehr
     const next = this.followUpTypes().filter((t) => !d.existing_followups?.[t]);
@@ -240,11 +250,12 @@ export class DocumentFormComponent implements OnInit {
     if (d.type === 'auftragsbestaetigung' && next.includes('anzahlung')) return 'Wenn Sie eine Anzahlung verlangen möchten: „Anzahlungsrechnung erstellen“ (Taste oben rechts). Das ist freiwillig.';
     return next.length ? `${next.map((t) => this.typeLabel(t)).join(' oder ')} erstellen (Tasten oben rechts).` : null;
   });
-  /** Die eine Taste im Kasten „Nächster Schritt“ (nur bei Belegen einer Reise, dort steht der Kasten). */
+  /** Die eine Taste im Kasten „Nächster Schritt“, mit Reise aus deren Stand, ohne Reise aus der Belegkette. */
   panelAction(): DocumentAction | null {
     const d = this.doc();
-    if (!d?.journey) return null;
-    return documentNextAction({
+    if (!d) return null;
+    if (!d.journey && d.status !== 'entwurf') return this.chainStep()?.action ?? null;
+    const action = documentNextAction({
       type: d.type,
       draft: d.status === 'entwurf',
       blocked: this.cancelled() || this.blockedByCancellation() || d.type === 'gutschrift' || (d.status !== 'entwurf' && this.journeyCancelled()),
@@ -255,13 +266,17 @@ export class DocumentFormComponent implements OnInit {
       abroadOpen: this.abroadOpen(),
       canPlan: this.canPlan(),
       orderMissing: this.followUpTypes().includes('auftragsbestaetigung') && !d.existing_followups?.['auftragsbestaetigung'],
-      tripOrders: d.journey.trip_orders,
+      tripOrders: d.journey?.trip_orders,
       paymentState: d.payment?.state,
     });
+    // Ohne Reise sagt der Satz auch, was erst nach dem Festschreiben geht
+    return action?.kind === 'finalize' && !d.journey ? { ...action, text: finalizeText(d.type) } : action;
   }
 
-  doPanelAction(kind: DocumentAction['kind']) {
-    if (kind === 'save') this.save();
+  doPanelAction({ kind, target }: DocumentAction) {
+    if (kind === 'open') this.openDocument(target!.id, null, target!.fragment);
+    else if (kind === 'invoice') void this.convertTo('rechnung');
+    else if (kind === 'save') this.save();
     else if (kind === 'finalize') void this.finalize();
     else if (kind === 'order') void this.convertTo('auftragsbestaetigung');
     else if (kind === 'trips') void this.router.navigate(['/fahrtauftraege'], { queryParams: { journey_id: this.doc()!.journey!.id } });
@@ -275,6 +290,9 @@ export class DocumentFormComponent implements OnInit {
 
   private payments = viewChild(DocumentPaymentsComponent);
   paymentFormOpen = () => !!this.payments()?.formOpen();
+  private contacts = viewChild(DocumentContactsComponent);
+  /** Ein Eingabeformular auf der Seite ist offen: Dann ist seine Taste die gefüllte, nicht die im Kasten. */
+  entryFormOpen = () => this.paymentFormOpen() || !!this.contacts()?.formOpen();
 
   /** „Zahlung erfassen“ im Kasten: Formular gleich öffnen (offene Eingaben bleiben) und dorthin springen. */
   private startPayment() {
@@ -283,10 +301,10 @@ export class DocumentFormComponent implements OnInit {
     document.getElementById('zahlungen')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
-  /** Die Haltestellen der Reise für den Linienplan. */
+  /** Die Haltestellen für den Linienplan, aus der Reise oder aus der Belegkette. */
   line = computed(() => {
     const d = this.doc();
-    return d?.journey ? documentLine(d.journey, d.id, d.payment) : [];
+    return d?.journey ? documentLine(d.journey, d.id, d.payment) : chainLine(d?.chain ?? []);
   });
 
   /**
@@ -299,6 +317,7 @@ export class DocumentFormComponent implements OnInit {
       return this.id && !this.form.dirty && this.canFinalize() && !this.blockedByCancellation() && !this.finalizeBlocked() && !this.abroadOpen() ? 'finalize' : 'save';
     }
     const d = this.doc();
+    if (this.chainStep()?.done) return 'print';
     if (!this.cancelled() && this.mainFollowUp()) return 'followup';
     const state = d?.payment?.state;
     if (this.canFinalize() && !d?.payment?.settled_by && (state === 'offen' || state === 'teilweise' || state === 'guthaben')) return 'pay';
@@ -514,7 +533,7 @@ export class DocumentFormComponent implements OnInit {
   refreshPayment() {
     const id = this.id;
     if (!id) return;
-    this.api.get(id).subscribe((d) => this.doc.update((cur) => (cur ? { ...cur, payment: d.payment, einvoice_format: d.einvoice_format } : cur)));
+    this.api.get(id).subscribe((d) => this.doc.update((cur) => (cur ? { ...cur, payment: d.payment, chain: d.chain, existing_followups: d.existing_followups, einvoice_format: d.einvoice_format } : cur)));
   }
 
   /** Der Kasten „Anzahlung klären“ zeigt den heutigen Stand, auch wenn sich die Anzahlung inzwischen geändert hat. */
@@ -698,9 +717,9 @@ export class DocumentFormComponent implements OnInit {
    * Verweis auf einen anderen Beleg. Die Seite bleibt dabei dieselbe Komponente, die Rückfrage der Route greift also nicht:
    * Deshalb hier fragen. Mit Strg oder mittlerer Taste öffnet der Browser den Verweis wie gewohnt.
    */
-  async openDocument(id: string, event: MouseEvent, fragment?: string) {
-    if (event.ctrlKey || event.metaKey || event.shiftKey) return;
-    event.preventDefault();
+  async openDocument(id: string, event: MouseEvent | null, fragment?: string) {
+    if (event?.ctrlKey || event?.metaKey || event?.shiftKey) return;
+    event?.preventDefault();
     if (id !== this.id && (await this.canLeave())) void this.router.navigate(['/belege', id], { fragment });
   }
 

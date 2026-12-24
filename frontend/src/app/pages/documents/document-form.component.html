@@ -93,7 +93,7 @@
       <div><strong>Nächster Schritt:</strong> {{ a.text }}</div>
       <!-- Ist das Zahlungsformular offen, ist „Buchen“ die gefüllte Taste -->
       <button type="button" class="btn mt-2" [class.btn-primary]="!(a.kind === 'pay' && paymentFormOpen())" [class.btn-outline-secondary]="a.kind === 'pay' && paymentFormOpen()"
-              [disabled]="saving() || working()" (click)="doPanelAction(a.kind)">
+              [disabled]="saving() || working()" (click)="doPanelAction(a)">
         <i class="bi me-1" [class]="a.icon" aria-hidden="true"></i>{{ a.label }}
       </button>
     } @else {
@@ -119,6 +119,35 @@
       @if (o.check) {
         <div class="small text-warning-emphasis mt-1"><i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>Fahrtaufträge prüfen: Die Auftragsbestätigung nennt {{ o.expected }} {{ o.expected === 1 ? 'Bus' : 'Busse' }}, es gibt {{ o.count }}.</div>
       }
+    }
+  </app-route-line>
+}
+
+@if (doc()?.chain; as chain) {
+  <!-- Beleg ohne Reise: dieselbe Führung aus der Belegkette -->
+  <app-route-line [steps]="line()">
+    @if (chain.length > 1) {
+      <ol class="doc-chain" aria-label="Belege des Vorgangs">
+        @for (x of chain; track x.id) {
+          <li>
+            <a [href]="'/belege/' + x.id" (click)="openDocument(x.id, $event)" [class.active]="x.id === doc()!.id"
+               [class.text-decoration-line-through]="x.cancelled" [attr.aria-current]="x.id === doc()!.id ? 'page' : null">
+              {{ typeLabel(x.type) }} {{ x.number ?? '(Entwurf)' }}
+            </a>
+          </li>
+        }
+      </ol>
+    }
+    @if (panelAction(); as a) {
+      <div class="fs-5"><strong>Nächster Schritt:</strong> {{ a.text }}</div>
+      <!-- Ist ein Formular (Zahlung, Kontakt) offen, ist dessen Taste die gefüllte -->
+      <button type="button" class="btn mt-2" [class.btn-primary]="!entryFormOpen()" [class.btn-outline-secondary]="entryFormOpen()"
+              [disabled]="saving() || working()" (click)="doPanelAction(a)">
+        <i class="bi me-1" [class]="a.icon" aria-hidden="true"></i>{{ a.label }}
+      </button>
+    } @else {
+      @if (chainStep(); as c) { <div class="fs-5">@if (!c.done) { <strong>Nächster Schritt:</strong> } {{ c.text }}</div> }
+      @if (nextStep(); as ns) { <div class="fs-5"><strong>Nächster Schritt:</strong> {{ ns }}</div> }
     }
   </app-route-line>
 }
@@ -323,7 +352,13 @@
   @if (d.payment && readonly()) {
     <!-- Zahlungen: nur bei festgeschriebenen Rechnungen und Anzahlungsrechnungen. Sie stehen oben: Das ist dann zu tun. -->
     <div id="zahlungen">
-      <app-document-payments [documentId]="d.id" [canBook]="canFinalize()" [primaryElsewhere]="panelAction()?.kind === 'pay'" [withCash]="cash() > 0" (changed)="refreshPayment()" />
+      <app-document-payments [documentId]="d.id" [canBook]="canFinalize()" [primaryElsewhere]="!!panelAction()" [withCash]="cash() > 0" (changed)="refreshPayment()" />
+    </div>
+  }
+  @if (d.type === 'angebot' && readonly() && !cancelled()) {
+    <!-- Hat der Kunde reagiert? Das Angebot selbst bleibt unverändert, die Kontakte stehen daneben. -->
+    <div id="kontakte">
+      <app-document-contacts [documentId]="d.id" (changed)="refreshPayment()" />
     </div>
   }
 }

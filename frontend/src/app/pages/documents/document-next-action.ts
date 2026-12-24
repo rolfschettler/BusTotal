@@ -2,10 +2,12 @@ import { DocumentJourney } from '../../core/document.service';
 
 /** Die eine Taste im Kasten „Nächster Schritt“ eines Belegs, mit dem Satz dazu (Formular-Muster, „Nächster Schritt“). */
 export interface DocumentAction {
-  kind: 'customer' | 'save' | 'finalize' | 'order' | 'trips' | 'pay';
+  kind: 'customer' | 'save' | 'finalize' | 'order' | 'trips' | 'pay' | 'invoice' | 'open';
   label: string;
   icon: string;
   text: string;
+  /** nur bei `open`: der Beleg, auf dem es weitergeht */
+  target?: { id: string; fragment?: string };
 }
 
 export interface DocumentSituation {

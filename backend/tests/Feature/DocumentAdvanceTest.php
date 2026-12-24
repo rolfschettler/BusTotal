@@ -287,6 +287,21 @@ class DocumentAdvanceTest extends TestCase
         $this->assertSame([], $hint());
         $this->finalize($schluss['id']);
     }
+    public function test_die_auftragsbestaetigung_zeigt_den_zahlstand_der_anzahlung(): void
+    {
+        $ab = $this->angebot();
+        $anzahlung = $this->anzahlung($ab['id'], 30, '0');
+        $state = fn () => $this->as(Role::Buchhaltung)->getJson("/api/documents/{$ab['id']}")->assertOk()->json('existing_followups.anzahlung');
+
+        $this->assertSame(['offen', '357.00', '0.00'], [$state()['payment']['state'], $state()['payment']['open'], $state()['payment']['paid']]);
+        $this->assertSame($anzahlung['id'], $state()['id']);
+
+        $this->pay($anzahlung['id'], '100.00')->assertCreated();
+        $this->assertSame(['teilweise', '257.00'], [$state()['payment']['state'], $state()['payment']['open']]);
+
+        $this->pay($anzahlung['id'], '257.00')->assertCreated();
+        $this->assertSame('bezahlt', $state()['payment']['state']);
+    }
     public function test_storno_der_schlussrechnung_spiegelt_den_abzug(): void
     {
         $angebot = $this->angebot();

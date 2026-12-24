@@ -3,7 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { NameParts } from '../shared/customer-name.component';
 import { DocumentTypeValue, PaymentSummary } from './document.service';
 
-export type ProcessView = 'laufende' | 'abgeschlossen' | 'abgesagt' | 'alle';
+export type ProcessView = 'laufende' | 'zu_tun' | 'nachfassen' | 'abgeschlossen' | 'abgesagt' | 'alle';
 /** „next“: nächste Abfahrt zuerst (Vorgabe) */
 export type ProcessSort = 'next' | 'departure' | 'customer';
 
@@ -17,6 +17,22 @@ export interface ProcessDocument {
   document_date: string | null;
   gross_total: string;
   payment: PaymentSummary | null;
+  due_date?: string | null;
+  /** Letzter Kontakt zum Angebot: Reaktion des Kunden und Wiedervorlage */
+  contact?: { result: 'offen' | 'zugesagt' | 'abgesagt'; contacted_on: string; follow_up_on: string | null } | null;
+}
+
+/** Überblick je Vorgang: was zu tun ist und was nachgefasst werden muss (Regel im Server: ProcessAttention). */
+export interface ProcessAttention {
+  todo: string[];
+  follow_up: { kind: 'angebot' | 'zahlung' | 'zahlung_bald'; text: string; days: number }[];
+  rejected: boolean;
+}
+
+export interface ProcessOverview {
+  counts: { todo: number; follow_up: number; overdue_payments: number };
+  todo: Process[];
+  follow_up: Process[];
 }
 
 export interface ProcessTripOrder {
@@ -43,6 +59,7 @@ export interface Process {
   places: string[];
   documents: ProcessDocument[];
   trip_orders: ProcessTripOrder[];
+  attention: ProcessAttention;
 }
 
 export interface ProcessPage {
@@ -75,5 +92,10 @@ export class ProcessService {
     if (query.to) params = params.set('to', query.to);
     if (query.sort !== 'next') params = params.set('sort', query.sort).set('dir', query.dir);
     return this.http.get<ProcessPage>('/api/processes', { params });
+  }
+
+  /** Startseite: Zähler und die dringendsten Vorgänge */
+  overview() {
+    return this.http.get<ProcessOverview>('/api/processes/overview');
   }
 }

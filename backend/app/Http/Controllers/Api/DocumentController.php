@@ -75,6 +75,8 @@ class DocumentController extends Controller
         $document->setAttribute('payment', $this->payments->summary($document));
         $document->setAttribute('journey', app(JourneyService::class)->summary($document));
         $document->setAttribute('existing_followups', $this->documents->existingFollowUps($document));
+        // Ohne Reise: die Belegkette für Linienplan und „Nächster Schritt“
+        $document->setAttribute('chain', $this->documents->chain($document));
 
         return $document->setAttribute('warnings', $this->hints->forDocument($document));
     }

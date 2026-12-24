@@ -21,9 +21,24 @@ function order(over: Partial<ProcessTripOrder> = {}): ProcessTripOrder {
 function process(over: Partial<Process> = {}): Process {
   return {
     id: 'p1', kind: 'journey', title: 'Dresden', state: 'laufend', date_from: null, date_to: null, customer: null, places: [],
-    documents: [], trip_orders: [], ...over,
+    documents: [], trip_orders: [], attention: { todo: [], follow_up: [], rejected: false }, ...over,
   };
 }
+
+describe('Angebot und Kontakte in der Vorgangszeile', () => {
+  const offer = (contact: ProcessDocument['contact']) => process({ documents: [doc({ contact })] });
+
+  it('zeigt Zusage, Absage und den letzten Kontakt mit Wiedervorlage', () => {
+    expect(offerCell(offer({ result: 'zugesagt', contacted_on: '2027-03-10', follow_up_on: null })).map((l) => l.text)).toContain('Kunde hat zugesagt (10.03.2027)');
+    expect(offerCell(offer({ result: 'abgesagt', contacted_on: '2027-03-10', follow_up_on: null })).map((l) => l.text)).toContain('Kunde hat abgesagt (10.03.2027)');
+    expect(offerCell(offer({ result: 'offen', contacted_on: '2027-03-10', follow_up_on: '2027-03-17' })).map((l) => l.text)).toContain('Kontakt 10.03.2027, nachfassen 17.03.2027');
+  });
+
+  it('bietet bei abgelehntem Angebot keinen nächsten Schritt an', () => {
+    const p = process({ documents: [doc()], attention: { todo: [], follow_up: [], rejected: true } });
+    expect(nextStep(p, all, today)).toBeNull();
+  });
+});
 
 describe('Vorgangszeile', () => {
   it('zeigt leere Spalten als offen', () => {

@@ -201,6 +201,8 @@ export interface BusDocument {
   tour_snapshot?: TourSnapshot | null;
   /** Reisevorhaben des Belegs (nur bei Belegen aus der Streckenplanung) mit allen Belegen der Reise in Reihenfolge der Anlage */
   journey?: DocumentJourney | null;
+  /** Belegkette ohne Reise in Reihenfolge der Anlage; null bei Belegen einer Reise */
+  chain?: ChainDocument[] | null;
   customer?: {
     id: string; customer_number: string; display_name: string;
     company_name?: string | null; first_name?: string | null; last_name?: string | null; postal_code?: string | null; city?: string | null;
@@ -208,7 +210,7 @@ export interface BusDocument {
   source?: { id: string; type: DocumentTypeValue; number: string | null } | null;
   cancelled_by?: { id: string; number: string | null } | null;
   /** Arten, die es aus diesem Beleg nur einmal geben darf, mit dem schon vorhandenen Beleg (statt der Taste „erstellen“) */
-  existing_followups?: Partial<Record<DocumentTypeValue, { id: string; number: string | null; status: string }>>;
+  existing_followups?: Partial<Record<DocumentTypeValue, { id: string; number: string | null; status: string; payment?: { state: string; open: string; paid: string; billed: string } }>>;
   /** Nur im Rechnungsentwurf: offene Anzahlungen des Auftrags */
   advance_check?: {
     open: (AdvanceHint & { state: 'entwurf' | 'offen' | 'teilweise' })[];
@@ -306,6 +308,13 @@ export class DocumentService {
 
   // ---------- Zahlungen (Rechnungen und Anzahlungsrechnungen) ----------
 
+  contacts(id: string) {
+    return this.http.get<ContactsResponse>(`${this.base}/${id}/contacts`);
+  }
+  addContact(id: string, data: { contacted_on: string; channel: string; result: string; note: string | null; follow_up_on: string | null }) {
+    return this.http.post<ContactsResponse>(`${this.base}/${id}/contacts`, data);
+  }
+
   payments(id: string) {
     return this.http.get<PaymentsResponse>(`${this.base}/${id}/payments`);
   }
@@ -319,6 +328,17 @@ export class DocumentService {
 }
 
 /** Die Reise eines Belegs: Titel, Zeitraum und alle Belege der Reise (Angebot, Auftrag, Rechnung …). */
+/** Ein Beleg der Kette ohne Reise, mit Zahlstand und letzter Antwort des Kunden (nur Angebot). */
+export interface ChainDocument {
+  id: string;
+  type: DocumentTypeValue;
+  number: string | null;
+  status: 'entwurf' | 'festgeschrieben';
+  cancelled: boolean;
+  payment: { state: PaymentSummary['state']; open: string; paid: string; billed: string } | null;
+  contact_result: string | null;
+}
+
 export interface DocumentJourney {
   id: string;
   title: string;
@@ -391,4 +411,23 @@ export interface TourSnapshot {
       legs: { from: string; to: string; distance_m: number; duration_s: number; empty: boolean }[];
     } | null;
   }[];
+}
+
+// ---------- Kontakte zum Angebot (Nachfassen) ----------
+
+export interface ContactNote {
+  id: string;
+  contacted_on: string;
+  channel: 'telefon' | 'email' | 'persoenlich';
+  result: 'offen' | 'zugesagt' | 'abgesagt';
+  note: string | null;
+  follow_up_on: string | null;
+  by: string | null;
+}
+
+export interface ContactsResponse {
+  notes: ContactNote[];
+  channels: { value: string; label: string }[];
+  results: { value: string; label: string }[];
+  follow_up_days: number;
 }

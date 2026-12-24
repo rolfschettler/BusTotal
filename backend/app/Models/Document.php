@@ -96,6 +96,11 @@ class Document extends Model
     }
 
     /** Zahlungsbuchungen (nur bei Rechnungen und Anzahlungsrechnungen), siehe PaymentService. */
+    public function contactNotes(): HasMany
+    {
+        return $this->hasMany(ContactNote::class);
+    }
+
     public function payments(): HasMany
     {
         return $this->hasMany(DocumentPayment::class)->orderBy('paid_on')->orderBy('created_at');

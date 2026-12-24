@@ -13,8 +13,17 @@ Ein Vorgang ist eine [Reise](#reise) mit allen ihren Belegen und Fahrtaufträgen
 - **Öffnen:** Ein Klick auf eine Nummer öffnet den Beleg oder Fahrtauftrag. Ein Klick auf die Zeile öffnet die Reise, ohne Reise den neuesten Beleg.
 - **Suche:** Kunde, Fahrtziel (Name der Reise und alle Orte ihrer Strecken, auch Zwischenhalte), Betreff sowie Nummern von Belegen und Fahrtaufträgen, jeweils am Wortanfang. Trifft die Suche einen Ort, der nicht in der Zeile steht, nennt die Zeile ihn („Treffer im Ort“).
 - **Abfahrt von … bis:** zeigt nur Fahrten, die in diesem Zeitraum beginnen.
+- **Zu tun und Nachfassen:** Zwei Ansichten für den Überblick. *Zu tun* zeigt Vorgänge, bei denen Sie dran sind (Entwurf festschreiben, Fahrt einteilen, Rechnung erstellen, Kunde hat zugesagt). *Nachfassen* zeigt Vorgänge, bei denen der Kunde dran ist und es dauert: ein Angebot ohne Antwort (nach 7 Tagen) oder eine Zahlung, die überfällig oder in 3 Tagen fällig ist. Die Startseite zeigt beides mit Zahlen. Siehe [Kunde und Nachfassen](#nachfassen).
 - **Laufende, Abgeschlossen, Abgesagt, Alle:** Beim Öffnen sehen Sie die laufenden Vorgänge. Abgeschlossen ist ein Vorgang von selbst, sobald die Fahrt vorbei und die Rechnung bezahlt ist. Liegen Suchtreffer in einer anderen Ansicht, sagt die Liste das.
 - **Reihenfolge:** zuerst die nächste Abfahrt, danach Vorgänge ohne Datum, am Ende vergangene Fahrten. Rechts neben der Suche wählen Sie eine andere Reihenfolge, auch nach Kunde.
+
+## Kunde und Nachfassen {#nachfassen}
+
+Am festgeschriebenen **Angebot** steht der Kasten **Kunde und Nachfassen**. Mit **Kontakt eintragen** halten Sie fest, wann Sie den Kunden wie erreicht haben (Telefon, E-Mail, persönlich) und was dabei herauskam: *noch offen*, *Kunde sagt zu* oder *Kunde sagt ab*. Bei *noch offen* bestimmen Sie, wann Sie wieder nachfassen; ohne Angabe sind es 7 Tage.
+
+- Das Angebot selbst bleibt unverändert. Die Kontakte stehen daneben und werden nie geändert; ein Irrtum wird durch einen neuen Eintrag richtiggestellt.
+- *Zusage*: Der Vorgang steht unter *Zu tun*, als Nächstes folgt die Auftragsbestätigung.
+- *Absage*: Der Vorgang ist erledigt (Ansicht *Abgeschlossen*, mit Ihrer Notiz). Meldet sich der Kunde doch noch, tragen Sie eine Zusage ein, dann ist er wieder offen.
 
 ## Einzelne Belege {#belegliste}
 
@@ -42,7 +51,7 @@ Die Belegart lässt sich nach dem Anlegen nicht mehr ändern. Jeder Beleg besteh
 - **Tasten:** Sobald Sie etwas ändern, erscheint unten die Leiste mit **Speichern** (oder <kbd>Strg</kbd>+<kbd>S</kbd>) und **Verwerfen**. **Drucken**, **Festschreiben** und die Folgebelege stehen oben rechts; die gefüllte Taste zeigt, was jetzt dran ist. **Entwurf löschen**, **Stornieren** und die E-Rechnung stehen in der rechten Spalte.
 - **Fahrtart und Steuersatz:** Wählen Sie je Position (Details aufklappen) die **Fahrtart**, dann stellt sich der Steuersatz passend ein. Mehr unter [Fahrtart und Steuersatz](#fahrtart).
 - **Steuersatz:** Zur Auswahl stehen die Sätze aus den Einstellungen. Bei 0 % verlangt eine Rechnung einen Grund im **Steuerhinweis**, zum Beispiel „steuerfrei“ oder „Ausland“.
-- **Nächster Schritt:** Gehört der Beleg zu einer Reise, steht oben im Linienplan unter **Nächster Schritt** eine Taste, die weiterführt: Kunden wählen, speichern, festschreiben, **Auftragsbestätigung erstellen**, **Fahrer/Fahrzeug disponieren** oder ausgeben, **Zahlung erfassen**. Welche erscheint, hängt vom Stand und von Ihrer Rolle ab.
+- **Nächster Schritt:** Oben im Beleg zeigt der Linienplan, wo der Vorgang steht. Darunter führt unter **Nächster Schritt** eine Taste weiter: Kunden wählen, speichern, festschreiben, **Auftragsbestätigung erstellen**, **Fahrer/Fahrzeug disponieren** oder ausgeben, **Zahlung erfassen**. Welche erscheint, hängt vom Stand und von Ihrer Rolle ab. Das gilt mit und ohne Reise. Ohne Reise zeigt der Linienplan Angebot, Auftrag, Anzahlung (nur wenn es eine gibt), Rechnung und Zahlung; geht es auf einem anderen Beleg weiter, öffnet die Taste ihn.
 - **Abreise und Rückkehr:** Stehen zusammen mit dem **Kunden** ganz oben im Block **Kunde und Reise**. Die **Abreise** ist bei Angebot, Auftragsbestätigung und Rechnung **Pflicht**, schon beim Speichern; bei Anzahlungsrechnungen nicht. **Rückkehr** nur bei mehrtägigen Fahrten. Auf dem PDF erscheinen beide als **Leistung** (der Leistungszeitpunkt der Rechnung).
 - **Warnung zur Tagespauschale** (nur im Angebot): Ändern Sie Abreise oder Rückkehr und passt die Menge der Position **Tagespauschale** nicht mehr zum Zeitraum, erscheint über den Positionen eine gelbe Warnung. Die Software ändert nichts: Passen Sie die Menge bei Bedarf selbst an, zum Beispiel nicht, wenn der Bus zwischendurch heimfährt. Prüfen Sie dabei auch **Übernachtungen und Zuschläge**. Die Planung auf der Reise bleibt unverändert.
 - **Belegdatum:** Bleibt es leer, gilt der Tag des Festschreibens.
@@ -70,6 +79,8 @@ Jede Position kann eine **Fahrtart** tragen. Sie bestimmt den Steuersatz der Bef
 ## Entwurf und Festschreiben {#entwurf-und-festschreiben}
 
 Ein **Entwurf** ist frei änderbar und hat noch keine Nummer. Sie können ihn jederzeit löschen. Dabei geht keine Nummer verloren.
+
+**Vergessen Sie das Festschreiben nicht:** Zahlungen lassen sich erst auf dem festgeschriebenen Beleg buchen, und Folgebelege rechnen erst mit festgeschriebenen Belegen. Unter **Nächster Schritt** steht deshalb oben im Entwurf die Taste **Festschreiben**. Gehört der Beleg nicht zu einer Reise, führt auch jeder andere Beleg des Vorgangs mit **Entwurf öffnen** dorthin.
 
 **Festschreiben** vergibt die Nummer und sperrt den Beleg. Das dürfen Administrator und Buchhaltung. Beim Festschreiben passiert Folgendes:
 

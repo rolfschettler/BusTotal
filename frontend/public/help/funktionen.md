@@ -27,6 +27,7 @@ Diese Seite zeigt, was {{app}} für Ihr Busunternehmen leistet: **von der Streck
 | Sammelrechnung für Werksverkehr | Regelmäßige Fahrten in Serie anlegen, eine Monatsrechnung mit Fahrtenliste als Anlage | [Verfügbar](/hilfe/belege#monatsrechnung) |
 | E-Rechnung (XRechnung) | Rechnung als XML für Firmenkunden und öffentliche Auftraggeber, archiviert und geprüft | Verfügbar |
 | E-Rechnung (ZUGFeRD) | Beleg-PDF mit eingebetteter XRechnung in einer Datei | Verfügbar |
+| Überblick: zu tun, nachfassen | Startseite und Vorgangsliste zeigen, was zu tun ist und wo Kunden auf Angebote oder Zahlungen nachzufassen sind; Kontakte am Angebot mit Wiedervorlage | Verfügbar |
 | Zahlungseingang erfassen | Zahlstand je Rechnung, offene und überfällige Posten in der Belegliste | Verfügbar |
 | Voranmeldungsbericht | Umsätze nach Zahlungseingang, getrennt nach Steuersatz | In Planung |
 | Anleitung für den Alltag | Schritt für Schritt von der Tour bis zur bezahlten Rechnung | [Verfügbar](/hilfe/fahrten) |

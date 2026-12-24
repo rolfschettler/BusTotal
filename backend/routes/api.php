@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\CustomerChildController;
 use App\Http\Controllers\Api\CustomerController;
 use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\DocumentController;
+use App\Http\Controllers\Api\ContactNoteController;
 use App\Http\Controllers\Api\DocumentPaymentController;
 use App\Http\Controllers\Api\DriverAbsenceController;
 use App\Http\Controllers\Api\DriverController;
@@ -210,6 +211,7 @@ Route::middleware(['auth:sanctum', 'account.ok'])->group(function () {
 
     // Vorgänge: je Fahrt eine Zeile mit Belegen und Fahrtaufträgen (Ansicht unter „Belege“)
     Route::get('/processes', [ProcessController::class, 'index'])->middleware('role:admin,disponent,buchhaltung');
+    Route::get('/processes/overview', [ProcessController::class, 'overview'])->middleware('role:admin,disponent,buchhaltung');
 
     // Belege (Phase 6): Entwürfe anlegen und bearbeiten dürfen Admin, Disponent und Buchhaltung.
     // Festschreiben (vergibt die Nummer, sperrt den Beleg) und Stornieren nur Admin und Buchhaltung.
@@ -228,6 +230,9 @@ Route::middleware(['auth:sanctum', 'account.ok'])->group(function () {
         Route::post('/{document}/convert', [DocumentController::class, 'convert']);
         Route::post('/{document}/trip-lines', [DocumentController::class, 'takeTripLine']);
         Route::get('/{document}/payments', [DocumentPaymentController::class, 'index']);
+        // Kontakte zum Angebot: Reaktion des Kunden, Nachfassen, Wiedervorlage
+        Route::get('/{document}/contacts', [ContactNoteController::class, 'index']);
+        Route::post('/{document}/contacts', [ContactNoteController::class, 'store']);
     });
     Route::middleware('role:admin,buchhaltung')->prefix('documents')->group(function () {
         Route::post('/{document}/finalize', [DocumentController::class, 'finalize']);

@@ -45,3 +45,11 @@ Zusagen (die Software ersetzt keine Beratung). Der Produktname steht hier bewuss
 ## Aus früheren Etappen
 - **Anzahlung und Endrechnung (4a):** Abgezogen wird nur, was wirklich eingegangen ist; die Software führt per Taste zur Lösung, wenn
   eine Anzahlung noch offen ist, und weist bei „Neuer Beleg“ auf Aufträge hin, die noch nicht abgerechnet sind.
+
+## Überblick: zu tun, erledigt, nachfassen (festgehalten 2026-12-09)
+
+### Nichts geht verloren
+- **Problem:** Angebote bleiben liegen, weil niemand nachfasst; Rechnungen werden erst bemerkt, wenn sie lange überfällig sind.
+- **Lösung:** Die Startseite zeigt mit Zahlen, was zu tun ist und was nachzufassen ist. Ein Angebot ohne Antwort meldet sich nach 7 Tagen von selbst,
+  Zahlungen 3 Tage vor Fälligkeit. Kontakte mit dem Kunden (Telefon, E-Mail, persönlich) werden am Angebot festgehalten, mit Wiedervorlage.
+- **Nutzen:** Der Chef sieht morgens in einer Minute, wo er dran ist und wo der Kunde. Absagen schließen den Vorgang mit Begründung ab.

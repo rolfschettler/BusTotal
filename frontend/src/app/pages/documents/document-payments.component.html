@@ -1,6 +1,6 @@
 <!-- Zahlungen zu einer Rechnung oder Anzahlungsrechnung. Formular-Muster: docs/ClaudeCodePatterns/EditFormPattern.md (Inline-Formular). -->
 <div class="form-area mb-3">
-  <div class="section-title">Zahlungen <app-help-link topic="belege" anchor="zahlungen" label="Zahlungen" /></div>
+  <div class="section-title fs-4">Zahlungen <app-help-link topic="belege" anchor="zahlungen" label="Zahlungen" /></div>
 
   @if (message(); as m) {
     <div class="alert py-2" [class.alert-success]="m.ok" [class.alert-danger]="!m.ok" role="status">{{ m.text }}</div>
@@ -88,13 +88,13 @@
 
     <!-- Zahlung erfassen -->
     @if (canBook() && !s.settled_by && !formOpen()) {
-      <button type="button" class="btn" [class.btn-primary]="!primaryElsewhere() && due(s)" [class.btn-outline-secondary]="primaryElsewhere() || !due(s)" (click)="openForm()"><i class="bi bi-plus-lg me-1"></i>Zahlung erfassen</button>
+      <button type="button" class="btn" [class.btn-lg]="!primaryElsewhere() && due(s)" [class.btn-primary]="!primaryElsewhere() && due(s)" [class.btn-outline-secondary]="primaryElsewhere() || !due(s)" (click)="openForm()"><i class="bi bi-plus-lg me-1"></i>Zahlung erfassen</button>
     }
 
     @if (formOpen()) {
       <form id="paymentForm" [formGroup]="form" (ngSubmit)="save()" novalidate>
         <div class="row g-2">
-          <div class="col-12"><div class="section-title">Zahlung erfassen</div></div>
+          <div class="col-12"><div class="section-title fs-4">Zahlung erfassen</div></div>
 
           <div class="col-12 col-lg-4">
             <label class="form-label" for="pay_kind">Art</label>
@@ -132,11 +132,11 @@
       </form>
 
       <div class="form-bar form-bar-static">
-        <button type="submit" form="paymentForm" class="btn btn-primary" [disabled]="saving()">
+        <button type="submit" form="paymentForm" class="btn btn-primary btn-lg" [disabled]="saving()">
           @if (saving()) { <span class="spinner-border spinner-border-sm me-2"></span> }
           {{ saving() ? 'Bucht …' : 'Buchen' }}
         </button>
-        <button type="button" class="btn btn-outline-secondary" (click)="closeForm()">Abbrechen</button>
+        <button type="button" class="btn btn-outline-secondary btn-lg" (click)="closeForm()">Abbrechen</button>
       </div>
     }
   }

@@ -71,6 +71,13 @@ function typeCell(p: Process, type: string): CellLine[] {
 
 export function offerCell(p: Process): CellLine[] {
   const lines = typeCell(p, 'angebot');
+  const contact = valid(p, 'angebot').at(-1)?.contact;
+  if (contact) {
+    const when = shortDate(contact.contacted_on);
+    if (contact.result === 'abgesagt') lines.push({ text: `Kunde hat abgesagt (${when})`, tone: 'muted' });
+    else if (contact.result === 'zugesagt') lines.push({ text: `Kunde hat zugesagt (${when})`, tone: 'done' });
+    else lines.push({ text: `Kontakt ${when}${contact.follow_up_on ? `, nachfassen ${shortDate(contact.follow_up_on)}` : ''}`, tone: 'muted' });
+  }
   return lines.length ? lines : OPEN;
 }
 
@@ -143,7 +150,7 @@ export function invoiceCell(p: Process): CellLine[] {
  * Auftragsbestätigung zum Angebot.
  */
 export function nextStep(p: Process, rights: Rights, today: string): NextStep | null {
-  if (p.state !== 'laufend') return null;
+  if (p.state !== 'laufend' || p.attention?.rejected) return null;
   const docs = p.documents.filter((d) => !d.cancelled && d.type !== 'gutschrift');
   const orders = p.trip_orders.filter((o) => !o.cancelled);
 

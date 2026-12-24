@@ -265,7 +265,10 @@ class DocumentService
      * Für die Oberfläche: je Art, die nur einmal vorkommen darf, der vorhandene Folgebeleg (Nummer, Stand), damit statt der Taste
      * ein Verweis erscheint.
      *
-     * @return array<string, array{id: string, number: ?string, status: string}>
+     * Bei festgeschriebenen Folgebelegen mit Zahlungen (Anzahlung, Rechnung) steht der Zahlstand dabei (`payment`), damit der Beleg davor
+     * zeigen kann, ob das Geld schon da ist.
+     *
+     * @return array<string, array{id: string, number: ?string, status: string, payment?: array{state: string, open: string, paid: string, billed: string}}>
      */
     public function existingFollowUps(Document $source): array
     {
@@ -273,10 +276,50 @@ class DocumentService
         foreach (self::SINGLE_FOLLOW_UP as $type) {
             if ($d = $this->activeFollowUp($source, $type)) {
                 $out[$type->value] = ['id' => $d->id, 'number' => $d->number, 'status' => $d->status->value];
+                if ($p = $this->payments->summary($d)) {
+                    $out[$type->value]['payment'] = ['state' => $p['state'], 'open' => $p['open'], 'paid' => $p['paid'], 'billed' => $p['payable']];
+                }
             }
         }
 
         return $out;
+    }
+
+    /**
+     * Belegkette eines Belegs ohne Reise (Angebot → Auftrag → Anzahlung, Rechnung, Storno) in Reihenfolge der Anlage, mit Zahlstand
+     * und letztem Kontakt. Daraus macht die Oberfläche Linienplan und „Nächster Schritt“. Null bei Belegen einer Reise. Die Kette
+     * folgt `source_id` wie in ProcessList::CHAINS.
+     *
+     * @return list<array<string, mixed>>|null
+     */
+    public function chain(Document $document): ?array
+    {
+        if ($document->journey_id !== null) {
+            return null;
+        }
+
+        $root = $document;
+        while ($root->source_id !== null && ($parent = Document::whereNull('journey_id')->find($root->source_id))) {
+            $root = $parent;
+        }
+        $all = collect([$root]);
+        for ($level = $all; $level->isNotEmpty();) {
+            $level = Document::whereNull('journey_id')->whereIn('source_id', $level->pluck('id'))->get();
+            $all = $all->concat($level);
+        }
+
+        return $all->sortBy([['created_at', 'asc'], ['id', 'asc']])->map(function (Document $d) {
+            $pay = $this->payments->summary($d);
+            $contact = $d->type === DocumentType::Angebot
+                ? $d->contactNotes()->orderByDesc('contacted_on')->orderByDesc('created_at')->orderByDesc('id')->first() : null;
+
+            return [
+                'id' => $d->id, 'type' => $d->type->value, 'number' => $d->number, 'status' => $d->status->value,
+                'cancelled' => $d->cancelled_by_id !== null,
+                'payment' => $pay ? ['state' => $pay['state'], 'open' => $pay['open'], 'paid' => $pay['paid'], 'billed' => $pay['payable']] : null,
+                'contact_result' => $contact?->result,
+            ];
+        })->values()->all();
     }
 
     /**
