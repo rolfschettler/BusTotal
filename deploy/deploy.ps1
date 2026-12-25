@@ -162,8 +162,13 @@ set -euo pipefail
 trap 'echo "FEHLER in Zeile $LINENO. Der Wartungsmodus bleibt AN. Fehler beheben und erneut ausfuehren." >&2' ERR
 cd "$HOME"
 APP='@@APP@@'; WEB='@@WEB@@'; TMP='@@TMP@@'; PHP='@@PHP@@'; COMPOSER='@@COMPOSER@@'
+# Aus einer Variablen heraus loest die Shell ~ nicht auf, deshalb hier durch den Home-Ordner ersetzen.
+PHP="${PHP//\~\//$HOME/}"; COMPOSER="${COMPOSER//\~\//$HOME/}"
 
 [ -f "$APP/.env" ] || { echo "FEHLER: $APP/.env fehlt. Beim ersten Mal die .env selbst anlegen (docs/DEPLOY.md)." >&2; exit 1; }
+# Vor dem Wartungsmodus pruefen: Ohne PHP oder Composer wird nichts veraendert.
+$PHP -v >/dev/null 2>&1 </dev/null || { echo "FEHLER: PHP startet nicht ($PHP). Es wurde nichts geaendert." >&2; exit 1; }
+(cd "$APP" && $COMPOSER --version) >/dev/null 2>&1 </dev/null || { echo "FEHLER: Composer startet nicht ($COMPOSER). Es wurde nichts geaendert." >&2; exit 1; }
 mkdir -p "$APP" "$WEB"
 
 extract() {

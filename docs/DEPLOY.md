@@ -42,4 +42,4 @@ Das Skript braucht eine vorhandene `.env` (es bricht sonst ab) und eine leere ze
 - Cronjob und Queue-Worker richtet das Skript nicht ein (Phase 8).
 - Datenbanken der Firmen werden nicht angelegt (Handarbeit im Kundencenter/mStudio, solange es keine API gibt).
 - Gelöschte Dateien im Frontend räumt es über die Namensmuster (`chunk-*.js`, `main-*.js`, `polyfills-*.js`, `styles-*.css`, `help`, `media`) auf.
-- Getestet ist bisher nur der Probelauf (`-DryRun`); der erste echte Lauf steht aus.
+- Erster echter Lauf: 2026-12-25 auf `agentur-test`, ohne Fehler. Der Zugang läuft dort über einen SSH-Schlüssel.
