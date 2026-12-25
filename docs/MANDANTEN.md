@@ -51,6 +51,8 @@ bearbeiten, sperren, Datenbank aktualisieren, Administrator nachlegen. Sie sieht
   aus `src/app/superadmin/` geladen, sonst die Firmen-Routen. Dunkle Erkennungsfarbe, damit man sie nie mit einer Firma verwechselt.
 - **Betreiber-Konto anlegen** (bewusst nur auf dem Server): `php artisan superadmin:anlegen <e-mail> "<Name>"`. Vorläufiges Passwort
   wird einmal angezeigt und muss beim ersten Anmelden geändert werden (mind. 12 Zeichen).
+- **Betreiber-Passwort vergessen** (nur auf dem Server): `php artisan superadmin:passwort <e-mail>`. Setzt ein vorläufiges Passwort, beendet alle
+  Anmeldungen des Kontos und steht im Betreiber-Protokoll (`password_reset`).
 - **Keine Löschfunktion** für Firmen, nur Sperren (GoBD, Aufbewahrung).
 - Gemeinsame Logik für Befehl und Oberfläche: `App\Tenancy\TenantProvisioner`.
 - Zentrale Datenbank aufbauen: `php artisan migrate --database=central --path=database/migrations/central --force`

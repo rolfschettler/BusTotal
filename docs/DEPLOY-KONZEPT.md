@@ -119,7 +119,7 @@ In dieser Reihenfolge:
 
 1. **Composer-Pfad (erledigt 2026-12-25):** Das Skript löst `~/` in den Befehlen `php` und `composer` jetzt auf und prüft beide, bevor es etwas ändert. Auf dem Testserver bestätigt.
 2. **Versionsordner:** entfällt (Abschnitt 3).
-3. **Zwischenspeicher und offene Fenster:** gebaut 2026-12-25 (Abschnitt 5a), auf dem Server noch nicht eingespielt.
+3. **Zwischenspeicher und offene Fenster:** erledigt 2026-12-25 (Abschnitt 5a), auf dem Testserver geprüft.
 4. **Gesperrte Firmen:** Migrationen laufen nur für aktive Firmen, und das Entsperren holt sie nicht nach. Die Firma arbeitet dann mit alter Datenbank. Lösung: beim Entsperren automatisch aktualisieren.
 5. **Erster echter Lauf (erledigt 2026-12-25)** auf dem Testserver: gesichert, 2 Firmen migriert, 0 mit Fehler. Offen: Cronjob und Probe der Rückspielung.
 6. **Betreiber-Kopie** der Dokumente (Abschnitt 6).

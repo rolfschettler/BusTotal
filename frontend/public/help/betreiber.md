@@ -68,4 +68,6 @@ Mit dem Schloss (nach einer Rückfrage) ist die Firma sofort nicht mehr erreichb
 
 Betreiber-Konten werden bewusst nur auf dem Server angelegt (`php artisan superadmin:anlegen`). Beim ersten Anmelden mit dem vorläufigen Passwort **müssen** Sie ein eigenes vergeben: mindestens **12 Zeichen**, davon mindestens ein Buchstabe und eine Ziffer. Das Ändern beendet alle anderen Anmeldungen. Über *Passwort ändern* im Benutzermenü ändern Sie es später jederzeit.
 
+**Passwort vergessen?** Setzen Sie auf dem Server ein neues vorläufiges: `php artisan superadmin:passwort ihre@adresse.de`. Das alte Passwort und alle Anmeldungen dieses Kontos werden sofort ungültig.
+
 Alle Aktionen (Anmelden, Firmen anlegen, sperren, aktualisieren) werden in einem eigenen, nur anfügbaren Protokoll festgehalten.

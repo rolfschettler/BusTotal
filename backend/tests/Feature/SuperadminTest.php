@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Superadmin;
 use App\Models\SuperadminAuditLog;
 use App\Models\Tenant;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use LogicException;
 use Tests\Concerns\UsesTenantDatabases;
@@ -70,6 +71,33 @@ class SuperadminTest extends TestCase
         $this->superadmin(['active' => false]);
 
         $this->postJson(self::ADMIN.'/login', ['email' => 'chef@betreiber.test', 'password' => self::PASSWORD])->assertStatus(422);
+    }
+
+    public function test_befehl_setzt_ein_vergessenes_passwort_zurueck(): void
+    {
+        $admin = $this->superadmin();
+        $token = $this->token();
+
+        $this->assertSame(0, Artisan::call('superadmin:passwort', ['email' => 'Chef@Betreiber.test']));
+        $this->assertSame(1, preg_match('/angezeigt\): (\S+)/', Artisan::output(), $m));
+
+        $this->withToken($token)->getJson(self::ADMIN.'/me')->assertUnauthorized();
+        $this->postJson(self::ADMIN.'/login', ['email' => $admin->email, 'password' => self::PASSWORD])->assertStatus(422);
+        $this->postJson(self::ADMIN.'/login', ['email' => $admin->email, 'password' => $m[1]])->assertOk();
+        $this->assertTrue($admin->fresh()->must_change_password);
+
+        $log = SuperadminAuditLog::where('event', 'password_reset')->sole();
+        $this->assertSame($admin->id, $log->superadmin_id);
+        $this->assertStringNotContainsString($m[1], $log->toJson());
+    }
+
+    public function test_befehl_zum_zuruecksetzen_kennt_nur_vorhandene_konten(): void
+    {
+        $this->superadmin();
+
+        $this->artisan('superadmin:passwort', ['email' => 'niemand@betreiber.test'])
+            ->expectsOutputToContain('chef@betreiber.test')->assertFailed();
+        $this->token(); // das vorhandene Passwort gilt weiter
     }
 
     public function test_ohne_anmeldung_kein_zugriff(): void
