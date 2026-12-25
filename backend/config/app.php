@@ -15,6 +15,11 @@ return [
 
     'name' => env('APP_NAME', 'Laravel'),
 
+    // Stand des Servers, vom Deploy-Skript in build-info.json geschrieben. Lokal gibt es die Datei nicht.
+    'version' => is_file(base_path('build-info.json'))
+        ? (json_decode(file_get_contents(base_path('build-info.json')), true)['version'] ?? null)
+        : null,
+
     /*
     |--------------------------------------------------------------------------
     | Application Environment

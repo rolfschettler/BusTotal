@@ -18,6 +18,9 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // Stand des Servers in jeder Antwort, auch bei Fehlern.
+        $middleware->append(\App\Http\Middleware\AddAppVersion::class);
+
         // Mandant bestimmen, bevor irgendetwas anderes (Anmeldung, Datenbankzugriff) läuft.
         $middleware->api(prepend: [\App\Http\Middleware\ResolveTenant::class]);
 

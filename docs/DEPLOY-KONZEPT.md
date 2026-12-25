@@ -2,7 +2,7 @@
 
 Stand: 2026-12-25 · Vorschlag, noch nicht umgesetzt. Bedienung des heutigen Skripts: `DEPLOY.md`. Einrichtung des Testservers: `DEPLOY-TEST.md`.
 
-**Ziel:** Ein Update läuft mit einem Befehl, sperrt die Firmen nur kurz, verliert nie Daten und lässt sich zurücknehmen.
+**Ziel:** Ein Update läuft mit einem Befehl, sperrt die Firmen nur kurz und verliert keine Daten.
 
 ## 1. Wo die Daten heute bei Mittwald liegen
 
@@ -35,68 +35,57 @@ Die Aufteilung ist nötig, weil der Agentur-Server nur `html/` als Webordner bed
 | Ort | eigener PC | Agentur-Server, `bt-test.konzeptdata.de` | mStudio-vServer |
 | Git | `develop` | `develop` | `main` mit Versionsmarke, z. B. `v1.0.0` |
 | Daten | Demodaten | Demodaten, nie echte Kunden | echte Kunden |
-| Webordner | – | `html/bt-test` (`split`) | `current/public` (`classic`) |
+| Webordner | – | `html/bt-test` (`split`) | `<programm>/public` (`classic`) |
 | Adressen und Zertifikate | `*.localhost` | je Firma einzeln von Hand | Wildcard, automatisch |
 
 Jede Umgebung hat eigene Datenbanken, eine eigene `.env` und einen eigenen `APP_KEY`. Produktiv wird nur eingespielt, was vorher auf dem Testserver lief.
 
-Der kostenlose Testzeitraum des vServers (30 Tage) gilt nur einmal. Er beginnt erst, wenn die Schritte 1 bis 4 aus Abschnitt 8 erledigt sind.
+Der kostenlose Testzeitraum des vServers (30 Tage) gilt nur einmal. Er beginnt erst, wenn die Schritte 1 bis 5 aus Abschnitt 8 erledigt sind.
 
-## 3. Zielaufbau auf dem Server
+## 3. Aufbau auf dem Server
 
-Heute löscht das Skript den alten Code und schreibt den neuen an dieselbe Stelle. Ein Zurück gibt es damit nicht. Künftig bekommt jede Version einen eigenen Ordner:
+Es liegt immer nur **eine** Programmversion auf dem Server. Das Skript ersetzt den Code an derselben Stelle; `.env` und `storage` (Belege, Logos, Sicherungen) bleiben dabei unberührt.
 
-```
-<programm>/
-  releases/
-    20261225-1430-600d99a/     Code und vendor, bleibt unverändert
-    20270110-0900-a1b2c3d/
-  shared/
-    .env                       einmal je Server
-    storage/                   Dokumente, Sicherungen, Protokolle
-  current -> releases/20270110-0900-a1b2c3d
-```
-
-- `.env` und `storage` jeder Version sind Verknüpfungen auf `shared/`. Kundendaten liegen damit nie in einem Ordner, den ein Deploy löscht.
-- Die Umschaltung ändert nur die Verknüpfung `current`. Die letzten 3 Versionen bleiben liegen.
-- Beim Testserver zeigt `html/bt-test/index.php` auf `current`; die Webdateien werden weiter kopiert. Beim vServer liegt beides in der Version.
-- **Noch zu prüfen:** ob beide Server Verknüpfungen erlauben und ob PHP nach dem Umschalten den neuen Code sofort liest (OPcache).
-
-**Umstieg auf dem Testserver:** `.env` und `storage` einmal nach `shared/` verschieben, vorher sichern.
+**Entschieden (2026-12-25):** keine Ordner für alte Versionen und kein Zurückschalten auf dem Server. Das kostet Speicherplatz und lohnt sich in der Entwicklung nicht. Alte Stände liegen in Git.
 
 ## 4. Ablauf eines Deploys
 
-| | Schritt | Firmen können arbeiten | Bei einem Fehler |
-|---|---|---|---|
-| 1 | Prüfen: alles committet, richtiger Branch, Tests grün | ja | Abbruch, nichts passiert |
-| 2 | Oberfläche bauen, Pakete packen und hochladen | ja | Abbruch, nichts passiert |
-| 3 | Neue Version auspacken, `composer install` | ja | Abbruch, alte Version läuft weiter |
-| 4 | Wartungsmodus an | **nein** | Abbruch |
-| 5 | Zentrale Datenbank und alle Firmen sichern | nein | alte Version wieder freigeben |
-| 6 | Datenbanken migrieren: erst zentral, dann alle Firmen | nein | Abschnitt 5 |
-| 7 | Auf die neue Version umschalten, Zwischenspeicher aufbauen | nein | Abschnitt 5 |
-| 8 | Wartungsmodus aus | ja | |
-| 9 | Kurzprüfung: Startseite und `/api/branding` je einer Firma, Betreiber-Seite, Programmstand | ja | Abschnitt 5 |
+| | Schritt | Firmen können arbeiten |
+|---|---|---|
+| 1 | Tests ausführen, alles committen (von Hand) | ja |
+| 2 | Oberfläche bauen, Pakete packen und hochladen | ja |
+| 3 | Prüfen, ob `.env`, PHP und Composer da sind; sonst Abbruch ohne Änderung | ja |
+| 4 | Wartungsmodus an, Code ersetzen, `composer install` | **nein** |
+| 5 | Zentrale Datenbank und alle aktiven Firmen sichern | nein |
+| 6 | Datenbanken migrieren: erst zentral, dann alle Firmen | nein |
+| 7 | Webdateien ersetzen, Zwischenspeicher aufbauen, Wartungsmodus aus | nein |
+| 8 | Kurzprüfung (von Hand): Startseiten und `/api/branding` je Firma, Anmeldung | ja |
 
-Heute sind die Firmen schon ab dem Ersetzen des Codes gesperrt, also auch während `composer install`. Künftig nur noch in den Schritten 4 bis 7.
+`/api/branding` antwortet ohne Anmeldung und benutzt dabei Unterdomäne, zentrale Datenbank und Firmen-Datenbank. Laravels `/up` taugt dafür nicht: Die `.htaccess` leitet nur `/api` an Laravel weiter.
 
-`/api/branding` eignet sich für die Kurzprüfung, weil es ohne Anmeldung antwortet und dabei Unterdomäne, zentrale Datenbank und Firmen-Datenbank benutzt. Laravels `/up` taugt dafür nicht: Die `.htaccess` leitet nur `/api` an Laravel weiter.
+**Zeitpunkt:** nicht zwischen 02:30 und 03:15 Uhr (nächtliche Sicherung).
 
-**Zeitpunkt:** abends oder am Wochenende, nicht zwischen 02:30 und 03:15 Uhr (nächtliche Sicherung).
+## 5. Wenn etwas schiefgeht
 
-## 5. Zurück auf die alte Version
+Es geht immer vorwärts: Fehler beheben und erneut deployen. Bricht das Skript ab Schritt 4 ab, bleibt der Wartungsmodus so lange an.
 
-| Lage | Vorgehen |
-|---|---|
-| Neue Version fehlerhaft, Datenbank verträgt den alten Code | `current` auf die alte Version zurückstellen. Kein Datenverlust |
-| Migration bei einer Firma gescheitert | Ursache beheben und erneut migrieren; der Wartungsmodus bleibt so lange an |
-| Datenbank passt nicht mehr zum alten Code | **Erst** `current` zurückstellen, **dann** die Deploy-Sicherung zurückspielen (`backup:restore`) |
+Nur wenn Daten beschädigt sind, wird die Sicherung von vor dem Deploy zurückgespielt (`backup:restore`, siehe `DATENSICHERUNG.md`). Alles seitdem Eingegebene geht dabei verloren, und die Rückspielung führt fehlende Migrationen gleich wieder aus. Der Fehler in einer Migration muss also vorher behoben sein.
 
-Die Reihenfolge im letzten Fall ist wichtig: Die Rückspielung führt fehlende Migrationen gleich wieder aus. Mit dem neuen Code stünde die Datenbank danach wieder auf dem neuen Stand.
+## 5a. Zwischenspeicher: nach einem Update nichts Altes
 
-Eine Rückspielung verwirft alles, was seit dem Deploy eingegeben wurde. Sie ist deshalb nur direkt nach dem Deploy vertretbar.
+| Zwischenspeicher | Gefahr | Schutz |
+|---|---|---|
+| Laravel: Einstellungen, Routen, Pakete | alte Einstellungen | Skript löscht `bootstrap/cache/*.php` vor Composer und baut neu auf |
+| Laravel: übersetzte PDF-Vorlagen | altes Beleg-Layout, weil ausgepackte Dateien ihr altes Datum behalten | Skript ruft `view:clear` auf |
+| PHP (OPcache) | alter Programmcode | PHP prüft das Dateidatum alle 2 Sekunden. `opcache.validate_timestamps` muss an bleiben |
+| Browser: `index.html`, Hilfe, PDF-Baustein | alte Fassung | `.htaccess`: `no-cache`, der Browser fragt jedes Mal nach |
+| Browser: Programmdateien | keine, der Name enthält eine Prüfsumme | dürfen lange liegen bleiben |
+| Browser: Kundendaten, Belege | alte Daten | API sendet `no-cache`, PDFs `no-store` |
+| Offenes Fenster | altes Programm im Arbeitsspeicher | Vergleich des Stands, Neuladen beim nächsten Seitenwechsel |
 
-**Regel für Migrationen:** Ein Update fügt nur hinzu (Tabellen, Spalten mit Vorgabewert). Umbenennen und Löschen folgt erst ein Update später, wenn kein alter Code die Spalte mehr braucht. Dann genügt fast immer der erste Weg.
+**Offene Fenster:** Das Skript schreibt denselben Stand in `build-info.json` und in `index.html`. Jede Antwort der API nennt ihn als `X-App-Version`. Weicht er ab, lädt `core/app-update.service.ts` beim nächsten Seitenwechsel neu, nie mitten in einer Eingabe. Fenster von vor dem ersten Deploy mit dieser Funktion kennen sie noch nicht und brauchen einmal Strg+F5.
+
+**Bewusst behalten:** Ergebnisse des Routing- und Ortsdienstes und dessen Zähler (Tabelle `cache`). Das sind keine Firmendaten, und jede neue Anfrage kostet Kontingent.
 
 ## 6. Datensicherung
 
@@ -105,7 +94,7 @@ Eine Rückspielung verwirft alles, was seit dem Deploy eingegeben wurde. Sie ist
 | Programm | Datenbanken | derselbe Server | jede Nacht und vor jedem Deploy (vorhanden, Cronjob fehlt) |
 | Firma | Datenbank und Dokumente | PC der Firma | wöchentliche Erinnerung (vorhanden) |
 | Hoster | ganzer Server | Mittwald | Tarif 30 Tage bis 12 Monate, beim vServer mitbuchen |
-| Betreiber | `shared/storage` und Datenbank-Sicherungen | verschlüsseltes Laufwerk des Betreibers | wöchentlich (**neu**) |
+| Betreiber | `storage` und Datenbank-Sicherungen | verschlüsseltes Laufwerk des Betreibers | wöchentlich (**neu**) |
 | Betreiber | `.env` mit `APP_KEY` | Passwort-Manager | einmal und nach jeder Änderung (**neu**) |
 
 Die Betreiber-Kopie ist nötig, weil man sich bei Beleg-PDFs mit Aufbewahrungspflicht nicht darauf verlassen darf, dass jede Firma selbst sichert.
@@ -116,7 +105,7 @@ Vor dem ersten echten Kunden wird die Rückspielung einmal auf dem Server geprob
 
 1. Zentrale Datenbank anlegen, `.env` schreiben, `APP_KEY` erzeugen und in den Passwort-Manager übernehmen.
 2. SSH-Schlüssel hinterlegen, damit das Skript kein Passwort abfragt.
-3. Cronjob jede Minute: `php <programm>/current/artisan schedule:run`. Ohne ihn gibt es keine nächtliche Sicherung.
+3. Cronjob jede Minute: `php <programm>/artisan schedule:run`. Ohne ihn gibt es keine nächtliche Sicherung.
 4. Betreiber-Konto anlegen: `php artisan superadmin:anlegen <e-mail>`.
 5. Überwachung: ein Dienst ruft regelmäßig `/api/branding` einer Firma auf und meldet Ausfälle.
 
@@ -129,8 +118,8 @@ Ein dauerhaft laufender Queue-Worker ist derzeit nicht nötig, das Programm stel
 In dieser Reihenfolge:
 
 1. **Composer-Pfad (erledigt 2026-12-25):** Das Skript löst `~/` in den Befehlen `php` und `composer` jetzt auf und prüft beide, bevor es etwas ändert. Auf dem Testserver bestätigt.
-2. **Versionsordner** mit `shared/`, Umschaltung und Rücknahme (Abschnitte 3 bis 5), Prüfungen vor dem Start, Kurzprüfung danach.
-3. **Offene Browserfenster:** Ein Update löscht die alten Programmteile der Oberfläche. Wer die Seite offen hat, kann danach Seiten nicht mehr öffnen, bis er neu lädt. Lösung: Hinweis „Neue Version, bitte neu laden“, fehlende `.js`-Dateien mit 404 beantworten statt mit `index.html`. (`index.html` liefert der Testserver bereits ohne Zwischenspeicherung aus; beim vServer prüfen.)
+2. **Versionsordner:** entfällt (Abschnitt 3).
+3. **Zwischenspeicher und offene Fenster:** gebaut 2026-12-25 (Abschnitt 5a), auf dem Server noch nicht eingespielt.
 4. **Gesperrte Firmen:** Migrationen laufen nur für aktive Firmen, und das Entsperren holt sie nicht nach. Die Firma arbeitet dann mit alter Datenbank. Lösung: beim Entsperren automatisch aktualisieren.
 5. **Erster echter Lauf (erledigt 2026-12-25)** auf dem Testserver: gesichert, 2 Firmen migriert, 0 mit Fehler. Offen: Cronjob und Probe der Rückspielung.
 6. **Betreiber-Kopie** der Dokumente (Abschnitt 6).

@@ -1,8 +1,9 @@
-import { HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
+import { HttpErrorResponse, HttpInterceptorFn, HttpResponse } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { Router } from '@angular/router';
-import { catchError, throwError } from 'rxjs';
+import { catchError, tap, throwError } from 'rxjs';
 import { SuperadminAuthService } from '../superadmin/superadmin-auth.service';
+import { AppUpdate, VERSION_HEADER } from './app-update.service';
 import { AuthService } from './auth.service';
 
 /**
@@ -14,6 +15,7 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const operator = req.url.startsWith('/api/superadmin');
   const auth = operator ? inject(SuperadminAuthService) : inject(AuthService);
   const router = inject(Router);
+  const update = inject(AppUpdate);
   const token = auth.token();
 
   if (token && req.url.startsWith('/api')) {
@@ -21,6 +23,10 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
   }
 
   return next(req).pipe(
+    tap({
+      next: (e) => e instanceof HttpResponse && update.seen(e.headers.get(VERSION_HEADER)),
+      error: (e) => e instanceof HttpErrorResponse && update.seen(e.headers.get(VERSION_HEADER)),
+    }),
     catchError((err: HttpErrorResponse) => {
       // 401 bei Login selbst = falsche Zugangsdaten, kein Sitzungsablauf
       if (err.status === 401 && !req.url.endsWith('/login')) {

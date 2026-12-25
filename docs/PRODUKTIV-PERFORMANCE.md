@@ -9,7 +9,7 @@ haben Indizes, die Mandantenabfrage ist eine einzelne indizierte Abfrage.
 | Punkt | Soll | Warum |
 |---|---|---|
 | PHP als FPM/FastCGI, nicht CLI | Standard bei Mittwald | Mehrere Anfragen gleichzeitig (der lokale `artisan serve` arbeitet nacheinander) |
-| OPcache | aktiv (`opcache.enable=1`), `validate_timestamps=0` wenn möglich | Größter Einzelhebel: Laravel liest sonst bei jeder Anfrage alle PHP-Dateien neu |
+| OPcache | aktiv (`opcache.enable=1`), `validate_timestamps=1` lassen (sonst läuft nach einem Deploy alter Code weiter) | Größter Einzelhebel: Laravel liest sonst bei jeder Anfrage alle PHP-Dateien neu |
 | PHP-Version | ≥ 8.3, neueste unterstützte | Schneller und sicher |
 | Datenbank | MySQL auf demselben Server | Jede Abfrage ohne Netzwerkstrecke; eine Seite macht mehrere |
 | HTTP/2 und Kompression (gzip/brotli) | aktiv | Kleinere, parallel geladene Angular-Dateien |
@@ -41,7 +41,7 @@ php artisan migrate --force        # je Mandant, siehe MANDANTEN.md
 ```
 
 Nach `config:cache` liest Laravel die `.env` nicht mehr. Änderungen an der `.env` wirken erst nach erneutem
-`config:cache`. Bei aktivem `validate_timestamps=0` zusätzlich OPcache leeren (PHP-FPM neu laden).
+`config:cache`. Zwischenspeicher nach einem Update: `DEPLOY-KONZEPT.md`, Abschnitt 5a.
 
 ## 4. Angular
 

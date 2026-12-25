@@ -112,12 +112,21 @@ $commit = & git -C $root rev-parse --short HEAD
 if ($LASTEXITCODE -ne 0 -or -not $commit) { $commit = 'unbekannt' }
 elseif (& git -C $root status --porcelain) { $commit = "$commit-geaendert" }
 $global:LASTEXITCODE = 0
-$buildInfo = @{ commit = [string]$commit; deployed_at = (Get-Date).ToString('o') } | ConvertTo-Json -Compress
+# version: Backend und Oberflaeche tragen denselben Wert, daran erkennen offene Fenster ein Update.
+$now = Get-Date
+$version = "$($now.ToString('yyyyMMdd-HHmmss'))-$commit"
+$buildInfo = @{ commit = [string]$commit; deployed_at = $now.ToString('o'); version = $version } | ConvertTo-Json -Compress
 [IO.File]::WriteAllText((Join-Path $stageBackend 'build-info.json'), $buildInfo, (New-Object Text.UTF8Encoding($false)))
 # Leere Bootstrap-Cache-Ordner brauchen wir nicht mitzuschicken; der Server legt sie an.
 
 # Web: Angular-Build + .htaccess + index.php (+ robots.txt)
 Copy-Item -Recurse -Force (Join-Path $distDir '*') $stageWeb
+$indexFile = Join-Path $stageWeb 'index.html'
+$index = [IO.File]::ReadAllText($indexFile)
+# Angular kuerzt content="" beim Bauen zu content; beides wird erkannt.
+$marked = $index -replace '(<meta name="app-version" content)(="")?(?=\s*/?>)', ('$1="' + $version + '"')
+if ($marked -eq $index) { Fail 'In index.html fehlt <meta name="app-version" content="">. Ist der Frontend-Build aktuell?' }
+[IO.File]::WriteAllText($indexFile, $marked, (New-Object Text.UTF8Encoding($false)))
 Copy-Item -Force (Join-Path $deployDir 'htaccess.spa.txt') (Join-Path $stageWeb '.htaccess')
 $robots = Join-Path $backendSrc 'public\robots.txt'
 if (Test-Path $robots) { Copy-Item -Force $robots $stageWeb }
@@ -183,12 +192,12 @@ for d in app routes database config resources lang; do rm -rf "$APP/$d"; done
 extract "$TMP/bustotal-backend.zip" "$APP"
 mkdir -p "$APP/storage/framework/cache" "$APP/storage/framework/sessions" "$APP/storage/framework/views" "$APP/storage/logs" "$APP/storage/app/backups" "$APP/bootstrap/cache"
 
-echo "-- Composer"
+echo "-- Zwischenspeicher der alten Version verwerfen"
 cd "$APP"
-$COMPOSER install --no-dev --optimize-autoloader --no-interaction
+rm -f bootstrap/cache/*.php
 
-echo "-- Zwischenspeicher der Konfiguration verwerfen"
-rm -f bootstrap/cache/config.php bootstrap/cache/routes-v7.php bootstrap/cache/events.php
+echo "-- Composer"
+$COMPOSER install --no-dev --optimize-autoloader --no-interaction
 
 # Scheitert eine Sicherung, bricht das Skript hier ab, bevor eine Datenbank geaendert ist.
 echo "-- Datenbanken sichern (zentral und alle aktiven Firmen)"
@@ -208,6 +217,8 @@ extract "$TMP/bustotal-web.zip" "$WEB"
 
 echo "-- Zwischenspeicher aufbauen"
 cd "$APP"
+# Uebersetzte Vorlagen (PDF) immer verwerfen: Beim Auspacken behalten Dateien ihr altes Datum, Laravel hielte alte Vorlagen sonst fuer aktuell.
+$PHP artisan view:clear
 $PHP artisan config:cache
 $PHP artisan route:cache
 

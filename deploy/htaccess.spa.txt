@@ -1,4 +1,17 @@
 DirectoryIndex index.html index.php
+
+# Zwischenspeicher im Browser: Dateien ohne Pruefsumme im Namen (index.html, Hilfe, PDF-Baustein) fragt der Browser jedes Mal beim
+# Server nach. Programmdateien mit Pruefsumme im Namen aendern sich nie, ein Update bringt neue Namen.
+# Antworten der API setzen ihre Angaben selbst (index.php ist deshalb ausgenommen).
+<IfModule mod_headers.c>
+    <FilesMatch "\.(html|json|md|mjs|js|css|ico|png|svg|txt|woff2?)$">
+        Header set Cache-Control "no-cache"
+    </FilesMatch>
+    <FilesMatch "^(chunk|main|polyfills|styles)-[A-Z0-9]{8}\.(js|css)$">
+        Header set Cache-Control "public, max-age=31536000, immutable"
+    </FilesMatch>
+</IfModule>
+
 <IfModule mod_rewrite.c>
     RewriteEngine On
     RewriteBase /
@@ -15,6 +28,9 @@ DirectoryIndex index.html index.php
     RewriteCond %{REQUEST_FILENAME} -f [OR]
     RewriteCond %{REQUEST_FILENAME} -d
     RewriteRule ^ - [L]
+
+    # Fehlende Programmdateien (alter Stand in einem offenen Fenster) sind ein Fehler, nicht die Startseite
+    RewriteRule \.(js|mjs|css|map|json|md|woff2?)$ - [R=404,L]
 
     # Der Rest ist eine Seite der Angular-Anwendung
     RewriteRule ^ /index.html [L]
