@@ -16,11 +16,14 @@
     <input id="process-to" type="date" class="form-control" [class.filter-active]="to !== ''" [(ngModel)]="to" (change)="filterChanged()" />
   </div>
 
-  <div class="btn-group" role="group" aria-label="Stand der Vorgänge">
-    @for (v of views; track v.value) {
-      <button type="button" class="btn btn-outline-secondary" [class.active]="view() === v.value"
-              [attr.aria-pressed]="view() === v.value" (click)="showView(v.value)">{{ v.label }}</button>
-    }
+  <div class="d-flex align-items-center">
+    <div class="btn-group" role="group" aria-label="Stand der Vorgänge">
+      @for (v of views; track v.value) {
+        <button type="button" class="btn btn-outline-secondary" [class.active]="view() === v.value" [title]="v.hint"
+                [attr.aria-pressed]="view() === v.value" (click)="showView(v.value)">{{ v.label }}</button>
+      }
+    </div>
+    <app-help-link topic="belege" anchor="ansichten" label="Was zeigen die Ansichten, wer ist dran?" />
   </div>
 
   <select class="form-select" [class.filter-active]="order !== 'next'" aria-label="Sortierung" [(ngModel)]="order" (ngModelChange)="filterChanged()">

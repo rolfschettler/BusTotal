@@ -10,6 +10,7 @@ use Illuminate\Support\Carbon;
  * Eingabe ist eine Zeile der Vorgangsliste (siehe ProcessList::rows). Gerechnet wird nur für laufende Vorgänge.
  *  - `todo`: Wir sind dran (Entwurf festschreiben, Fahrt einteilen, Rechnung erstellen …).
  *  - `follow_up`: Der Kunde ist dran und es dauert (Angebot ohne Antwort, Zahlung überfällig oder in 3 Tagen fällig).
+ *    Ein Angebot ohne Antwort zählt sofort, wenn die Abfahrt höchstens 7 Tage entfernt ist: Sonst käme die Erinnerung nach der Fahrt.
  *  - `rejected`: Der Kunde hat das Angebot abgelehnt; der Vorgang ist erledigt.
  * Ein Vorgang kann beides haben; beide Filter finden ihn dann.
  */
@@ -20,6 +21,9 @@ class ProcessAttention
 
     /** Tage nach dem Festschreiben des Angebots, wenn kein Kontakt eingetragen ist */
     public const OFFER_WAIT_DAYS = 7;
+
+    /** Tage vor der Abfahrt, ab denen ein Angebot ohne Antwort sofort als „nachfassen“ erscheint */
+    public const DEPARTURE_SOON_DAYS = 7;
 
     /**
      * @param  array<string, mixed>  $row
@@ -58,11 +62,18 @@ class ProcessAttention
             } else {
                 $since = Carbon::parse($contact['contacted_on'] ?? $offer['document_date'] ?? $today->toDateString())->startOfDay();
                 $due = isset($contact['follow_up_on']) ? Carbon::parse($contact['follow_up_on'])->startOfDay() : $since->copy()->addDays(self::OFFER_WAIT_DAYS);
-                if ($due->lte($today)) {
+                $departure = isset($row['date_from']) ? Carbon::parse($row['date_from'])->startOfDay() : null;
+                // Letzter Stand vor der Abfahrt und diese ist nah (oder schon vorbei): nicht länger warten, als die Fahrt entfernt ist.
+                $urgent = $departure !== null && $since->lte($departure) && $departure->lte($today->copy()->addDays(self::DEPARTURE_SOON_DAYS));
+                // Ein selbst gewählter Termin vor der Abfahrt gilt weiter.
+                $planned = isset($contact['follow_up_on']) && $departure !== null && $due->lt($departure);
+                if ($due->lte($today) || ($urgent && ! $planned)) {
                     $days = max(0, (int) $since->diffInDays($today));
-                    $follow[] = ['kind' => 'angebot', 'days' => $days, 'text' => $days === 0
-                        ? 'Angebot: heute nachfassen'
-                        : 'Angebot seit '.$days.' '.($days === 1 ? 'Tag' : 'Tagen').' ohne Antwort'];
+                    $follow[] = ['kind' => 'angebot', 'days' => $days, 'text' => match (true) {
+                        $urgent => self::departureText($departure, $today).', noch keine Antwort',
+                        $days === 0 => 'Angebot: heute nachfassen',
+                        default => 'Angebot seit '.$days.' '.($days === 1 ? 'Tag' : 'Tagen').' ohne Antwort',
+                    }];
                 }
             }
         }
@@ -109,6 +120,18 @@ class ProcessAttention
         }
 
         return ['todo' => array_values(array_unique($todo)), 'follow_up' => $follow, 'rejected' => false];
+    }
+
+    private static function departureText(Carbon $departure, Carbon $today): string
+    {
+        $left = (int) $today->diffInDays($departure, false);
+
+        return match (true) {
+            $left < 0 => 'Abfahrt war am '.$departure->format('d.m.Y'),
+            $left === 0 => 'Abfahrt heute',
+            $left === 1 => 'Abfahrt morgen',
+            default => 'Abfahrt in '.$left.' Tagen',
+        };
     }
 
     private static function label(string $type): string

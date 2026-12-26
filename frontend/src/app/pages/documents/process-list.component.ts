@@ -6,6 +6,7 @@ import { AuthService } from '../../core/auth.service';
 import { httpErrorText } from '../../core/http-error';
 import { ListMemory } from '../../core/list-memory.service';
 import { Process, ProcessService, ProcessSort, ProcessView } from '../../core/process.service';
+import { HelpLinkComponent } from '../../help/help-link.component';
 import { CustomerNameComponent } from '../../shared/customer-name.component';
 import { hasHit } from '../../shared/highlight';
 import { HighlightComponent } from '../../shared/highlight.component';
@@ -36,7 +37,7 @@ interface Row {
  */
 @Component({
   selector: 'app-process-list',
-  imports: [FormsModule, RouterLink, CustomerNameComponent, HighlightComponent, RowNavDirective, ListSearchDirective, RevealCurrentDirective, DocumentsViewSwitchComponent],
+  imports: [FormsModule, RouterLink, HelpLinkComponent, CustomerNameComponent, HighlightComponent, RowNavDirective, ListSearchDirective, RevealCurrentDirective, DocumentsViewSwitchComponent],
   templateUrl: './process-list.component.html',
   host: { class: 'list-page' },
 })
@@ -47,13 +48,14 @@ export class ProcessListComponent implements OnInit {
   private memory = inject(ListMemory);
   private auth = inject(AuthService);
 
-  readonly views: { value: ProcessView; label: string }[] = [
-    { value: 'laufende', label: 'Laufende' },
-    { value: 'zu_tun', label: 'Zu tun' },
-    { value: 'nachfassen', label: 'Nachfassen' },
-    { value: 'abgeschlossen', label: 'Abgeschlossen' },
-    { value: 'abgesagt', label: 'Abgesagt' },
-    { value: 'alle', label: 'Alle' },
+  /** `hint`: Tooltip der Taste (was wird gezeigt, wer ist dran). Ausführlich in der Hilfe „belege#ansichten“; beide gleich halten. */
+  readonly views: { value: ProcessView; label: string; hint: string }[] = [
+    { value: 'laufende', label: 'Laufende', hint: 'Alle Vorgänge, die noch nicht abgeschlossen oder abgesagt sind.\nWer ist dran? Sie oder der Kunde.' },
+    { value: 'zu_tun', label: 'Zu tun', hint: 'Hier wartet Arbeit auf Sie, zum Beispiel: Entwurf festschreiben, Fahrt einteilen, Rechnung erstellen.\nWer ist dran? Sie.' },
+    { value: 'nachfassen', label: 'Nachfassen', hint: 'Hier fehlt eine Antwort oder eine Zahlung: Angebot ohne Antwort, Rechnung überfällig oder bald fällig.\nWer ist dran? Der Kunde. Fragen Sie nach.' },
+    { value: 'abgeschlossen', label: 'Abgeschlossen', hint: 'Fahrt vorbei und Rechnung bezahlt. Ohne Reise auch: Der Kunde hat das Angebot abgelehnt.\nWer ist dran? Niemand, alles erledigt.' },
+    { value: 'abgesagt', label: 'Abgesagt', hint: 'Reisen, die Sie abgesagt haben.\nWer ist dran? Niemand, die Fahrt findet nicht statt.' },
+    { value: 'alle', label: 'Alle', hint: 'Der ganze Bestand: laufende, abgeschlossene und abgesagte Vorgänge.' },
   ];
 
   q = '';

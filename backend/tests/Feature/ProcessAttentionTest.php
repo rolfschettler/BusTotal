@@ -80,6 +80,44 @@ class ProcessAttentionTest extends TestCase
         $this->assertSame([], $this->row($id)['attention']['todo']);
     }
 
+    public function test_angebot_mit_naher_abfahrt_ist_sofort_nachzufassen(): void
+    {
+        $text = fn (string $id) => array_column($this->row($id)['attention']['follow_up'], 'text');
+
+        // Heute (15.03.) festgeschrieben: 7 Tage vor der Abfahrt sofort, 8 Tage vorher noch nicht
+        $this->assertSame(['Abfahrt in 7 Tagen, noch keine Antwort'], $text($this->offer('2027-03-22')));
+        $this->assertSame([], $text($this->offer('2027-03-23')));
+        $this->assertSame(['Abfahrt morgen, noch keine Antwort'], $text($this->offer('2027-03-16')));
+        $this->assertSame(['Abfahrt heute, noch keine Antwort'], $text($this->offer('2027-03-15')));
+
+        $id = $this->offer('2027-03-19');
+        $this->assertContains($id, collect($this->as(Role::Disponent)->getJson('/api/processes?view=nachfassen')->assertOk()->json('data'))->pluck('id'));
+
+        // Vorbei und immer noch offen: bleibt stehen
+        Carbon::setTestNow('2027-03-20 12:00:00');
+        $this->assertSame(['Abfahrt war am 19.03.2027, noch keine Antwort'], $text($id));
+    }
+
+    public function test_nahe_abfahrt_und_eingetragener_kontakt(): void
+    {
+        $text = fn (string $id) => array_column($this->row($id)['attention']['follow_up'], 'text');
+        $id = $this->offer('2027-03-19');
+
+        // Eigener Termin vor der Abfahrt gilt
+        $this->contact($id, ['follow_up_on' => '2027-03-17'])->assertCreated();
+        $this->assertSame([], $text($id));
+        Carbon::setTestNow('2027-03-17 12:00:00');
+        $this->assertSame(['Abfahrt in 2 Tagen, noch keine Antwort'], $text($id));
+
+        // Ohne Termin (Vorgabe 7 Tage, also nach der Abfahrt): bleibt stehen
+        $this->contact($id, ['contacted_on' => '2027-03-17'])->assertCreated();
+        $this->assertSame(['Abfahrt in 2 Tagen, noch keine Antwort'], $text($id));
+
+        // Zusage: Wir sind dran
+        $this->contact($id, ['contacted_on' => '2027-03-17', 'result' => 'zugesagt'])->assertCreated();
+        $this->assertSame([], $text($id));
+    }
+
     public function test_kontakt_setzt_die_wiedervorlage_und_die_antwort_bestimmt_die_gruppe(): void
     {
         $id = $this->offer();

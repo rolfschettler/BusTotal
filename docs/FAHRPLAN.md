@@ -310,6 +310,8 @@ Quellen: Mittwald-Antworten (Ticket #6077836) und [Mittwald-Entwicklerdoku: PHP-
   `ProcessAttentionTest`, `process-row.spec.ts`. Im Browser geprüft am 2026-12-24. Ursprüngliche Vorgabe: Der Aufbau des Programms soll jederzeit zeigen, was zu tun ist, was erledigt ist
   und was nachgefasst werden muss (Angebot ohne Antwort, Zahlung ausstehend). Fehlt heute: Nachfassen beim Angebot, Übersicht auf der Startseite,
   „bald fällig“, durchgehende Führung bei Belegen ohne Reise.
+- [x] Nahe Abfahrt (2026-12-26): Ist die Abfahrt höchstens 7 Tage entfernt, steht ein Angebot ohne Antwort sofort unter „Nachfassen“ (`ProcessAttention::DEPARTURE_SOON_DAYS`).
+  Ein eingetragener Termin vor der Abfahrt gilt weiter. Tests: `ProcessAttentionTest`.
 - [x] Schritt 5 vollständig (2026-12-24): Linienplan und Kasten „Nächster Schritt“ auch bei Belegen ohne Reise. Der Server liefert die Belegkette
   (`DocumentService::chain`, Feld `chain`), `document-chain.ts` macht daraus Haltestellen, Satz und genau eine Taste. Ersetzt die gelben Hinweise und
   den Kasten zur Anzahlung vom 2026-12-09. Tests: `document-chain.spec.ts`, `ProcessAttentionTest`. Im Browser geprüft (2026-12-24, nur ansehen; Kontakt, Festschreiben und Zahlung nicht gebucht).

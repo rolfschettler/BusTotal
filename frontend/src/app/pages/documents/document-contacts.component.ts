@@ -34,7 +34,7 @@ import { fieldErrors, httpErrorText } from '../../core/http-error';
             }
           </p>
         } @else {
-          <p class="fs-5 mb-3"><span class="badge text-bg-warning">Noch keine Antwort</span> Ohne Kontakt steht das Angebot {{ r.follow_up_days }} Tage nach dem Festschreiben unter „Nachfassen“.</p>
+          <p class="fs-5 mb-3"><span class="badge text-bg-warning">Noch keine Antwort</span> Ohne Kontakt steht das Angebot {{ r.follow_up_days }} Tage nach dem Festschreiben unter „Nachfassen“, bei naher Abfahrt sofort.</p>
         }
 
         @if (r.notes.length) {

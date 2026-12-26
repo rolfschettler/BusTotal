@@ -13,17 +13,34 @@ Ein Vorgang ist eine [Reise](#reise) mit allen ihren Belegen und Fahrtaufträgen
 - **Öffnen:** Ein Klick auf eine Nummer öffnet den Beleg oder Fahrtauftrag. Ein Klick auf die Zeile öffnet die Reise, ohne Reise den neuesten Beleg.
 - **Suche:** Kunde, Fahrtziel (Name der Reise und alle Orte ihrer Strecken, auch Zwischenhalte), Betreff sowie Nummern von Belegen und Fahrtaufträgen, jeweils am Wortanfang. Trifft die Suche einen Ort, der nicht in der Zeile steht, nennt die Zeile ihn („Treffer im Ort“).
 - **Abfahrt von … bis:** zeigt nur Fahrten, die in diesem Zeitraum beginnen.
-- **Zu tun und Nachfassen:** Zwei Ansichten für den Überblick. *Zu tun* zeigt Vorgänge, bei denen Sie dran sind (Entwurf festschreiben, Fahrt einteilen, Rechnung erstellen, Kunde hat zugesagt). *Nachfassen* zeigt Vorgänge, bei denen der Kunde dran ist und es dauert: ein Angebot ohne Antwort (nach 7 Tagen) oder eine Zahlung, die überfällig oder in 3 Tagen fällig ist. Die Startseite zeigt beides mit Zahlen. Siehe [Kunde und Nachfassen](#nachfassen).
-- **Laufende, Abgeschlossen, Abgesagt, Alle:** Beim Öffnen sehen Sie die laufenden Vorgänge. Abgeschlossen ist ein Vorgang von selbst, sobald die Fahrt vorbei und die Rechnung bezahlt ist. Liegen Suchtreffer in einer anderen Ansicht, sagt die Liste das.
+- **Laufende, Zu tun, Nachfassen …:** Diese Tasten bestimmen, welche Vorgänge Sie sehen. Was sie zeigen und wer jeweils dran ist, steht unter [Ansichten](#ansichten).
 - **Reihenfolge:** zuerst die nächste Abfahrt, danach Vorgänge ohne Datum, am Ende vergangene Fahrten. Rechts neben der Suche wählen Sie eine andere Reihenfolge, auch nach Kunde.
+
+## Ansichten: Was wird gezeigt, wer ist dran? {#ansichten}
+
+| Ansicht | Was wird gezeigt? | Wer ist dran? |
+| --- | --- | --- |
+| **Laufende** | Alle Vorgänge, die noch nicht abgeschlossen oder abgesagt sind. So öffnet sich die Liste. | Sie oder der Kunde |
+| **Zu tun** | Vorgänge, bei denen Arbeit auf Sie wartet: Entwurf festschreiben, nach einer Zusage den Auftrag bestätigen, Fahrt einteilen, Rechnung erstellen, Guthaben zurückzahlen. | Sie |
+| **Nachfassen** | Vorgänge, bei denen eine Antwort oder Zahlung fehlt: ein Angebot ohne Antwort (nach 7 Tagen, bei naher Abfahrt sofort) oder eine Zahlung, die überfällig oder in höchstens 3 Tagen fällig ist. | Der Kunde, Sie fragen nach |
+| **Abgeschlossen** | Die Fahrt ist vorbei und die Rechnung bezahlt. Das geschieht von selbst. Gehört das Angebot zu keiner Reise, genügt auch die Absage des Kunden. | Niemand |
+| **Abgesagt** | [Reisen, die Sie abgesagt haben](#reise-absagen). | Niemand |
+| **Alle** | Der ganze Bestand. | |
+
+- *Zu tun* und *Nachfassen* sind Ausschnitte aus *Laufende*. Ein Vorgang kann in beiden stehen, zum Beispiel wenn die Anzahlung überfällig ist und der Bus noch fehlt.
+- Steht ein Vorgang nur unter *Laufende*, ist gerade nichts zu tun: Sie warten zum Beispiel seit gestern auf die Antwort zu einem Angebot.
+- Liegen Suchtreffer in einer anderen Ansicht, sagt die Liste das.
+- Halten Sie die Maus auf eine der Tasten, erscheint eine kurze Erklärung.
 
 ## Kunde und Nachfassen {#nachfassen}
 
 Am festgeschriebenen **Angebot** steht der Kasten **Kunde und Nachfassen**. Mit **Kontakt eintragen** halten Sie fest, wann Sie den Kunden wie erreicht haben (Telefon, E-Mail, persönlich) und was dabei herauskam: *noch offen*, *Kunde sagt zu* oder *Kunde sagt ab*. Bei *noch offen* bestimmen Sie, wann Sie wieder nachfassen; ohne Angabe sind es 7 Tage.
 
+**Nahe Abfahrt:** Sind es bis zur Abfahrt höchstens 7 Tage, steht ein Angebot ohne Antwort sofort unter *Nachfassen*, zum Beispiel mit „Abfahrt in 4 Tagen, noch keine Antwort“. Tragen Sie einen Termin zum Nachfassen ein, der vor der Abfahrt liegt, gilt Ihr Termin.
+
 - Das Angebot selbst bleibt unverändert. Die Kontakte stehen daneben und werden nie geändert; ein Irrtum wird durch einen neuen Eintrag richtiggestellt.
 - *Zusage*: Der Vorgang steht unter *Zu tun*, als Nächstes folgt die Auftragsbestätigung.
-- *Absage*: Der Vorgang ist erledigt (Ansicht *Abgeschlossen*, mit Ihrer Notiz). Meldet sich der Kunde doch noch, tragen Sie eine Zusage ein, dann ist er wieder offen.
+- *Absage*: Ohne Reise ist der Vorgang erledigt (Ansicht *Abgeschlossen*, mit Ihrer Notiz). Eine Reise bleibt unter *Laufende*, bis Sie [die Reise absagen](#reise-absagen). Meldet sich der Kunde doch noch, tragen Sie eine Zusage ein, dann ist er wieder offen.
 
 ## Einzelne Belege {#belegliste}
 
