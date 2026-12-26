@@ -28,7 +28,7 @@ export function plannedValue(planned: Record<string, string>, event: string): { 
   return { date: day.split('.').reverse().join('-'), time };
 }
 
-/** Kurzfassung vor „Fahrt erledigt“: was eingetragen ist und was danach gilt. */
+/** Kurzfassung vor „Rückerfassung abschließen“: was eingetragen ist und was danach gilt. */
 export function completeSummary(report: ReportInput, hasNumber: boolean): string {
   const driven = drivenKm(report.times);
   const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
@@ -44,6 +44,6 @@ export function completeSummary(report: ReportInput, hasNumber: boolean): string
     '',
     ...(hasNumber ? [] : ['• Der Auftrag bekommt jetzt seine Nummer.']),
     '• Die Angaben sind dann gesperrt.',
-    '• Ein Fehler lässt sich mit „Erledigt zurücknehmen“ korrigieren.',
+    '• Ein Fehler lässt sich mit „Rückerfassung zurücknehmen“ korrigieren.',
   ].join('\n');
 }

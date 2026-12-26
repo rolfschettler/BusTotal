@@ -125,6 +125,12 @@ class TripAvailability
         return $hints['tight'] ?? $hints['same_day'] ?? null;
     }
 
+    /** Können zwei Fahrten nicht vom selben Bus oder Fahrer gefahren werden? */
+    public function isBusy(TripOrder $a, TripOrder $b): bool
+    {
+        return ($this->compare($a, $b)['state'] ?? null) === 'busy';
+    }
+
     /** @return array{state: string, trip: TripOrder, minutes: ?int}|null */
     private function compare(TripOrder $order, TripOrder $trip): ?array
     {

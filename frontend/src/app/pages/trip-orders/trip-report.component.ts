@@ -19,7 +19,7 @@ import { completeSummary, drivenKm, kmBetween, plannedText, plannedValue } from 
 
 /**
  * Rückerfassung (Formular-Muster): das Erfassungsblatt des Fahrers in derselben Reihenfolge abtippen. Speichern geht beliebig
- * oft; „Fahrt erledigt“ speichert und schließt ab. Danach ist die Seite gesperrt, bis jemand „Erledigt“ zurücknimmt.
+ * oft; „Rückerfassung abschließen“ speichert und schließt ab. Danach ist die Seite gesperrt, bis jemand die Rückerfassung zurücknimmt.
  */
 @Component({
   selector: 'app-trip-report',
@@ -199,14 +199,14 @@ export class TripReportComponent implements OnInit {
         this.saving.set(false);
         this.apply(d);
         if (d.report.missing.length) {
-          this.notify(false, `Gespeichert. Für „erledigt“ fehlt noch: ${d.report.missing.join(', ')}.`);
+          this.notify(false, `Gespeichert. Für die Rückerfassung fehlt noch: ${d.report.missing.join(', ')}.`);
           return;
         }
         const warnings = d.report.warnings.length ? `\n\nHinweise:\n${d.report.warnings.map((w) => `• ${w}`).join('\n')}` : '';
         const ok = await this.confirm.ask({
-          title: 'Fahrt erledigt',
+          title: 'Rückerfassung abschließen',
           message: completeSummary(d.report, !!d.order.number) + warnings,
-          confirmLabel: 'Fahrt ist erledigt',
+          confirmLabel: 'Abschließen',
           cancelLabel: 'Noch nicht',
         });
         if (!ok) return;
@@ -215,7 +215,7 @@ export class TripReportComponent implements OnInit {
           next: (done) => {
             this.saving.set(false);
             this.apply(done);
-            this.notify(true, 'Die Fahrt ist erledigt.');
+            this.notify(true, 'Die Fahrt ist rückerfasst.');
           },
           error: (e: HttpErrorResponse) => this.fail(e, 'Die Fahrt konnte nicht abgeschlossen werden.'),
         });
@@ -226,15 +226,15 @@ export class TripReportComponent implements OnInit {
 
   async reopen() {
     const d = await askReason(this.modals, {
-      title: 'Erledigt zurücknehmen',
+      title: 'Rückerfassung zurücknehmen',
       message: 'Der Fahrtauftrag steht danach wieder auf „Ausgegeben“. Ihre Eingaben bleiben erhalten und lassen sich ändern.',
       confirmLabel: 'Zurücknehmen',
-      errorText: '„Erledigt“ konnte nicht zurückgenommen werden.',
+      errorText: 'Die Rückerfassung konnte nicht zurückgenommen werden.',
       save: (reason) => this.api.reopen(this.id, reason),
     });
     if (d) {
       this.apply(d);
-      this.notify(true, '„Erledigt“ zurückgenommen.');
+      this.notify(true, 'Rückerfassung zurückgenommen.');
     }
   }
 

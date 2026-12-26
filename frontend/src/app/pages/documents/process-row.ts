@@ -177,7 +177,7 @@ export function nextStep(p: Process, rights: Rights, today: string): NextStep | 
     const planned = orders.filter((o) => o.status === 'disponiert');
     if (planned.length) return { label: planned.length === 1 ? 'Fahrtauftrag ausgeben' : 'Fahrtaufträge ausgeben', ...target(planned) };
     const back = orders.find((o) => o.status === 'ausgegeben' && (o.date_to ?? o.date_from ?? today) < today);
-    if (back) return { label: 'Fahrt zurückerfassen', link: ['/fahrtauftraege', back.id, 'rueckerfassung'] };
+    if (back) return { label: 'Fahrt rückerfassen', link: ['/fahrtauftraege', back.id, 'rueckerfassung'] };
   }
 
   const overdue = docs.find((d) => d.type === 'anzahlung' && d.payment?.overdue);

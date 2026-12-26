@@ -29,12 +29,6 @@ export interface ProcessAttention {
   rejected: boolean;
 }
 
-export interface ProcessOverview {
-  counts: { todo: number; follow_up: number; overdue_payments: number };
-  todo: Process[];
-  follow_up: Process[];
-}
-
 export interface ProcessTripOrder {
   id: string;
   number: string | null;
@@ -92,10 +86,5 @@ export class ProcessService {
     if (query.to) params = params.set('to', query.to);
     if (query.sort !== 'next') params = params.set('sort', query.sort).set('dir', query.dir);
     return this.http.get<ProcessPage>('/api/processes', { params });
-  }
-
-  /** Startseite: Zähler und die dringendsten Vorgänge */
-  overview() {
-    return this.http.get<ProcessOverview>('/api/processes/overview');
   }
 }

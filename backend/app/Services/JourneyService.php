@@ -96,6 +96,13 @@ class JourneyService
             // Die Reise sperren: Zwei gleichzeitige Aufrufe bekämen sonst dieselbe Position (eindeutiger Index, Serverfehler).
             Journey::lockForUpdate()->findOrFail($journeyId);
             $position = (int) JourneySection::where('journey_id', $journeyId)->max('position') + 1;
+            // Ein Ausflug liegt vor der Rückfahrt, auch wenn sie schon geplant ist: Sie rückt eins nach hinten.
+            $last = JourneySection::where('journey_id', $journeyId)->orderByDesc('position')->first();
+            if ($kind === SectionKind::VorOrt && $last?->kind === SectionKind::Rueckfahrt) {
+                $before = $last->position;
+                $last->forceFill(['position' => $position])->save();
+                $position = $before;
+            }
             $section = JourneySection::create([
                 'journey_id' => $journeyId, 'position' => $position, 'kind' => $kind,
                 'start_on' => $startOn, 'surcharge_percent' => $surchargePercent,

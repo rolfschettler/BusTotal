@@ -76,7 +76,7 @@ Dafür brauchen Sie eine **Reise** mit Strecke und eine festgeschriebene Auftrag
 
 ## Teil 5: Überblick und Nachfassen (10 Minuten)
 
-1. Öffnen Sie die **Startseite**. Die Kachel **Überblick** zeigt links *Zu tun* und rechts *Nachfassen*, jeweils mit Zahl und den dringendsten Vorgängen. **Alle anzeigen** öffnet die Vorgangsliste in der passenden Ansicht.
+1. Öffnen Sie die **Startseite**. Die Liste **Was steht an?** zeigt Fahrten und Belege zusammen, die nächste Fahrt zuerst. Jede Zeile nennt den Grund und hat eine Taste.
 2. Öffnen Sie ein **festgeschriebenes Angebot**. Unter dem Beleg steht **Kunde und Nachfassen**. Drücken Sie **Kontakt eintragen**, wählen Sie *Telefon* und *Noch offen*, lassen Sie **Nachfassen am** leer und tragen Sie ein. In der Vorgangsliste steht beim Angebot „Kontakt …, nachfassen …“ (nach 7 Tagen).
 3. Tragen Sie einen weiteren Kontakt mit **Kunde sagt zu** ein: Der Vorgang erscheint unter **Zu tun** („Auftragsbestätigung erstellen“).
 4. Tragen Sie bei einem anderen Angebot **Kunde sagt ab** ein: Der Vorgang verschwindet aus *Laufende* und steht unter **Abgeschlossen**. Eine spätere Zusage öffnet ihn wieder.

@@ -35,13 +35,14 @@
     </div>
   }
 
-  <table class="data-table" style="min-width: 960px">
+  <table class="data-table" style="min-width: 1180px">
     <colgroup>
       <col>
       <col style="width: 26%">
       <col style="width: 200px">
       <col style="width: 200px">
       <col style="width: 140px">
+      @if (canPlan()) { <col style="width: 220px"> }
     </colgroup>
 
     <thead>
@@ -51,6 +52,7 @@
           <th>Zeitraum</th>
           <th>Stand</th>
           <th class="text-end">Betrag brutto</th>
+          @if (canPlan()) { <th><span class="visually-hidden">Aktionen</span></th> }
         </tr>
       </thead>
 
@@ -90,10 +92,18 @@
               }
             </td>
             <td class="text-end">{{ j.amount ? amount(j.amount) : '' }}</td>
+            @if (canPlan()) {
+              <td class="text-end">
+                @if (j.state === 'laufend') {
+                  <a class="btn btn-sm btn-outline-primary" routerLink="/streckenplanung" [queryParams]="{ journey: j.id }" title="Hinfahrt, Ausflug vor Ort oder Rückfahrt planen"
+                     [attr.aria-label]="(j.sections_count ? 'Weitere Strecke: ' : 'Strecke hinzufügen: ') + j.title"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>{{ j.sections_count ? 'Weitere Strecke' : 'Strecke hinzufügen' }}</a>
+                }
+              </td>
+            }
           </tr>
         } @empty {
           <tr>
-            <td colspan="5" class="text-center text-body-secondary py-5">
+            <td [attr.colspan]="canPlan() ? 6 : 5" class="text-center text-body-secondary py-5">
               @if (!loaded()) {
                 Daten werden geladen …
               } @else if (shownQuery()) {

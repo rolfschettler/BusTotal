@@ -59,7 +59,7 @@ Zusagen (die Software ersetzt keine Beratung). Der Produktname steht hier bewuss
 ### Doppelbelegungen sehen, bevor sie entstehen
 - **Problem:** Wer mit Kalender oder Tabelle plant, merkt oft erst am Morgen der Fahrt, dass der Bus zweimal vergeben oder der Fahrer im
   Urlaub ist.
-- **Lösung:** Zwei Wochen auf einen Blick, je Bus oder Fahrer eine Zeile. Schon beim Ziehen und in jeder Auswahl steht, wer frei, belegt
+- **Lösung:** Ein ganzer Monat auf einer Tafel, je Bus oder Fahrer eine Zeile. Schon beim Ziehen und in jeder Auswahl steht, wer frei, belegt
   oder abwesend ist. Offene Fahrten stehen in einer eigenen Liste daneben.
 - **Nutzen:** Keine vergessene Fahrt, weniger Telefonate, und auch zwei Personen können gleichzeitig planen, ohne sich zu überschreiben.
   Die Entscheidung bleibt beim Disponenten: Die Software weist hin, sie sperrt nicht. (Lenk- und Ruhezeiten je Woche prüft sie noch nicht.)

@@ -215,10 +215,12 @@ class ProcessAttentionTest extends TestCase
         $this->assertSame([$todo], $ids('zu_tun'));
         $this->assertEqualsCanonicalizing([$quiet, $follow, $todo], $ids('laufende'));
 
-        $overview = $this->as(Role::Disponent)->getJson('/api/processes/overview')->assertOk()->json();
-        $this->assertSame(['todo' => 1, 'follow_up' => 1, 'overdue_payments' => 0], $overview['counts']);
-        $this->assertSame($follow, $overview['follow_up'][0]['id']);
-        $this->as(Role::Fahrer)->getJson('/api/processes/overview')->assertForbidden();
+        // Dieselben Aufgaben stehen in der Arbeitsliste der Startseite, je mit Grund und Taste
+        $work = collect($this->as(Role::Disponent)->getJson('/api/worklist')->assertOk()->json('data'))->pluck('text', 'action');
+        $this->assertCount(2, $work);
+        $this->assertSame('Kunde hat zugesagt', $work['Auftrag bestätigen']);
+        $this->assertStringContainsString('ohne Antwort', $work['Nachfassen']);
+        $this->as(Role::Fahrer)->getJson('/api/worklist')->assertForbidden();
     }
 
     /** Grundlage für Linienplan und „Nächster Schritt“ am Beleg ohne Reise */

@@ -28,10 +28,4 @@ class ProcessController extends Controller
 
         return response()->json($list->page($filter, max(1, (int) $request->query('page', 1))));
     }
-
-    /** Startseite: Zähler (zu tun, nachfassen, überfällige Zahlungen) und die dringendsten Vorgänge. */
-    public function overview(ProcessList $list): JsonResponse
-    {
-        return response()->json($list->overview());
-    }
 }

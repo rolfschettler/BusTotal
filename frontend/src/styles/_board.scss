@@ -49,16 +49,26 @@
 .board-main { min-width: 0; min-height: 0; overflow: auto; &.dimmed { opacity: 0.55; pointer-events: none; } }
 .board-row {
   display: grid;
-  grid-template-columns: 11rem repeat(14, minmax(3.5rem, 1fr));
-  min-width: 60rem;
+  // Ein Monat ist breiter als der Bildschirm: Die Tafel rollt waagerecht, Namen und Tage bleiben stehen
+  grid-template-columns: 11rem repeat(var(--days), minmax(5.25rem, 1fr));
+  min-width: calc(11rem + var(--days) * 5.25rem);
   border-bottom: 1px solid var(--ui-line);
   // Beim Ziehen zählt nur die Zeile, nicht der Tag: Sie leuchtet durchgehend auf
   &.drop-over .board-name, &.drop-over .board-cell { background: var(--brand-subtle); }
+  // Tagesansicht: je Stunde eine Spalte. Balken liegen über allen Stunden, Beginn und Breite kommen als Prozent aus der Uhrzeit.
+  &.hours {
+    grid-template-columns: 11rem repeat(24, minmax(2.25rem, 1fr));
+    min-width: 65rem;
+    .board-cell { border-left: 1px solid var(--ui-line); }
+    .board-day { place-content: center start; }
+    .board-bar { min-width: 0.5rem; }
+  }
 }
+.board-now { z-index: 1; grid-column: 2 / -1; grid-row: 1 / -1; width: 2px; background: var(--brand-ink); pointer-events: none; }
 .board-name {
   position: sticky;
   left: 0;
-  z-index: 2;
+  z-index: 3;
   grid-column: 1;
   grid-row: 1 / -1;
   display: flex;
@@ -75,11 +85,13 @@
 .board-days {
   position: sticky;
   top: 0;
-  z-index: 3;
+  z-index: 4;
   background: var(--ui-paper);
   .board-name, .board-day { min-height: 2.5rem; color: var(--ui-muted); font-size: 0.8125rem; }
 }
 .board-day { display: grid; place-content: center; text-align: center; line-height: 1.25; strong { color: var(--ui-text); font-weight: 600; } }
+// Der Tag im Kopf öffnet die Tagesansicht: anklickbarer Text, keine Taste
+button.board-day { padding: 0; border: 0; background: none; font: inherit; &:hover strong { text-decoration: underline; } }
 .board-cell { grid-row: 1 / -1; }
 // Die Tage der gezogenen Fahrt im Kopf der Tafel
 .board-days .board-day.drag-day { background: var(--brand); &, strong { color: var(--brand-on); } }
@@ -104,7 +116,22 @@
 .board-day.today { box-shadow: inset 0 -3px 0 var(--brand-ink); }
 .board-cell.today { background: var(--brand-wash); }
 
+// „+ Fahrer 2“: erscheint beim Zeigen auf die Fahrt, rechts im Balken; in schmalen Balken ragt sie nach rechts hinaus
+.board-add {
+  display: none;
+  position: absolute;
+  bottom: 2px;
+  left: max(0px, calc(100% - 5rem));
+  width: 4.875rem;
+  min-height: 1.5rem;
+  padding: 0;
+  font-size: 0.75rem;
+  white-space: nowrap;
+  &:not(:hover) { background: var(--ui-paper); }
+}
+
 .board-bar {
+  position: relative;
   z-index: 1;
   min-width: 0;
   margin: 3px 2px;
@@ -118,10 +145,13 @@
   > span { display: block; }
   // Beginn und Ende nebeneinander, in schmalen Spalten untereinander: Nur mit beiden sieht man, ob Fahrten nacheinander liegen
   .board-meta { display: flex; flex-wrap: wrap; column-gap: 0.1875rem; font-size: 0.75rem; }
-  &:hover { filter: brightness(0.96); }
+  &:hover { z-index: 2; filter: brightness(0.96); .board-add { display: block; } }
   &.is-missing-part { background: var(--ui-warn-ground); }
   &.is-issued { background: var(--ui-ok-ground); }
   &.is-done { color: var(--ui-muted); }
+  // Uhrzeit fehlt: blass über den ganzen Tag
+  &.is-untimed { background: var(--ui-ground); color: var(--ui-muted); }
+  .board-partner { color: var(--ui-muted); font-size: 0.75rem; }
   // Überschneidung oder abwesend: geht vor jedem anderen Zustand
   &.is-clash { background: var(--ui-danger-ground); color: var(--ui-danger); box-shadow: inset 0 0 0 1px; }
   &.current { box-shadow: 0 0 0 2px var(--brand-ink); }

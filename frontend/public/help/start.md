@@ -9,6 +9,7 @@ Die Startseite begrüßt Sie und zeigt Kacheln, die zu Ihrer [Rolle](/hilfe/anme
 | Kachel | Wer sieht sie | Inhalt |
 |---|---|---|
 | Schnellzugriff | Administrator, Disponent, Buchhaltung | Suchfeld für Kunden und der Knopf **Neuer Kunde**. Mit **Suchen** landen Sie in der [Kundenliste](/hilfe/kunden#kundenliste), schon mit Ihrem Suchbegriff. |
+| Was steht an? | Administrator, Disponent, Buchhaltung | **Eine Liste zum Abarbeiten**, Reisen, Fahrten und Belege zusammen. Jede Zeile nennt Termin, Bezeichnung, Nummer und Grund, die Taste führt an die richtige Stelle. Siehe [Die Arbeitsliste](#arbeitsliste). |
 | Einrichtung | Administrator | Eine Checkliste, was für eine startklare Firma noch fehlt. |
 | Daten auf den PC sichern | Administrator | Erscheint 7 Tage nach der letzten [Datensicherung](/hilfe/datensicherung#erinnerung) auf einen PC. |
 | Fällige Fristen im Fuhrpark | Administrator, Disponent | Abgelaufene und in 30 Tagen fällige Prüffristen der Fahrzeuge (HU, SP, Tacho, Wartung), die dringendsten zuerst. Die Kachel erscheint nur, wenn es etwas zu tun gibt. Mehr unter [Fristen](/hilfe/fuhrpark#fristen). |
@@ -27,6 +28,16 @@ Die Software erkennt selbst, welche Punkte erledigt sind, Sie müssen nichts abh
 5. Ersten Kunden angelegt
 
 Offene Punkte sind Verweise: Ein Klick führt Sie an die richtige Stelle, das Fragezeichen daneben erklärt sie. Sobald **alle** Punkte erledigt sind, verschwindet die Kachel.
+
+### Die Arbeitsliste „Was steht an?“ {#arbeitsliste}
+
+Arbeiten Sie die Liste von oben nach unten ab. Ist ein Punkt erledigt, verschwindet er, oder der nächste Schritt steht da.
+
+- **Oben:** alles zu Reisen und Fahrten des gewählten Zeitraums, der nächste Termin zuerst. Rechts oben wählen Sie **1 Woche**, **1 Monat** oder **3 Monate**. Die Liste beginnt immer mit einer Woche. Ist alles geplant, steht dort „Beim Fahrer“ ohne Taste.
+- **Darunter:** was liegen geblieben ist, unabhängig vom Zeitraum, das Älteste zuerst. Zum Beispiel geplante Reisen ohne Angebot (auch wenn sie erst in vielen Monaten stattfinden), Fahrten ohne Rückerfassung, fehlende Rechnungen, Entwürfe, Angebote ohne Antwort und überfällige Zahlungen. Fahrten ohne Datum stehen am Ende.
+- **Spätere Fahrten** stehen nicht in der Liste, unten steht nur ihre Anzahl. Sie erscheinen von selbst, wenn ihr Termin näher rückt.
+- **Ganz unten:** gestellte Rechnungen, die noch nicht fällig sind. 3 Tage vor der Fälligkeit rücken sie nach oben.
+- **Nichts geht verloren:** Eine Reise steht von der Planung bis zur bezahlten Rechnung in der Liste. Ist gerade nichts zu tun und der Termin liegt nach dem gewählten Zeitraum, wird sie unten mitgezählt. Jede Fahrt bis zur Bezahlung finden Sie unter [Fahrtaufträge](/hilfe/fahrten#fahrten-zu-tun).
 
 ## Aufbau der Oberfläche {#aufbau}
 

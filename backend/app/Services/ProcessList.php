@@ -71,7 +71,7 @@ class ProcessList
 
     /**
      * Alle laufenden Vorgänge, die zu Suche und Zeitraum passen, mit ihrer Zeile samt `attention` (zu tun, nachfassen).
-     * In Stücken gelesen; für den Filter „Zu tun“ und „Nachfassen“ und die Zähler der Startseite.
+     * In Stücken gelesen; für den Filter „Zu tun“ und „Nachfassen“ und die Arbeitsliste der Startseite.
      *
      * @param  array<string, mixed>  $filter
      * @return Collection<int, array<string, mixed>>
@@ -81,26 +81,6 @@ class ProcessList
         $heads = $this->filtered('laufende', $filter)->select('u.*')->get();
 
         return $heads->chunk(100)->flatMap(fn ($chunk) => $this->rows($chunk))->values();
-    }
-
-    /** Zähler und die dringendsten Vorgänge für die Startseite. */
-    public function overview(int $limit = 5): array
-    {
-        $rows = $this->attentionRows();
-        $todo = $rows->filter(fn (array $r) => $r['attention']['todo'] !== [])->sortBy(fn (array $r) => $r['date_from'] ?? '9999')->values();
-        $follow = $rows->filter(fn (array $r) => $r['attention']['follow_up'] !== [])
-            ->sortByDesc(fn (array $r) => max(array_column($r['attention']['follow_up'], 'days')))->values();
-        $overdue = $follow->filter(fn (array $r) => collect($r['attention']['follow_up'])->contains(fn ($f) => $f['kind'] === 'zahlung'));
-        $slim = fn (Collection $c) => $c->take($limit)->map(fn (array $r) => [
-            'id' => $r['id'], 'kind' => $r['kind'], 'title' => $r['title'], 'date_from' => $r['date_from'],
-            'customer' => $r['customer'], 'attention' => $r['attention'], 'documents' => $r['documents'],
-        ])->values()->all();
-
-        return [
-            'counts' => ['todo' => $todo->count(), 'follow_up' => $follow->count(), 'overdue_payments' => $overdue->count()],
-            'todo' => $slim($todo),
-            'follow_up' => $slim($follow),
-        ];
     }
 
     /** Alle Vorgänge der Ansicht, die zu Suche und Zeitraum passen (Tabelle `u`, Kunde als `c`). */

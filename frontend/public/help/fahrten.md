@@ -89,7 +89,7 @@ Bevor Sie das erste Angebot schreiben, richtet der **Administrator** diese Dinge
 | 3 | Auftrag bestätigen | Im festgeschriebenen Angebot: **Auftragsbestätigung erstellen** | Verfügbar |
 | 4 | Anzahlung verlangen (optional) | **Anzahlungsrechnung erstellen** | Verfügbar |
 | 5 | Fahrt durchführen | **Fahrtaufträge**: Fahrzeug und Fahrer zuweisen, ausgeben, Fahrer-PDF drucken | Verfügbar |
-| 6 | Fahrt zurückerfassen | **Rückerfassung** im Fahrtauftrag: Zeiten, Kilometerstände, Zusatzleistungen, Kosten | Verfügbar |
+| 6 | Fahrt rückerfassen | **Rückerfassung** im Fahrtauftrag: Zeiten, Kilometerstände, Zusatzleistungen, Kosten | Verfügbar |
 | 7 | Rechnung schreiben | **Rechnung erstellen** aus dem Auftrag | Verfügbar |
 | 8 | Zahlung erfassen | Abschnitt **Zahlungen** in der Rechnung | Verfügbar |
 | 9 | Korrigieren | **Stornieren** und neu erstellen | Verfügbar |
@@ -186,9 +186,28 @@ Auf der Seite der Reise führt beim **Nächsten Schritt** der Link **Fordern Sie
 
 Sobald Sie eine **Auftragsbestätigung festschreiben**, legt {{app}} für jede Strecke und **jeden Bus** einen **Fahrtauftrag** an. Ein Doppeldecker und zwei Kleinbusse auf der Hinfahrt ergeben also drei Fahrtaufträge. Sie müssen nichts anlegen. Alle Fahrtaufträge einer Reise erreichen Sie über **Fahrtaufträge öffnen** in der Reise.
 
+### Was ist zu tun? {#fahrten-zu-tun}
+
+Die Liste **Fahrtaufträge** beginnt mit der Ansicht **Laufende**. Dort steht **jede Fahrt, bis ihre Rechnung bezahlt ist**, auch die regelmäßigen Fahrten. Oben stehen die **kommenden Fahrten**, die nächste zuerst, darunter Fahrten ohne Datum und dann die vergangenen, die noch offen sind. Auch ein ausgegebener Auftrag bleibt also stehen. So sieht auch eine Vertretung sofort alles, ohne Fahrtaufträge einzeln zu öffnen. Die Spalte **Nächster Schritt** nennt den Grund, die Taste darunter führt an die richtige Stelle:
+
+| Schritt | Wann er erscheint |
+|---|---|
+| **Umplanen** | Bus oder Fahrer ist doppelt verplant, oder der Fahrer ist abwesend |
+| **Einteilen** | Datum, Bus oder Fahrer 1 fehlt (Fahrer 2 ist freiwillig) |
+| **Ausgeben** | Die Fahrt ist eingeteilt, der Fahrer hat den Auftrag noch nicht. Fehlen Abfahrt oder Rückkehr, heißt die Taste **Uhrzeiten eintragen** |
+| **Rückerfassen** | Die Fahrt einer Reise ist vorbei, Zeiten und Kilometer fehlen noch |
+| **Abrechnen** | Eine regelmäßige Fahrt ist vorbei und steht noch auf keiner Rechnung |
+| *ohne Taste* | Der Auftrag ist beim Fahrer, die Fahrt steht bevor oder läuft. Nach der Fahrt erscheint dort **Rückerfassen** oder **Abrechnen** |
+| **Rechnung erstellen**, **Rechnung festschreiben** | Die Fahrt ist rückerfasst, die Rechnung fehlt oder ist noch Entwurf |
+| **Zahlung erfassen** | Die Rechnung ist festgeschrieben, aber noch nicht vollständig bezahlt. Der Disponent sieht nur den Stand |
+
+**Regelmäßige Fahrten in einer Zeile:** Warten mehrere regelmäßige Fahrten mit gleicher Bezeichnung auf dieselbe Rechnung, stehen sie als eine Zeile da: oben die Bezeichnung, darunter zum Beispiel „25 regelmäßige Fahrten“. So verdecken sie die einzelnen Fahrten nicht. Ein Klick öffnet die Rechnung mit allen Fahrten. Wenn Sie suchen oder einen Schritt auswählen, erscheint jede Fahrt einzeln.
+
+Farbig hinterlegt ist, was in den nächsten 7 Tagen beginnt oder schon vorbei ist. Eine Fahrt verlässt „Laufende“ erst, wenn ihre Rechnung **vollständig bezahlt** oder die Fahrt abgesagt ist. Ob Sie die Rechnung schon verschickt haben, hält {{app}} nicht fest; bis zum Zahlungseingang bleibt sie sichtbar. **Zu tun** lässt die Fahrten weg, bei denen Sie nur auf den Fahrttag oder die Zahlung warten; oben steht, wie viele das sind. **Alle** zeigt den ganzen Bestand. Die Buchhaltung sieht unter „Zu tun“ nur, was nach der Fahrt kommt.
+
 ### Der Fahrtauftrag {#fahrtauftrag}
 
-Ein neuer Fahrtauftrag hat den Stand **Zu disponieren**: Der Fahrzeugtyp steht fest (aus dem Angebot), Fahrzeug und Fahrer sind noch offen. Oben im Fahrtauftrag zeigt eine **Ablaufleiste**, wo er steht (**Zu disponieren → Disponiert → Ausgegeben → Erledigt**) und was als Nächstes zu tun ist. „Erledigt“ setzen Sie mit der [Rückerfassung](#rueckerfassung). Alle Fahrtaufträge einer Reise stehen auch auf der Seite der Reise.
+Ein neuer Fahrtauftrag hat den Stand **Zu disponieren**: Der Fahrzeugtyp steht fest (aus dem Angebot), Fahrzeug und Fahrer sind noch offen. Oben im Fahrtauftrag zeigt eine **Ablaufleiste**, wo er steht (**Zu disponieren → Disponiert → Ausgegeben → Rückerfasst**) und was als Nächstes zu tun ist. „Rückerfasst“ setzen Sie mit der [Rückerfassung](#rueckerfassung). Alle Fahrtaufträge einer Reise stehen auch auf der Seite der Reise.
 
 **So kommen Sie weiter:** Unter „Nächster Schritt“ steht immer **eine Taste**. Sie springt zum Feld, das noch fehlt (markiert mit „fehlt noch“), speichert, gibt den Auftrag aus oder druckt ihn.
 
@@ -223,21 +242,25 @@ Die **Lenk- und Ruhezeiten** der Fahrer über mehrere Fahrten prüft {{app}} hie
 
 **„Fahrtaufträge prüfen“:** Steht dieser Hinweis in der Reise oder oben im Beleg, passt die Zahl der Busse in der Auftragsbestätigung nicht zur Zahl der Fahrtaufträge, zum Beispiel weil ein Bus dazukam oder wegfiel. {{app}} ändert vorhandene Fahrtaufträge dann nicht von selbst. Prüfen Sie in der Liste, ob einer fehlt oder überzählig ist.
 
-**Abgesagte Reise:** Wird die Reise [abgesagt](/hilfe/belege#reise-absagen), tragen ihre noch nicht erledigten Fahrtaufträge den Stand **Abgesagt**. Sie lassen sich nicht mehr ändern oder ausgeben und belegen Fahrzeug und Fahrer nicht mehr. In der Liste finden Sie sie über den Filter „Abgesagt“.
+**Abgesagte Reise:** Wird die Reise [abgesagt](/hilfe/belege#reise-absagen), tragen ihre noch nicht rückerfassten Fahrtaufträge den Stand **Abgesagt**. Sie lassen sich nicht mehr ändern oder ausgeben und belegen Fahrzeug und Fahrer nicht mehr. In der Liste finden Sie sie über den Filter „Abgesagt“.
 
 ### Die Plantafel {#plantafel}
 
 **Wo:** Menü **Plantafel**. Administrator und Disponent teilen ein, die Buchhaltung sieht die Busse.
 
-Die Plantafel zeigt **zwei Wochen auf einen Blick**: je Bus eine Zeile, je Tag eine Spalte, jede Fahrt als Balken. Mit **Fahrer** oben schalten Sie auf die Fahrer um, dort stehen auch **Urlaub, Krankheit und Schulung**. Mit **Zurück**, **Heute** und **Weiter** blättern Sie, oder Sie wählen ein Datum.
+Die Plantafel zeigt **einen Kalendermonat**: je Bus eine Zeile, je Tag eine Spalte, jede Fahrt als Balken. Mit **Fahrer** oben schalten Sie auf die Fahrer um, dort stehen auch **Urlaub, Krankheit und Schulung**. Mit **Zurück**, **Heute** und **Weiter** blättern Sie, oder Sie wählen ein Datum. Der Monat ist breiter als der Bildschirm: Schieben Sie die Tafel mit dem Balken am unteren Rand zur Seite, die Namen bleiben links stehen. Beim Öffnen steht die Tafel beim heutigen Tag. Klicken Sie links eine Fahrt an, rollt die Tafel zu ihrem Datum.
 
-**Links steht, was noch einzuteilen ist**, die früheste Fahrt zuerst. Fahrten **ohne Datum** stehen darunter für sich: Sie haben noch keinen Tag auf der Tafel und lassen sich nicht ziehen. Klicken Sie die Fahrt an und tragen Sie rechts Abfahrt und Rückkehr am Betriebshof ein, dann steht sie oben bei den Fahrten zum Einteilen. Ganz unten sehen Sie, ob vor oder nach diesen zwei Wochen noch Fahrten offen sind; ein Klick springt dorthin.
+**Ein Tag mit Uhrzeiten:** Mit **Tag** oben oder einem Klick auf einen Tag im Kopf der Tafel sehen Sie einen einzelnen Tag von 0 bis 24 Uhr. Jeder Balken ist so lang wie die Fahrt, von der Abfahrt bis zur Rückkehr am Betriebshof. So erkennen Sie freie Lücken sofort. Bei den Bussen stehen **Fahrer 1 und Fahrer 2** im Balken, bei den Fahrern der Bus und der Kollege (**mit …**). Eine Fahrt mit zwei Fahrern steht bei beiden. Ein **Pfeil** am Rand heißt: Die Fahrt begann an einem früheren Tag oder geht am nächsten weiter. Ein **blasser Balken** über den ganzen Tag heißt: Abfahrt oder Rückkehr ist noch nicht eingetragen. Der senkrechte Strich zeigt die aktuelle Uhrzeit. Eingeteilt wird genauso wie in der Ansicht **Monat**.
+
+**Links steht, was noch einzuteilen ist**, die früheste Fahrt zuerst. Fahrten **ohne Datum** stehen darunter für sich: Sie haben noch keinen Tag auf der Tafel und lassen sich nicht ziehen. Klicken Sie die Fahrt an und tragen Sie rechts Abfahrt und Rückkehr am Betriebshof ein, dann steht sie oben bei den Fahrten zum Einteilen. Ganz unten sehen Sie, ob vor oder nach der gezeigten Zeit noch Fahrten offen sind; ein Klick springt dorthin.
 
 **So teilen Sie ein:**
 1. **Ziehen:** Ziehen Sie die Fahrt mit der Maus auf die Zeile des Busses oder Fahrers. Während Sie ziehen, steht an jeder Zeile **frei**, **knapp**, **belegt** oder **abwesend**. **Es zählt nur die Zeile, nicht der Tag:** Eine gestrichelte Vorschau zeigt, wo die Fahrt landet, nämlich immer an ihrem eigenen Datum.
 2. **Oder anklicken:** Rechts öffnet sich die Einteilung. Wählen Sie **Bus**, **Fahrer 1** und **Fahrer 2** und speichern Sie. Freie stehen in der Auswahl zuerst.
 
-**Umplanen:** Ziehen Sie den Balken auf eine andere Zeile. Ist der Fahrtauftrag schon **ausgegeben**, fragt {{app}} nach einer Begründung. Nehmen Sie Bus oder Fahrer ganz heraus, steht die Fahrt wieder links unter **Noch einzuteilen**, auch wenn sie schon ausgegeben war. Erledigte Fahrten lassen sich nicht verschieben.
+**Zweiter Fahrer:** Fahrer 2 ist freiwillig, ohne ihn gilt die Fahrt als eingeteilt. Schalten Sie oben auf **Fahrer 2**. Links stehen dann alle Fahrten, die nur einen Fahrer haben. Ziehen Sie eine davon auf einen Fahrer, dann wird er **Fahrer 2**. Oder zeigen Sie in der Tafel mit der Maus auf eine Fahrt, klicken Sie auf **+ Fahrer 2** und wählen Sie ihn rechts aus.
+
+**Umplanen:** Ziehen Sie den Balken auf eine andere Zeile. Ist der Fahrtauftrag schon **ausgegeben**, fragt {{app}} nach einer Begründung. Nehmen Sie Bus oder Fahrer ganz heraus, steht die Fahrt wieder links unter **Noch einzuteilen**, auch wenn sie schon ausgegeben war. Rückerfasste Fahrten lassen sich nicht verschieben.
 
 **Gut zu wissen:**
 - **Ein eingetragenes Datum** lässt sich hier nicht verschieben, denn es gehört zum Auftrag des Kunden. Sie ändern es im Fahrtauftrag.
@@ -262,11 +285,11 @@ Für Fahrten, die sich wiederholen, brauchen Sie weder Reise noch Angebot.
 
 **Abrechnen:** am Monatsende mit der [Monatsrechnung](/hilfe/belege#monatsrechnung). Eine Rückerfassung ist dafür nicht nötig.
 
-## Schritt 6: Fahrt zurückerfassen {#rueckerfassung}
+## Schritt 6: Fahrt rückerfassen {#rueckerfassung}
 
-**Wo:** im Fahrtauftrag die Taste **Rückerfassung**, in der Liste der Fahrtaufträge das Symbol mit dem Haken oder auf der Seite der Reise der Link **Rückerfassung**. Der Filter **Noch zu erfassen** zeigt alle Fahrten, die vorbei und noch nicht erledigt sind. Eintragen dürfen Administrator, Disponent und Buchhaltung. Der Auftrag muss mindestens **Disponiert** sein.
+**Wo:** im Fahrtauftrag die Taste **Rückerfassung**, in der Liste der Fahrtaufträge das Symbol mit dem Haken oder auf der Seite der Reise der Link **Rückerfassung**. In der Ansicht **Zu tun** zeigt der Schritt **Rückerfassen** alle Fahrten, bei denen das noch fehlt. Eintragen dürfen Administrator, Disponent und Buchhaltung. Der Auftrag muss mindestens **Disponiert** sein.
 
-Unter **Nächster Schritt** steht eine Taste: **Fehlendes eintragen** springt zum ersten leeren Feld, danach **Speichern** und zuletzt **Fahrt erledigt**.
+Unter **Nächster Schritt** steht eine Taste: **Fehlendes eintragen** springt zum ersten leeren Feld, danach **Speichern** und zuletzt **Rückerfassung abschließen**.
 
 Der Fahrer bringt das ausgefüllte **Erfassungsblatt** zurück, Sie tippen es von oben nach unten ab:
 
@@ -277,11 +300,11 @@ Der Fahrer bringt das ausgefüllte **Erfassungsblatt** zurück, Sie tippen es vo
 5. **Kosten unterwegs** (Maut, Parken, Fähre): Betrag, Beleg-Nummer, ob Sie sie an den Kunden weiterberechnen. **Reisevorleistung** ist je nach Art vorbelegt.
 6. **Notizen.**
 
-**Speichern** geht beliebig oft. **Fahrt erledigt** speichert, zeigt eine Kurzfassung zur Kontrolle und schließt den Auftrag ab. Dafür nötig sind nur der **km-Stand am Anfang und am Ende** (bei Fremdunternehmern nicht) und vollständige Grenzzeilen. Hatte der Auftrag noch keine Nummer, bekommt er sie jetzt. Vor dem Beginn der Fahrt geht „erledigt“ nicht, und ein km-Stand am Ende darf nicht kleiner sein als am Anfang.
+**Speichern** geht beliebig oft. **Rückerfassung abschließen** speichert, zeigt eine Kurzfassung zur Kontrolle und schließt den Auftrag ab. Dafür nötig sind nur der **km-Stand am Anfang und am Ende** (bei Fremdunternehmern nicht) und vollständige Grenzzeilen. Hatte der Auftrag noch keine Nummer, bekommt er sie jetzt. Vor dem Beginn der Fahrt geht das nicht, und ein km-Stand am Ende darf nicht kleiner sein als am Anfang.
 
 **Gelber Kasten „Bitte prüfen“:** nur Hinweise, zum Beispiel wenn die gefahrenen Kilometer stark von der Planung abweichen oder eine Barzahlung ohne Betrag eingetragen ist.
 
-**Fehler nach „erledigt“?** Mit **Erledigt zurücknehmen** (mit Begründung) steht der Auftrag wieder auf **Ausgegeben**, Ihre Eingaben bleiben und lassen sich ändern. Alle Änderungen stehen im Änderungsprotokoll.
+**Fehler nach dem Abschließen?** Mit **Rückerfassung zurücknehmen** (mit Begründung) steht der Auftrag wieder auf **Ausgegeben**, Ihre Eingaben bleiben und lassen sich ändern. Alle Änderungen stehen im Änderungsprotokoll.
 
 Die **Rechnung** übernimmt diese Angaben auf Wunsch, auch den [Auslandsanteil](/hilfe/belege#auslandsanteil), siehe [Aus der Fahrt](/hilfe/belege#aus-der-fahrt). Eine Quittung für Barzahlungen erstellt die Software noch nicht.
 

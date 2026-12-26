@@ -19,11 +19,11 @@
   @if (data(); as r) {
     <div class="head-actions">
       @if (done()) {
-        <button type="button" class="btn btn-outline-secondary" (click)="reopen()"><i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i>Erledigt zurücknehmen …</button>
+        <button type="button" class="btn btn-outline-secondary" (click)="reopen()"><i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i>Rückerfassung zurücknehmen …</button>
       }
       @if (!readOnly()) {
         <button type="button" class="btn btn-outline-secondary" [disabled]="saving()" (click)="complete()">
-          <i class="bi bi-check2-all me-1" aria-hidden="true"></i>Fahrt erledigt …
+          <i class="bi bi-check2-all me-1" aria-hidden="true"></i>Rückerfassung abschließen …
         </button>
       }
     </div>

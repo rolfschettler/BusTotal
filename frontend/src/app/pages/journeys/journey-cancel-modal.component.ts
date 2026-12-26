@@ -43,7 +43,7 @@ export function localToday(now = new Date()): string {
             <p class="small">Bitte informieren Sie die eingeteilten Fahrer und Fremdunternehmer selbst.</p>
           }
           @if (p.kept) {
-            <p class="small">{{ p.kept === 1 ? 'Ein erledigter Fahrtauftrag bleibt' : p.kept + ' erledigte Fahrtaufträge bleiben' }} unverändert.</p>
+            <p class="small">{{ p.kept === 1 ? 'Ein rückerfasster Fahrtauftrag bleibt' : p.kept + ' rückerfasste Fahrtaufträge bleiben' }} unverändert.</p>
           }
           @if (p.payments.length) {
             <div class="alert alert-warning py-2 small">

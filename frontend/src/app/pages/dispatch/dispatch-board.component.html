@@ -4,14 +4,18 @@
   <app-help-link topic="fahrten" anchor="plantafel" label="Plantafel" />
 
   <div class="btn-group" role="group" aria-label="Zeitraum">
-    <button type="button" class="btn btn-outline-secondary" (click)="move(-7)" title="Eine Woche zurück"><i class="bi bi-chevron-left" aria-hidden="true"></i> Zurück</button>
+    <button type="button" class="btn btn-outline-secondary" (click)="move(-1)" [title]="mode() === 'day' ? 'Einen Tag zurück' : 'Einen Monat zurück'"><i class="bi bi-chevron-left" aria-hidden="true"></i> Zurück</button>
     <button type="button" class="btn btn-outline-secondary" (click)="showFrom(today)">Heute</button>
-    <button type="button" class="btn btn-outline-secondary" (click)="move(7)" title="Eine Woche weiter">Weiter <i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+    <button type="button" class="btn btn-outline-secondary" (click)="move(1)" [title]="mode() === 'day' ? 'Einen Tag weiter' : 'Einen Monat weiter'">Weiter <i class="bi bi-chevron-right" aria-hidden="true"></i></button>
   </div>
   <span class="list-range">
-    <label for="boardFrom">Zwei Wochen ab</label>
-    <input type="date" class="form-control" id="boardFrom" [value]="from()" (change)="showFrom($any($event.target).value)" title="Die Tafel beginnt am Montag dieser Woche" />
+    <label for="boardFrom">{{ from() | date: (mode() === 'day' ? 'EEEE' : 'MMMM') }}</label>
+    <input type="date" class="form-control" id="boardFrom" [value]="from()" (change)="showFrom($any($event.target).value)" [title]="mode() === 'day' ? 'Diesen Tag anzeigen' : 'Die Tafel zeigt den Monat dieses Tages'" />
   </span>
+  <div class="btn-group" role="group" aria-label="Zeitspanne">
+    <button type="button" class="btn btn-outline-secondary" [class.active]="mode() === 'day'" [attr.aria-pressed]="mode() === 'day'" (click)="showMode('day')" title="Ein Tag mit Uhrzeiten">Tag</button>
+    <button type="button" class="btn btn-outline-secondary" [class.active]="mode() === 'month'" [attr.aria-pressed]="mode() === 'month'" (click)="showMode('month')" title="Ein Monat, je Tag eine Spalte">Monat</button>
+  </div>
   @if (board()?.drivers) {
     <div class="btn-group" role="group" aria-label="Ansicht">
       <button type="button" class="btn btn-outline-secondary" [class.active]="view() === 'vehicles'" [attr.aria-pressed]="view() === 'vehicles'" (click)="showView('vehicles')"
@@ -22,7 +26,13 @@
               [title]="clashes().drivers ? clashes().drivers + (clashes().drivers === 1 ? ' Fahrer' : ' Fahrer') + ' mit Terminkonflikt' : ''">
         Fahrer@if (clashes().drivers; as n) { <span class="ms-1" [class.board-clash]="view() !== 'drivers'"><i class="bi bi-exclamation-octagon-fill" aria-hidden="true"></i> {{ n }}<span class="visually-hidden"> mit Terminkonflikt</span></span> }
       </button>
+      <button type="button" class="btn btn-outline-secondary" [class.active]="view() === 'drivers2'" [attr.aria-pressed]="view() === 'drivers2'" (click)="showView('drivers2')" title="Zweiten Fahrer einteilen (freiwillig)">Fahrer 2</button>
     </div>
+  }
+
+  @if (canEdit()) {
+    <!-- Behält seinen Platz, damit die Tafel beim Anklicken nicht springt -->
+    <div class="list-note" [class.invisible]="selected()">{{ hint() }}</div>
   }
 
   <div class="list-actions">
@@ -37,25 +47,41 @@
 @if (board(); as b) {
   <div class="board" [class.with-panel]="selected()">
     <aside class="board-side" aria-labelledby="openTitle">
+      @if (view() === 'drivers2') {
+      <h2 id="openTitle">Ohne Fahrer 2 <span class="list-count">{{ single().length }}</span></h2>
+      <p>Ein zweiter Fahrer ist freiwillig.</p>
+      @for (t of single(); track t.id) {
+        <div class="board-open" role="button" tabindex="0" [class.current]="t.id === selectedId()" [attr.aria-pressed]="t.id === selectedId()"
+             [attr.draggable]="canEdit()" (dragstart)="dragStart($event, t, null)" (dragend)="dragEnd()"
+             (click)="selectFromList(t)" (keydown.enter)="selectFromList(t)" (keydown.space)="selectFromList(t); $event.preventDefault()">
+          <strong>{{ t.title }}</strong>
+          <span>{{ period(t) }}</span>
+          @if (t.customer) { <span>{{ t.customer }}</span> }
+          <span>Fahrer 1: {{ t.driver }}</span>
+        </div>
+      } @empty {
+        <p>Keine Fahrt mit nur einem Fahrer.</p>
+      }
+      } @else {
       <h2 id="openTitle">Noch einzuteilen <span class="list-count">{{ open().length }}</span></h2>
       @for (t of open(); track t.id) {
         <div class="board-open" role="button" tabindex="0" [class.current]="t.id === selectedId()" [attr.aria-pressed]="t.id === selectedId()"
              [attr.draggable]="canEdit()" (dragstart)="dragStart($event, t, null)" (dragend)="dragEnd()"
-             (click)="select(t)" (keydown.enter)="select(t)" (keydown.space)="select(t); $event.preventDefault()">
+             (click)="selectFromList(t)" (keydown.enter)="selectFromList(t)" (keydown.space)="selectFromList(t); $event.preventDefault()">
           <strong>{{ t.title }}</strong>
           <span>{{ period(t) }}</span>
           @if (t.customer) { <span>{{ t.customer }}</span> }
           <span class="step-todo">{{ missing(t) }}</span>
         </div>
       } @empty {
-        <p>In diesen zwei Wochen ist alles eingeteilt.</p>
+        <p>{{ dayView() ? 'An diesem Tag' : 'In diesem Monat' }} ist alles eingeteilt.</p>
       }
       @if (undated().length) {
         <h2 class="mt-4">Ohne Datum <span class="list-count">{{ undated().length }}</span></h2>
         <p>{{ canEdit() ? 'Klicken Sie eine Fahrt an und tragen Sie das Datum ein. Danach lässt sie sich einteilen.' : 'Diese Fahrten haben noch keinen Tag auf der Tafel.' }}</p>
         @for (t of undated(); track t.id) {
           <div class="board-open" role="button" tabindex="0" [class.current]="t.id === selectedId()" [attr.aria-pressed]="t.id === selectedId()"
-               (click)="select(t)" (keydown.enter)="select(t)" (keydown.space)="select(t); $event.preventDefault()">
+               (click)="selectFromList(t)" (keydown.enter)="selectFromList(t)" (keydown.space)="selectFromList(t); $event.preventDefault()">
             <strong>{{ t.title }}</strong>
             @if (t.customer) { <span>{{ t.customer }}</span> }
             <span class="step-todo">{{ missing(t) }}</span>
@@ -72,20 +98,28 @@
           {{ b.later.count === 1 ? 'Eine weitere Fahrt' : b.later.count + ' weitere Fahrten' }} ab {{ b.later.date | date: 'dd.MM.yyyy' }}
         </button>
       }
+      }
     </aside>
 
-    <div class="board-main" [class.dimmed]="loading()">
-      <div class="board-row board-days">
+    <div class="board-main" [class.dimmed]="loading()" [style.--days]="days().length">
+      <div class="board-row board-days" [class.hours]="dayView()">
         <div class="board-name">{{ view() === 'vehicles' ? 'Bus' : 'Fahrer' }}</div>
-        @for (d of days(); track d.day; let i = $index) {
-          <div class="board-day" [class.drag-day]="isDragDay(i)" [class.weekend]="d.weekend" [class.today]="d.day === today" [attr.aria-current]="d.day === today ? 'date' : null">
-            {{ d.day | date: 'EEEEEE' }} <strong>{{ d.day | date: 'dd.MM.' }}</strong>
-          </div>
+        @if (dayView()) {
+          @for (h of hours; track h) {
+            <div class="board-day" [class.drag-day]="isDragHour(h)"><span class="visually-hidden">Uhrzeit </span>{{ h }}</div>
+          }
+        } @else {
+          @for (d of days(); track d.day; let i = $index) {
+            <button type="button" class="board-day" [class.drag-day]="isDragDay(i)" [class.weekend]="d.weekend" [class.today]="d.day === today" [attr.aria-current]="d.day === today ? 'date' : null"
+                    (click)="showMode('day', d.day)" title="Diesen Tag mit Uhrzeiten zeigen">
+              {{ d.day | date: 'EEEEEE' }} <strong>{{ d.day | date: 'dd.MM.' }}</strong>
+            </button>
+          }
         }
       </div>
 
       @for (r of rows(); track r.id) {
-        <div class="board-row" [class.drop-over]="over() === r.id && rowUsable(r.id)" [style.grid-template-rows]="'repeat(' + r.lanes + ', auto)'"
+        <div class="board-row" [class.hours]="dayView()" [class.drop-over]="over() === r.id && rowUsable(r.id)" [style.grid-template-rows]="'repeat(' + r.lanes + ', auto)'"
              (dragover)="dragOver($event, r.id)" (drop)="drop($event, r.id)">
           <div class="board-name">
             <strong>{{ r.name }}</strong>
@@ -96,18 +130,25 @@
               @for (c of conflicts(r, view()); track c.text) { <span [class]="c.css">{{ c.text }}</span> }
             }
           </div>
-          @for (d of days(); track d.day; let i = $index) {
-            <div class="board-cell" [class.weekend]="d.weekend" [class.today]="d.day === today" [style.grid-column]="i + 2"></div>
+          @if (dayView()) {
+            @for (h of hours; track h) { <div class="board-cell" [style.grid-column]="h + 2"></div> }
+            @if (nowLine() !== null) { <div class="board-now" aria-hidden="true" [style.margin-left.%]="nowLine()"></div> }
+          } @else {
+            @for (d of days(); track d.day; let i = $index) {
+              <div class="board-cell" [class.weekend]="d.weekend" [class.today]="d.day === today" [style.grid-column]="i + 2"></div>
+            }
           }
           @if (showsPreview(r.id) && dragDays(); as p) {
-            <div class="board-preview" aria-hidden="true" [style.grid-column]="p.start + 2 + ' / span ' + p.span">
+            <div class="board-preview" aria-hidden="true" [style.grid-column]="dayView() ? '2 / -1' : p.start + 2 + ' / span ' + p.span"
+                 [style.margin-left.%]="dragHours()?.left" [style.width]="barWidth(dragHours())">
               <span>{{ drag()?.trip?.title }}</span>
             </div>
           }
           @for (bar of r.bars; track bar.key) {
             @if (bar.trip; as t) {
-              <div class="board-bar" role="button" tabindex="0" [class]="state(t).css" [class.is-clash]="clash(t, view(), r.id)" [class.current]="t.id === selectedId()" [class.before]="bar.before" [class.after]="bar.after"
-                   [style.grid-column]="bar.start + 2 + ' / span ' + bar.span" [style.grid-row]="bar.lane + 1" [title]="barTitle(t)" [attr.aria-label]="barTitle(t)"
+              <div class="board-bar" role="button" tabindex="0" [class]="state(t).css" [class.is-clash]="clash(t, view(), r.id)" [class.current]="t.id === selectedId()" [class.before]="bar.before" [class.after]="bar.after" [class.is-untimed]="bar.hours?.untimed"
+                   [style.margin-left.%]="bar.hours?.left" [style.width]="barWidth(bar.hours)"
+                   [style.grid-column]="bar.hours ? '2 / -1' : bar.start + 2 + ' / span ' + bar.span" [style.grid-row]="bar.lane + 1" [title]="barTitle(t)" [attr.aria-label]="barTitle(t)"
                    [attr.draggable]="canEdit() && !t.locked" (dragstart)="dragStart($event, t, r.id)" (dragend)="dragEnd()"
                    (click)="select(t)" (keydown.enter)="select(t)" (keydown.space)="select(t); $event.preventDefault()">
                 <span class="board-meta">
@@ -115,14 +156,24 @@
                   @if (t.status !== 'disponiert' || !t.warnings.length) { <i class="bi" [class]="state(t).icon" aria-hidden="true"></i> }
                   @if (anyClash(t)) { <i class="bi bi-exclamation-octagon-fill board-clash" aria-hidden="true"></i> }
                   @else if (t.warnings.length) { <i class="bi bi-exclamation-triangle-fill board-warn" aria-hidden="true"></i> }
+                  @if (bar.hours && bar.before) { <i class="bi bi-arrow-left" aria-hidden="true"></i> }
                   @if (t.time && !bar.before) { <span>{{ t.time }}</span> }
                   @if (t.time_to && !bar.after) { <span class="board-until" [class.ms-auto]="bar.span > 1">– {{ t.time_to }}</span> }
+                  @if (bar.hours?.untimed) { <span>{{ t.time && !bar.before ? 'Rückkehr fehlt' : 'Uhrzeit fehlt' }}</span> }
+                  @if (bar.hours && bar.after) { <i class="bi bi-arrow-right ms-auto" aria-hidden="true"></i> }
                 </span>
                 <span>{{ t.title }}</span>
+                @if (bar.hours) {
+                  @for (p of partners(t, view(), r.id); track $index) { <span class="board-partner">{{ p }}</span> }
+                }
+                <!-- Nur beim Zeigen mit der Maus. Mit der Tastatur öffnet der Balken selbst dieselbe Einteilung. -->
+                @if (canEdit() && canAdd(t)) {
+                  <button type="button" class="btn btn-outline-secondary btn-sm board-add" tabindex="-1" aria-hidden="true" title="Zweiten Fahrer einteilen (freiwillig)" (click)="addDriver2($event, t)">+ Fahrer 2</button>
+                }
               </div>
             } @else if (bar.absence) {
               <div class="board-bar is-absent" [class.before]="bar.before" [class.after]="bar.after" [title]="bar.absence.label"
-                   [style.grid-column]="bar.start + 2 + ' / span ' + bar.span" [style.grid-row]="bar.lane + 1">
+                   [style.grid-column]="bar.hours ? '2 / -1' : bar.start + 2 + ' / span ' + bar.span" [style.grid-row]="bar.lane + 1">
                 <span>{{ bar.absence.label }}</span>
               </div>
             }
@@ -210,7 +261,7 @@
   <span><i class="bi bi-circle-half" aria-hidden="true"></i> Bus oder Fahrer fehlt</span>
   <span><i class="bi bi-check2" aria-hidden="true"></i> Eingeteilt</span>
   <span><i class="bi bi-send-check" aria-hidden="true"></i> Ausgegeben</span>
-  <span><i class="bi bi-check2-all" aria-hidden="true"></i> Erledigt</span>
+  <span><i class="bi bi-check2-all" aria-hidden="true"></i> Rückerfasst</span>
   @if (canEdit()) { <span class="board-clash"><i class="bi bi-exclamation-octagon-fill" aria-hidden="true"></i> Überschneidung oder abwesend</span> }
   @if (canEdit()) { <span><i class="bi bi-exclamation-triangle-fill board-warn" aria-hidden="true"></i> Bitte prüfen</span> }
   <span class="ms-auto">Lenk- und Ruhezeiten prüft die Plantafel noch nicht.</span>

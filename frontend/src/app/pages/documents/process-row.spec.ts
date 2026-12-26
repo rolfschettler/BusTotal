@@ -74,7 +74,7 @@ describe('Vorgangszeile', () => {
     expect(nextStep(process({ documents: confirmed, trip_orders: [order(), order({ id: 't2' })] }), all, today)?.queryParams)
       .toEqual({ journey_id: 'p1' });
     expect(nextStep(process({ documents: confirmed, trip_orders: [order({ status: 'ausgegeben', date_to: '2027-03-01' })] }), all, today)?.label)
-      .toBe('Fahrt zurückerfassen');
+      .toBe('Fahrt rückerfassen');
   });
 
   it('bietet nichts an, was das Konto nicht darf, und nichts bei beendeten Vorgängen', () => {

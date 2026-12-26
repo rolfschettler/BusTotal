@@ -27,7 +27,7 @@ class ProcessAttention
 
     /**
      * @param  array<string, mixed>  $row
-     * @return array{todo: list<string>, follow_up: list<array{kind: string, text: string, days: int}>, rejected: bool}
+     * @return array{todo: list<string>, follow_up: list<array{kind: string, document_id: ?string, text: string, days: int}>, rejected: bool}
      */
     public static function of(array $row, ?string $today = null): array
     {
@@ -69,7 +69,7 @@ class ProcessAttention
                 $planned = isset($contact['follow_up_on']) && $departure !== null && $due->lt($departure);
                 if ($due->lte($today) || ($urgent && ! $planned)) {
                     $days = max(0, (int) $since->diffInDays($today));
-                    $follow[] = ['kind' => 'angebot', 'days' => $days, 'text' => match (true) {
+                    $follow[] = ['kind' => 'angebot', 'document_id' => $offer['id'] ?? null, 'days' => $days, 'text' => match (true) {
                         $urgent => self::departureText($departure, $today).', noch keine Antwort',
                         $days === 0 => 'Angebot: heute nachfassen',
                         default => 'Angebot seit '.$days.' '.($days === 1 ? 'Tag' : 'Tagen').' ohne Antwort',
@@ -113,9 +113,9 @@ class ProcessAttention
             $left = (int) $today->diffInDays(Carbon::parse($d['due_date'])->startOfDay(), false);
             $name = $d['type'] === 'anzahlung' ? 'Anzahlung' : 'Rechnung';
             if ($left < 0) {
-                $follow[] = ['kind' => 'zahlung', 'days' => -$left, 'text' => $name.' seit '.(-$left).' '.($left === -1 ? 'Tag' : 'Tagen').' überfällig'];
+                $follow[] = ['kind' => 'zahlung', 'document_id' => $d['id'] ?? null, 'days' => -$left, 'text' => $name.' seit '.(-$left).' '.($left === -1 ? 'Tag' : 'Tagen').' überfällig'];
             } elseif ($left <= self::DUE_SOON_DAYS) {
-                $follow[] = ['kind' => 'zahlung_bald', 'days' => 0, 'text' => $name.($left === 0 ? ' heute fällig' : ' in '.$left.' '.($left === 1 ? 'Tag' : 'Tagen').' fällig')];
+                $follow[] = ['kind' => 'zahlung_bald', 'document_id' => $d['id'] ?? null, 'days' => 0, 'text' => $name.($left === 0 ? ' heute fällig' : ' in '.$left.' '.($left === 1 ? 'Tag' : 'Tagen').' fällig')];
             }
         }
 
@@ -134,7 +134,7 @@ class ProcessAttention
         };
     }
 
-    private static function label(string $type): string
+    public static function label(string $type): string
     {
         return ['angebot' => 'Angebot', 'auftragsbestaetigung' => 'Auftragsbestätigung', 'anzahlung' => 'Anzahlungsrechnung', 'rechnung' => 'Rechnung'][$type] ?? 'Beleg';
     }

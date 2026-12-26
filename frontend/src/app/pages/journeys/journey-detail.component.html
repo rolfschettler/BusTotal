@@ -76,7 +76,7 @@
     @if (planning()) {
       <a class="btn" [class.btn-primary]="addFirst()" [class.btn-outline-primary]="!addFirst()"
          routerLink="/streckenplanung" [queryParams]="{ journey: j.id }">
-        <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Strecke hinzufügen
+        <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>{{ j.sections.length ? 'Weitere Strecke' : 'Strecke hinzufügen' }}
       </a>
     }
     @if (j.quote.draft_id; as draftId) {
@@ -192,7 +192,7 @@
     <!-- Nach dem Festschreiben führt „Nächster Schritt“ durch die Belege; eine weitere Strecke fügt man dann hier an. -->
     @if (canChange() && !planning()) {
       <a class="btn btn-outline-primary mt-2" routerLink="/streckenplanung" [queryParams]="{ journey: j.id }">
-        <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Strecke hinzufügen
+        <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>{{ j.sections.length ? 'Weitere Strecke' : 'Strecke hinzufügen' }}
       </a>
     }
 

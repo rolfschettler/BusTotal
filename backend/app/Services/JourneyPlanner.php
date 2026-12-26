@@ -154,9 +154,31 @@ class JourneyPlanner
             $this->documents->removeSectionLines($draft, $s->id);
             $this->documents->appendLines($draft, $new[$s->id]);
         }
+        $this->orderLines($journey, $draft);
         $this->stamp($todo);
 
         return ['id' => $draft->id, 'created' => false, 'updated' => $todo->pluck('title')->all()];
+    }
+
+    /**
+     * Die Positionen der Strecken im Entwurf stehen wie auf der Reise (Ausflug vor der Rückfahrt). Positionen ohne Strecke
+     * bleiben an ihrem Platz, innerhalb einer Strecke bleibt die Reihenfolge.
+     */
+    private function orderLines(Journey $journey, Document $draft): void
+    {
+        $rank = JourneySection::where('journey_id', $journey->id)->pluck('position', 'id');
+        $lines = DocumentLine::where('document_id', $draft->id)->orderBy('position')->get()->filter(fn (DocumentLine $l) => isset($rank[$l->journey_section_id]))->values();
+        $slots = $lines->pluck('position')->all();
+        $moved = $lines->sortBy(fn (DocumentLine $l) => $rank[$l->journey_section_id])->values()
+            ->map(fn (DocumentLine $l, int $i) => [$l, $slots[$i]])->filter(fn (array $m) => $m[0]->position !== $m[1]);
+        // Je Beleg gibt es jede Nummer nur einmal: erst auf freie Nummern hinter allen Positionen, dann an den richtigen Platz
+        $free = (int) DocumentLine::where('document_id', $draft->id)->max('position');
+        foreach ($moved as [$line]) {
+            $line->forceFill(['position' => ++$free])->save();
+        }
+        foreach ($moved as [$line, $position]) {
+            $line->forceFill(['position' => $position])->save();
+        }
     }
 
     /** Merkt für jede Strecke, mit welchen Eingaben ihre Positionen berechnet wurden. */

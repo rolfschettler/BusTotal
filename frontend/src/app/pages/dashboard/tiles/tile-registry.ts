@@ -3,11 +3,11 @@ import { Role } from '../../../core/auth.service';
 import { BackupTileComponent } from './backup.tile';
 import { DriverDeadlinesTileComponent } from './driver-deadlines.tile';
 import { DriverTileComponent } from './driver.tile';
-import { OverviewTileComponent } from './overview.tile';
 import { QuickActionsTileComponent } from './quick-actions.tile';
 import { RecentCustomersTileComponent } from './recent-customers.tile';
 import { SetupTileComponent } from './setup.tile';
 import { VehicleDeadlinesTileComponent } from './vehicle-deadlines.tile';
+import { WorkListTileComponent } from './work-list.tile';
 
 export interface TileDef {
   id: string;
@@ -27,7 +27,7 @@ export interface TileDef {
  */
 export const TILES: TileDef[] = [
   { id: 'quick-actions', roles: ['admin', 'disponent', 'buchhaltung'], component: QuickActionsTileComponent },
-  { id: 'overview', roles: ['admin', 'disponent', 'buchhaltung'], component: OverviewTileComponent },
+  { id: 'work-list', roles: ['admin', 'disponent', 'buchhaltung'], component: WorkListTileComponent },
   { id: 'setup', roles: ['admin'], component: SetupTileComponent },
   { id: 'backup', roles: ['admin'], component: BackupTileComponent },
   { id: 'vehicle-deadlines', roles: ['admin', 'disponent'], component: VehicleDeadlinesTileComponent },

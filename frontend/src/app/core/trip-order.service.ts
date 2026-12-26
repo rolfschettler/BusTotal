@@ -19,6 +19,21 @@ export interface TripOrderBoarding {
   passengers: string | null;
 }
 
+export type TripStep = 'umplanen' | 'einteilen' | 'ausgeben' | 'erfassen' | 'abrechnen' | 'berechnen' | 'abwarten' | 'zahlung';
+
+/** Was an einem Fahrtauftrag als Nächstes zu tun ist (Regel im Server: TripAttention) */
+export interface TripNextStep {
+  step: TripStep;
+  /** Taste; null: gerade nichts zu tun, die Fahrt wird aber weiter verfolgt */
+  label: string | null;
+  /** warum, z. B. „Bus und Fahrer fehlen“ */
+  text: string;
+  /** dringend: beginnt in den nächsten 7 Tagen, ist schon vorbei oder die Zahlung ist überfällig */
+  soon: boolean;
+  /** Rechnung, um die es geht; gibt es noch keine, der Auftrag dazu */
+  document_id?: string | null;
+}
+
 export interface TripOrder {
   id: string;
   number: string | null;
@@ -61,6 +76,12 @@ export interface TripOrder {
   billing_document?: { id: string; number: string | null } | null;
   /** gesetzt, wenn die Reise abgesagt oder die regelmäßige Fahrt gestrichen wurde; der Stand darunter bleibt für die Rücknahme erhalten */
   cancelled_at?: string | null;
+  /** nur in der Liste; null: Rechnung bezahlt oder Fahrt abgesagt */
+  next_step?: TripNextStep | null;
+  /** nur in der Liste: kommende (auch laufende), undatierte oder vergangene Fahrt */
+  period?: 'upcoming' | 'none' | 'past';
+  /** nur in der Liste: Die Zeile steht für mehrere regelmäßige Fahrten derselben Rechnung (`date_from` bis `to`) */
+  group?: { count: number; to: string } | null;
   /** nur im Einzelabruf */
   warnings?: TripOrderWarning[];
   document_number?: string | null;
@@ -203,12 +224,14 @@ export class TripOrderService {
   private http = inject(HttpClient);
   private base = '/api/trip-orders';
 
-  list(opts: { q: string; status: string; journeyId: string; page: number }) {
+  list(opts: { q: string; status: string; step?: TripStep | 'laufend' | 'zu_tun' | ''; journeyId: string; page: number }) {
     let params = new HttpParams().set('page', opts.page);
     if (opts.q.trim()) params = params.set('q', opts.q.trim());
     if (opts.status) params = params.set('status', opts.status);
+    if (opts.step) params = params.set('step', opts.step);
     if (opts.journeyId) params = params.set('journey_id', opts.journeyId);
-    return this.http.get<Page<TripOrder>>(this.base, { params });
+    // `trips`: Fahrten hinter den Zeilen, `waiting`: laufende Fahrten, die „Zu tun“ weglässt, `past_page`: Seite, auf der die vergangenen beginnen
+    return this.http.get<Page<TripOrder> & { trips?: number; waiting?: number; past_page?: number | null }>(this.base, { params });
   }
 
   get(id: string) {
@@ -266,13 +289,32 @@ export class TripOrderService {
   }
 }
 
+/** Die Schritte in der Reihenfolge, in der sie dringend sind. Texte für Startseite und Filter. */
+export const TRIP_STEPS: { value: TripStep; label: string; planning: boolean; waiting?: boolean }[] = [
+  { value: 'umplanen', label: 'Umplanen: doppelt verplant oder abwesend', planning: true },
+  { value: 'einteilen', label: 'Einteilen: Bus, Fahrer oder Datum fehlt', planning: true },
+  { value: 'ausgeben', label: 'An Fahrer ausgeben', planning: true },
+  { value: 'erfassen', label: 'Rückerfassen: Fahrt ist vorbei', planning: false },
+  { value: 'abrechnen', label: 'Abrechnen: regelmäßige Fahrt ist vorbei', planning: false },
+  { value: 'berechnen', label: 'Rechnung erstellen oder festschreiben', planning: false },
+  { value: 'abwarten', label: 'Beim Fahrer: Fahrt steht bevor', planning: false, waiting: true },
+  { value: 'zahlung', label: 'Rechnung noch nicht bezahlt', planning: false, waiting: true },
+];
+
+/** Wohin der nächste Schritt führt */
+export function tripStepLink(o: TripOrder): string[] {
+  if (o.next_step?.step === 'abrechnen') return ['/fahrtauftraege/monatsrechnung'];
+  if (o.next_step?.document_id) return ['/belege', o.next_step.document_id];
+  return o.next_step?.step === 'erfassen' ? ['/fahrtauftraege', o.id, 'rueckerfassung'] : ['/fahrtauftraege', o.id];
+}
+
 /** Filter der Liste: die Stände und zusätzlich „Abgesagt“. */
 export const TRIP_ORDER_STATUS: { value: TripOrderStatus | 'abgesagt' | 'zu_erfassen'; label: string }[] = [
   { value: 'zu_erfassen', label: 'Noch zu erfassen' },
   { value: 'entwurf', label: 'Zu disponieren' },
   { value: 'disponiert', label: 'Disponiert' },
   { value: 'ausgegeben', label: 'Ausgegeben' },
-  { value: 'erledigt', label: 'Erledigt' },
+  { value: 'erledigt', label: 'Rückerfasst' },
   { value: 'abgesagt', label: 'Abgesagt' },
 ];
 

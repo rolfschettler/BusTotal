@@ -110,6 +110,40 @@ describe('DispatchBoardComponent', () => {
     answerAvailability();
   });
 
+  it('teilt über „Fahrer 2“ oben einen zweiten Fahrer aus der Liste links ein', async () => {
+    const b = board([trip({ vehicle_id: 'v1', vehicle: 'B-01', driver_id: 'd1', driver: 'Bauer, Stefan', status: 'disponiert' })]);
+    b.drivers!.push({ id: 'd2', name: 'Huber, Josef', detail: 'D', archived: false });
+    start(b);
+    expect(el.querySelector('.board-open')).toBeNull();
+    Array.from(el.querySelectorAll<HTMLButtonElement>('.list-head button')).find((x) => x.textContent!.trim() === 'Fahrer 2')!.click();
+    fixture.detectChanges();
+    const item = el.querySelector('.board-open')!;
+    expect(item.textContent).toContain('Fahrer 1: Bauer, Stefan');
+    drag('dragstart', item);
+    answerAvailability();
+    expect(row(0).textContent).toContain('ist Fahrer 1');
+    expect(row(1).textContent).toContain('frei');
+    drag('drop', row(1));
+    await settle();
+    const { base, ...change } = http.expectOne((r) => r.method === 'PUT').request.body;
+    expect(change).toEqual({ driver2_id: 'd2' });
+    expect(base.driver_id).toBe('d1');
+    http.match(() => true);
+  });
+
+  it('führt mit „+ Fahrer 2“ am Balken direkt in das Feld', async () => {
+    start(board([trip({ vehicle_id: 'v1', vehicle: 'B-01', driver_id: 'd1', driver: 'Bauer, Stefan', status: 'disponiert' })]));
+    document.body.appendChild(el);
+    const note = el.querySelector('.list-note')!;
+    expect(note.textContent).toContain('auf einen Bus');
+    expect(note.classList).not.toContain('invisible');
+    row(0).querySelector<HTMLElement>('.board-add')!.click();
+    await settle();
+    answerAvailability();
+    expect(document.activeElement?.id).toBe('board_driver2');
+    expect(note.classList).toContain('invisible');
+  });
+
   it('lädt den neuen Stand, wenn jemand anders schneller war', async () => {
     start(board([trip({})]));
     drag('dragstart', el.querySelector('.board-open')!);
@@ -169,17 +203,93 @@ describe('DispatchBoardComponent', () => {
     expect('driver_id' in put.request.body).toBeFalse();
     put.flush({});
     const load = http.expectOne((r) => r.url.endsWith('/board'));
-    expect(load.request.params.get('from')).toBe('2027-06-07');
+    expect(load.request.params.get('from')).toBe('2027-06-01');
     load.flush(board([trip({ date_from: '2027-06-09', date_to: '2027-06-09' })], { from: '2027-06-07', to: '2027-06-20' }));
     fixture.detectChanges();
     answerAvailability();
     expect(el.querySelector('#board_vehicle')).toBeTruthy();
   });
 
+  it('öffnet mit einem Klick den Tag mit Uhrzeiten, behält die Fahrt und teilt dort genauso ein', async () => {
+    const timed = trip({ time: '06:00', time_to: '18:00', date_to: '2027-05-11', times_missing: false, vehicle_id: 'v1', vehicle: 'B-01', driver_id: 'd1', driver: 'Bauer, Stefan' });
+    start(board([timed]));
+    row(0).querySelector<HTMLElement>('.board-bar')!.click();
+    await settle();
+    answerAvailability();
+    el.querySelectorAll<HTMLElement>('.board-day')[1].click();
+    await settle();
+    const load = http.expectOne((r) => r.url.endsWith('/board'));
+    expect([load.request.params.get('from'), load.request.params.get('days')]).toEqual(['2027-05-11', '1']);
+    load.flush(board([timed], { from: '2027-05-11', to: '2027-05-11' }));
+    fixture.detectChanges();
+    answerAvailability();
+    expect(el.querySelector('.board-panel')).toBeTruthy();
+    expect(el.querySelectorAll('.board-day').length).toBe(24);
+    const bar = row(0).querySelector<HTMLElement>('.board-bar')!;
+    expect([bar.style.marginLeft, bar.style.width]).toEqual(['25%', 'calc(50% - 2px)']);
+    expect(bar.textContent).toContain('Bauer, Stefan');
+    expect(el.querySelector('.board-now')).toBeNull();
+
+    drag('dragstart', bar);
+    answerAvailability();
+    drag('dragover', row(1));
+    fixture.detectChanges();
+    expect(row(1).querySelector<HTMLElement>('.board-preview')!.style.marginLeft).toBe('25%');
+    expect(el.querySelectorAll('.board-day.drag-day').length).toBe(12);
+    drag('dragend', bar);
+    fixture.detectChanges();
+
+    // Weiter blättert einen Tag, „Monat“ zeigt den ganzen Kalendermonat
+    const press = (text: string) => Array.from(el.querySelectorAll<HTMLButtonElement>('.list-head button')).find((b) => b.textContent!.includes(text))!.click();
+    press('Weiter');
+    await settle();
+    const next = http.expectOne((r) => r.url.endsWith('/board'));
+    expect(next.request.params.get('from')).toBe('2027-05-12');
+    next.flush(board([], { from: '2027-05-12', to: '2027-05-12' }));
+    press('Monat');
+    await settle();
+    const month = http.expectOne((r) => r.url.endsWith('/board'));
+    expect([month.request.params.get('from'), month.request.params.get('days')]).toEqual(['2027-05-01', '31']);
+    month.flush(board([], { from: '2027-05-01', to: '2027-05-31' }));
+    fixture.detectChanges();
+    expect(el.querySelectorAll('.board-day').length).toBe(31);
+  });
+
+  it('rollt waagerecht zum Tag der Fahrt, die links angeklickt wird, und die Namen bleiben stehen', async () => {
+    start(board([trip({ date_from: '2027-05-28', date_to: '2027-05-28' })], { from: '2027-05-01', to: '2027-05-31' }));
+    document.body.appendChild(el);
+    el.style.width = '1200px';
+    el.style.height = '600px';
+    const main = el.querySelector<HTMLElement>('.board-main')!;
+    main.scrollLeft = 0;
+    expect(main.scrollWidth).toBeGreaterThan(main.clientWidth);
+    el.querySelector<HTMLElement>('.board-open')!.click();
+    await settle();
+    answerAvailability();
+    const box = (e: Element) => e.getBoundingClientRect();
+    const day = box(el.querySelectorAll('.board-day')[27]);
+    const name = box(row(0).querySelector('.board-name')!);
+    expect(main.scrollLeft).toBeGreaterThan(0);
+    expect(day.left).toBeGreaterThanOrEqual(name.right - 1);
+    expect(day.right).toBeLessThanOrEqual(box(main).right + 1);
+    expect(Math.abs(name.left - box(main).left)).toBeLessThan(2);
+  });
+
+  it('zeigt am heutigen Tag die aktuelle Uhrzeit', async () => {
+    start(board([]));
+    const p = (n: number) => String(n).padStart(2, '0');
+    const now = new Date();
+    const day = `${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())}`;
+    fixture.componentInstance.showMode('day');
+    await settle();
+    answerBoard(board([], { from: day, to: day }));
+    expect(el.querySelectorAll('.board-now').length).toBe(2);
+  });
+
   it('zeigt der Buchhaltung nur die Busse, ohne Ziehen und Ändern', async () => {
     start(board([trip({ vehicle_id: 'v1', vehicle: 'B-01' })], { drivers: null }), 'buchhaltung');
     expect(el.textContent).not.toContain('Bauer');
-    expect(el.querySelector('[draggable="true"]')).toBeNull();
+    expect(el.querySelector('[draggable="true"], .board-add, .list-note')).toBeNull();
     el.querySelector<HTMLElement>('.board-bar')!.click();
     await settle();
     expect(el.querySelector('.board-panel select')).toBeNull();

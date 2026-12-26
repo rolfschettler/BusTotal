@@ -1,5 +1,5 @@
 import { Board, BoardTrip } from '../../core/trip-order.service';
-import { EXTERNAL_ROW, addDays, barState, boardDays, boardRows, clashRows, daySpan, dropChange, hasAnyClash, hasClash, missingText, mondayOf, openTrips, periodText, rowConflicts, undatedTrips } from './board';
+import { EXTERNAL_ROW, addDays, barPartners, barState, boardDays, boardRows, canAddDriver2, clashRows, daySpan, dropChange, hasAnyClash, hasClash, missingText, monthEnd, monthStart, openTrips, periodText, rowConflicts, touchesHour, tripHours, undatedTrips, withoutDriver2 } from './board';
 
 const trip = (over: Partial<BoardTrip> = {}): BoardTrip => ({
   id: 't', number: null, title: 'Wien', customer: null, date_from: '2027-05-10', date_to: '2027-05-10', time: null, time_to: null, times_missing: true, depot_departure_at: null, depot_return_at: null, departure_at: null, passengers: null,
@@ -12,11 +12,13 @@ const board = (over: Partial<Board> = {}): Board => ({
 });
 
 describe('Plantafel', () => {
-  it('beginnt am Montag und verliert bei der Zeitumstellung keinen Tag', () => {
-    expect(mondayOf('2027-05-10')).toBe('2027-05-10');
-    expect(mondayOf('2027-05-16')).toBe('2027-05-10');
+  it('zeigt den Kalendermonat und verliert bei der Zeitumstellung keinen Tag', () => {
+    expect(monthStart('2027-05-16')).toBe('2027-05-01');
+    expect([monthStart('2026-12-31', 1), monthStart('2027-01-31', -1), monthStart('2027-01-31', 1)]).toEqual(['2027-01-01', '2026-12-01', '2027-02-01']);
+    expect([monthEnd('2028-02-10'), monthEnd('2026-12-01')]).toEqual(['2028-02-29', '2026-12-31']);
+    expect(boardDays('2027-03-01', '2027-03-31').length).toBe(31);
     expect(addDays('2027-03-27', 2)).toBe('2027-03-29');
-    const days = boardDays('2027-03-22');
+    const days = boardDays('2027-03-22', '2027-04-04');
     expect(days.length).toBe(14);
     expect(days.filter((d) => d.weekend).map((d) => d.day)).toEqual(['2027-03-27', '2027-03-28', '2027-04-03', '2027-04-04']);
   });
@@ -32,6 +34,45 @@ describe('Plantafel', () => {
     ]);
     expect(rows[0].lanes).toBe(2);
     expect(rows[1].lanes).toBe(1);
+  });
+
+  it('zeichnet den Tag in echter Länge und stellt nur Überschneidungen untereinander', () => {
+    const at = (id: string, time: string, time_to: string, over: Partial<BoardTrip> = {}) => trip({ id, vehicle_id: 'v1', time, time_to, times_missing: false, ...over });
+    const rows = boardRows(board({ to: '2027-05-10', trips: [
+      at('spät', '12:00', '18:00'), at('früh', '06:00', '12:00'), at('quer', '09:00', '15:00'),
+      at('gestern', '08:00', '03:00', { date_from: '2027-05-09' }), at('morgen', '21:00', '08:00', { date_to: '2027-05-11' }),
+      at('vorbei', '08:00', '09:00', { date_from: '2027-05-09', date_to: '2027-05-09' }),
+    ] }), 'vehicles');
+    expect(rows[0].bars.map((b) => [b.key, b.hours!.left, b.hours!.width, b.lane, b.before, b.after])).toEqual([
+      ['gestern', 0, 12.5, 0, true, false], ['früh', 25, 25, 0, false, false], ['quer', 37.5, 25, 1, false, false],
+      ['spät', 50, 25, 0, false, false], ['morgen', 87.5, 12.5, 0, false, true],
+    ]);
+    expect(rows[0].lanes).toBe(2);
+  });
+
+  it('füllt den Tag, wenn Abfahrt oder Rückkehr fehlt', () => {
+    expect(tripHours('2027-05-10', trip({ time: '08:00' }))).toEqual({ left: 0, width: 100, untimed: true });
+    // Mitten in einer mehrtägigen Fahrt ist sicher, dass der Bus unterwegs ist
+    expect(tripHours('2027-05-10', trip({ date_from: '2027-05-09', date_to: '2027-05-11' }))).toEqual({ left: 0, width: 100, untimed: false });
+    expect(tripHours('2027-05-10', trip({ date_from: null }))).toBeNull();
+  });
+
+  it('zeigt einen abwesenden Fahrer am ganzen Tag und Fahrten darunter', () => {
+    const b = board({ to: '2027-05-10', absences: [{ driver_id: 'd1', label: 'Urlaub', start_date: '2027-05-10', end_date: '2027-05-10' }], trips: [trip({ driver_id: 'd1', time: '06:00', time_to: '07:00', times_missing: false })] });
+    expect(boardRows(b, 'drivers')[0].bars.map((x) => [x.key, x.hours!.width > 99, x.lane])).toEqual([['a0', true, 0], ['t', false, 1]]);
+  });
+
+  it('nennt am Balken beide Fahrer und beim Fahrer den Kollegen', () => {
+    const t = trip({ status: 'disponiert', vehicle_id: 'v1', vehicle: 'B-01', driver_id: 'd1', driver: 'Bauer', driver2_id: 'd2', driver2: 'Huber' });
+    expect(barPartners(t, 'vehicles', 'v1')).toEqual(['Bauer', 'Huber']);
+    expect(barPartners(t, 'drivers', 'd1')).toEqual(['B-01', 'mit Huber']);
+    expect(barPartners(t, 'drivers', 'd2')).toEqual(['B-01', 'mit Bauer']);
+    expect(barPartners({ ...t, status: 'entwurf', driver_id: null, driver: null }, 'vehicles', 'v1')).toEqual(['Fahrer fehlt', 'Huber']);
+  });
+
+  it('kennt die Stunden, die ein Balken berührt', () => {
+    const bar = tripHours('2027-05-10', trip({ time: '08:30', time_to: '10:00', times_missing: false }))!;
+    expect([7, 8, 9, 10].map((h) => touchesHour(bar, h))).toEqual([false, true, true, false]);
   });
 
   it('kennt die sichtbaren Tage einer Fahrt', () => {
@@ -86,6 +127,31 @@ describe('Plantafel', () => {
     expect(dropChange(trip(), 'drivers', 'd1', null)).toEqual({ change: { driver_id: 'd1' } });
     expect(Object.keys(dropChange(trip({ external_company: 'Huber' }), 'vehicles', 'v1', EXTERNAL_ROW)!)).toEqual(['error']);
     expect(Object.keys(dropChange(trip(), 'vehicles', EXTERNAL_ROW, null)!)).toEqual(['error']);
+  });
+
+  it('teilt in der Ansicht „Fahrer 2“ immer Fahrer 2 ein', () => {
+    const one = trip({ id: 'eins', driver_id: 'd1', driver: 'Bauer', date_from: '2027-05-11' });
+    const two = trip({ id: 'zwei', driver_id: 'd1', driver2_id: 'd2' });
+    expect(dropChange(one, 'drivers2', 'd3', null)).toEqual({ change: { driver2_id: 'd3' } });
+    expect(dropChange(one, 'drivers2', 'd3', 'd1')).toEqual({ change: { driver2_id: 'd3' } });
+    expect(dropChange(two, 'drivers2', 'd3', 'd1')).toEqual({ change: { driver2_id: 'd3' } });
+    expect(Object.keys(dropChange(one, 'drivers2', 'd1', null) ?? {})).toEqual([]);
+    expect(dropChange(trip(), 'drivers2', 'd3', EXTERNAL_ROW)).toEqual({ error: 'Bitte zuerst Fahrer 1 einteilen.' });
+    // Unter „Fahrer“ bleibt es bei Fahrer 1, ohne Rückfrage
+    expect(dropChange(one, 'drivers', 'd3', 'd1')).toEqual({ change: { driver_id: 'd3' } });
+    const b = board({ trips: [one, two, trip({ id: 'früh', driver_id: 'd2' }), trip({ id: 'offen' }), trip({ id: 'zu', driver_id: 'd1', locked: true })] });
+    expect(withoutDriver2(b).map((t) => t.id)).toEqual(['früh', 'eins']);
+    expect(boardRows(b, 'drivers2')).toEqual(boardRows(b, 'drivers'));
+  });
+
+  it('meldet einen fehlenden Fahrer 2 nie: Er ist freiwillig', () => {
+    const t = trip({ status: 'disponiert', vehicle_id: 'v1', vehicle: 'B-01', driver_id: 'd1', driver: 'Bauer' });
+    expect(missingText({ ...t, status: 'entwurf' })).toBeNull();
+    expect(openTrips(board({ trips: [t] }))).toEqual([]);
+    expect(barState(t).label).toBe('Eingeteilt');
+    expect([t, { ...t, driver2_id: 'd2' }, { ...t, driver_id: null }, { ...t, locked: true }].map(canAddDriver2)).toEqual([true, false, false, false]);
+    expect(barPartners(t, 'vehicles', 'v1')).toEqual(['Bauer']);
+    expect(barPartners(t, 'drivers', 'd1')).toEqual(['B-01']);
   });
 
   it('zeigt einen Konflikt nur in der Ansicht, in der er liegt', () => {

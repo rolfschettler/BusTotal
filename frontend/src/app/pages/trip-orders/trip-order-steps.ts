@@ -5,18 +5,18 @@ export const TRIP_ORDER_STEPS = [
   { value: 'entwurf', label: 'Zu disponieren' },
   { value: 'disponiert', label: 'Disponiert' },
   { value: 'ausgegeben', label: 'Ausgegeben' },
-  { value: 'erledigt', label: 'Erledigt' },
+  { value: 'erledigt', label: 'Rückerfasst' },
 ] as const;
 
 type StepOrder = Pick<TripOrder, 'status' | 'number' | 'cancelled_at'>;
 
-/** Was als Nächstes zu tun ist, in einem Satz. `missing`: auf der Rückerfassung das, was für „erledigt“ noch fehlt. */
+/** Was als Nächstes zu tun ist, in einem Satz. `missing`: auf der Rückerfassung das, was zum Abschließen noch fehlt. */
 export function nextStepText(o: StepOrder, missing: string[] | null = null): string {
   if (o.cancelled_at) return 'Die Fahrt findet nicht statt.';
   if (missing) {
     return missing.length
-      ? `Tippen Sie das Blatt ab. Für „erledigt“ fehlt noch: ${missing.join(', ')}.`
-      : 'Tippen Sie das Blatt ab. Wenn alles stimmt, klicken Sie auf „Fahrt erledigt“.';
+      ? `Tippen Sie das Blatt ab. Es fehlt noch: ${missing.join(', ')}.`
+      : 'Tippen Sie das Blatt ab. Wenn alles stimmt, klicken Sie auf „Rückerfassung abschließen“.';
   }
   switch (o.status) {
     case 'entwurf':
@@ -29,7 +29,7 @@ export function nextStepText(o: StepOrder, missing: string[] | null = null): str
     case 'ausgegeben':
       return 'Drucken Sie den Auftrag für den Fahrer. Nach der Fahrt tragen Sie die Rückerfassung ein.';
     default:
-      return 'Die Fahrt ist erledigt.';
+      return 'Die Fahrt ist rückerfasst.';
   }
 }
 
@@ -111,5 +111,5 @@ export function reportAction(state: { readOnly: boolean; dirty: boolean; missing
   if (state.readOnly) return null;
   if (state.dirty) return { kind: 'save', label: 'Speichern', icon: 'bi-check-lg' };
   if (state.missing) return { kind: 'fill', label: 'Fehlendes eintragen', icon: 'bi-arrow-down' };
-  return { kind: 'complete', label: 'Fahrt erledigt …', icon: 'bi-check2-all' };
+  return { kind: 'complete', label: 'Rückerfassung abschließen …', icon: 'bi-check2-all' };
 }

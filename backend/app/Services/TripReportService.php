@@ -95,10 +95,10 @@ class TripReportService
             $order = $this->lockEditable($order);
 
             if ($order->date_from !== null && $order->date_from->toDateString() > Carbon::today('Europe/Berlin')->toDateString()) {
-                $this->fail('Die Fahrt hat noch nicht begonnen und kann nicht erledigt sein.');
+                $this->fail('Die Fahrt hat noch nicht begonnen und lässt sich noch nicht rückerfassen.');
             }
             if (($missing = $this->missing($order)) !== []) {
-                $this->fail('Für „erledigt“ fehlt noch: '.implode(', ', $missing).'.');
+                $this->fail('Für die Rückerfassung fehlt noch: '.implode(', ', $missing).'.');
             }
 
             $number = $order->number ?? $this->numbers->next('fahrtauftrag');
@@ -119,7 +119,7 @@ class TripReportService
         return DB::transaction(function () use ($order, $reason) {
             $order = TripOrder::lockForUpdate()->findOrFail($order->id);
             if ($order->status !== TripOrderStatus::Erledigt || $order->billing_status === 'abgerechnet') {
-                $this->fail('Zurücknehmen lässt sich nur ein erledigter, noch nicht abgerechneter Fahrtauftrag.');
+                $this->fail('Zurücknehmen lässt sich nur ein rückerfasster, noch nicht abgerechneter Fahrtauftrag.');
             }
 
             $completedAt = $order->completed_at?->toIso8601String();
@@ -296,7 +296,7 @@ class TripReportService
             $this->fail(match (true) {
                 $order->isCancelled() => $order->journey_section_id === null ? 'Diese Fahrt ist gestrichen.' : 'Dieser Fahrtauftrag ist mit der Reise abgesagt.',
                 $order->status === TripOrderStatus::Entwurf => 'Bitte zuerst Bus und Fahrer einteilen.',
-                default => 'Dieser Fahrtauftrag ist erledigt. Nehmen Sie zuerst „Erledigt“ zurück.',
+                default => 'Dieser Fahrtauftrag ist rückerfasst. Nehmen Sie zuerst die Rückerfassung zurück.',
             });
         }
 

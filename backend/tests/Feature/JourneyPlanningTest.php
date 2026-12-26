@@ -113,7 +113,9 @@ class JourneyPlanningTest extends TestCase
 
         // Nichts im Archiv außer der einen Tour, jede Strecke hat ihre Kopie bzw. eigene Angaben
         $this->assertDatabaseCount('trips', 1);
-        $res->assertJsonCount(3, 'sections')->assertJsonPath('sections.2.own.days', 2)->assertJsonPath('sections.1.start_on', '2027-05-14')
+        $res->assertJsonCount(3, 'sections')->assertJsonPath('sections.1.own.days', 2)->assertJsonPath('sections.2.start_on', '2027-05-14')
+            // Der Ausflug steht vor der Rückfahrt, auch wenn sie zuerst geplant war
+            ->assertJsonPath('sections.2.kind', 'rueckfahrt')
             ->assertJsonPath('date_from', '2027-05-10')->assertJsonPath('date_to', '2027-05-14');
         $this->assertSame(['Laupheim', 'Villach'], array_column(JourneySection::where('position', 1)->firstOrFail()->tour_data['stops'], 'label'));
     }
@@ -159,10 +161,10 @@ class JourneyPlanningTest extends TestCase
 
         // Neue Strecke: „neu“, nach dem Abgleich im Angebot; Entfernen nimmt die Positionen wieder heraus
         $res = $this->section($j['id'], ['kind' => 'vor_ort', 'tour' => $this->tour('Ausflug', 50)])->assertCreated();
-        $third = $res->json('sections.2.id');
-        $this->assertSame(['aktuell', 'aktuell', 'neu'], $this->states($j['id']));
+        $third = $res->json('sections.1.id');
+        $this->assertSame(['aktuell', 'neu', 'aktuell'], $this->states($j['id']));
         $this->as()->postJson("/api/journeys/{$j['id']}/quote")->assertOk();
-        $this->assertSame($third, collect($this->as()->getJson("/api/documents/{$created['id']}")->json('lines'))->pluck('journey_section_id')->last());
+        $this->assertSame([$firstSection, $third, $second->id], collect($this->as()->getJson("/api/documents/{$created['id']}")->json('lines'))->pluck('journey_section_id')->unique()->values()->all());
         $this->as()->deleteJson("/api/journeys/{$j['id']}/sections/$third")->assertOk()->assertJsonCount(2, 'sections');
         $this->assertNotContains($third, collect($this->as()->getJson("/api/documents/{$created['id']}")->json('lines'))->pluck('journey_section_id')->all());
     }

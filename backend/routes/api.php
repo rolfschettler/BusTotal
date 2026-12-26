@@ -29,6 +29,7 @@ use App\Http\Controllers\Api\RegularTripController;
 use App\Http\Controllers\Api\TripOrderController;
 use App\Http\Controllers\Api\TripReportController;
 use App\Http\Controllers\Api\VehicleController;
+use App\Http\Controllers\Api\WorkListController;
 use Illuminate\Support\Facades\Route;
 
 Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:5,1');
@@ -201,7 +202,7 @@ Route::middleware(['no-maintenance', 'auth:sanctum', 'account.ok'])->group(funct
 
     // Fahrtaufträge: lesen Admin, Disponent, Buchhaltung; disponieren und ausgeben Admin und Disponent.
     // Sie entstehen mit der festgeschriebenen Auftragsbestätigung; nur regelmäßige Fahrten (Werksverkehr) werden hier angelegt.
-    // Feste Pfade (billing, board, availability, series) stehen VOR /trip-orders/{tripOrder}.
+    // Feste Pfade (todo, billing, board, availability, series) stehen VOR /trip-orders/{tripOrder}.
     Route::middleware('role:admin,disponent,buchhaltung')->group(function () {
         Route::get('/trip-orders/board', [TripOrderController::class, 'board']);
         Route::get('/trip-orders/billing', [RegularTripController::class, 'billing']);
@@ -243,7 +244,8 @@ Route::middleware(['no-maintenance', 'auth:sanctum', 'account.ok'])->group(funct
 
     // Vorgänge: je Fahrt eine Zeile mit Belegen und Fahrtaufträgen (Ansicht unter „Belege“)
     Route::get('/processes', [ProcessController::class, 'index'])->middleware('role:admin,disponent,buchhaltung');
-    Route::get('/processes/overview', [ProcessController::class, 'overview'])->middleware('role:admin,disponent,buchhaltung');
+    // Startseite: die eine Arbeitsliste aus Fahrten und Belegen
+    Route::get('/worklist', WorkListController::class)->middleware('role:admin,disponent,buchhaltung');
 
     // Belege (Phase 6): Entwürfe anlegen und bearbeiten dürfen Admin, Disponent und Buchhaltung.
     // Festschreiben (vergibt die Nummer, sperrt den Beleg) und Stornieren nur Admin und Buchhaltung.

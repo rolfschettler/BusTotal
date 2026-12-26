@@ -1,6 +1,6 @@
 import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, OnInit, ViewEncapsulation, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, ElementRef, Injector, NgZone, OnInit, ViewEncapsulation, afterNextRender, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { NgbModal } from '@ng-bootstrap/ng-bootstrap';
@@ -16,13 +16,13 @@ import { Choice } from '../trip-orders/assignment-choices';
 import { MomentFieldComponent, isCompleteMoment, momentParts } from '../../shared/moment-field.component';
 import { fromLocalInput } from '../trip-orders/trip-order-time';
 import { AssignmentSelectComponent } from '../trip-orders/assignment-select.component';
-import { AssignmentChange, BOARD_DAYS, BoardView, addDays, barState, boardDays, boardRows, clashRows, daySpan, dropChange, hasAnyClash, hasClash, missingText, mondayOf, openTrips, periodText, rowConflicts, today, undatedTrips } from './board';
+import { AssignmentChange, BarHours, BoardMode, BoardView, addDays, barPartners, barState, boardDays, boardRows, canAddDriver2, clashRows, daySpan, dropChange, hasAnyClash, hasClash, isDayBoard, missingText, monthEnd, monthStart, openTrips, periodText, rowConflicts, today, touchesHour, tripHours, undatedTrips, withoutDriver2 } from './board';
 
 const KEY = 'plantafel';
-type BoardParams = { from: string; view: BoardView };
+type BoardParams = { from: string; view: BoardView; mode: BoardMode };
 
 /**
- * Plantafel: links was noch einzuteilen ist, in der Mitte je Bus oder Fahrer eine Zeile über zwei Wochen, rechts die Einteilung der
+ * Plantafel: links was noch einzuteilen ist, in der Mitte je Bus oder Fahrer eine Zeile über einen Monat oder über einen Tag mit Uhrzeiten, rechts die Einteilung der
  * gewählten Fahrt. Eingeteilt wird durch Ziehen auf eine Zeile oder im Feld rechts (auch ohne Maus). Das Datum bleibt fest: Es gehört
  * zum Auftrag des Kunden. Die Buchhaltung sieht nur die Busse.
  */
@@ -42,10 +42,15 @@ export class DispatchBoardComponent implements OnInit {
   private memory = inject(ListMemory);
   private modals = inject(NgbModal);
   private fb = inject(FormBuilder);
+  private zone = inject(NgZone);
+  private destroyRef = inject(DestroyRef);
+  private injector = inject(Injector);
+  private host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   canEdit = computed(() => ['admin', 'disponent'].includes(this.auth.user()?.role ?? ''));
 
-  from = signal(mondayOf(today()));
+  mode = signal<BoardMode>('month');
+  from = signal(monthStart(today()));
   view = signal<BoardView>('vehicles');
   board = signal<Board | null>(null);
   loading = signal(false);
@@ -58,13 +63,30 @@ export class DispatchBoardComponent implements OnInit {
   readonly clash = hasClash;
   readonly anyClash = hasAnyClash;
   readonly conflicts = rowConflicts;
-  days = computed(() => boardDays(this.board()?.from ?? this.from()));
+  /** Gezeichnet wird, was geladen ist: Beim Umschalten bleibt die alte Tafel stehen, bis die neue da ist. */
+  dayView = computed(() => (this.board() ? isDayBoard(this.board()!) : this.mode() === 'day'));
+  readonly hours = Array.from({ length: 24 }, (_, h) => h);
+  private now = signal(new Date());
+  /** Der Strich für die aktuelle Uhrzeit, in Prozent des Tages; null, wenn ein anderer Tag zu sehen ist */
+  nowLine = computed(() => {
+    const now = this.now();
+    return this.dayView() && this.board()?.from === today(now) ? ((now.getHours() * 60 + now.getMinutes()) / 1440) * 100 : null;
+  });
+  days = computed(() => boardDays(this.board()?.from ?? this.from(), this.board()?.to ?? this.from()));
   rows = computed(() => (this.board() ? boardRows(this.board()!, this.view()) : []));
   /** Busse und Fahrer mit Terminkonflikt: steht am Umschalter, damit man auch den in der anderen Ansicht findet */
   clashes = computed(() => ({ vehicles: this.board() ? clashRows(this.board()!, 'vehicles') : 0, drivers: this.board() ? clashRows(this.board()!, 'drivers') : 0 }));
   open = computed(() => (this.board() ? openTrips(this.board()!) : []));
 
+  /** Nur in der Ansicht „Fahrer 2“ gezeigt: ein Angebot, kein Rückstand */
+  single = computed(() => (this.board() ? withoutDriver2(this.board()!) : []));
   undated = computed(() => (this.board() ? undatedTrips(this.board()!) : []));
+
+  hint = computed(() => ({
+    vehicles: 'Ziehen Sie eine Fahrt auf einen Bus oder klicken Sie sie an.',
+    drivers: 'Ziehen Sie eine Fahrt auf einen Fahrer oder klicken Sie sie an.',
+    drivers2: 'Ziehen Sie eine Fahrt auf einen Fahrer: Er wird Fahrer 2.',
+  })[this.view()]);
 
   // ---------- Gewählte Fahrt ----------
   selectedId = signal<string | null>(null);
@@ -89,16 +111,28 @@ export class DispatchBoardComponent implements OnInit {
     return t?.date_from && this.board() ? daySpan(this.board()!, t.date_from, t.date_to ?? t.date_from) : null;
   });
 
+  /** Dieselbe Vorschau in der Tagesansicht: an der Uhrzeit der Fahrt */
+  dragHours = computed(() => {
+    const t = this.drag()?.trip;
+    return t && this.board() && this.dayView() ? tripHours(this.board()!.from, t) : null;
+  });
+
   private requestNo = 0;
+  /** Wohin die Monatstafel nach dem nächsten Laden rollt: ein Tag, `auto` (gewählte Fahrt, sonst heute) oder null (bleibt stehen) */
+  private reveal: string | null = 'auto';
 
   ngOnInit() {
     const saved = this.memory.params<BoardParams>(KEY);
     if (saved) {
       this.from.set(saved.from);
       this.view.set(saved.view);
+      this.mode.set(saved.mode);
     }
     this.selectedId.set(this.memory.current(KEY));
     this.load();
+    // Außerhalb der Zone, sonst gilt die Seite nie als fertig geladen
+    const timer = this.zone.runOutsideAngular(() => setInterval(() => this.now.set(new Date()), 60_000));
+    this.destroyRef.onDestroy(() => clearInterval(timer));
   }
 
   canLeave = useFormPage({ unsaved: () => this.form.dirty, save: () => this.save() });
@@ -113,15 +147,42 @@ export class DispatchBoardComponent implements OnInit {
 
   // ---------- Zeitraum und Ansicht ----------
 
-  async showFrom(day: string) {
+  async showFrom(day: string, reveal = day) {
     if (!day || !(await this.settled())) return;
     this.close();
-    this.from.set(mondayOf(day));
+    this.from.set(this.firstDay(day));
+    this.reveal = reveal;
     this.load();
   }
 
-  move(days: number) {
-    void this.showFrom(addDays(this.from(), days));
+  /** Erster Tag der Tafel, auf der dieser Tag zu sehen ist */
+  private firstDay(day: string): string {
+    return this.mode() === 'day' ? day : monthStart(day);
+  }
+
+  move(direction: 1 | -1) {
+    void this.showFrom(this.mode() === 'day' ? addDays(this.from(), direction) : monthStart(this.from(), direction), 'auto');
+  }
+
+  /** Umschalten zwischen Tag und Monat. Die gewählte Fahrt bleibt gewählt, wenn sie auch dort zu sehen ist. */
+  async showMode(mode: BoardMode, day?: string) {
+    if (mode === this.mode() || !(await this.settled())) return;
+    const target = day ?? (mode === 'day' ? this.likelyDay() : this.from());
+    this.mode.set(mode);
+    this.from.set(this.firstDay(target));
+    // Zurück in den Monat: Der eben gezeigte Tag bleibt im Bild
+    this.reveal = target;
+    this.load();
+  }
+
+  /** Welcher Tag ist gemeint? Der der gewählten Fahrt, sonst heute, sonst der erste der Tafel. */
+  private likelyDay(): string {
+    const first = this.from();
+    const last = monthEnd(first);
+    const trip = this.selected()?.date_from;
+    if (trip && trip <= last) return trip < first ? first : trip;
+    const now = today();
+    return now >= first && now <= last ? now : first;
   }
 
   showView(view: BoardView) {
@@ -130,14 +191,14 @@ export class DispatchBoardComponent implements OnInit {
   }
 
   private remember() {
-    this.memory.saveParams(KEY, { from: this.from(), view: this.view() } satisfies BoardParams);
+    this.memory.saveParams(KEY, { from: this.from(), view: this.view(), mode: this.mode() } satisfies BoardParams);
   }
 
   load() {
     this.loading.set(true);
     this.error.set(null);
     const request = ++this.requestNo;
-    this.api.board(this.from(), BOARD_DAYS).subscribe({
+    this.api.board(this.from(), this.mode() === 'day' ? 1 : boardDays(this.from(), monthEnd(this.from())).length).subscribe({
       next: (b) => {
         if (request !== this.requestNo) return;
         this.loading.set(false);
@@ -149,6 +210,7 @@ export class DispatchBoardComponent implements OnInit {
           if (!this.form.dirty) this.fill();
           this.loadAvailability();
         } else this.close();
+        this.revealAfterLoad(b);
       },
       error: (e: HttpErrorResponse) => {
         if (request !== this.requestNo) return;
@@ -158,11 +220,53 @@ export class DispatchBoardComponent implements OnInit {
     });
   }
 
+  private revealAfterLoad(b: Board) {
+    const wanted = this.reveal;
+    this.reveal = null;
+    if (!wanted) return;
+    const now = today();
+    const auto = this.selected()?.date_from ?? (now >= b.from && now <= b.to ? now : b.from);
+    this.scrollLater(wanted === 'auto' ? auto : wanted, true);
+  }
+
+  private scrollLater(day: string | null, always = false) {
+    if (day) afterNextRender(() => this.scrollToDay(day, always), { injector: this.injector });
+  }
+
+  /** Rollt die Monatstafel waagerecht zu einem Tag; ist er schon zu sehen, bleibt sie stehen (außer `always`). */
+  private scrollToDay(day: string, always = false) {
+    const main = this.host.nativeElement.querySelector<HTMLElement>('.board-main');
+    const name = main?.querySelector<HTMLElement>('.board-days .board-name');
+    if (!main || !name || this.dayView()) return;
+    const days = this.days();
+    const index = day < days[0].day ? 0 : days.findIndex((d) => d.day === day);
+    const column = main.querySelectorAll<HTMLElement>('.board-days .board-day')[index];
+    if (!column) return;
+    const left = column.offsetLeft - name.offsetWidth;
+    const visible = left >= main.scrollLeft && left + column.offsetWidth <= main.scrollLeft + main.clientWidth - name.offsetWidth;
+    // Ein Tag davor bleibt sichtbar, damit man sieht, was unmittelbar vorher liegt
+    if (always || !visible) main.scrollLeft = Math.max(0, left - column.offsetWidth);
+  }
+
   // ---------- Einteilung im Feld rechts ----------
 
   async select(t: BoardTrip) {
     if (t.id === this.selectedId() || !(await this.settled())) return;
     this.show(t.id);
+  }
+
+  /** Aus der Liste links: Die Tafel rollt zum Tag der Fahrt */
+  async selectFromList(t: BoardTrip) {
+    await this.select(t);
+    if (this.selectedId() === t.id) this.scrollLater(t.date_from);
+  }
+
+  /** „+ Fahrer 2“ am Balken: Einteilung öffnen, der Cursor steht gleich im richtigen Feld */
+  async addDriver2(event: Event, t: BoardTrip) {
+    event.stopPropagation();
+    await this.select(t);
+    if (this.selectedId() !== t.id) return;
+    afterNextRender(() => document.getElementById('board_driver2')?.focus(), { injector: this.injector });
   }
 
   private show(id: string) {
@@ -276,7 +380,8 @@ export class DispatchBoardComponent implements OnInit {
     this.saved.set(true);
     // Hat die Fahrt gerade ihr Datum bekommen und liegt es nicht im Bild, springt die Tafel dorthin.
     const b = this.board();
-    if (day && b && (day < b.from || day > b.to)) this.from.set(mondayOf(day));
+    if (day && b && (day < b.from || day > b.to)) this.from.set(this.firstDay(day));
+    if (day) this.reveal = day;
     this.load();
   }
 
@@ -288,6 +393,8 @@ export class DispatchBoardComponent implements OnInit {
     if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
     this.drag.set({ trip: t, from });
     this.dragAvailability.set(null);
+    // Aus der Liste gezogen: Ihr Tag muss zu sehen sein, dort erscheint die Vorschau
+    if (from === null && t.date_from) this.scrollToDay(t.date_from);
     this.fetchAvailability(t, (a) => {
       if (this.drag()?.trip.id === t.id) this.dragAvailability.set(a);
     });
@@ -319,6 +426,8 @@ export class DispatchBoardComponent implements OnInit {
 
   /** Während des Ziehens an jeder Zeile: frei, belegt oder abwesend */
   rowState(rowId: string): { css: string; text: string; title: string } | null {
+    // Die eigene Fahrt zählt nicht als Belegung, sonst stünde bei Fahrer 1 „frei“
+    if (this.view() === 'drivers2' && this.drag()?.trip.driver_id === rowId) return { css: 'step-todo', text: 'ist Fahrer 1', title: 'Auf dieser Fahrt schon Fahrer 1' };
     const found = this.dragAvailability();
     if (!this.drag() || !found || !this.rowUsable(rowId)) return null;
     const a = (this.view() === 'vehicles' ? found.vehicles : found.drivers)[rowId];
@@ -337,10 +446,23 @@ export class DispatchBoardComponent implements OnInit {
     return !!d && i >= d.start && i < d.start + d.span;
   }
 
+  isDragHour(hour: number): boolean {
+    const d = this.dragHours();
+    return !!d && touchesHour(d, hour);
+  }
+
   /** Vorschau nur in der Zeile unter der Maus, und nicht dort, wo die Fahrt schon steht */
   showsPreview(rowId: string): boolean {
     return this.over() === rowId && this.drag()?.from !== rowId && this.rowUsable(rowId) && !!this.dragDays();
   }
+
+  /** Schmaler Spalt, damit zwei Fahrten direkt hintereinander nicht wie eine aussehen */
+  barWidth(hours: BarHours | null): string | null {
+    return hours ? `calc(${hours.width}% - 2px)` : null;
+  }
+
+  readonly partners = barPartners;
+  readonly canAdd = canAddDriver2;
 
   barTitle(t: BoardTrip): string {
     const who = [t.vehicle ?? t.external_company, t.driver, t.driver2].filter(Boolean).join(', ');

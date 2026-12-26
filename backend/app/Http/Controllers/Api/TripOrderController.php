@@ -7,6 +7,7 @@ use App\Enums\TripOrderStatus;
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\TripOrder;
+use App\Services\TripAttention;
 use App\Services\TripAvailability;
 use App\Services\TripBoard;
 use App\Services\TripOrderPdf;
@@ -27,12 +28,14 @@ class TripOrderController extends Controller
 {
     public function __construct(private readonly TripOrderService $orders) {}
 
-    /** Nach Fahrtbeginn, ohne Datum zuletzt. Die Suche trifft Strecke, Nummer, Fremdunternehmer und den Kunden am Wortanfang. */
-    public function index(Request $request): JsonResponse
+    /** Die nächste Fahrt zuerst, dann Fahrten ohne Datum, dann vergangene. Die Fahrten einer Reise nach Fahrtbeginn. Die Suche trifft Strecke, Nummer, Fremdunternehmer und den Kunden am Wortanfang. */
+    public function index(Request $request, TripAttention $attention): JsonResponse
     {
         $filters = $request->validate([
             // „abgesagt“ ist kein eigener Stand (siehe TripOrder::isCancelled), lässt sich aber wie einer filtern
             'status' => ['nullable', Rule::in([...array_column(TripOrderStatus::cases(), 'value'), 'abgesagt', 'zu_erfassen'])],
+            // „laufend“: alles, was noch nicht erledigt ist; „zu_tun“: nur, wo die Rolle jetzt etwas tun muss
+            'step' => ['nullable', Rule::in(['laufend', 'zu_tun', ...TripAttention::STEPS])],
             'journey_id' => ['nullable', 'uuid'],
             'vehicle_id' => ['nullable', 'uuid'],
             'driver_id' => ['nullable', 'uuid'],
@@ -43,6 +46,8 @@ class TripOrderController extends Controller
             ->with(['customer:id,customer_number,company_name,first_name,last_name,postal_code,city', 'vehicle', 'driver', 'driver2', 'section:id,journey_id', 'boardings'])
             ->leftJoin('customers as c', 'c.id', '=', 'trip_orders.customer_id');
 
+        $role = $request->user()->role;
+        $attention->select($query);
         if (($filters['status'] ?? null) === 'abgesagt') {
             $query->whereNotNull('trip_orders.cancelled_at');
         } elseif (($filters['status'] ?? null) === 'zu_erfassen') {
@@ -76,11 +81,54 @@ class TripOrderController extends Controller
             });
         }
 
+        $extra = [];
+        if (! empty($filters['step'])) {
+            $todo = TripAttention::todoFor($role);
+            if ($filters['step'] === 'zu_tun') {
+                // Damit niemand eine Fahrt für verschwunden hält: wie viele laufende Fahrten diese Ansicht weglässt
+                $rest = $query->clone();
+                $attention->filter($rest, array_values(array_diff(TripAttention::STEPS, $todo)));
+                $extra['waiting'] = $rest->count();
+            }
+            $attention->filter($query, match ($filters['step']) {
+                'laufend' => TripAttention::STEPS,
+                'zu_tun' => $todo,
+                default => [$filters['step']],
+            });
+            // Wer sucht oder einen Schritt wählt, will die einzelnen Fahrten sehen
+            if ($q === '' && in_array($filters['step'], ['laufend', 'zu_tun'], true)) {
+                $extra['trips'] = $query->clone()->count();
+                $attention->group($query);
+            }
+        }
+
+        $today = Carbon::today('Europe/Berlin')->toDateString();
+        $past = 'coalesce(trip_orders.date_to, trip_orders.date_from) < ?';
+        if (empty($filters['journey_id'])) {
+            if (! empty($filters['step'])) {
+                // Auf welcher Seite die vergangenen, noch offenen Fahrten beginnen, damit sie hinter vielen kommenden nicht untergehen
+                $pastRows = $query->clone()->whereRaw($past, [$today])->count();
+                $extra['past_page'] = $pastRows > 0 ? intdiv($query->clone()->count() - $pastRows, 20) + 1 : null;
+            }
+            $query->orderByRaw("case when trip_orders.date_from is null then 1 when $past then 2 else 0 end", [$today]);
+            if (empty($filters['step'])) {
+                // Im ganzen Bestand die jüngste vergangene Fahrt zuerst, sonst stünden uralte vorn
+                $query->orderByRaw("case when $past then trip_orders.date_from end desc", [$today]);
+            }
+        }
         $result = $query->orderByRaw('trip_orders.date_from IS NULL')->orderBy('trip_orders.date_from')
             ->orderBy('trip_orders.created_at')->orderBy('trip_orders.id')->paginate(20)->withQueryString();
-        $result->getCollection()->transform(fn (TripOrder $o) => $this->present($o, false));
+        $result->getCollection()->transform(fn (TripOrder $o) => [
+            'next_step' => $attention->describe($o, $o->step, $role),
+            'period' => match (true) {
+                $o->date_from === null => 'none',
+                ($o->date_to ?? $o->date_from)->toDateString() < $today => 'past',
+                default => 'upcoming',
+            },
+            'group' => $o->group_count > 1 ? ['count' => (int) $o->group_count, 'to' => $o->group_to] : null,
+        ] + collect($this->present($o, false))->except(['step', 'group_count', 'group_to'])->all());
 
-        return response()->json($result);
+        return response()->json($result->toArray() + $extra);
     }
 
     /** Plantafel. Die Buchhaltung sieht nur die Busse: Fahrer und Abwesenheiten sind Personendaten (wie bei /drivers). */

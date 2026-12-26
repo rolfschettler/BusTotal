@@ -112,7 +112,7 @@
       @if (o.count > 0) {
         <div class="small text-body-secondary mt-1">
           {{ o.count }} {{ o.count === 1 ? 'Fahrtauftrag' : 'Fahrtaufträge' }}
-          ({{ o.to_plan }} zu disponieren, {{ o.planned }} disponiert, {{ o.issued }} ausgegeben@if (o.done) {, {{ o.done }} erledigt}@if (o.cancelled) {, {{ o.cancelled }} abgesagt})
+          ({{ o.to_plan }} zu disponieren, {{ o.planned }} disponiert, {{ o.issued }} ausgegeben@if (o.done) {, {{ o.done }} rückerfasst}@if (o.cancelled) {, {{ o.cancelled }} abgesagt})
           @if (panelAction()?.kind !== 'trips') { · <a routerLink="/fahrtauftraege" [queryParams]="{ journey_id: j.id }">Fahrtaufträge öffnen</a> }
         </div>
       }

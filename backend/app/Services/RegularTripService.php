@@ -97,7 +97,7 @@ class RegularTripService
                 $this->fail('Diese Fahrt steht schon in einer Rechnung. Ist die Rechnung noch ein Entwurf, löschen Sie ihn zuerst.');
             }
             if ($order->status === TripOrderStatus::Erledigt) {
-                $this->fail('Diese Fahrt ist als erledigt erfasst.');
+                $this->fail('Diese Fahrt ist schon rückerfasst.');
             }
             $order->forceFill(['cancelled_at' => $dropped ? now() : null])->save();
             AuditLog::record($dropped ? 'trip_dropped' : 'trip_restored', $order, null, ['date' => $order->date_from?->toDateString()]);

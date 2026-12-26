@@ -7,18 +7,21 @@ import { AuthService } from '../../core/auth.service';
 import { httpErrorText } from '../../core/http-error';
 import { ListMemory } from '../../core/list-memory.service';
 import { PrintPreviewService } from '../../core/print-preview.service';
-import { TRIP_ORDER_STATUS, TripOrder, TripOrderService, statusBadge } from '../../core/trip-order.service';
+import { TRIP_ORDER_STATUS, TRIP_STEPS, TripOrder, TripOrderService, TripStep, statusBadge, tripStepLink } from '../../core/trip-order.service';
 import { CustomerNameComponent } from '../../shared/customer-name.component';
 import { HighlightComponent } from '../../shared/highlight.component';
 import { RevealCurrentDirective } from '../../shared/reveal-current.directive';
 import { ListSearchDirective, RowNavDirective } from '../../shared/row-nav.directive';
 
 const KEY = 'fahrtauftraege';
-type ListParams = { q: string; status: string; page: number };
+/** Laufende: jede Fahrt, bis ihre Rechnung bezahlt ist. Zu tun: nur, wo jetzt etwas zu tun ist. Alle: der ganze Bestand. */
+type ListView = 'running' | 'todo' | 'all';
+type ListParams = { q: string; view: ListView; status: string; step: TripStep | ''; page: number };
 
 /**
  * Fahrtaufträge nach dem Tabellen-Muster (docs/ClaudeCodePatterns/TableViewPattern.md). Der SERVER sucht und blättert.
- * Abweichung vom Muster wie bei Belegen und Reisen: feste Reihenfolge (nach Fahrtbeginn), keine sortierbaren Spaltenköpfe.
+ * Abweichung vom Muster wie bei Belegen und Reisen: feste Reihenfolge (die nächste Fahrt zuerst, vergangene am Ende), keine sortierbaren Spaltenköpfe.
+ * Startansicht ist „Laufende“: Eine Fahrt bleibt dort, bis ihre Rechnung bezahlt ist, damit auch eine Vertretung nichts übersieht.
  * Fahrtaufträge entstehen mit der festgeschriebenen Auftragsbestätigung; nur regelmäßige Fahrten legt man selbst an.
  */
 @Component({
@@ -39,11 +42,18 @@ export class TripOrderListComponent implements OnInit {
 
   q = '';
   status = '';
+  view = signal<ListView>('running');
+  /** Ansichten „Laufende“ und „Zu tun“: nur dieser Schritt; leer = jeder */
+  step: TripStep | '' = '';
   /** Nur die Fahrtaufträge einer Reise (Link von der Reise); leer = alle */
   journeyId = signal('');
   page = signal(1);
   lastPage = signal(1);
   total = signal(0);
+  /** Ansicht „Zu tun“: laufende Fahrten, bei denen gerade nichts zu tun ist */
+  waiting = signal(0);
+  /** Seite, auf der die vergangenen, noch offenen Fahrten beginnen */
+  pastPage = signal(0);
   rows = signal<TripOrder[]>([]);
   currentId = signal<string | null>(this.memory.current(KEY));
   loaded = signal(false);
@@ -54,6 +64,9 @@ export class TripOrderListComponent implements OnInit {
 
   readonly statuses = TRIP_ORDER_STATUS;
   readonly badge = statusBadge;
+  readonly stepLink = tripStepLink;
+  /** Planen darf die Buchhaltung nicht, ihr Filter zeigt nur ihre Schritte */
+  steps = computed(() => TRIP_STEPS.filter((s) => (!s.planning || this.canCreate()) && (!s.waiting || this.view() === 'running')));
 
   private requestNo = 0;
   private timer?: ReturnType<typeof setTimeout>;
@@ -65,8 +78,18 @@ export class TripOrderListComponent implements OnInit {
     // Ein Link von einer Reise zeigt deren Aufträge von vorn, nicht den gemerkten Stand der Liste.
     this.q = journey ? '' : (saved?.q ?? '');
     this.status = journey ? '' : (saved?.status ?? '');
+    this.view.set(journey ? 'all' : (saved?.view ?? 'running'));
+    this.step = journey ? '' : (saved?.step ?? '');
     this.page.set(journey ? 1 : (saved?.page ?? 1));
     this.load();
+  }
+
+  /** Zwischenüberschrift über der Zeile, wenn hier ein neuer Abschnitt beginnt */
+  heading(i: number): string | null {
+    const rows = this.rows();
+    const period = rows[i].period;
+    if (this.journeyId() || !period || (i > 0 && rows[i - 1].period === period)) return null;
+    return { upcoming: 'Kommende Fahrten', none: 'Noch ohne Datum', past: this.view() === 'all' ? 'Vergangene Fahrten' : 'Vergangene Fahrten, noch offen' }[period];
   }
 
   select(id: string) {
@@ -75,7 +98,9 @@ export class TripOrderListComponent implements OnInit {
   }
 
   open(id: string) {
-    void this.router.navigate(['/fahrtauftraege', id]);
+    const row = this.rows().find((o) => o.id === id);
+    // Eine zusammengefasste Zeile öffnet die gemeinsame Rechnung, dort stehen alle Fahrten
+    void this.router.navigate(row?.group ? tripStepLink(row) : ['/fahrtauftraege', id]);
   }
 
   /** Enter in der Suche, bevor die Verzögerung abgelaufen ist: sofort suchen. */
@@ -96,6 +121,12 @@ export class TripOrderListComponent implements OnInit {
 
   showAll() {
     this.journeyId.set('');
+    this.reload();
+  }
+
+  showView(view: ListView) {
+    this.view.set(view);
+    if (view === 'todo' && TRIP_STEPS.find((s) => s.value === this.step)?.waiting) this.step = '';
     this.reload();
   }
 
@@ -122,15 +153,18 @@ export class TripOrderListComponent implements OnInit {
     this.error.set(null);
     const query = this.q.trim();
     const request = ++this.requestNo;
-    this.api.list({ q: query, status: this.status, journeyId: this.journeyId(), page: this.page() }).subscribe({
+    const all = this.view() === 'all';
+    this.api.list({ q: query, status: all ? this.status : '', step: all ? '' : this.step || (this.view() === 'todo' ? 'zu_tun' : 'laufend'), journeyId: this.journeyId(), page: this.page() }).subscribe({
       next: (p) => {
         if (request !== this.requestNo) return;
         this.page.set(p.current_page);
         this.rows.set(p.data);
         this.shownQuery.set(query);
-        if (!this.journeyId()) this.memory.saveParams(KEY, { q: query, status: this.status, page: this.page() } satisfies ListParams);
+        if (!this.journeyId()) this.memory.saveParams(KEY, { q: query, view: this.view(), status: this.status, step: this.step, page: this.page() } satisfies ListParams);
         this.lastPage.set(p.last_page);
-        this.total.set(p.total);
+        this.total.set(p.trips ?? p.total);
+        this.waiting.set(p.waiting ?? 0);
+        this.pastPage.set(p.past_page ?? 0);
         this.loaded.set(true);
         this.loading.set(false);
       },

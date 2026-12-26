@@ -29,7 +29,7 @@ Leitlinie: nur der Normalfall, einfach zu bedienen; Sonderfälle von Hand. Hinwe
 - Die bessere Auswahl gilt auch im Formular des Fahrtauftrags.
 
 ## Annahmen (Empfehlung, bis der Nutzer anders entscheidet)
-1. **Zeitraum:** zwei Wochen auf einen Blick, ab Montag.
+1. **Zeitraum (geändert durch den Nutzer, 2026-12-26):** ein Kalendermonat mit waagerechtem Scrollen statt zwei Wochen ab Montag, umschaltbar auf **einen Tag mit Uhrzeiten**, Balken in echter Länge.
 2. **Busse und Fahrer:** ein Umschalter statt zwei Tafeln untereinander, damit die Zeilen lesbar bleiben.
 3. **Mehrere Fahrten am selben Tag (geändert durch den Nutzer, 2026-12-24):** Abfahrt und geplante Rückkehr am Betriebshof sind Pflicht im
    Fahrtauftrag. Kennen beide Fahrten diese Zeiten, zählt die Uhrzeit: Überschneidung ist „belegt“, unter 30 Minuten Abstand „knapp“ (Annahme),

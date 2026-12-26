@@ -6,10 +6,22 @@
   <input type="search" class="form-control list-search" [class.filter-active]="q.trim() !== ''" autocomplete="off"
          appListSearch [nav]="nav" [pending]="q.trim() !== shownQuery() || loading()" (searchNow)="searchNow()"
          placeholder="Suche: Strecke, Nummer, Nachname, Ort …" title="Mit Komma nach Nachname und Vorname: Mustermann,Max" aria-label="Suche" [(ngModel)]="q" (ngModelChange)="onSearch()" />
-  <select class="form-select" [class.filter-active]="status !== ''" aria-label="Stand" [(ngModel)]="status" (ngModelChange)="reload()">
-    <option value="">Alle Stände</option>
-    @for (s of statuses; track s.value) { <option [value]="s.value">{{ s.label }}</option> }
-  </select>
+  <div class="btn-group" role="group" aria-label="Ansicht">
+    <button type="button" class="btn btn-outline-secondary" [class.active]="view() === 'running'" [attr.aria-pressed]="view() === 'running'" (click)="showView('running')" title="Jede Fahrt, bis die Rechnung bezahlt ist">Laufende</button>
+    <button type="button" class="btn btn-outline-secondary" [class.active]="view() === 'todo'" [attr.aria-pressed]="view() === 'todo'" (click)="showView('todo')">Zu tun</button>
+    <button type="button" class="btn btn-outline-secondary" [class.active]="view() === 'all'" [attr.aria-pressed]="view() === 'all'" (click)="showView('all')">Alle</button>
+  </div>
+  @if (view() !== 'all') {
+    <select class="form-select" [class.filter-active]="step !== ''" aria-label="Nächster Schritt" [(ngModel)]="step" (ngModelChange)="reload()">
+      <option value="">Alle Schritte</option>
+      @for (s of steps(); track s.value) { <option [value]="s.value">{{ s.label }}</option> }
+    </select>
+  } @else {
+    <select class="form-select" [class.filter-active]="status !== ''" aria-label="Stand" [(ngModel)]="status" (ngModelChange)="reload()">
+      <option value="">Alle Stände</option>
+      @for (s of statuses; track s.value) { <option [value]="s.value">{{ s.label }}</option> }
+    </select>
+  }
 
   <div class="list-actions">
     <a class="btn btn-outline-secondary" routerLink="/fahrtauftraege/monatsrechnung" title="Regelmäßige Fahrten eines Monats abrechnen">
@@ -26,24 +38,31 @@
   </div>
   @if (journeyId()) {
     <div class="list-note">Nur die Fahrtaufträge einer Reise. <button type="button" class="btn btn-link btn-sm p-0 align-baseline" (click)="showAll()">Alle anzeigen</button></div>
+  } @else if (view() === 'todo' && waiting()) {
+    <div class="list-note">{{ waiting() === 1 ? 'Eine weitere Fahrt läuft' : waiting() + ' weitere Fahrten laufen' }}, dort ist gerade nichts zu tun. <button type="button" class="btn btn-link btn-sm p-0 align-baseline" (click)="showView('running')">Alle laufenden Fahrten anzeigen</button></div>
   } @else {
     <div class="list-note">Fahrtaufträge entstehen mit der Auftragsbestätigung, je Strecke und Bus einer, oder als regelmäßige Fahrten.</div>
   }
 </div>
+
+@if (pastPage() > page()) {
+  <div class="list-note">Vergangene Fahrten, die noch offen sind, beginnen auf Seite {{ pastPage() }}. <button type="button" class="btn btn-link btn-sm p-0 align-baseline" (click)="go(pastPage())">Dorthin</button></div>
+}
 
 <div class="list-body" [class.dimmed]="loading()" appRowNav #nav="appRowNav" (rowSelect)="select($event)" (rowOpen)="open($event)">
   @if (error()) {
     <div class="alert alert-danger py-2" role="alert">{{ error() }}</div>
   }
 
-  <table class="data-table" style="min-width: 1100px">
+  <table class="data-table" style="min-width: 1300px">
     <colgroup>
       <col>
-      <col style="width: 18%">
-      <col style="width: 240px">
-      <col style="width: 16%">
       <col style="width: 15%">
+      <col style="width: 200px">
+      <col style="width: 13%">
+      <col style="width: 12%">
       <col style="width: 130px">
+      <col style="width: 260px">
       <col style="width: 90px">
     </colgroup>
 
@@ -55,19 +74,28 @@
           <th>Fahrzeug</th>
           <th>Fahrer</th>
           <th>Stand</th>
+          <th>Nächster Schritt</th>
           <th><span class="visually-hidden">Aktionen</span></th>
         </tr>
       </thead>
 
       <tbody>
-        @for (o of rows(); track o.id) {
+        @for (o of rows(); track o.id; let i = $index) {
+          @if (heading(i); as h) {
+            <tr><th colspan="8" scope="rowgroup" class="pt-3 pb-1 px-3 fw-semibold">{{ h }}</th></tr>
+          }
           <tr [attr.data-row-id]="o.id" [class.row-current]="o.id === currentId()" [appRevealCurrent]="o.id === currentId()">
             <td>
+              @if (o.group; as g) {
+                <a [routerLink]="stepLink(o)" class="fw-semibold text-decoration-none">{{ o.title }}</a>
+                <div class="small text-body-secondary">{{ g.count }} regelmäßige Fahrten{{ o.next_step?.step === 'abrechnen' ? ', noch auf keiner Rechnung' : ' auf einer Rechnung' }}</div>
+              } @else {
               <a [routerLink]="['/fahrtauftraege', o.id]" class="fw-semibold text-decoration-none"><app-highlight [text]="o.title" [query]="shownQuery()" mode="start" /></a>
               <div class="small text-body-secondary">
                 @if (o.number) { <app-highlight [text]="o.number" [query]="shownQuery()" mode="start" />{{ ' · ' }} }
                 {{ o.unit_price ? 'Regelmäßige Fahrt' : (o.vehicle_type_label ?? 'Fahrzeug') + ', Bus ' + o.bus_no }}
               </div>
+              }
             </td>
             <td>
               @if (o.customer) {
@@ -76,13 +104,15 @@
             </td>
             <td class="dim">
               @if (o.date_from) {
-                {{ o.date_from | date: 'dd.MM.yyyy' }}@if (o.date_to && o.date_to !== o.date_from) { – {{ o.date_to | date: 'dd.MM.yyyy' }} }
+                {{ o.date_from | date: 'dd.MM.yyyy' }}@if ((o.group?.to ?? o.date_to); as to) { @if (to !== o.date_from) { – {{ to | date: 'dd.MM.yyyy' }} } }
               } @else {
                 <span class="text-body-secondary small">Kein Datum</span>
               }
             </td>
             <td>
-              @if (o.vehicle) {
+              @if (o.group) {
+                <span class="text-body-secondary">–</span>
+              } @else if (o.vehicle) {
                 {{ o.vehicle.display_name }}
               } @else if (o.external_company) {
                 <app-highlight [text]="o.external_company" [query]="shownQuery()" mode="start" />
@@ -92,15 +122,27 @@
               }
             </td>
             <td>
-              @if (o.driver) {
+              @if (o.group) {
+                <span class="text-body-secondary">–</span>
+              } @else if (o.driver) {
                 {{ o.driver.display_name }}
                 @if (o.driver2) { <div class="small text-body-secondary">{{ o.driver2.display_name }}</div> }
               } @else {
                 <span class="text-body-secondary small">noch offen</span>
               }
             </td>
-            <td><span class="badge" [class]="badge(o)">{{ o.status_label }}</span></td>
+            <td>@if (o.group) { <span class="text-body-secondary">–</span> } @else { <span class="badge" [class]="badge(o)">{{ o.status_label }}</span> }</td>
+            <td>
+              @if (o.next_step; as n) {
+                <div class="mb-1"><span [class.flag]="n.soon" [class.flag-danger]="n.soon && (n.step === 'umplanen' || n.step === 'zahlung')" [class.flag-warn]="n.soon && n.step !== 'umplanen' && n.step !== 'zahlung'"
+                      [class.text-body-secondary]="!n.soon" [title]="n.text">{{ n.text }}</span></div>
+                @if (n.label) { <a class="btn btn-sm btn-outline-primary" [routerLink]="stepLink(o)" [fragment]="n.step === 'zahlung' ? 'zahlungen' : undefined" [attr.aria-label]="n.label + ': ' + o.title">{{ n.label }}</a> }
+              } @else {
+                <span class="text-body-secondary">–</span>
+              }
+            </td>
             <td class="col-actions">
+            @if (!o.group) {
             @if (!o.cancelled_at && o.status !== 'entwurf') {
               <a class="btn-action" [routerLink]="['/fahrtauftraege', o.id, 'rueckerfassung']" title="Rückerfassung" [attr.aria-label]="'Rückerfassung von ' + o.title">
                 <i class="bi bi-clipboard-check" aria-hidden="true"></i>
@@ -109,14 +151,18 @@
             <button type="button" class="btn-action" (click)="openPdf(o)" title="Fahrer-PDF drucken" [attr.aria-label]="'Fahrer-PDF von ' + o.title + ' drucken'">
               <i class="bi bi-printer" aria-hidden="true"></i>
             </button>
+            }
 
             </td>
           </tr>
         } @empty {
           <tr>
-            <td colspan="7" class="text-center text-body-secondary py-5">
+            <td colspan="8" class="text-center text-body-secondary py-5">
               @if (!loaded()) {
                 Daten werden geladen …
+              } @else if (view() !== 'all') {
+                {{ shownQuery() || step ? 'Keine passende Fahrt gefunden.' : view() === 'todo' ? 'Gerade ist bei keiner Fahrt etwas zu tun.' : 'Keine laufende Fahrt, alle Rechnungen sind bezahlt.' }}
+                <button type="button" class="btn btn-link btn-sm p-0 align-baseline" (click)="showView('all')">{{ shownQuery() ? 'In allen Fahrtaufträgen suchen' : 'Alle Fahrtaufträge anzeigen' }}</button>
               } @else if (shownQuery() || status) {
                 Kein Fahrtauftrag zu dieser Suche gefunden.
               } @else {

@@ -137,7 +137,7 @@ Unter **Reisen** sehen Sie alle [Reisen](#reise) auf einen Blick. Mit **Neue Rei
 
 Findet eine Reise nicht statt, öffnen Sie sie und klicken in der rechten Spalte auf **Reise absagen** (Administrator und Disponent). Ein Fenster zeigt vorher, was geschieht:
 
-- Alle **Fahrtaufträge**, die noch nicht erledigt sind, werden mit abgesagt, auch schon ausgegebene. **Informieren Sie die Fahrer und Fremdunternehmer selbst**, die Software verschickt nichts. Das Fahrer-PDF trägt den Hinweis „ABGESAGT“.
+- Alle **Fahrtaufträge**, die noch nicht rückerfasst sind, werden mit abgesagt, auch schon ausgegebene. **Informieren Sie die Fahrer und Fremdunternehmer selbst**, die Software verschickt nichts. Das Fahrer-PDF trägt den Hinweis „ABGESAGT“.
 - Ist schon **Geld eingegangen** (Anzahlung oder Rechnung), stehen die Beträge im Fenster. Sie werden nicht automatisch zurückgezahlt oder verrechnet: Eine Rückzahlung buchen Sie bei den [Zahlungen](#zahlungen) des Belegs. Eine Stornogebühr stellen Sie über **Neuer Beleg** als Rechnung.
 - Sie geben an, **wann** abgesagt wurde, und den **Grund**.
 
@@ -149,7 +149,7 @@ Die Reise und alle Belege bleiben erhalten. Die Reise steht danach unter **Abges
 
 Eine Reise besteht oft aus mehreren Strecken: Hinfahrt, Fahrten vor Ort, Rückfahrt. Auf einer Strecke fahren manchmal verschiedene Busse (zum Beispiel ein Doppeldecker und ein Kleinbus nach Wien). Beides planen Sie **auf der Reise**, Schritt für Schritt, und erstellen danach das Angebot:
 
-1. Öffnen Sie die Reise und klicken Sie oben bei **Nächster Schritt** auf **Strecke hinzufügen** (nach dem Festschreiben steht die Taste unter der Tabelle der Strecken). Die Streckenplanung öffnet sich.
+1. Klicken Sie in der Liste **Reisen** bei Ihrer Reise auf **Weitere Strecke** (bei der ersten heißt die Taste **Strecke hinzufügen**). Oder öffnen Sie die Reise mit einem Klick auf die Zeile, dort steht die Taste oben bei **Nächster Schritt** (nach dem Festschreiben steht die Taste unter der Tabelle der Strecken). Die Streckenplanung öffnet sich.
 2. Wählen Sie oben die **Art**: Hinfahrt, Fahrt vor Ort oder Rückfahrt (vorgeschlagen wird die passende nächste).
 3. Legen Sie fest, **woher die Strecke kommt**:
    - **Route berechnen:** Orte eingeben, **Strecke berechnen**. Bei der Rückfahrt sind Von und Nach schon mit den vertauschten Orten der Hinfahrt belegt.
@@ -193,8 +193,8 @@ Am Reiseziel bieten Sie oft noch eine Fahrt an, zum Beispiel einen Ausflug. Daf�
 
 **Beispiel:** Die Reise fährt von Mietingen nach Villach. Dort bieten Sie einen Ausflug zum Ossiacher See an.
 
-1. Auf der Reise **Strecke hinzufügen** klicken.
-2. Art **Fahrt vor Ort** wählen.
+1. Die Reise mit einem Klick auf die Zeile öffnen.
+2. **Weitere Strecke** klicken. Sind Hin- und Rückfahrt schon geplant, ist die Art **Fahrt vor Ort** vorgewählt, sonst wählen Sie sie oben aus. Der Ausflug steht danach vor der Rückfahrt.
 3. Ohne Orte einzugeben, eintragen: Bezeichnung „Ausflug Ossiacher See“, **60** Kilometer, Fahrzeit **2** Std. **30** Minuten, **1** Tag, den Fahrzeugtyp.
 4. **Speichern** klicken, danach auf der Reise **Angebot aktualisieren**.
 
@@ -351,7 +351,7 @@ Die Rechenweise ist nicht steuerlich geprüft. Klären Sie sie vor der Nutzung m
 
 ### Fahrt noch nicht erfasst {#fahrt-fehlt}
 
-Den Entwurf können Sie jederzeit anlegen. **Festschreiben** geht erst, wenn alle Fahrtaufträge des Auftrags erledigt sind. Zwei Wege, jeweils als Taste:
+Den Entwurf können Sie jederzeit anlegen. **Festschreiben** geht erst, wenn alle Fahrtaufträge des Auftrags rückerfasst sind. Zwei Wege, jeweils als Taste:
 
 - **Fahrt erfassen** (empfohlen, wenn die Fahrt vorbei ist).
 - **Ohne Fahrtwerte abrechnen**, zum Beispiel für eine Rechnung vor der Fahrt. Die Fahrtaufträge können Sie trotzdem später erfassen.

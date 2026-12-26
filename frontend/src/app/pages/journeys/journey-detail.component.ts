@@ -351,7 +351,7 @@ export class JourneyDetailComponent implements OnInit {
     if (!d) {
       if (!j?.sections.length) return 'Fügen Sie die erste Strecke hinzu: Hinfahrt, Fahrten vor Ort, Rückfahrt.';
       if (this.addFirst()) return 'Fügen Sie die nächste Strecke hinzu, zum Beispiel die Rückfahrt. Oder erstellen Sie gleich das Angebot.';
-      return 'Erstellen Sie das Angebot. Fehlt noch eine Strecke, fügen Sie sie vorher hinzu.';
+      return 'Erstellen Sie das Angebot. Fehlt noch etwas, zum Beispiel ein Ausflug vor Ort? Dann klicken Sie vorher auf „Weitere Strecke“.';
     }
     if (d.status === 'entwurf') {
       const pending = j?.quote.pending ?? 0;

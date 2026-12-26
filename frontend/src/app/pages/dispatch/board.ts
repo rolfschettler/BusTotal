@@ -1,7 +1,9 @@
 import { Board, BoardAbsence, BoardConflict, BoardTrip, TripOrderInput } from '../../core/trip-order.service';
 
-export type BoardView = 'vehicles' | 'drivers';
-export const BOARD_DAYS = 14;
+/** `drivers2` zeigt dieselben Zeilen wie `drivers`, aber wer hier eine Fahrt ablegt, teilt Fahrer 2 ein. */
+export type BoardView = 'vehicles' | 'drivers' | 'drivers2';
+/** Tag: ein Tag mit Uhrzeiten, die Balken in echter Länge. Monat: ein Kalendermonat, je Tag eine Spalte. */
+export type BoardMode = 'day' | 'month';
 /** Zeile für Fahrten, die ein anderes Unternehmen fährt */
 export const EXTERNAL_ROW = 'fremd';
 
@@ -17,9 +19,15 @@ function dayDiff(from: string, to: string): number {
   return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
 }
 
-/** Montag der Woche, in der der Tag liegt */
-export function mondayOf(day: string): string {
-  return addDays(day, -((new Date(`${day}T00:00:00Z`).getUTCDay() + 6) % 7));
+/** Der Erste des Monats, in dem der Tag liegt; `offset` Monate davor oder danach */
+export function monthStart(day: string, offset = 0): string {
+  const [y, m] = day.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1 + offset, 1)).toISOString().slice(0, 10);
+}
+
+/** Letzter Tag des Monats */
+export function monthEnd(day: string): string {
+  return addDays(monthStart(day, 1), -1);
 }
 
 /** Heute in der Zeit des Browsers */
@@ -33,8 +41,9 @@ export interface BoardDay {
   weekend: boolean;
 }
 
-export function boardDays(from: string, count = BOARD_DAYS): BoardDay[] {
-  return Array.from({ length: count }, (_, i) => {
+/** Alle Tage von `from` bis `to`, beide eingeschlossen */
+export function boardDays(from: string, to: string): BoardDay[] {
+  return Array.from({ length: dayDiff(from, to) + 1 }, (_, i) => {
     const day = addDays(from, i);
     return { day, weekend: [0, 6].includes(new Date(`${day}T00:00:00Z`).getUTCDay()) };
   });
@@ -55,6 +64,16 @@ export interface BoardBar {
   /** begann vor dem ersten bzw. endet nach dem letzten Tag der Tafel */
   before: boolean;
   after: boolean;
+  /** nur in der Tagesansicht: Lage auf der Uhrzeitachse */
+  hours: BarHours | null;
+}
+
+/** Lage eines Balkens am Tag, in Prozent von 24 Stunden */
+export interface BarHours {
+  left: number;
+  width: number;
+  /** Abfahrt oder Rückkehr ist nicht bekannt: Der Balken füllt den Tag, weil niemand weiß, wann der Bus frei ist */
+  untimed: boolean;
 }
 
 export interface BoardRow {
@@ -72,7 +91,7 @@ export function boardRows(board: Board, view: BoardView): BoardRow[] {
   const resources = (view === 'vehicles' ? board.vehicles : board.drivers) ?? [];
   const rows = resources.map((r) => {
     const trips = dated.filter((t) => (view === 'vehicles' ? t.vehicle_id === r.id : t.driver_id === r.id || t.driver2_id === r.id));
-    const absences = view === 'drivers' ? board.absences.filter((a) => a.driver_id === r.id) : [];
+    const absences = view !== 'vehicles' ? board.absences.filter((a) => a.driver_id === r.id) : [];
     return { ...r, ...placeBars(board, trips, absences) };
   });
   const external = dated.filter((t) => t.external_company && (view === 'vehicles' || !t.driver_id));
@@ -83,7 +102,7 @@ export function boardRows(board: Board, view: BoardView): BoardRow[] {
 }
 
 /** Die sichtbaren Tage eines Zeitraums auf der Tafel; null, wenn er ganz außerhalb liegt */
-export function daySpan(board: Board, from: string, to: string): Pick<BoardBar, 'start' | 'span' | 'before' | 'after'> | null {
+export function daySpan(board: Pick<Board, 'from' | 'to'>, from: string, to: string): Pick<BoardBar, 'start' | 'span' | 'before' | 'after'> | null {
   const last = dayDiff(board.from, board.to);
   const first = dayDiff(board.from, from);
   const end = dayDiff(board.from, to);
@@ -92,7 +111,59 @@ export function daySpan(board: Board, from: string, to: string): Pick<BoardBar, 
   return { start, span: Math.min(last, end) - start + 1, before: first < 0, after: end > last };
 }
 
+const DAY_MINUTES = 24 * 60;
+
+export function isDayBoard(board: Pick<Board, 'from' | 'to'>): boolean {
+  return board.from === board.to;
+}
+
+function minutes(time: string): number {
+  const [h, m] = time.split(':').map(Number);
+  return h * 60 + m;
+}
+
+/** Wo eine Fahrt an diesem Tag auf der Uhrzeitachse liegt; null, wenn sie ihn nicht berührt */
+export function tripHours(day: string, t: BoardTrip): BarHours | null {
+  const days = t.date_from ? daySpan({ from: day, to: day }, t.date_from, t.date_to ?? t.date_from) : null;
+  if (!days) return null;
+  // Mitten in einer mehrtägigen Fahrt ist der Tag sicher belegt, auch ohne Uhrzeiten
+  if (t.times_missing || !t.time || !t.time_to) return { left: 0, width: 100, untimed: !(days.before && days.after) };
+  const from = days.before ? 0 : minutes(t.time);
+  const to = days.after ? DAY_MINUTES : Math.max(from, minutes(t.time_to));
+  return { left: (from / DAY_MINUTES) * 100, width: ((to - from) / DAY_MINUTES) * 100, untimed: false };
+}
+
+/** Liegt der Balken ganz oder teilweise in dieser Stunde (0 bis 23)? In ganzen Minuten, weil Prozentwerte nie ganz genau sind. */
+export function touchesHour(bar: BarHours, hour: number): boolean {
+  const from = Math.round((bar.left / 100) * DAY_MINUTES);
+  const to = Math.round(((bar.left + bar.width) / 100) * DAY_MINUTES);
+  return (hour + 1) * 60 > from && hour * 60 < to;
+}
+
+/** Tagesansicht: Fahrten nacheinander stehen nebeneinander, nur was sich überschneidet, steht untereinander. */
+function placeHours(day: string, trips: BoardTrip[], absences: BoardAbsence[]): { bars: BoardBar[]; lanes: number } {
+  const away = absences.flatMap((a, i) => {
+    const days = daySpan({ from: day, to: day }, a.start_date, a.end_date);
+    return days ? [{ key: `a${i}`, trip: null, absence: a, ...days, hours: { left: 0, width: 100, untimed: false } }] : [];
+  });
+  const driven = trips.flatMap((t) => {
+    const hours = tripHours(day, t);
+    return hours ? [{ key: t.id, trip: t, absence: null, ...daySpan({ from: day, to: day }, t.date_from!, t.date_to ?? t.date_from!)!, hours }] : [];
+  }).sort((a, b) => a.hours.left - b.hours.left);
+
+  const laneEnds: number[] = [];
+  const bars = [...away, ...driven].map((bar) => {
+    // Kleine Toleranz: Prozentwerte sind nie ganz genau, eine Minute sind 0,07 Prozent
+    let lane = laneEnds.findIndex((e) => e <= bar.hours.left + 0.01);
+    if (lane < 0) lane = laneEnds.length;
+    laneEnds[lane] = bar.hours.left + bar.hours.width;
+    return { ...bar, lane };
+  });
+  return { bars, lanes: Math.max(1, laneEnds.length) };
+}
+
 function placeBars(board: Board, trips: BoardTrip[], absences: BoardAbsence[]): { bars: BoardBar[]; lanes: number } {
+  if (isDayBoard(board)) return placeHours(board.from, trips, absences);
   const items = [
     ...absences.map((a, i) => ({ key: `a${i}`, trip: null, absence: a, from: a.start_date, to: a.end_date, time: '' })),
     ...trips.map((t) => ({ key: t.id, trip: t, absence: null, from: t.date_from!, to: t.date_to ?? t.date_from!, time: t.time ?? '' })),
@@ -105,7 +176,7 @@ function placeBars(board: Board, trips: BoardTrip[], absences: BoardAbsence[]): 
     let lane = laneEnds.findIndex((e) => e < days.start);
     if (lane < 0) lane = laneEnds.length;
     laneEnds[lane] = days.start + days.span - 1;
-    return [{ key, trip, absence, lane, ...days }];
+    return [{ key, trip, absence, lane, ...days, hours: null }];
   });
   return { bars, lanes: Math.max(1, laneEnds.length) };
 }
@@ -135,10 +206,21 @@ export function missingText(t: BoardTrip): string | null {
   return t.vehicle_id ? 'Fahrer fehlt' : 'Bus fehlt';
 }
 
+/** Platz für einen zweiten Fahrer. Er ist freiwillig: Das ist ein Angebot, kein fehlender Eintrag. */
+export function canAddDriver2(t: BoardTrip): boolean {
+  return !t.locked && !!t.driver_id && !t.driver2_id;
+}
+
 /** Noch einzuteilen, früheste zuerst. Fahrten ohne Datum stehen extra (undatedTrips): Für sie gibt es keinen Tag auf der Tafel. */
 export function openTrips(board: Board): BoardTrip[] {
   const key = (t: BoardTrip) => `${t.date_from} ${t.time ?? '99'}`;
   return board.trips.filter((t) => t.date_from && !t.locked && missingText(t)).sort((a, b) => key(a).localeCompare(key(b)));
+}
+
+/** Ansicht „Fahrer 2“: Fahrten, zu denen noch ein zweiter Fahrer kommen könnte, früheste zuerst */
+export function withoutDriver2(board: Board): BoardTrip[] {
+  const key = (t: BoardTrip) => `${t.date_from} ${t.time ?? '99'}`;
+  return board.trips.filter((t) => t.date_from && canAddDriver2(t)).sort((a, b) => key(a).localeCompare(key(b)));
 }
 
 export function undatedTrips(board: Board): BoardTrip[] {
@@ -147,10 +229,21 @@ export function undatedTrips(board: Board): BoardTrip[] {
 
 /** Aussehen und Zeichen eines Balkens: nie nur durch Farbe unterschieden */
 export function barState(t: BoardTrip): { css: string; icon: string; label: string } {
-  if (t.status === 'erledigt') return { css: 'is-done', icon: 'bi-check2-all', label: 'Erledigt' };
+  if (t.status === 'erledigt') return { css: 'is-done', icon: 'bi-check2-all', label: 'Rückerfasst' };
   const missing = missingText(t);
   if (t.status === 'ausgegeben' && !missing) return { css: 'is-issued', icon: 'bi-send-check', label: 'Ausgegeben' };
   return missing ? { css: 'is-missing-part', icon: 'bi-circle-half', label: missing } : { css: '', icon: 'bi-check2', label: 'Eingeteilt' };
+}
+
+/**
+ * Tagesansicht: wer oder was noch zur Fahrt gehört, je Zeile eines, damit auch Fahrer 2 in kurzen Balken zu sehen ist. Bei den Bussen
+ * beide Fahrer, bei den Fahrern der Bus und der Kollege. Fehlt Bus oder Fahrer 1, steht das zuerst.
+ */
+export function barPartners(t: BoardTrip, view: BoardView, rowId: string): string[] {
+  const missing = missingText(t);
+  if (view === 'vehicles') return [t.driver ?? missing, t.driver2].filter((x) => x !== null);
+  const colleague = rowId === t.driver_id ? t.driver2 : t.driver;
+  return [t.vehicle ?? t.external_company ?? missing, colleague && `mit ${colleague}`].filter((x) => x !== null);
 }
 
 // ---------- Terminkonflikte ----------
@@ -199,7 +292,8 @@ export type AssignmentChange = Partial<Pick<TripOrderInput, 'vehicle_id' | 'driv
 
 /**
  * Was das Ablegen einer Fahrt auf einer Zeile ändert. `from` ist die Zeile, aus der der Balken stammt (null: aus der Liste): Nur so
- * ist klar, ob Fahrer 1 oder Fahrer 2 gemeint ist. null heißt: nichts zu tun.
+ * ist klar, ob Fahrer 1 oder Fahrer 2 gemeint ist. In der Ansicht
+ * „Fahrer 2“ ist es immer Fahrer 2. null heißt: nichts zu tun.
  */
 export function dropChange(trip: BoardTrip, view: BoardView, target: string, from: string | null): { change: AssignmentChange } | { error: string } | null {
   if (target === EXTERNAL_ROW) {
@@ -212,5 +306,6 @@ export function dropChange(trip: BoardTrip, view: BoardView, target: string, fro
   // Aus der Liste auf den Fahrer, der schon drinsteht: nichts zu ändern, kein Fehler
   if (from === target || (from === null && [trip.driver_id, trip.driver2_id].includes(target))) return null;
   if (trip.driver_id === target || trip.driver2_id === target) return { error: 'Dieser Fahrer ist auf der Fahrt schon eingeteilt.' };
+  if (view === 'drivers2') return trip.driver_id ? { change: { driver2_id: target } } : { error: 'Bitte zuerst Fahrer 1 einteilen.' };
   return { change: from !== null && from === trip.driver2_id ? { driver2_id: target } : { driver_id: target } };
 }

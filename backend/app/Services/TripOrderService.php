@@ -51,7 +51,7 @@ class TripOrderService
 
             $this->assertNotCancelled($order);
             if ($order->status === TripOrderStatus::Erledigt || $order->billing_status === 'abgerechnet') {
-                $this->fail('Dieser Fahrtauftrag ist erledigt und kann nicht mehr geändert werden.');
+                $this->fail('Dieser Fahrtauftrag ist rückerfasst und kann nicht mehr geändert werden.');
             }
 
             $this->assertUnchangedSince($order, $base ?? []);
@@ -192,7 +192,7 @@ class TripOrderService
 
             $this->assertNotCancelled($order);
             if ($order->status !== TripOrderStatus::Ausgegeben || $order->billing_status === 'abgerechnet') {
-                $this->fail('Zurücknehmen lässt sich nur ein ausgegebener, noch nicht erledigter Fahrtauftrag.');
+                $this->fail('Zurücknehmen lässt sich nur ein ausgegebener, noch nicht rückerfasster Fahrtauftrag.');
             }
 
             $issuedAt = $order->issued_at?->toIso8601String();
