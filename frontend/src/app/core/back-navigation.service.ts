@@ -6,8 +6,12 @@ const MAX = 50;
 
 const pathOf = (url: string) => url.split(/[?#]/)[0];
 
-/** Dorthin führt „Zurück“ nie: Anmeldung und leere Anlege-Formulare (nach dem Speichern wäre das eine zweite Neuanlage). */
-const skipped = (url: string) => /\/(neu|login)$/.test(pathOf(url));
+/**
+ * Dorthin führt „Zurück“ nie: Anmeldung, leere Anlege-Formulare (nach dem Speichern wäre das eine zweite Neuanlage) und die
+ * Streckenplanung einer Reise. Sie endet mit „Speichern“ oder „Abbrechen“ immer bei der Reise, „Zurück“ liefe sonst im Kreis.
+ * Die freie Streckenplanung (ohne `journey`) bleibt ein normaler Rückweg.
+ */
+const skipped = (url: string) => /\/(neu|login)$/.test(pathOf(url)) || /^\/streckenplanung\?(.*&)?journey=/.test(url);
 
 /**
  * „Zurück“ führt dorthin, wo man hergekommen ist (zum Beispiel von der Reise ins Angebot und zurück zur Reise), nicht immer zur Liste.

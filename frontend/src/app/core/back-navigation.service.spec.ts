@@ -35,6 +35,24 @@ describe('BackNavigation', () => {
     expect(target()).toBe('/kunden?q=a');
   });
 
+  it('von der Reise nie zurück in ihre Streckenplanung, sondern zur Liste', () => {
+    const { back, target } = setup('/reisen', '/reisen/neu', '/streckenplanung?journey=j1&kind=hinfahrt', '/reisen/j1');
+    void back.back('/reisen');
+    expect(target()).toBe('/reisen');
+  });
+
+  it('kennt man nur die Streckenplanung der Reise, gilt die Liste', () => {
+    const { back, target } = setup('/streckenplanung?kind=vor_ort&journey=j1', '/reisen/j1');
+    void back.back('/reisen');
+    expect(target()).toBe('/reisen');
+  });
+
+  it('die freie Streckenplanung bleibt ein Rückweg', () => {
+    const { back, target } = setup('/streckenplanung?trip=t1', '/belege/b1');
+    void back.back('/belege');
+    expect(target()).toBe('/streckenplanung?trip=t1');
+  });
+
   it('geänderte Angaben in der Adresse sind keine neue Seite', () => {
     const { back, target } = setup('/reisen/j1', '/belege/b1', '/belege/b1?tab=2');
     void back.back('/belege');
