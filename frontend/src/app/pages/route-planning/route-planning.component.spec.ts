@@ -6,7 +6,7 @@ import { HttpTestingController } from '@angular/common/http/testing';
 import { of } from 'rxjs';
 import { ConfirmService } from '../../core/confirm.service';
 import { Depot, DepotService } from '../../core/depot.service';
-import { RouteResult, RouteService } from '../../core/route.service';
+import { GeoHit, LocateResult, RouteResult, RouteService } from '../../core/route.service';
 import { Trip } from '../../core/trip.service';
 import { JourneyDetail, JourneyService, SectionEditData } from '../../core/journey.service';
 import { RoutePlanningComponent } from './route-planning.component';
@@ -235,7 +235,7 @@ describe('Streckenplanung: Halt einer geladenen Tour ändern', () => {
   it('der getippte Text ist der Name des Halts, vom Ortsdienst kommt nur die Lage', () => {
     const c = planner();
     spyOn(TestBed.inject(RouteService), 'locate').and.callFake((text: string) =>
-      of({ label: text.startsWith('Schl') ? 'Schladming, ST' : 'Villach, KA', lat: 47.4, lon: 13.7 }),
+      of<LocateResult>({ status: 'unique', place: { label: text.startsWith('Schl') ? 'Schladming, ST' : 'Villach, KA', lat: 47.4, lon: 13.7 } }),
     );
 
     c.setText(c.via()[0].key, 'Schladming, AT');
@@ -262,6 +262,66 @@ describe('Streckenplanung: Halt einer geladenen Tour ändern', () => {
     expect(c.usedFor(c.via()[0])).toBe('Sattendorf, Bodensdorf');   // Hinweis, welcher Treffer gewählt wurde
     expect(c.pending().length).toBe(0);   // nichts mehr zu suchen
     expect(c.via()[0].dwell_minutes).toBe(30);   // Aufenthalt bleibt
+  });
+
+  it('mehrdeutiger Ort: keine Routenanfrage, die Treffer stehen am Feld, nach der Wahl wird gerechnet', () => {
+    const c = planner();
+    const http = TestBed.inject(HttpTestingController);
+    const hits = [49.35, 54.1].map((lat): GeoHit => ({ label: `Neustadt ${lat}`, lat, lon: 8.1, postal_code: null, city: null, country: 'DEU' }));
+    const located = spyOn(TestBed.inject(RouteService), 'locate').and.callFake((text: string) =>
+      of<LocateResult>(text === 'Neustadt' ? { status: 'ambiguous', options: hits, message: 'Mehrere Orte passen.' } : { status: 'unique', place: { label: 'Ulm, BW', lat: 48.4, lon: 9.99 } }),
+    );
+    const via = c.via()[0].key;
+    const end = c.end().key;
+    c.setText(c.start().key, 'Ulm');
+    c.setText(via, 'Neustadt');
+    c.setText(end, 'Neustadt');
+
+    c.calculate();
+
+    http.expectNone('/api/routes/calculate');
+    expect(c.calculating()).toBe(false);
+    expect(c.error()).toBeNull();   // die Meldung steht nur am Feld
+    expect(c.problemOf(c.via()[0])).toBe('Mehrere Orte passen.');
+    expect(c.ambiguous()[via].choices).toEqual({ query: 'Neustadt', hits, focus: true });
+    expect(c.ambiguous()[end].choices.focus).toBe(false);   // der Cursor steht nur im ersten Feld
+    expect(c.usedFor(c.start())).toBe('Ulm, BW');   // der eindeutige Ort bleibt
+
+    c.choosePlace(via, hits[0]);
+    c.choosePlace(end, hits[1]);
+    expect(c.problemOf(c.via()[0])).toBe('');
+    located.calls.reset();
+    c.calculate();
+
+    expect(located).not.toHaveBeenCalled();
+    const request = http.expectOne('/api/routes/calculate').request.body;
+    expect(request.stops.map((s: { lat: number }) => s.lat)).toEqual([48.4, 49.35, 54.1]);
+  });
+
+  it('eine Auswahl von Hand bleibt in der Planung, der Browser merkt sie sich nicht', () => {
+    localStorage.removeItem('bustotal.planung.orte.v3');
+    const c = planner();
+    c.setText(c.via()[0].key, 'Neustadt');
+    c.choosePlace(c.via()[0].key, { label: 'Neustadt in Holstein, SH', lat: 54.1, lon: 10.8, postal_code: null, city: null, country: 'DEU' });
+
+    expect(c.stops()[1].lat).toBe(54.1);
+    expect(localStorage.getItem('bustotal.planung.orte.v3')).toBeNull();
+  });
+
+  it('„Anderer Ort“ beim Betriebshof mehrdeutig: ebenfalls keine Berechnung, sondern Treffer zur Wahl', () => {
+    const c = planner();
+    const hit: GeoHit = { label: 'Biberach an der Riß, BW, Deutschland', lat: 48.1, lon: 9.8, postal_code: null, city: null, country: 'DEU' };
+    spyOn(TestBed.inject(RouteService), 'locate').and.returnValue(of<LocateResult>({ status: 'ambiguous', options: [hit], message: 'Mehrere Orte passen.' }));
+    c.chooseDepot('other');
+    c.setDepotText('Biberach');
+
+    c.calculate();
+
+    TestBed.inject(HttpTestingController).expectNone('/api/routes/calculate');
+    expect(c.depotAmbiguous()?.choices.hits).toEqual([hit]);
+    c.chooseDepotPlace(hit);
+    expect(c.depotAmbiguous()).toBeNull();
+    expect(c.depot()?.lat).toBe(48.1);
   });
 
   it('Seite verlassen: nur bei Ungespeichertem fragt ein Dialog nach, bei „Abbrechen“ bleibt man', async () => {

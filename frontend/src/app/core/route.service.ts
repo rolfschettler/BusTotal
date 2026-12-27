@@ -13,6 +13,17 @@ export interface GeoHit {
   country: string | null;
 }
 
+/** Entscheidung des Servers zu einem Ortstext (PlaceMatcher): Nur ein eindeutiger Ort wird übernommen, sonst wählt der Benutzer. */
+export interface GeoMatch {
+  status: 'unique' | 'ambiguous' | 'not_found';
+  place: GeoHit | null;
+  /** Treffer zur Wahl (nur bei „ambiguous“) */
+  options: GeoHit[];
+  reason: string | null;
+  /** Was zu tun ist, für die Meldung am Feld */
+  message: string;
+}
+
 export interface PlaceInput {
   lat: number;
   lon: number;
@@ -111,9 +122,17 @@ export interface Located {
   lon: number;
 }
 
-/** Version im Namen: Mit der Ortssuche geändert, dann werden gemerkte Treffer der früheren Version nicht mehr benutzt (zum Beispiel Ratetreffer). */
-const LOCATE_CACHE_KEY = 'bustotal.planung.orte.v2';
-const OLD_LOCATE_CACHE_KEY = 'bustotal.planung.orte';
+/** Was die Ortssuche zu einem Text ergeben hat */
+export type LocateResult = { status: 'unique'; place: Located } | { status: 'ambiguous'; options: GeoHit[]; message: string } | { status: 'not_found' };
+
+/**
+ * Version im Namen: Ändert sich die Ortssuche, gelten gemerkte Orte der früheren Version nicht mehr. Bis v2 waren es erste Treffer und
+ * Auswahlen von Hand, seit v3 nur noch eindeutige Orte.
+ */
+const LOCATE_CACHE_KEY = 'bustotal.planung.orte.v3';
+const OLD_LOCATE_CACHE_KEYS = ['bustotal.planung.orte', 'bustotal.planung.orte.v2'];
+/** So lange gilt ein gemerkter Ort (wie der Zwischenspeicher auf dem Server) */
+const LOCATE_CACHE_MS = 7 * 86_400_000;
 /** Höchstens so viele Texte im Browser merken (die ältesten fallen heraus) */
 const LOCATE_CACHE_MAX = 500;
 
@@ -122,45 +141,46 @@ export function locateKey(text: string): string {
   return text.trim().replace(/\s+/g, ' ').replace(/[ ,.;:-]+$/, '').toLowerCase();
 }
 
+interface CachedPlace extends Located {
+  at: number;
+}
+
 @Injectable({ providedIn: 'root' })
 export class RouteService {
   private http = inject(HttpClient);
-  /** Text → gefundener Ort. Bleibt im Browser gespeichert: Derselbe Text wird nie zweimal gesucht. */
-  private located = new Map<string, Located>(this.loadLocated());
+  /** Text → eindeutiger Ort mit Zeitpunkt. Bleibt im Browser gespeichert: Derselbe Text wird nicht zweimal gesucht. */
+  private located = new Map<string, CachedPlace>(this.loadLocated());
 
   geocode(q: string, limit = 6) {
     const params = new HttpParams().set('q', q).set('limit', limit);
-    return this.http.get<{ data: GeoHit[] }>('/api/geocode', { params });
+    return this.http.get<{ data: GeoHit[]; match: GeoMatch }>('/api/geocode', { params });
   }
 
   /**
-   * Der beste Ort zu einem Text (null: nichts gefunden). Schon gesuchte Texte kommen aus dem Speicher des Browsers,
-   * ohne Anfrage. "Nichts gefunden" wird nicht gemerkt, damit eine Korrektur der Daten beim Dienst ankommt.
+   * Der Ort zu einem Text, wenn er eindeutig ist, sonst die Treffer zur Wahl. Schon gefundene Texte kommen ohne Anfrage aus dem Speicher
+   * des Browsers. Gemerkt werden nur eindeutige Orte: Eine Auswahl von Hand gilt nur in der Planung, in der sie getroffen wurde, und
+   * „nichts gefunden“ soll nach einer Korrektur beim Dienst neu gesucht werden.
    */
-  locate(text: string): Observable<Located | null> {
+  locate(text: string): Observable<LocateResult> {
     const key = locateKey(text);
     const hit = this.located.get(key);
-    if (hit) return of(hit);
+    if (hit && this.fresh(hit)) return of({ status: 'unique', place: { label: hit.label, lat: hit.lat, lon: hit.lon } });
     return this.geocode(text.trim(), 1).pipe(
-      map(({ data }) => {
-        const h = data[0];
-        if (!h) return null;
-        const place: Located = { label: shortLabel(h.label), lat: h.lat, lon: h.lon };
-        this.remember(key, place);
-        return place;
+      map(({ match }): LocateResult => {
+        if (match.status === 'ambiguous') return { status: 'ambiguous', options: match.options, message: match.message };
+        if (!match.place) return { status: 'not_found' };
+        const place: Located = { label: shortLabel(match.place.label), lat: match.place.lat, lon: match.place.lon };
+        this.remember(key, { ...place, at: Date.now() });
+        return { status: 'unique', place };
       }),
     );
   }
 
-  /**
-   * Der Nutzer hat zu einem Text selbst einen Ort aus der Trefferliste gewählt: Künftig gilt dieser Ort für denselben Text,
-   * ohne neue Suche (der erste Treffer des Dienstes war nicht der gemeinte).
-   */
-  rememberChoice(text: string, place: Located) {
-    if (locateKey(text).length >= 2) this.remember(locateKey(text), place);
+  private fresh(p: CachedPlace): boolean {
+    return Date.now() - p.at < LOCATE_CACHE_MS;
   }
 
-  private remember(key: string, place: Located) {
+  private remember(key: string, place: CachedPlace) {
     this.located.delete(key);
     this.located.set(key, place);
     while (this.located.size > LOCATE_CACHE_MAX) this.located.delete(this.located.keys().next().value!);
@@ -171,14 +191,14 @@ export class RouteService {
     }
   }
 
-  private loadLocated(): [string, Located][] {
+  private loadLocated(): [string, CachedPlace][] {
     try {
-      localStorage.removeItem(OLD_LOCATE_CACHE_KEY);
+      OLD_LOCATE_CACHE_KEYS.forEach((k) => localStorage.removeItem(k));
       const raw = JSON.parse(localStorage.getItem(LOCATE_CACHE_KEY) ?? '[]');
       if (!Array.isArray(raw)) return [];
       return raw.filter(
-        (e): e is [string, Located] =>
-          Array.isArray(e) && typeof e[0] === 'string' && !!e[1] && typeof e[1].label === 'string' && Number.isFinite(e[1].lat) && Number.isFinite(e[1].lon),
+        (e): e is [string, CachedPlace] =>
+          Array.isArray(e) && typeof e[0] === 'string' && !!e[1] && typeof e[1].label === 'string' && Number.isFinite(e[1].lat) && Number.isFinite(e[1].lon) && Number.isFinite(e[1].at) && this.fresh(e[1]),
       );
     } catch {
       return [];

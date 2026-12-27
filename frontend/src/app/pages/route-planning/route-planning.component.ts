@@ -9,7 +9,7 @@ import { ConfirmService } from '../../core/confirm.service';
 import { SectionKindValue, TripKindValue } from '../../core/document.service';
 import { JourneyService, SectionBody, SectionEditData, SectionUpdate } from '../../core/journey.service';
 import { PricingService, TourPayload } from '../../core/pricing.service';
-import { GeoHit, RouteResult, RouteService, locateKey } from '../../core/route.service';
+import { GeoHit, LocateResult, RouteResult, RouteService, locateKey } from '../../core/route.service';
 import { httpErrorText } from '../../core/http-error';
 import { GERMAN_STATES } from '../../core/german-states';
 import { Depot, DepotService } from '../../core/depot.service';
@@ -19,6 +19,7 @@ import { HelpLinkComponent } from '../../help/help-link.component';
 import { HighlightComponent } from '../../shared/highlight.component';
 import { MapComponent, MapMarker } from '../../shared/map.component';
 import { PlaceFieldComponent } from './place-field.component';
+import { PlaceChoices } from '../../shared/place-hits.component';
 import { SectionEdit } from './section-edit';
 import { askQuoteOptions } from './quote-options-modal.component';
 import { askTripName } from './trip-name-modal.component';
@@ -49,6 +50,12 @@ import {
  * Administrator unter Einstellungen; ihre Koordinaten stehen dort schon fest. Die Seite ist ein Werkzeug, kein Bearbeitungsformular: Eingaben links,
  * Karte und Ergebnis rechts, die Tasten zur Strecke oben (styles/_edit-form.scss, „Planung“).
  */
+/** Ein Ortstext, zu dem mehrere Orte passen (oder keiner sicher) */
+interface Ambiguous {
+  message: string;
+  choices: PlaceChoices;
+}
+
 @Component({
   selector: 'app-route-planning',
   imports: [FormsModule, NgbDropdown, NgbDropdownToggle, NgbDropdownMenu, NgbDropdownItem, DatePipe, DecimalPipe, NgTemplateOutlet, HelpLinkComponent, HighlightComponent, MapComponent, PlaceFieldComponent, SectionEditFieldsComponent],
@@ -861,6 +868,10 @@ export class RoutePlanningComponent implements OnInit {
   foundAs = signal<Record<number, string>>({});
   /** Felder, zu denen die Suche keinen Ort gefunden hat: Sie werden am Feld selbst rot markiert, bis der Text geändert oder ein Ort gewählt wird. */
   notFound = signal<Record<number, true>>({});
+  /** Felder, zu denen mehrere Orte passen: Meldung und Treffer zur Wahl, bis einer gewählt oder der Text geändert wird. */
+  ambiguous = signal<Record<number, Ambiguous>>({});
+  /** Dasselbe für „Anderer Ort“ beim Betriebshof */
+  depotAmbiguous = signal<Ambiguous | null>(null);
 
   /** Fehlertext am Feld (leer: alles in Ordnung). */
   problemOf(w: Waypoint): string {
@@ -868,7 +879,7 @@ export class RoutePlanningComponent implements OnInit {
       if (w.key === this.start().key) return 'Bitte „Von“ eingeben.';
       if (w.key === this.end().key) return 'Bitte „Nach“ eingeben.';
     }
-    return this.notFound()[w.key] ? 'Zu diesem Text wurde kein Ort gefunden.' : '';
+    return this.notFound()[w.key] ? 'Zu diesem Text wurde kein Ort gefunden.' : (this.ambiguous()[w.key]?.message ?? '');
   }
   /** Felder mit Text, zu dem noch kein Ort gesucht wurde: Sie werden beim Berechnen aufgelöst. */
   pending = computed(() => [this.start(), this.via(), this.end()].flat().filter((w) => !w.place && !this.resolved()[w.key] && this.textOf(w).trim().length >= 2));
@@ -948,6 +959,7 @@ export class RoutePlanningComponent implements OnInit {
     this.resolved.update(({ [key]: _gone, ...rest }) => rest);
     this.foundAs.update(({ [key]: _gone, ...rest }) => rest);
     this.notFound.update(({ [key]: _gone, ...rest }) => rest);
+    this.ambiguous.update(({ [key]: _gone, ...rest }) => rest);
     this.changed();
   }
 
@@ -959,7 +971,8 @@ export class RoutePlanningComponent implements OnInit {
 
   /**
    * Aus der Trefferliste wurde ein anderer Ort gewählt (der erste Treffer lag falsch, zum Beispiel der Gemeinde-Mittelpunkt im Wald).
-   * Der Name bleibt der getippte Text, die Lage kommt vom gewählten Treffer. Die Wahl gilt künftig für denselben Text.
+   * Der Name bleibt der getippte Text, die Lage kommt vom gewählten Treffer. Die Wahl gilt nur in dieser Planung und wird mit ihr
+   * gespeichert, der Browser merkt sie sich nicht.
    */
   choosePlace(key: number, hit: GeoHit) {
     const typed = (this.texts()[key] ?? '').replace(/\s+/g, ' ').trim();
@@ -972,7 +985,7 @@ export class RoutePlanningComponent implements OnInit {
     this.resolved.update(({ [key]: _gone, ...rest }) => rest);
     this.foundAs.update((r) => ({ ...r, [key]: found }));
     this.notFound.update(({ [key]: _gone, ...rest }) => rest);
-    this.api.rememberChoice(typed, { label: found, lat: hit.lat, lon: hit.lon });
+    this.ambiguous.update(({ [key]: _gone, ...rest }) => rest);
     this.changed();
   }
 
@@ -981,7 +994,7 @@ export class RoutePlanningComponent implements OnInit {
     const typed = this.depotText().replace(/\s+/g, ' ').trim();
     const found = shortLabel(hit.label);
     this.depot.set({ label: typed || found, lat: hit.lat, lon: hit.lon });
-    this.api.rememberChoice(typed, { label: found, lat: hit.lat, lon: hit.lon });
+    this.depotAmbiguous.set(null);
     this.changed();
   }
 
@@ -1038,6 +1051,7 @@ export class RoutePlanningComponent implements OnInit {
 
   // ---- Betriebshof ----
   chooseDepot(choice: string) {
+    this.depotAmbiguous.set(null);
     this.depotChoice.set(choice);
     const d = this.depots().find((x) => x.id === choice);
     // Ein Betriebshof der Firma hat seinen Ort gespeichert: Es wird nichts gesucht. Bei "anderer Ort" wird der Text beim Berechnen gesucht.
@@ -1047,6 +1061,7 @@ export class RoutePlanningComponent implements OnInit {
 
   setDepotText(text: string) {
     this.depotText.set(text);
+    this.depotAmbiguous.set(null);
     // Anderer Text: der zuvor gefundene Ort gilt nicht mehr, er wird beim Berechnen neu ermittelt.
     this.depot.set(null);
     this.changed();
@@ -1078,6 +1093,8 @@ export class RoutePlanningComponent implements OnInit {
     this.resolved.set({});
     this.foundAs.set({});
     this.notFound.set({});
+    this.ambiguous.set({});
+    this.depotAmbiguous.set(null);
     this.roundTrip.set(false);
     // Anfahrt und Rückfahrt zum Betriebshof wie bei einer neuen Planung; der gewählte Betriebshof bleibt.
     this.fromDepot.set(true);
@@ -1203,30 +1220,47 @@ export class RoutePlanningComponent implements OnInit {
         const found: Record<number, Place> = {};
         const foundAs: Record<number, string> = {};
         const missing: Record<number, true> = {};
+        const ambiguous: Record<number, Ambiguous> = {};
+        // Der Cursor kommt in die Liste des ersten mehrdeutigen Feldes (der Betriebshof steht auf der Seite oben).
+        let focus = true;
+        const ask = (hit: LocateResult & { status: 'ambiguous' }, query: string): Ambiguous => {
+          const choices = { query, hits: hit.options, focus };
+          focus = false;
+          return { message: hit.message, choices };
+        };
+
+        const depotHit = this.depotPending() ? places[texts.length - 1] : null;
+        if (depotHit?.status === 'unique') this.depot.set(depotHit.place);
+        this.depotAmbiguous.set(depotHit?.status === 'ambiguous' ? ask(depotHit, texts[texts.length - 1]) : null);
         todo.forEach((w, i) => {
           const hit = places[i];
-          if (!hit) {
+          if (hit.status === 'not_found') {
             missing[w.key] = true;
-            return;
+          } else if (hit.status === 'ambiguous') {
+            ambiguous[w.key] = ask(hit, texts[i]);
+          } else {
+            // Name = getippter Text (Leerzeichen bereinigt); die Lage kommt vom Ortsdienst
+            found[w.key] = { ...hit.place, label: texts[i].replace(/\s+/g, ' ') };
+            foundAs[w.key] = hit.place.label;
           }
-          // Name = getippter Text (Leerzeichen bereinigt); die Lage kommt vom Ortsdienst
-          found[w.key] = { ...hit, label: texts[i].replace(/\s+/g, ' ') };
-          foundAs[w.key] = hit.label;
         });
         this.resolved.update((r) => ({ ...r, ...found }));
         this.foundAs.update((r) => ({ ...r, ...foundAs }));
-        const depotHit = this.depotPending() ? places[texts.length - 1] : null;
-        if (depotHit) this.depot.set(depotHit);
+        this.notFound.set(missing);
+        this.ambiguous.set(ambiguous);
 
-        const missingTexts = [...todo.filter((w) => missing[w.key]).map((w) => this.textOf(w).trim()), ...(this.depotPending() && !depotHit ? [this.depotText().trim()] : [])];
-        if (missingTexts.length) {
-          // Das betroffene Feld wird am Feld selbst markiert; die Meldung steht über den Tasten.
-          this.notFound.update((r) => ({ ...r, ...missing }));
+        const missingTexts = [...todo.filter((w) => missing[w.key]).map((w) => this.textOf(w).trim()), ...(depotHit?.status === 'not_found' ? [this.depotText().trim()] : [])];
+        const asked = !focus;
+        if (missingTexts.length || asked) {
+          // Ohne feststehende Orte keine Routenanfrage. Jedes betroffene Feld ist am Feld selbst markiert, bei mehreren passenden Orten ist
+          // dort die Trefferliste offen. Nur für nicht gefundene Orte steht zusätzlich eine Meldung über den Tasten.
           this.calculating.set(false);
-          this.error.set(
-            `Kein Ort zu ${missingTexts.map((m) => `„${m}“`).join(' und zu ')} gefunden. Bitte schreiben Sie ihn genauer (zum Beispiel ohne Ortsteil, mit Postleitzahl oder „Ulm Hbf“) oder klicken Sie beim Feld auf „Ort suchen“.`,
-          );
-          this.scrollToMessages();
+          if (missingTexts.length) {
+            this.error.set(
+              `Kein Ort zu ${missingTexts.map((m) => `„${m}“`).join(' und zu ')} gefunden. Bitte schreiben Sie ihn genauer (zum Beispiel ohne Ortsteil, mit Postleitzahl oder „Ulm Hbf“) oder klicken Sie beim Feld auf „Ort suchen“.`,
+            );
+          }
+          if (!asked) this.scrollToMessages();
           return;
         }
         this.run(after);

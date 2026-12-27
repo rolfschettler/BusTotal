@@ -154,7 +154,7 @@
       @if (depotChoice() === 'other') {
         <div class="mt-2">
           <app-place-field label="Anderer Ort" inputId="placeDepot" hint="Ort oder Adresse. Wird nicht als Betriebshof gespeichert."
-                           [text]="depotText()" [note]="depot()?.label ?? ''" [current]="depot()" (textChange)="setDepotText($event)" (pick)="chooseDepotPlace($event)" (enter)="calculate()" />
+                           [text]="depotText()" [note]="depot()?.label ?? ''" [current]="depot()" [problem]="depotAmbiguous()?.message ?? ''" [choices]="depotAmbiguous()?.choices ?? null" (textChange)="setDepotText($event)" (pick)="chooseDepotPlace($event)" (enter)="calculate()" />
         </div>
       }
       @if (depotChoice() !== '') {
@@ -179,7 +179,7 @@
         <div class="rail-col"><span class="rail-marker rail-marker-end" aria-hidden="true">A</span></div>
         <div class="rail-field">
           <app-place-field label="Von" inputId="placeFrom" [emphasis]="true" hint="Ort, Adresse oder Bahnhof eingeben, z. B. „Ulm Hbf“. Dann Enter oder „Ort suchen“ und den richtigen Ort wählen."
-                           [text]="textOf(start())" [note]="usedFor(start())" [current]="coordsOf(start())" [problem]="problemOf(start())" (textChange)="setText(start().key, $event)" (pick)="choosePlace(start().key, $event)" (enter)="calculate()" />
+                           [text]="textOf(start())" [note]="usedFor(start())" [current]="coordsOf(start())" [problem]="problemOf(start())" [choices]="ambiguous()[start().key]?.choices ?? null" (textChange)="setText(start().key, $event)" (pick)="choosePlace(start().key, $event)" (enter)="calculate()" />
         </div>
       </div>
 
@@ -189,7 +189,7 @@
           <div class="rail-field d-flex align-items-start gap-2">
             <div class="flex-grow-1">
               <app-place-field [label]="'Über ' + (i + 1)" [inputId]="'placeVia' + w.key"
-                               [text]="textOf(w)" [note]="usedFor(w)" [current]="coordsOf(w)" [problem]="problemOf(w)" (textChange)="setText(w.key, $event)" (pick)="choosePlace(w.key, $event)" (enter)="calculate()" />
+                               [text]="textOf(w)" [note]="usedFor(w)" [current]="coordsOf(w)" [problem]="problemOf(w)" [choices]="ambiguous()[w.key]?.choices ?? null" (textChange)="setText(w.key, $event)" (pick)="choosePlace(w.key, $event)" (enter)="calculate()" />
             </div>
             <div class="d-flex mt-4 pt-1" role="group" [attr.aria-label]="'Über ' + (i + 1) + ' verschieben oder entfernen'">
               <button type="button" class="btn-action" [disabled]="first" aria-label="Nach oben" title="Nach oben" (click)="moveVia(i, -1)"><i class="bi bi-arrow-up" aria-hidden="true"></i></button>
@@ -211,7 +211,7 @@
       <div class="rail-row rail-end">
         <div class="rail-col"><span class="rail-marker rail-marker-end" aria-hidden="true">Z</span></div>
         <div class="rail-field">
-          <app-place-field label="Nach" inputId="placeTo" [emphasis]="true" [text]="textOf(end())" [note]="usedFor(end())" [current]="coordsOf(end())" [problem]="problemOf(end())" (textChange)="setText(end().key, $event)" (pick)="choosePlace(end().key, $event)" (enter)="calculate()" />
+          <app-place-field label="Nach" inputId="placeTo" [emphasis]="true" [text]="textOf(end())" [note]="usedFor(end())" [current]="coordsOf(end())" [problem]="problemOf(end())" [choices]="ambiguous()[end().key]?.choices ?? null" (textChange)="setText(end().key, $event)" (pick)="choosePlace(end().key, $event)" (enter)="calculate()" />
         </div>
       </div>
     </div>

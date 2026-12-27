@@ -5,6 +5,8 @@ import { Router } from '@angular/router';
 import { AuthService } from '../../core/auth.service';
 import { BrandService, textOn } from '../../core/brand.service';
 import { Depot, DepotService } from '../../core/depot.service';
+import { GeoMatch } from '../../core/route.service';
+import { PickedPlace, PlaceChoices, PlaceHitsComponent } from '../../shared/place-hits.component';
 import { GERMAN_STATES } from '../../core/german-states';
 import { ConfirmService } from '../../core/confirm.service';
 import { useFormPage } from '../../core/form-page';
@@ -23,16 +25,27 @@ interface DepotRow extends Depot {
   savedAddress: string;
   busy: boolean;
   error: string | null;
+  /** Treffer zur Wahl, wenn zur Adresse mehrere Orte passen */
+  choices: PlaceChoices | null;
 }
 
-const toRow = (d: Depot): DepotRow => ({ ...d, savedName: d.name, savedAddress: d.address, busy: false, error: null });
+const toRow = (d: Depot): DepotRow => ({ ...d, savedName: d.name, savedAddress: d.address, busy: false, error: null, choices: null });
+
+/** Lehnt der Server eine Adresse als mehrdeutig ab, nennt er die Treffer zur Wahl. */
+function placeChoices(e: HttpErrorResponse, query: string): PlaceChoices | null {
+  const match: GeoMatch | undefined = e.error?.reason === 'ambiguous_place' ? e.error.place_match : undefined;
+  return match ? { query, hits: match.options, focus: true } : null;
+}
+
+/** Der gewählte Treffer für die Anfrage an den Server */
+const choiceOf = (p?: PickedPlace) => (p ? { place_choice: { query: p.query, lat: p.hit.lat, lon: p.hit.lon } } : {});
 
 const LOGO_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
 const LOGO_MAX_BYTES = 1024 * 1024;
 
 @Component({
   selector: 'app-settings',
-  imports: [ReactiveFormsModule, FormsModule, HelpLinkComponent],
+  imports: [ReactiveFormsModule, FormsModule, HelpLinkComponent, PlaceHitsComponent],
   templateUrl: './settings.component.html',
   styleUrl: './settings.component.scss',
 })
@@ -118,6 +131,7 @@ export class SettingsComponent implements OnInit {
   newDepot = { name: '', address: '' };
   newDepotError = signal<string | null>(null);
   newDepotBusy = signal(false);
+  newDepotChoices = signal<PlaceChoices | null>(null);
 
   /** Dienste: Stand des Routing- und Adressdienstes, das Eingabefeld für den neuen Schlüssel und das Ergebnis von „Verbindung prüfen“ */
   readonly ORS = 'openrouteservice';
@@ -451,10 +465,11 @@ export class SettingsComponent implements OnInit {
   }
 
   /** Speichert Name und Adresse. Den Ort dazu sucht der Server, und nur wenn die Adresse neu ist. */
-  saveDepot(d: DepotRow) {
+  saveDepot(d: DepotRow, picked?: PickedPlace) {
     d.busy = true;
     d.error = null;
-    this.depotApi.update(d.id, { name: d.name, address: d.address }).subscribe({
+    d.choices = null;
+    this.depotApi.update(d.id, { name: d.name, address: d.address, ...choiceOf(picked) }).subscribe({
       next: () => {
         this.loadDepots();
         this.ok(`Betriebshof „${d.name}“ gespeichert.`);
@@ -462,6 +477,7 @@ export class SettingsComponent implements OnInit {
       error: (e) => {
         d.busy = false;
         d.error = httpErrorText(e, 'Der Betriebshof konnte nicht gespeichert werden.');
+        d.choices = placeChoices(e, d.address);
       },
     });
   }
@@ -497,10 +513,11 @@ export class SettingsComponent implements OnInit {
     });
   }
 
-  addDepot() {
+  addDepot(picked?: PickedPlace) {
     this.newDepotBusy.set(true);
     this.newDepotError.set(null);
-    this.depotApi.create({ name: this.newDepot.name.trim(), address: this.newDepot.address.trim() }).subscribe({
+    this.newDepotChoices.set(null);
+    this.depotApi.create({ name: this.newDepot.name.trim(), address: this.newDepot.address.trim(), ...choiceOf(picked) }).subscribe({
       next: (d) => {
         this.newDepotBusy.set(false);
         this.newDepot = { name: '', address: '' };
@@ -510,6 +527,7 @@ export class SettingsComponent implements OnInit {
       error: (e) => {
         this.newDepotBusy.set(false);
         this.newDepotError.set(httpErrorText(e, 'Der Betriebshof konnte nicht angelegt werden.'));
+        this.newDepotChoices.set(placeChoices(e, this.newDepot.address.trim()));
       },
     });
   }

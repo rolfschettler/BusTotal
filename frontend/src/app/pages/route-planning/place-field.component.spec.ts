@@ -1,6 +1,9 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+import { GeoHit } from '../../core/route.service';
+import { PlaceHitsComponent } from '../../shared/place-hits.component';
 import { PlaceFieldComponent } from './place-field.component';
 
 describe('PlaceFieldComponent: gefundener Ort', () => {
@@ -71,6 +74,29 @@ describe('PlaceFieldComponent: gefundener Ort', () => {
     TestBed.inject(HttpTestingController).expectNone(() => true);
   });
 
+  it('mehrdeutig: Die Liste öffnet sich mit den geladenen Treffern, ohne Anfrage, und der Cursor steht im ersten', async () => {
+    const c = show('Neustadt', '');
+    document.body.appendChild(fixture.nativeElement);
+    const hits = ['Neustadt an der Weinstraße, RP', 'Neustadt in Holstein, SH'].map((label, i): GeoHit => ({ label, lat: 49 + i, lon: 8, postal_code: null, city: null, country: 'DEU' }));
+    const picked = jasmine.createSpy('pick');
+    c.pick.subscribe(picked);
+
+    fixture.componentRef.setInput('choices', { query: 'Neustadt', hits, focus: true });
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const options = (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('[role="option"]');
+    expect(options.length).toBe(2);
+    expect(document.activeElement).toBe(options[0]);
+    TestBed.inject(HttpTestingController).expectNone(() => true);
+
+    options[1].click();
+    fixture.detectChanges();
+    expect(picked).toHaveBeenCalledOnceWith(hits[1]);
+    expect(c.open()).toBe(false);
+  });
+
   it('die Taste „Ort suchen“ ist erst ab zwei Zeichen wählbar', () => {
     show('U', '');
     const button = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('.place-search')!;
@@ -88,11 +114,13 @@ describe('PlaceFieldComponent: gefundener Ort', () => {
     http.expectOne((r) => r.url === '/api/geocode').flush({ data: [] });
     c.toggle();   // schließen
     c.toggle();   // wieder öffnen, derselbe Text
-    c.search();   // und „Suchen“ mit demselben Text
+    fixture.detectChanges();
+    const list: PlaceHitsComponent = fixture.debugElement.query(By.directive(PlaceHitsComponent)).componentInstance;
+    list.searchAgain();   // und „Suchen“ mit demselben Text
     http.expectNone(() => true);
 
-    c.query.set('Sattendorf Bahnhof');
-    c.search();   // anderer Suchtext: neue Anfrage
+    list.query.set('Sattendorf Bahnhof');
+    list.searchAgain();   // anderer Suchtext: neue Anfrage
     http.expectOne((r) => r.url === '/api/geocode' && r.params.get('q') === 'Sattendorf Bahnhof').flush({ data: [] });
   });
 });

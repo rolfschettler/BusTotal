@@ -22,6 +22,8 @@ export interface DepotInput {
   name: string;
   address: string;
   is_default?: boolean;
+  /** Gewählter Treffer, wenn die Adresse mehrdeutig war. Der Server prüft ihn gegen seine eigene Suche. */
+  place_choice?: { query: string; lat: number; lon: number };
 }
 
 @Injectable({ providedIn: 'root' })

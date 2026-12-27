@@ -295,12 +295,13 @@
             <tr>
               <td><input class="form-control form-control-sm" [(ngModel)]="d.name" [disabled]="!canEdit() || d.busy" [attr.aria-label]="'Name ' + d.savedName" /></td>
               <td>
-                <input class="form-control form-control-sm" [(ngModel)]="d.address" [disabled]="!canEdit() || d.busy" [attr.aria-label]="'Adresse ' + d.savedName" />
+                <input class="form-control form-control-sm" [(ngModel)]="d.address" (ngModelChange)="d.choices = null; d.error = null" [disabled]="!canEdit() || d.busy" [attr.aria-label]="'Adresse ' + d.savedName" />
                 @if (d.error) {
                   <div class="text-danger small mt-1">{{ d.error }}</div>
                 } @else if (d.place) {
                   <div class="form-text"><i class="bi bi-geo-alt me-1" aria-hidden="true"></i>Gespeichert: {{ d.place.label }}</div>
                 }
+                <app-place-hits [label]="d.savedName" [open]="!!d.choices" [choices]="d.choices" (pick)="saveDepot(d, $event)" (keydown.escape)="d.choices = null" />
               </td>
               <td>
                 @if (d.is_default) {
@@ -323,8 +324,9 @@
             <tr class="table-light">
               <td><input class="form-control form-control-sm" [(ngModel)]="newDepot.name" placeholder="Neuer Betriebshof" aria-label="Name des neuen Betriebshofs" /></td>
               <td>
-                <input class="form-control form-control-sm" [(ngModel)]="newDepot.address" placeholder="Straße, Postleitzahl, Ort" aria-label="Adresse des neuen Betriebshofs" />
+                <input class="form-control form-control-sm" [(ngModel)]="newDepot.address" (ngModelChange)="newDepotChoices.set(null); newDepotError.set(null)" placeholder="Straße, Postleitzahl, Ort" aria-label="Adresse des neuen Betriebshofs" />
                 @if (newDepotError(); as ne) { <div class="text-danger small mt-1">{{ ne }}</div> }
+                <app-place-hits label="den neuen Betriebshof" [open]="!!newDepotChoices()" [choices]="newDepotChoices()" (pick)="addDepot($event)" (keydown.escape)="newDepotChoices.set(null)" />
               </td>
               <td></td>
               <td class="text-end"><button type="button" class="btn btn-sm btn-primary" (click)="addDepot()" [disabled]="newDepotBusy() || !newDepot.name.trim() || !newDepot.address.trim()">Anlegen</button></td>
