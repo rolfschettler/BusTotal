@@ -6,8 +6,8 @@ use App\Http\Controllers\Concerns\RespondsToRoutingFailure;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\RouteCalculateRequest;
 use App\Models\Vehicle;
-use App\Routing\GeocodingProvider;
 use App\Routing\RoutingException;
+use App\Services\PlaceFinder;
 use App\Services\TourCalculator;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
@@ -26,8 +26,11 @@ class RouteController extends Controller
 {
     use RespondsToRoutingFailure;
 
-    /** Orte und Adressen suchen (für die Eingabe der Halte). */
-    public function geocode(Request $request, GeocodingProvider $geocoder): JsonResponse
+    /**
+     * Orte und Adressen suchen (für die Eingabe der Halte): `data` alle Treffer, `match` die Entscheidung der Ortsregel (eindeutig,
+     * mehrdeutig mit Treffern zur Wahl, nicht gefunden).
+     */
+    public function geocode(Request $request, PlaceFinder $finder): JsonResponse
     {
         $data = $request->validate([
             'q' => ['required', 'string', 'min:2', 'max:200'],
@@ -35,12 +38,15 @@ class RouteController extends Controller
         ]);
 
         try {
-            $hits = $geocoder->search($data['q'], (int) ($data['limit'] ?? 5));
+            $match = $finder->find($data['q']);
         } catch (RoutingException $e) {
             return $this->failure($e);
         }
 
-        return response()->json(['data' => array_map(fn ($h) => $h->toArray(), $hits)]);
+        return response()->json([
+            'data' => array_map(fn ($h) => $h->toArray(), array_slice($match->hits, 0, (int) ($data['limit'] ?? 5))),
+            'match' => $match->toArray(),
+        ]);
     }
 
     /** Tour berechnen: Strecke, Fahrzeit, Ablauf mit Pausen und Ruhezeiten. Speichert nichts. */

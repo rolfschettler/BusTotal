@@ -9,6 +9,7 @@ use App\Routing\RoutingException;
 use App\Services\PlaceResolver;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -53,15 +54,21 @@ class DepotController extends Controller
             'name' => ['required', 'string', 'max:100'],
             'address' => ['required', 'string', 'max:255'],
             'is_default' => ['sometimes', 'boolean'],
+            // Gewählter Treffer, wenn die Adresse mehrdeutig war (Suchtext und Lage, siehe PlaceResolver)
+            'place_choice' => ['sometimes', 'nullable', 'array:query,lat,lon'],
+            'place_choice.query' => ['required_with:place_choice', 'string', 'min:2', 'max:255'],
+            'place_choice.lat' => ['required_with:place_choice', 'numeric', 'between:-90,90'],
+            'place_choice.lon' => ['required_with:place_choice', 'numeric', 'between:-180,180'],
         ]);
     }
 
     private function save(Depot $depot, array $data, PlaceResolver $places, int $status): JsonResponse
     {
-        $depot->fill($data);
+        $choice = $data['place_choice'] ?? null;
+        $depot->fill(Arr::except($data, 'place_choice'));
 
         try {
-            $places->assign($depot);
+            $places->assign($depot, choice: $choice);
         } catch (RoutingException $e) {
             return $this->failure($e);
         }

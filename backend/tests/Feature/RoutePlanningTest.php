@@ -121,6 +121,23 @@ class RoutePlanningTest extends TestCase
         $this->as(Role::Disponent)->getJson('/api/geocode?q=Sattendorf')->assertOk()->assertJsonCount(3, 'data');
     }
 
+    /** Eine Anfrage liefert Treffer und Entscheidung zugleich. */
+    public function test_ortssuche_nennt_die_entscheidung_zu_echten_antworten(): void
+    {
+        $answers = json_decode(file_get_contents(base_path('tests/Fixtures/geocoding/pelias-2026-12-27.json')), true)['antworten'];
+        Http::fake(['*/pelias/v1/search*' => fn ($request) => Http::response($answers[$request['text']])]);
+        $ask = fn (string $q) => $this->as(Role::Disponent)->getJson('/api/geocode?limit=1&q='.urlencode($q))->assertOk();
+
+        // Der erste Treffer des Dienstes wäre „Europa-Park-Straße“
+        $ask('Europa-Park Rust')->assertJsonCount(1, 'data')->assertJsonPath('match.status', 'unique')->assertJsonPath('match.place.label', 'Europa-Park, Rust, BW, Deutschland')->assertJsonCount(0, 'match.options');
+        // … und hier „Baia Mare, Rumänien“
+        $ask('Neustadt')->assertJsonPath('match.status', 'ambiguous')->assertJsonPath('match.place', null)->assertJsonCount(6, 'match.options');
+        $ask('Hauptstraße 999, 91522 Ansbach')->assertJsonPath('match.status', 'ambiguous')->assertJsonPath('match.reason', 'house_number');
+        $ask('Germanenstraße 4, 89250 Senden-Ay')->assertJsonPath('match.status', 'not_found')->assertJsonCount(0, 'data');
+
+        Http::assertSentCount(4);
+    }
+
     public function test_der_zugangsschluessel_geht_nur_im_header_raus_nie_in_der_adresse(): void
     {
         Http::fake(['*/pelias/v1/search*' => Http::response(['features' => []])]);

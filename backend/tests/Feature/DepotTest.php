@@ -38,7 +38,8 @@ class DepotTest extends TestCase
     {
         Http::fake(['*/pelias/v1/search*' => fn ($request) => Http::response(['features' => [[
             'geometry' => ['coordinates' => [10.0 + strlen($request['text']) / 1000, 49.0]],
-            'properties' => ['label' => 'Gefunden: '.$request['text'], 'postalcode' => '91522', 'locality' => 'Ansbach', 'country_a' => 'DEU'],
+            'properties' => ['label' => 'Gefunden: '.$request['text'], 'name' => $request['text'], 'postalcode' => '91522', 'locality' => 'Ansbach', 'country_a' => 'DEU']
+                + (preg_match('/^(\D+) (\d+),/', $request['text'], $m) ? ['layer' => 'address', 'street' => $m[1], 'housenumber' => $m[2]] : []),
         ]]])]);
     }
 
@@ -176,6 +177,59 @@ class DepotTest extends TestCase
         $this->as(Role::Admin)->postJson('/api/depots', $this->body() + ['place_id' => $fremd->id, 'lat' => 1])->assertCreated();
 
         $this->assertNotSame($fremd->id, Depot::first()->place_id);
+    }
+
+    // ---------- Mehrdeutige Adresse ----------
+
+    /** Echte Antwort des Dienstes: Die Hausnummer ist unbekannt, es gibt nur die Straße. */
+    private function ambiguous(): array
+    {
+        $answers = json_decode(file_get_contents(base_path('tests/Fixtures/geocoding/pelias-2026-12-27.json')), true)['antworten'];
+        Http::fake(['*/pelias/v1/search*' => fn ($request) => Http::response($answers[$request['text']] ?? ['features' => []])]);
+
+        return $this->body(['address' => 'Hauptstraße 999, 91522 Ansbach']);
+    }
+
+    public function test_mehrdeutige_adresse_speichert_nichts_und_nennt_die_treffer(): void
+    {
+        $this->as(Role::Admin)->postJson('/api/depots', $this->ambiguous())->assertUnprocessable()
+            ->assertJsonValidationErrors(['address'])
+            ->assertJsonPath('reason', 'ambiguous_place')
+            ->assertJsonPath('place_match.reason', 'house_number')
+            ->assertJsonPath('place_match.options.0.label', 'Hauptstraße, Ansbach, BY, Deutschland');
+
+        $this->assertDatabaseCount('depots', 0);
+        $this->assertDatabaseCount('places', 0);
+    }
+
+    public function test_gewaehlter_treffer_gilt_nur_fuer_diesen_betriebshof(): void
+    {
+        $body = $this->ambiguous();
+        $hit = $this->as(Role::Admin)->postJson('/api/depots', $body)->json('place_match.options.0');
+        $choice = ['query' => $body['address'], 'lat' => $hit['lat'], 'lon' => $hit['lon']];
+
+        $id = $this->as(Role::Admin)->postJson('/api/depots', $body + ['place_choice' => $choice])->assertCreated()
+            ->assertJsonPath('address', $body['address'])
+            ->assertJsonPath('place.lat', $hit['lat'])
+            ->assertJsonPath('place.city', 'Ansbach')->json('id');
+        Http::assertSentCount(1);   // auch die Wahl kostet keine zweite Anfrage
+
+        // Name ändern: kein neuer Ort, keine Rückfrage
+        $this->as(Role::Admin)->putJson("/api/depots/$id", ['name' => 'Neu', 'address' => $body['address']])->assertOk()->assertJsonPath('place.lat', $hit['lat']);
+        // Ein anderer Betriebshof mit derselben Adresse wird wieder gefragt
+        $this->as(Role::Admin)->postJson('/api/depots', ['name' => 'Zweiter'] + $body)->assertUnprocessable();
+    }
+
+    public function test_eine_lage_die_nicht_aus_der_suche_stammt_wird_abgelehnt(): void
+    {
+        $body = $this->ambiguous();
+
+        $this->as(Role::Admin)->postJson('/api/depots', $body + ['place_choice' => ['query' => $body['address'], 'lat' => 1, 'lon' => 1]])
+            ->assertUnprocessable()->assertJsonValidationErrors(['address']);
+        $this->as(Role::Admin)->postJson('/api/depots', $body + ['place_choice' => ['lat' => 1, 'lon' => 1]])
+            ->assertUnprocessable()->assertJsonValidationErrors(['place_choice.query']);
+
+        $this->assertDatabaseCount('depots', 0);
     }
 
     // ---------- Standard-Betriebshof ----------
