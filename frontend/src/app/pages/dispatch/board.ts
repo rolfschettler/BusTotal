@@ -1,4 +1,4 @@
-import { Board, BoardAbsence, BoardConflict, BoardTrip, TripOrderInput } from '../../core/trip-order.service';
+import { Board, BoardAbsence, BoardAway, BoardConflict, BoardLeg, BoardTrip, TripOrderInput } from '../../core/trip-order.service';
 
 /** `drivers2` zeigt dieselben Zeilen wie `drivers`, aber wer hier eine Fahrt ablegt, teilt Fahrer 2 ein. */
 export type BoardView = 'vehicles' | 'drivers' | 'drivers2';
@@ -51,10 +51,13 @@ export function boardDays(from: string, to: string): BoardDay[] {
 
 // ---------- Zeilen und Balken ----------
 
+type Blocked = BoardAbsence | BoardAway;
+
 export interface BoardBar {
   key: string;
   trip: BoardTrip | null;
-  absence: BoardAbsence | null;
+  /** Der Fahrer ist abwesend, oder Bus oder Fahrer steht zwischen zwei Strecken einer Reise am Ziel */
+  absence: Blocked | null;
   /** erste Tagesspalte, ab 0 */
   start: number;
   /** Zahl der Tage */
@@ -91,7 +94,10 @@ export function boardRows(board: Board, view: BoardView): BoardRow[] {
   const resources = (view === 'vehicles' ? board.vehicles : board.drivers) ?? [];
   const rows = resources.map((r) => {
     const trips = dated.filter((t) => (view === 'vehicles' ? t.vehicle_id === r.id : t.driver_id === r.id || t.driver2_id === r.id));
-    const absences = view !== 'vehicles' ? board.absences.filter((a) => a.driver_id === r.id) : [];
+    const absences: Blocked[] = [
+      ...(view !== 'vehicles' ? board.absences.filter((a) => a.driver_id === r.id) : []),
+      ...board.away.filter((a) => a.id === r.id && a.field === (view === 'vehicles' ? 'vehicle' : 'driver')),
+    ];
     return { ...r, ...placeBars(board, trips, absences) };
   });
   const external = dated.filter((t) => t.external_company && (view === 'vehicles' || !t.driver_id));
@@ -141,7 +147,7 @@ export function touchesHour(bar: BarHours, hour: number): boolean {
 }
 
 /** Tagesansicht: Fahrten nacheinander stehen nebeneinander, nur was sich überschneidet, steht untereinander. */
-function placeHours(day: string, trips: BoardTrip[], absences: BoardAbsence[]): { bars: BoardBar[]; lanes: number } {
+function placeHours(day: string, trips: BoardTrip[], absences: Blocked[]): { bars: BoardBar[]; lanes: number } {
   const away = absences.flatMap((a, i) => {
     const days = daySpan({ from: day, to: day }, a.start_date, a.end_date);
     return days ? [{ key: `a${i}`, trip: null, absence: a, ...days, hours: { left: 0, width: 100, untimed: false } }] : [];
@@ -162,7 +168,7 @@ function placeHours(day: string, trips: BoardTrip[], absences: BoardAbsence[]): 
   return { bars, lanes: Math.max(1, laneEnds.length) };
 }
 
-function placeBars(board: Board, trips: BoardTrip[], absences: BoardAbsence[]): { bars: BoardBar[]; lanes: number } {
+function placeBars(board: Board, trips: BoardTrip[], absences: Blocked[]): { bars: BoardBar[]; lanes: number } {
   if (isDayBoard(board)) return placeHours(board.from, trips, absences);
   const items = [
     ...absences.map((a, i) => ({ key: `a${i}`, trip: null, absence: a, from: a.start_date, to: a.end_date, time: '' })),
@@ -182,7 +188,7 @@ function placeBars(board: Board, trips: BoardTrip[], absences: BoardAbsence[]): 
 }
 
 /** „21.12., 08:00 bis 10:30 Uhr“ oder „10.05. 08:00 bis 12.05. 18:00 Uhr“; ohne Rückkehrzeit nur, was bekannt ist */
-export function periodText(t: BoardTrip, withYear = false): string {
+export function periodText(t: BoardLeg, withYear = false): string {
   if (!t.date_from) return 'Noch kein Datum';
   const day = (iso: string) => {
     const [y, m, d] = iso.split('-');
@@ -193,6 +199,36 @@ export function periodText(t: BoardTrip, withYear = false): string {
     return oneDay ? `${day(t.date_from)}, ${t.time} bis ${t.time_to} Uhr` : `${day(t.date_from)} ${t.time} bis ${day(t.date_to!)} ${t.time_to} Uhr`;
   }
   return day(t.date_from) + (oneDay ? '' : ` – ${day(t.date_to!)}`) + (t.time ? `, ab ${t.time} Uhr` : '');
+}
+
+// ---------- Reise mit mehreren Strecken: ein Balken, dazwischen Standtage ----------
+
+/** Die Tage des Balkens, an denen der Bus nur am Ziel steht, in Prozent der Balkenbreite. In der Tagesansicht der ganze Tag oder nichts. */
+export function standingParts(board: Pick<Board, 'from' | 'to'>, bar: Pick<BoardBar, 'trip' | 'start' | 'span'>): { left: number; width: number }[] {
+  const legs = bar.trip?.legs ?? [];
+  if (!legs.length) return [];
+  const parts: { left: number; width: number }[] = [];
+  const width = 100 / bar.span;
+  for (let i = 0; i < bar.span; i++) {
+    const day = addDays(board.from, bar.start + i);
+    if (legs.some((l) => l.date_from! <= day && (l.date_to ?? l.date_from!) >= day)) continue;
+    const last = parts.at(-1);
+    if (last && Math.abs(last.left + last.width - i * width) < 0.01) last.width += width;
+    else parts.push({ left: i * width, width });
+  }
+  return parts;
+}
+
+/** Tagesansicht: welche Strecken der Reise an diesem Tag gefahren werden, sonst „Bus steht vor Ort“ */
+export function legsOfDay(t: BoardTrip, day: string): string[] {
+  if (!t.legs.length) return [];
+  const today = t.legs.filter((l) => l.date_from! <= day && (l.date_to ?? l.date_from!) >= day);
+  if (!today.length) return ['Bus steht vor Ort'];
+  return today.map((l) => {
+    const from = l.date_from === day ? l.time : null;
+    const to = (l.date_to ?? l.date_from) === day ? l.time_to : null;
+    return [from && to ? `${from} – ${to}` : from ? `ab ${from}` : to ? `bis ${to}` : null, l.title].filter(Boolean).join(' ');
+  });
 }
 
 // ---------- Was fehlt noch ----------
@@ -256,8 +292,8 @@ function ownConflicts(t: BoardTrip, view: BoardView, rowId: string): BoardConfli
   return t.conflicts.filter((c) => (view === 'vehicles' ? c.field === 'vehicle' : c.field !== 'vehicle' && (c.field === 'driver' ? t.driver_id : t.driver2_id) === rowId));
 }
 
-/** Überschneidung oder Abwesenheit: So kann die Fahrt nicht stattfinden. „Knapp“ und „Uhrzeit prüfen“ sind nur Hinweise. */
-const isClash = (c: BoardConflict) => c.state === 'busy' || c.state === 'absent';
+/** Überschneidung, Abwesenheit oder mit einer Reise unterwegs: So kann die Fahrt nicht stattfinden. „Knapp“ und „Uhrzeit prüfen“ sind nur Hinweise. */
+const isClash = (c: BoardConflict) => ['busy', 'absent', 'away'].includes(c.state);
 
 export function hasClash(t: BoardTrip, view: BoardView, rowId: string): boolean {
   return ownConflicts(t, view, rowId).some(isClash);
@@ -281,7 +317,7 @@ export function rowConflicts(row: BoardRow, view: BoardView): { css: string; tex
   return [...new Set(shown.map((c) => c.state))].map((state) => {
     const days = [...new Set(shown.filter((c) => c.state === state).map((c) => c.day))];
     const [, m, d] = days[0].split('-');
-    const label = { busy: 'Überschneidung', absent: 'Abwesend', tight: 'Knapp', same_day: 'Uhrzeit prüfen' }[state];
+    const label = { busy: 'Überschneidung', absent: 'Abwesend', tight: 'Knapp', same_day: 'Uhrzeit prüfen', away: 'Unterwegs' }[state];
     return { css: clashes.length ? 'board-clash' : 'step-todo', text: `${label} ${d}.${m}.${days.length > 1 ? ` +${days.length - 1}` : ''}` };
   });
 }

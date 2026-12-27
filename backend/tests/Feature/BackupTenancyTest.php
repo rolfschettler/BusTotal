@@ -185,7 +185,7 @@ class BackupTenancyTest extends TestCase
     public function test_administrator_aktualisiert_nur_die_datenbank_der_eigenen_firma(): void
     {
         $forget = function () {
-            $name = DB::table('migrations')->orderByDesc('migration')->value('migration');
+            $name = DB::table('migrations')->where('migration', 'like', '%name_logos%')->value('migration');
             DB::table('migrations')->where('migration', $name)->delete();
 
             return $name;
@@ -214,7 +214,7 @@ class BackupTenancyTest extends TestCase
     public function test_datenbank_aktualisieren_sichert_vorher_und_endet_ohne_sperre(): void
     {
         $latest = $this->inTenant($this->a, function () {
-            $name = DB::table('migrations')->orderByDesc('migration')->value('migration');
+            $name = DB::table('migrations')->where('migration', 'like', '%name_logos%')->value('migration');
             DB::table('migrations')->where('migration', $name)->delete();
 
             return $name;

@@ -118,7 +118,7 @@ class TripAttention
             'einteilen' => ['Einteilen', (($order->date_to ?? $order->date_from)?->toDateString() < $this->today()->toDateString() && $order->date_from ? 'Fahrt ist vorbei: ' : '').$this->missing($order)],
             'erfassen' => ['Rückerfassen', 'Die Fahrt ist vorbei'],
             'abrechnen' => ['Abrechnen', 'Die Fahrt ist vorbei'],
-            'umplanen' => ['Umplanen', collect($this->orders->warnings($order))->first(fn (array $w) => in_array($w['state'] ?? null, ['busy', 'absent'], true))['text'] ?? 'Doppelt verplant oder abwesend'],
+            'umplanen' => ['Umplanen', collect($this->orders->warnings($order))->first(fn (array $w) => in_array($w['state'] ?? null, ['busy', 'absent', 'away'], true))['text'] ?? 'Doppelt verplant oder abwesend'],
             'abwarten' => [null, ($order->date_from->toDateString() <= $this->today()->toDateString() ? 'Unterwegs' : 'Beim Fahrer').', nach der Fahrt '.($this->isRegular($order) ? 'abrechnen' : 'rückerfassen')],
             'ausgeben' => $order->hasTimes() ? ['Ausgeben', $this->hints($order)] : ['Uhrzeiten eintragen', 'Abfahrt und Rückkehr fehlen'],
         };
@@ -327,6 +327,10 @@ class TripAttention
                     $found[$t->id] = true;
                 }
             }
+        }
+
+        foreach ($this->availability->stayClashes($this->today(), Carbon::parse($trips->max('until') ?? $today)) as $id) {
+            $found[$id] = true;
         }
 
         return $this->clashes = array_map('strval', array_keys($found));

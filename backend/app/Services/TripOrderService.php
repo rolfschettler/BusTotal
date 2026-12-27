@@ -7,8 +7,10 @@ use App\Enums\TripOrderStatus;
 use App\Models\AuditLog;
 use App\Models\Document;
 use App\Models\Driver;
+use App\Models\JourneySection;
 use App\Models\TripOrder;
 use App\Models\Vehicle;
+use App\Support\TripFrame;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -19,7 +21,7 @@ use Illuminate\Validation\ValidationException;
  */
 class TripOrderService
 {
-    public function __construct(private readonly NumberRangeService $numbers, private readonly TripAvailability $availability) {}
+    public function __construct(private readonly NumberRangeService $numbers, private readonly TripAvailability $availability, private readonly TripDeployments $deployments) {}
 
     /** Fahrzeuge bis zu so vielen Sitzplätzen dürfen mit Klasse D1 gefahren werden (höchstens 16 Fahrgäste, Klasse D1 nach FeV). */
     private const D1_MAX_SEATS = 17;
@@ -39,14 +41,16 @@ class TripOrderService
      * @param  array<string, mixed>  $data  Schlüssel aus TripOrder::$fillable; fehlende Schlüssel bleiben unverändert
      * @param  array<string, ?string>|null  $base  Einteilung, die der Benutzer beim Ändern vor sich hatte (Schlüssel aus self::BASE). Hat
      *                                             inzwischen jemand anders eingeteilt, wird nichts überschrieben.
+     * @param  string  $scope  Für wen eine geänderte Einteilung (TripDeployments::ASSIGNMENT) gilt: `leg` nur dieser Auftrag, `unit` der Eintrag der
+     *                         Plantafel, `chain` alle Strecken, zwischen denen der Bus am Ziel bleibt. Zeiten gelten immer nur für diesen Auftrag.
      */
-    public function assign(TripOrder $order, array $data, ?string $reason = null, ?array $base = null): TripOrder
+    public function assign(TripOrder $order, array $data, ?string $reason = null, ?array $base = null, string $scope = 'leg'): TripOrder
     {
         // Die Zustiegsstellen kommen als Liste unter „boardings“ und ersetzen die vorhandenen; fehlt der Schlüssel, bleiben sie.
         $boardings = array_key_exists('boardings', $data) ? $this->normalizeBoardings((array) $data['boardings']) : null;
         unset($data['boardings']);
 
-        return DB::transaction(function () use ($order, $data, $boardings, $reason, $base) {
+        return DB::transaction(function () use ($order, $data, $boardings, $reason, $base, $scope) {
             $order = TripOrder::lockForUpdate()->findOrFail($order->id);
 
             $this->assertNotCancelled($order);
@@ -56,7 +60,11 @@ class TripOrderService
 
             $this->assertUnchangedSince($order, $base ?? []);
 
+            // Vor dem Ändern: Danach unterscheidet sich dieser Auftrag von den anderen seines Eintrags
+            $mates = $scope === 'leg' ? collect() : $this->deployments->{$scope}($order)->reject(fn (TripOrder $t) => $t->id === $order->id || $this->deployments->isLocked($t));
+
             $order->fill($data);
+            $assignment = array_intersect_key($order->getDirty(), array_flip(TripDeployments::ASSIGNMENT));
             $this->syncDates($order);
             $this->validateAssignment($order);
 
@@ -86,9 +94,118 @@ class TripOrderService
             if ($issued && $changes !== []) {
                 AuditLog::record('reassigned', $order, null, ['reason' => $reason, 'fields' => array_keys($changes)]);
             }
+            foreach ($assignment === [] ? [] : $mates as $mate) {
+                $this->assignMate(TripOrder::lockForUpdate()->findOrFail($mate->id), $assignment, $reason);
+            }
 
             return $order->fresh(['vehicle', 'driver', 'driver2', 'boardings']);
         });
+    }
+
+    /** Dieselbe Einteilung für eine weitere Strecke der Reise. Scheitert eine, wird keine geändert. */
+    private function assignMate(TripOrder $order, array $assignment, ?string $reason): void
+    {
+        $order->fill($assignment);
+        if (! $order->isDirty()) {
+            return;
+        }
+        $fields = array_keys($order->getDirty());
+        try {
+            $this->validateAssignment($order);
+        } catch (ValidationException $e) {
+            $this->fail("{$order->title}: {$e->getMessage()}");
+        }
+        if ($order->isIssued()) {
+            if (blank($reason)) {
+                $this->fail("Der Fahrtauftrag „{$order->title}“ derselben Reise ist schon ausgegeben. Bitte eine Begründung für die Änderung angeben.");
+            }
+            AuditLog::record('reassigned', $order, null, ['reason' => $reason, 'fields' => $fields]);
+        } else {
+            $order->status = $this->isComplete($order) ? TripOrderStatus::Disponiert : TripOrderStatus::Entwurf;
+        }
+        $order->save();
+    }
+
+    /**
+     * Bleibt der Bus nach dieser Strecke am Ziel, oder fährt er bis zur nächsten Strecke der Reise nach Hause? Danach sind die beiden Strecken
+     * gemeinsam oder getrennt einzuteilen. Bus und Fahrer bleiben eingetragen; die Zeiten am Betriebshof kennt nur der Disponent.
+     */
+    public function setStay(TripOrder $order, bool $stays): TripOrder
+    {
+        return DB::transaction(function () use ($order, $stays) {
+            $order = TripOrder::lockForUpdate()->findOrFail($order->id);
+            $this->assertNotCancelled($order);
+            $line = $this->deployments->line($order)->values();
+            $next = $line->get($line->search(fn (TripOrder $t) => $t->id === $order->id) + 1);
+            if ($next === null) {
+                $this->fail('Nach dieser Strecke fährt der Bus in dieser Reise nicht mehr.');
+            }
+            $next = TripOrder::lockForUpdate()->findOrFail($next->id);
+            foreach ([$order, $next] as $leg) {
+                if ($leg->isIssued() || $this->deployments->isLocked($leg)) {
+                    $this->fail("Der Fahrtauftrag „{$leg->title}“ ist schon ausgegeben. Nehmen Sie zuerst die Ausgabe zurück.");
+                }
+            }
+            $this->moveDepot($order, $next, $stays);
+
+            return $order->fresh(['vehicle', 'driver', 'driver2', 'boardings']);
+        });
+    }
+
+    /** Die Zeit, die durch den Wechsel etwas anderes bedeuten würde, wird geleert; die Abfahrt mit den Gästen bleibt erhalten. */
+    private function moveDepot(TripOrder $a, TripOrder $b, bool $stays): void
+    {
+        if ($a->ends_at_depot === $stays) {
+            $a->forceFill(['ends_at_depot' => ! $stays, 'depot_return_at' => null])->save();
+        }
+        if ($b->starts_at_depot === $stays) {
+            $b->forceFill(['starts_at_depot' => ! $stays] + ($stays
+                ? ['depot_departure_at' => $b->departure_at, 'departure_at' => null]
+                : ['departure_at' => $b->departure_at ?? $b->depot_departure_at, 'depot_departure_at' => null]))->save();
+        }
+    }
+
+    /**
+     * Neue Aufträge an die übrigen Strecken desselben Busses anschließen: Beide Seiten müssen sich einig sein, wo der Bus dazwischen ist, und eine nachträglich
+     * gebuchte Strecke übernimmt Bus und Fahrer ihrer Nachbarn.
+     *
+     * @param  list<TripOrder>  $created
+     * @param  list<string>  $kinds
+     */
+    private function connect(array $created, string $journeyId, array $kinds): void
+    {
+        $new = array_column($created, 'id');
+        foreach ($this->deployments->lines([$journeyId]) as $line) {
+            $line = $line->values();
+            $old = $line->keys()->reject(fn (int $i) => in_array($line[$i]->id, $new, true));
+            if ($old->count() === $line->count()) {
+                continue;
+            }
+            foreach ($line->slice(0, -1) as $i => $a) {
+                $b = $line[$i + 1];
+                if ($a->ends_at_depot === $b->starts_at_depot || ($old->contains($i) && $old->contains($i + 1)) || $a->isIssued() || $b->isIssued()) {
+                    continue;
+                }
+                // War schon vorher eine Strecke auf der anderen Seite, ist bekannt, dass der Bus nach Hause fährt. Sonst zählt die Planung.
+                $home = ($old->contains($i) && $old->max() > $i) || ($old->contains($i + 1) && $old->min() <= $i)
+                    || TripFrame::depots($a->section->kind->value, $kinds, $a->route['trip'] ?? null)['ends_at_depot']
+                    || TripFrame::depots($b->section->kind->value, $kinds, $b->route['trip'] ?? null)['starts_at_depot'];
+                $this->moveDepot($a, $b, ! $home);
+            }
+            foreach ($line as $i => $leg) {
+                if ($old->contains($i)) {
+                    continue;
+                }
+                $chain = $this->deployments->chain($leg)->values();
+                $at = $chain->search(fn (TripOrder $t) => $t->id === $leg->id);
+                $from = $chain->slice(0, $at)->reverse()->concat($chain->slice($at + 1))->first(fn (TripOrder $t) => $t->vehicle_id || $t->driver_id || filled($t->external_company));
+                if ($from !== null) {
+                    $leg->forceFill($from->only(TripDeployments::ASSIGNMENT));
+                    $leg->status = $this->isComplete($leg) ? TripOrderStatus::Disponiert : TripOrderStatus::Entwurf;
+                    $leg->save();
+                }
+            }
+        }
     }
 
     /** Zwei Benutzer teilen zur selben Zeit ein: Der zweite erfährt, was der erste gespeichert hat, statt es zu überschreiben. */
@@ -167,7 +284,7 @@ class TripOrderService
                 $this->fail('Bitte zuerst Fahrzeug und Fahrer zuweisen (oder einen Fremdunternehmer eintragen).');
             }
             if (! $order->hasTimes()) {
-                $this->fail('Bitte zuerst Abfahrt und Rückkehr am Betriebshof mit Datum und Uhrzeit eintragen.');
+                $this->fail("Bitte zuerst {$order->labels()['missing']} mit Datum und Uhrzeit eintragen.");
             }
 
             // Nach einem Zurücknehmen gilt die alte Nummer weiter: keine Lücke und keine zweite Nummer für denselben Auftrag.
@@ -221,7 +338,7 @@ class TripOrderService
         return ($order->vehicle_id !== null && $order->driver_id !== null) || filled($order->external_company);
     }
 
-    /** Beginn und Ende (Tage) folgen den Zeiten am Betriebshof, in deutscher Zeit. Listen, Plantafel und Abrechnung nutzen die Tage. */
+    /** Beginn und Ende (Tage) folgen den Zeiten des Einsatzes, in deutscher Zeit. Listen, Plantafel und Abrechnung nutzen die Tage. */
     private function syncDates(TripOrder $order): void
     {
         foreach (['date_from' => 'depot_departure_at', 'date_to' => 'depot_return_at'] as $day => $moment) {
@@ -234,18 +351,30 @@ class TripOrderService
     private function validateTimes(TripOrder $order): void
     {
         [$out, $back] = [$order->depot_departure_at, $order->depot_return_at];
-        if (($out === null) !== ($back === null)) {
-            $this->fail('Bitte Abfahrt und Rückkehr am Betriebshof beide angeben.');
+        $labels = $order->labels();
+        // Eine Zeit allein bleibt nur stehen, wenn setStay() die andere geleert hat
+        if (($out === null) !== ($back === null) && $order->isDirty(self::BASE_TIMES)) {
+            $this->fail("Bitte {$labels['missing']} beide angeben.");
         }
-        if ($out === null) {
+        if ($out === null || $back === null) {
             return;
         }
         if ($back->lte($out)) {
-            $this->fail('Die Rückkehr zum Betriebshof muss nach der Abfahrt am Betriebshof liegen.');
+            $this->fail($order->starts_at_depot && $order->ends_at_depot
+                ? 'Die Rückkehr zum Betriebshof muss nach der Abfahrt am Betriebshof liegen.'
+                : "„{$labels['end']}“ muss nach „{$labels['start']}“ liegen.");
+        }
+        if (! $order->starts_at_depot) {
+            // Der Bus steht schon am Ziel: Die Gäste steigen vor der Abfahrt ein
+            if ($order->staging_at?->gt($out)) {
+                $this->fail('Die Bereitstellung muss vor der Abfahrt liegen.');
+            }
+
+            return;
         }
         foreach (['staging_at' => 'Die Bereitstellung beim Kunden', 'departure_at' => 'Die Abfahrt beim Kunden'] as $field => $label) {
             if ($order->{$field} !== null && ! $order->{$field}->betweenIncluded($out, $back)) {
-                $this->fail("$label muss zwischen der Abfahrt am Betriebshof und der Rückkehr liegen.");
+                $this->fail("$label muss zwischen der Abfahrt am Betriebshof und ".($order->ends_at_depot ? 'der Rückkehr' : 'der Ankunft am Ziel').' liegen.');
             }
         }
         if ($order->staging_at !== null && $order->departure_at !== null && $order->staging_at->gt($order->departure_at)) {
@@ -281,7 +410,7 @@ class TripOrderService
     /**
      * Hinweise zur Zuweisung. Nie eine Sperre, jeder Hinweis nennt, was zu prüfen ist.
      *
-     * @param  array{trips: Collection, absences: Collection}|null  $pool  schon geladene Fahrten und Abwesenheiten (Plantafel), sonst werden sie geladen
+     * @param  array{trips: Collection, absences: Collection, away: list<array<string, mixed>>}|null  $pool  schon geladene Fahrten und Abwesenheiten (Plantafel), sonst werden sie geladen
      * @return list<array{code: string, field: string, text: string, state?: string, day?: string, other?: string}>  state, day und other nur bei Terminkonflikten
      */
     public function warnings(TripOrder $order, ?array $pool = null): array
@@ -294,7 +423,7 @@ class TripOrderService
         $from = $order->date_from;
         $to = $order->date_to ?? $from;
         if ($from !== null && ($order->vehicle_id !== null || $order->driver_id !== null)) {
-            $pool ??= ['trips' => $this->availability->nearby($from, $to), 'absences' => $this->availability->absences($from, $to)];
+            $pool ??= $this->availability->pool($from, $to);
         }
         $out = [];
         $add = function (string $code, string $field, string $text, array $conflict = []) use (&$out) {
@@ -314,7 +443,7 @@ class TripOrderService
                 $add('vehicle_deadline', 'vehicle', "Fahrzeug {$vehicle->display_name}: $text");
             }
             if ($from !== null) {
-                $this->addConflict($add, $from, 'vehicle', 'vehicle', "Das Fahrzeug {$vehicle->display_name}", $this->availability->vehicle($order, $vehicle->id, $pool['trips']));
+                $this->addConflict($add, $from, 'vehicle', 'vehicle', "Das Fahrzeug {$vehicle->display_name}", $this->availability->vehicle($order, $vehicle->id, $pool));
             }
         }
 
@@ -329,21 +458,26 @@ class TripOrderService
                 $add('license', $field, "{$driver->display_name} hat keine passende Führerscheinklasse für {$vehicle->display_name} (nötig: ".($this->needsD($vehicle) ? 'D oder DE' : 'D1, D1E, D oder DE').').');
             }
             if ($from !== null) {
-                $absence = $this->availability->absence($order, $driver->id, $pool['absences']);
+                $absence = $this->availability->absence($order, $driver->id, $pool['absences']) ?? $this->availability->absenceDuringStay($order, $driver->id, $pool);
                 if ($absence !== null) {
                     $add('absence', $field, "{$driver->display_name} ist abwesend ({$this->availability->describeAbsence($absence)}).", ['state' => 'absent', 'day' => $from->max($absence->start_date)->toDateString(), 'other' => $this->availability->describeAbsence($absence)]);
                 }
-                $this->addConflict($add, $from, 'driver', $field, $driver->display_name, $this->availability->driver($order, $driver->id, $pool['trips']));
+                $this->addConflict($add, $from, 'driver', $field, $driver->display_name, $this->availability->driver($order, $driver->id, $pool));
             }
         }
 
         return $out;
     }
 
-    /** @param array{state: string, trip: TripOrder, minutes: ?int}|null $hit */
+    /** @param array<string, mixed>|null $hit siehe TripAvailability::vehicle() */
     private function addConflict(callable $add, Carbon $from, string $code, string $field, string $who, ?array $hit): void
     {
         if ($hit === null) {
+            return;
+        }
+        if ($hit['state'] === 'away') {
+            $add("{$code}_away", $field, "$who ist {$this->availability->describeAway($hit)}.", ['state' => 'away', 'day' => $from->toDateString(), 'other' => $hit['away']['title']]);
+
             return;
         }
         // Der Tag, an dem beide Fahrten zusammentreffen: der Beginn der späteren
@@ -416,6 +550,8 @@ class TripOrderService
 
         return DB::transaction(function () use ($document) {
             $created = [];
+            $sections = JourneySection::where('journey_id', $document->journey_id)->get(['id', 'kind', 'title', 'start_on'])->keyBy('id');
+            $kinds = $sections->map(fn (JourneySection $s) => $s->kind->value)->values()->all();
 
             foreach ($document->tour_snapshot['sections'] ?? [] as $section) {
                 $sectionId = $section['section_id'] ?? null;
@@ -423,6 +559,11 @@ class TripOrderService
                     continue;
                 }
                 $trip = $section['trip'] ?? null;
+                $kind = $section['kind'] ?? null;
+                $frame = TripFrame::depots($kind, $kinds, $trip) + TripFrame::days(
+                    $kind, $kinds, $section, $sections->get($sectionId)?->start_on?->toDateString(),
+                    $document->service_date_from?->toDateString(), $document->service_date_to?->toDateString(),
+                );
 
                 foreach ($section['vehicles'] ?? [] as $vehicle) {
                     $type = $vehicle['type'] ?? null;
@@ -438,19 +579,22 @@ class TripOrderService
                             'journey_section_id' => $sectionId,
                             'document_id' => $document->id,
                             'customer_id' => $document->customer_id,
-                            'title' => $section['title'] ?? $trip['title'] ?? $section['kind_label'] ?? 'Fahrt',
+                            // Die Bezeichnung der Strecke, wie sie jetzt in der Reise steht (vielleicht von Hand geändert)
+                            'title' => $sections->get($sectionId)?->title ?? $section['title'] ?? $trip['title'] ?? $section['kind_label'] ?? 'Fahrt',
                             'trip_kind' => $trip['trip_kind'] ?? 'gelegenheit',
                             'vehicle_type' => $type,
                             'bus_no' => $bus,
                             // Die Strecke ohne Preise: die Grundlage des Fahrer-PDFs
                             'route' => array_diff_key($section, ['vehicles' => 1]),
-                            'date_from' => $document->service_date_from,
-                            'date_to' => $document->service_date_to,
                             'created_by' => auth()->id(),
-                        ])->save();
+                        ] + $frame)->save();
                         $created[] = $order;
                     }
                 }
+            }
+            if ($created !== []) {
+                $this->connect($created, $document->journey_id, $kinds);
+                $created = array_map(fn (TripOrder $t) => $t->fresh(), $created);
             }
 
             return $created;

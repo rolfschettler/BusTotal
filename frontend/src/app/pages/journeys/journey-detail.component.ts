@@ -360,13 +360,15 @@ export class JourneyDetailComponent implements OnInit {
     }
     if (d.cancelled) return 'Dieser Beleg ist storniert. Erstellen Sie bei Bedarf einen neuen.';
     switch (d.type) {
-      case 'angebot': return 'Auftragsbestätigung erstellen, sobald der Kunde zusagt.';
+      case 'angebot': return 'Auftragsbestätigung erstellen, sobald der Kunde zusagt. Mit dem Festschreiben entstehen die Fahrtaufträge, dann teilen Sie Bus und Fahrer ein.';
       case 'auftragsbestaetigung':
       case 'anzahlung': {
         const o = this.orders();
-        if (o && o.to_plan > 0) return `Teilen Sie Bus und Fahrer für ${o.to_plan === 1 ? 'den Fahrtauftrag' : `die ${o.to_plan} Fahrtaufträge`} ein.`;
+        if (o && o.to_plan > 0) return `Teilen Sie Bus und Fahrer für ${o.to_plan === 1 ? 'den Fahrtauftrag' : `die ${o.to_plan} Fahrtaufträge`} ein.${o.to_plan > 1 ? ' Bleibt der Bus vor Ort, genügt es, wenn Sie das einmal für die ganze Reise tun.' : ''}`;
         if (o && o.planned > 0) return o.planned === 1 ? 'Der Fahrtauftrag ist geplant. Geben Sie ihn aus, wenn der Fahrer ihn bekommen soll.' : `${o.planned} Fahrtaufträge sind geplant und noch nicht ausgegeben.`;
-        return 'Die Fahrt ist eingeteilt.';
+        if (o && o.issued > 0) return 'Der Fahrer hat seinen Auftrag. Nach der Fahrt tragen Sie die Rückerfassung ein.';
+        if (o?.done) return 'Die Fahrt ist rückerfasst. Erstellen Sie jetzt die Rechnung aus der Auftragsbestätigung.';
+        return 'Der Auftrag ist bestätigt.';
       }
       case 'rechnung': return this.openPayment() ? '' : 'Die Rechnung ist bezahlt.';
       default: return '';

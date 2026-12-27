@@ -76,7 +76,7 @@ class TripReportTest extends TestCase
         $this->assertSame(['Abfahrt Betriebshof', 'Abfahrt erster Halt', 'Ankunft Ziel', 'Abfahrt Rückreise', 'Ende am Betriebshof'], array_column($times, 'event'));
         $this->assertSame([null, 'betriebshof', 'befoerderung', 'befoerderung', 'betriebshof'], array_column($times, 'leg'));
         $this->assertSame('2020-05-10', $times[0]['date']);
-        $this->assertSame('Hof', $times[0]['place']);
+        $this->assertSame('Hof, Ort', $times[0]['place']);
 
         // ohne Leerfahrt: keine Zeile zum Betriebshof, die letzte Zeile ist das Ende der Fahrt
         $own = $this->order(['route' => ['own' => ['loaded_km' => 40, 'days' => 1]]]);

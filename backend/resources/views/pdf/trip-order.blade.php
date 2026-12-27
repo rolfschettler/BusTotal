@@ -10,6 +10,7 @@
     $own = $route['own'] ?? null;
     $customer = $order->customer;
     $vehicle = $order->vehicle;
+    $labels = $order->labels();
     $period = $date($order->date_from).($order->date_to && $order->date_to != $order->date_from ? ' – '.$date($order->date_to) : '');
     $busLabel = $order->vehicle_type?->label();
     $stops = $trip['stops'] ?? [];
@@ -53,6 +54,8 @@
     .sheet { page-break-before: always; }
     .sheet h2 { margin-top: 3mm; }
     .sheet .fill td { height: 6mm; }
+    /* Straße und Ort: auch zweizeilig nicht höher als die Zeile, sonst passt das Blatt nicht auf eine Seite */
+    .sheet .fill td.long { font-size: 7.5pt; line-height: 1; }
 
     footer { position: fixed; bottom: -15mm; left: 0; right: 0; font-size: 7pt; color: #555; border-top: 0.3pt solid #999; padding-top: 1.5mm; }
 </style>
@@ -88,10 +91,11 @@
 <table class="facts">
     @if ($customer)<tr><td class="k">Auftraggeber</td><td class="v">{{ $customer->display_name }}</td></tr>@endif
     @if ($period !== '')<tr><td class="k">Termin</td><td class="v">{{ $period }}</td></tr>@endif
-    @if ($order->depot_departure_at)<tr><td class="k">Abfahrt Betriebshof</td><td class="v">{{ $moment($order->depot_departure_at) }} Uhr</td></tr>@endif
+    @if ($order->depot_departure_at && $order->starts_at_depot)<tr><td class="k">{{ $labels['start'] }}</td><td class="v">{{ $moment($order->depot_departure_at) }} Uhr</td></tr>@endif
     @if ($order->staging_at)<tr><td class="k">Bereitstellung</td><td class="v">{{ $moment($order->staging_at) }} Uhr <span class="muted" style="font-weight: normal">(ab dann haben die Gäste Zugang zum Bus)</span></td></tr>@endif
     @if ($order->departure_at)<tr><td class="k">Abfahrt Kunde</td><td class="v">{{ $moment($order->departure_at) }} Uhr</td></tr>@endif
-    @if ($order->depot_return_at)<tr><td class="k">Rückkehr Betriebshof</td><td class="v">{{ $moment($order->depot_return_at) }} Uhr <span class="muted" style="font-weight: normal">(geplant)</span></td></tr>@endif
+    @if ($order->depot_departure_at && ! $order->starts_at_depot)<tr><td class="k">{{ $labels['start'] }}</td><td class="v">{{ $moment($order->depot_departure_at) }} Uhr @if ($labels['start_place'])<span class="muted" style="font-weight: normal">({{ $labels['start_place'] }})</span>@endif</td></tr>@endif
+    @if ($order->depot_return_at)<tr><td class="k">{{ $labels['end'] }}</td><td class="v">{{ $moment($order->depot_return_at) }} Uhr <span class="muted" style="font-weight: normal">(geplant{{ $labels['end_place'] ? ', '.$labels['end_place'] : '' }})</span></td></tr>@endif
     @if (filled($order->passengers))<tr><td class="k">Personen</td><td class="v">{{ $order->passengers }}</td></tr>@endif
     @if ($order->section?->journey)<tr><td class="k">Reise</td><td>{{ $order->section->journey->title }}</td></tr>@endif
 </table>
@@ -174,7 +178,7 @@
     <table class="fill">
         <tr><th style="width: 46mm">Ereignis</th><th style="width: 26mm">Datum</th><th>Ort</th><th style="width: 22mm">Uhrzeit</th><th style="width: 28mm">km-Stand</th></tr>
         @foreach ($events as $e)
-            <tr><td>{{ $e['event'] }}</td><td>{{ $e['date'] }}</td><td>{{ $e['place'] }}</td><td></td><td></td></tr>
+            <tr><td>{{ $e['event'] }}</td><td>{{ $e['date'] }}</td><td @if (mb_strlen($e['place']) > 22) class="long" @endif>{{ \Illuminate\Support\Str::limit($e['place'], 70) }}</td><td></td><td></td></tr>
         @endforeach
     </table>
 

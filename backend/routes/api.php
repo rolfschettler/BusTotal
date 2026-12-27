@@ -225,6 +225,7 @@ Route::middleware(['no-maintenance', 'auth:sanctum', 'account.ok'])->group(funct
     });
     Route::middleware('role:admin,disponent')->group(function () {
         Route::put('/trip-orders/{tripOrder}', [TripOrderController::class, 'update']);
+        Route::put('/trip-orders/{tripOrder}/stay', [TripOrderController::class, 'stay']);
         Route::post('/trip-orders/{tripOrder}/issue', [TripOrderController::class, 'issue']);
         Route::post('/trip-orders/{tripOrder}/revoke', [TripOrderController::class, 'revoke']);
     });

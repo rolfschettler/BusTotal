@@ -17,8 +17,9 @@ use Illuminate\Support\Collection;
  * - `tight`: die Fahrten liegen nacheinander, aber mit weniger als MIN_GAP Minuten dazwischen
  * - `same_day`: eine andere Fahrt am selben Tag, beide eintägig und mit verschiedener Abfahrtszeit, bei mindestens einer fehlt die
  *   Rückkehr. Ob die Zeit dazwischen reicht, weiß das Programm dann nicht.
+ * - `away`: Bus oder Fahrer ist zwischen zwei Strecken einer anderen Reise am Ziel (Hinfahrt vorbei, Rückfahrt steht bevor)
  *
- * Kennen beide Fahrten Abfahrt und Rückkehr am Betriebshof, zählen die Uhrzeiten, sonst die Tage.
+ * Kennen beide Fahrten Beginn und Ende mit Uhrzeit, zählen die Uhrzeiten, sonst die Tage.
  */
 class TripAvailability
 {
@@ -42,6 +43,120 @@ class TripAvailability
         return $this->trips($from->copy()->subDay(), $to->copy()->addDay());
     }
 
+    /** So viele Tage dauert eine Reise höchstens, deren Hin- und Rückfahrt zusammengehören */
+    private const MAX_STAY = 60;
+
+    /** Alles, was zum Prüfen von Fahrten in diesem Zeitraum nötig ist. @return array{trips: Collection, absences: Collection, away: list<array<string, mixed>>} */
+    public function pool(Carbon $from, Carbon $to): array
+    {
+        $away = $this->stays($from, $to);
+        // Auch wer in den Standtagen dazwischen fehlt, kann die Reise nicht fahren
+        $first = collect($away)->map(fn (array $s) => $this->lastDay($s['after']))->push($from)->min();
+        $last = collect($away)->map(fn (array $s) => $s['before']->date_from)->push($to)->max();
+
+        return ['trips' => $this->nearby($from, $to), 'absences' => $this->absences($first, $last), 'away' => $away];
+    }
+
+    /**
+     * Zeiten, in denen ein Bus oder Fahrer zwischen zwei Strecken derselben Reise am Ziel bleibt.
+     *
+     * @return list<array{field: string, id: string, journey_id: string, title: string, after: TripOrder, before: TripOrder}>
+     */
+    public function stays(Carbon $from, Carbon $to): array
+    {
+        $legs = TripOrder::whereNull('cancelled_at')->whereNotNull('journey_section_id')->whereNotNull('date_from')
+            ->where(fn ($q) => $q->whereNotNull('vehicle_id')->orWhereNotNull('driver_id'))
+            ->whereBetween('date_from', [$from->copy()->subDays(self::MAX_STAY)->toDateString(), $to->copy()->addDays(self::MAX_STAY)->toDateString()])
+            // Nur Reisen, in denen ein Bus am Ziel bleibt
+            ->whereIn('journey_section_id', fn ($q) => $q->select('id')->from('journey_sections')->whereIn('journey_id', fn ($j) => $j->select('js.journey_id')
+                ->from('trip_orders as t')->join('journey_sections as js', 'js.id', '=', 't.journey_section_id')->where('t.ends_at_depot', false)->whereNull('t.cancelled_at')))
+            ->with('section.journey')->orderBy('date_from')->orderByRaw('COALESCE(depot_departure_at, departure_at)')->orderBy('id')->get()
+            ->filter(fn (TripOrder $t) => $t->section?->journey !== null);
+
+        $lines = [];
+        foreach ($legs as $t) {
+            foreach (array_filter(['vehicle' => [$t->vehicle_id], 'driver' => array_unique(array_filter([$t->driver_id, $t->driver2_id]))]) as $field => $ids) {
+                foreach (array_filter($ids) as $id) {
+                    $lines["$field|$id|{$t->section->journey_id}"][] = $t;
+                }
+            }
+        }
+
+        $stays = [];
+        foreach ($lines as $key => $trips) {
+            [$field, $id, $journeyId] = explode('|', $key);
+            foreach (array_slice($trips, 1) as $i => $before) {
+                $after = $trips[$i];
+                if (! $after->ends_at_depot && ! $before->starts_at_depot && $this->lastDay($after)->lte($to) && $before->date_from->gte($from)) {
+                    $stays[] = ['field' => $field, 'id' => $id, 'journey_id' => $journeyId, 'title' => $after->section->journey->title, 'after' => $after, 'before' => $before];
+                }
+            }
+        }
+
+        return $stays;
+    }
+
+    /** Reisen, bei denen ein Bus rund um diesen Zeitraum am Ziel bleiben könnte, auch wenn an den Tagen selbst keine Strecke liegt. @return list<string> */
+    public function journeysAround(Carbon $from, Carbon $to): array
+    {
+        return TripOrder::from('trip_orders as t')->join('journey_sections as js', 'js.id', '=', 't.journey_section_id')
+            ->whereNull('t.cancelled_at')->where('t.ends_at_depot', false)
+            ->whereBetween('t.date_from', [$from->copy()->subDays(self::MAX_STAY)->toDateString(), $to->toDateString()])->distinct()->pluck('js.journey_id')->all();
+    }
+
+    private function lastDay(TripOrder $t): Carbon
+    {
+        return $t->date_to ?? $t->date_from;
+    }
+
+    /** Fehlt der Fahrer an den Tagen zwischen dieser und der nächsten Strecke der Reise? @param array{absences: Collection, away: list<array<string, mixed>>} $pool */
+    public function absenceDuringStay(TripOrder $order, string $driverId, array $pool): ?DriverAbsence
+    {
+        foreach ($pool['away'] as $s) {
+            if ($s['field'] === 'driver' && $s['id'] === $driverId && $s['after']->id === $order->id) {
+                return $pool['absences']->first(fn (DriverAbsence $a) => $a->driver_id === $driverId
+                    && $a->start_date->lt($s['before']->date_from) && $a->end_date->gt($this->lastDay($s['after'])));
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Fahrten, die so nicht stattfinden können, weil Bus oder Fahrer dann am Ziel einer Reise steht oder der Fahrer dort abwesend wäre.
+     *
+     * @return list<string> Kennungen der Fahrtaufträge
+     */
+    public function stayClashes(Carbon $from, Carbon $to): array
+    {
+        $pool = $this->pool($from, $to);
+        if ($pool['away'] === []) {
+            return [];
+        }
+        $pool['trips']->loadMissing('section');
+        $found = [];
+        foreach ($pool['trips'] as $t) {
+            foreach (array_filter(['vehicle' => [$t->vehicle_id], 'driver' => array_filter([$t->driver_id, $t->driver2_id])]) as $field => $ids) {
+                foreach (array_filter($ids) as $id) {
+                    if ($this->away($t, $field, $id, $pool['away']) || ($field === 'driver' && $this->absenceDuringStay($t, $id, $pool))) {
+                        $found[$t->id] = true;
+                    }
+                }
+            }
+        }
+
+        return array_keys($found);
+    }
+
+    /** Fällt die Fahrt in die Zeit am Ziel? Mit Uhrzeiten genau, sonst nach Tagen. @param array<string, mixed> $stay */
+    private function within(TripOrder $order, array $stay): bool
+    {
+        [$after, $before] = [$stay['after'], $stay['before']];
+
+        return ($order->hasTimes() && $after->hasTimes() ? $order->depot_return_at->gt($after->depot_return_at) : $this->lastDay($order)->gte($this->lastDay($after)))
+            && ($order->hasTimes() && $before->hasTimes() ? $order->depot_departure_at->lt($before->depot_departure_at) : $order->date_from->lte($before->date_from));
+    }
+
     /** @return Collection<int, DriverAbsence> */
     public function absences(Carbon $from, Carbon $to): Collection
     {
@@ -53,30 +168,33 @@ class TripAvailability
      * Alle Busse und Fahrer, die im Zeitraum der Fahrt nicht einfach frei sind. Wer fehlt, ist frei.
      *
      * @param  TripOrder  $order  die geplante Fahrt (auch ungespeichert); ihre eigene Belegung zählt nicht
+     * @param  list<string>  $own  weitere Fahrten, die mit ihr zusammen eingeteilt werden
      * @return array{vehicles: array<string, array{state: string, text: string}>, drivers: array<string, array{state: string, text: string}>}
      */
-    public function around(TripOrder $order): array
+    public function around(TripOrder $order, array $own = []): array
     {
         if ($order->date_from === null) {
             return ['vehicles' => [], 'drivers' => []];
         }
         $to = $order->date_to ?? $order->date_from;
-        $trips = $this->nearby($order->date_from, $to);
-        $absences = $this->absences($order->date_from, $to);
+        $pool = $this->pool($order->date_from, $to);
+        $pool['trips'] = $pool['trips']->whereNotIn('id', $own);
+        [$trips, $absences] = [$pool['trips'], $pool['absences']];
+        $stayIds = fn (string $field) => array_column(array_filter($pool['away'], fn (array $s) => $s['field'] === $field), 'id');
 
         $vehicles = [];
-        foreach ($trips->pluck('vehicle_id')->filter()->unique() as $id) {
-            if ($hit = $this->vehicle($order, $id, $trips)) {
+        foreach ($trips->pluck('vehicle_id')->merge($stayIds('vehicle'))->filter()->unique() as $id) {
+            if ($hit = $this->vehicle($order, $id, $pool)) {
                 $vehicles[$id] = ['state' => $hit['state'], 'text' => $this->short($hit)];
             }
         }
         $drivers = [];
-        $ids = $trips->pluck('driver_id')->merge($trips->pluck('driver2_id'))->merge($absences->pluck('driver_id'))->filter()->unique();
+        $ids = $trips->pluck('driver_id')->merge($trips->pluck('driver2_id'))->merge($absences->pluck('driver_id'))->merge($stayIds('driver'))->filter()->unique();
         foreach ($ids as $id) {
             $absence = $this->absence($order, $id, $absences);
             if ($absence !== null) {
                 $drivers[$id] = ['state' => 'absent', 'text' => $this->describeAbsence($absence)];
-            } elseif ($hit = $this->driver($order, $id, $trips)) {
+            } elseif ($hit = $this->driver($order, $id, $pool)) {
                 $drivers[$id] = ['state' => $hit['state'], 'text' => $this->short($hit)];
             }
         }
@@ -84,16 +202,41 @@ class TripAvailability
         return ['vehicles' => $vehicles, 'drivers' => $drivers];
     }
 
-    /** @param Collection<int, TripOrder> $trips @return array{state: string, trip: TripOrder, minutes: ?int}|null */
-    public function vehicle(TripOrder $order, string $vehicleId, Collection $trips): ?array
+    /**
+     * @param  array{trips: Collection, away: list<array<string, mixed>>}  $pool  aus pool()
+     * @return array{state: string, trip?: TripOrder, minutes?: ?int, away?: array<string, mixed>}|null
+     */
+    public function vehicle(TripOrder $order, string $vehicleId, array $pool): ?array
     {
-        return $this->conflict($order, $trips, fn (TripOrder $t) => $t->vehicle_id === $vehicleId);
+        return $this->conflict($order, $pool['trips'], fn (TripOrder $t) => $t->vehicle_id === $vehicleId) ?? $this->away($order, 'vehicle', $vehicleId, $pool['away']);
     }
 
-    /** Auch als Fahrer 2 ist man eingesetzt. @param Collection<int, TripOrder> $trips @return array{state: string, trip: TripOrder, minutes: ?int}|null */
-    public function driver(TripOrder $order, string $driverId, Collection $trips): ?array
+    /** Auch als Fahrer 2 ist man eingesetzt. Parameter und Ergebnis wie vehicle(). */
+    public function driver(TripOrder $order, string $driverId, array $pool): ?array
     {
-        return $this->conflict($order, $trips, fn (TripOrder $t) => $t->driver_id === $driverId || $t->driver2_id === $driverId);
+        return $this->conflict($order, $pool['trips'], fn (TripOrder $t) => $t->driver_id === $driverId || $t->driver2_id === $driverId)
+            ?? $this->away($order, 'driver', $driverId, $pool['away']);
+    }
+
+    /** @param list<array<string, mixed>> $stays @return array{state: string, away: array<string, mixed>}|null */
+    private function away(TripOrder $order, string $field, string $id, array $stays): ?array
+    {
+        foreach ($stays as $stay) {
+            if ($stay['field'] === $field && $stay['id'] === $id && $order->id !== $stay['after']->id && $order->id !== $stay['before']->id
+                && $order->section?->journey_id !== $stay['journey_id'] && $this->within($order, $stay)) {
+                return ['state' => 'away', 'away' => $stay];
+            }
+        }
+
+        return null;
+    }
+
+    /** „mit der Reise „Dresden“ unterwegs (30.12.2026 bis 01.01.2027)“ @param array{away: array<string, mixed>} $hit */
+    public function describeAway(array $hit): string
+    {
+        $s = $hit['away'];
+
+        return "mit der Reise „{$s['title']}“ unterwegs ({$s['after']->date_from->format('d.m.Y')} bis {$this->lastDay($s['before'])->format('d.m.Y')})";
     }
 
     /** @param Collection<int, DriverAbsence> $absences */
@@ -194,11 +337,12 @@ class TripAvailability
         return $moment?->copy()->setTimezone(self::TIMEZONE)->format('H:i');
     }
 
-    /** @param array{state: string, trip: TripOrder, minutes: ?int} $hit */
+    /** @param array<string, mixed> $hit */
     private function short(array $hit): string
     {
         return match ($hit['state']) {
             'tight' => $this->describeGap($hit),
+            'away' => $this->describeAway($hit),
             'same_day' => "am selben Tag auch um {$this->time($hit['trip'])}: {$hit['trip']->title}",
             default => $this->describe($hit['trip']),
         };

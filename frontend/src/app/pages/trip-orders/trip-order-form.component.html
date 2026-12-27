@@ -35,7 +35,7 @@
       @if (canEdit() && !issued() && !o.cancelled_at) {
         <button type="button" class="btn btn-outline-secondary"
                 [disabled]="issuing() || o.status !== 'disponiert' || form.dirty || missingFields().length > 0"
-                [attr.title]="o.status !== 'disponiert' ? 'Zuerst Fahrzeug und Fahrer zuweisen (oder einen Fremdunternehmer eintragen).' : form.dirty ? 'Bitte zuerst speichern' : missingFields().length ? 'Zuerst Abfahrt und Rückkehr am Betriebshof eintragen.' : 'Vergibt die Nummer'"
+                [attr.title]="o.status !== 'disponiert' ? 'Zuerst Fahrzeug und Fahrer zuweisen (oder einen Fremdunternehmer eintragen).' : form.dirty ? 'Bitte zuerst speichern' : missingFields().length ? 'Zuerst ' + o.labels.missing + ' eintragen.' : 'Vergibt die Nummer'"
                 (click)="issue()">
           <i class="bi bi-check2-circle me-1" aria-hidden="true"></i>An Fahrer ausgeben …
         </button>
@@ -85,23 +85,37 @@
     </div>
   }
 
+  @if (order(); as o) {
   <form id="tripOrderForm" class="form-area" [formGroup]="form" (ngSubmit)="save()" novalidate>
+      <!-- Steht der Bus schon am Ziel der Reise, rücken die Personen nach oben und die Bereitstellung zu „Weitere Angaben“ -->
+      <ng-template #staging>
+        <app-moment-field fieldId="staging_at" formControlName="staging_at" [label]="o.starts_at_depot ? 'Bereitstellung beim Kunden' : 'Bereitstellung'" [defaultDate]="startDate()"
+                          [error]="fieldErrors()['staging_at']" [hint]="o.starts_at_depot ? 'Ab dann haben die Gäste Zugang zum Bus.' : 'Freiwillig. Ab dann haben die Gäste vor der Abfahrt Zugang zum Bus.'" />
+      </ng-template>
+      <ng-template #persons>
+        <label class="form-label" for="passengers">Personen</label>
+        <input class="form-control" id="passengers" formControlName="passengers" maxlength="40" [class.is-invalid]="invalid('passengers')" />
+        <div class="invalid-feedback">{{ fieldErrors()['passengers'] }}</div>
+        <div class="form-text">z. B. 20 oder ca. 20 Pers.</div>
+      </ng-template>
       <!-- Kernfelder (Formular-Muster, „Kernblock“) -->
       <section class="form-section form-core">
         <h2 class="section-title">Einteilung</h2>
         <div class="row g-3">
           <div class="col-12 col-lg-4">
-            <app-moment-field fieldId="depot_departure_at" formControlName="depot_departure_at" label="Abfahrt Betriebshof" [required]="true"
+            <app-moment-field fieldId="depot_departure_at" formControlName="depot_departure_at" [label]="o.labels.start" [required]="true" [hint]="o.labels.start_place"
                               [error]="fieldErrors()['depot_departure_at']" [missing]="missingFields().includes('times')" />
           </div>
+          @if (o.starts_at_depot) {
+            <div class="col-12 col-lg-4"><ng-container [ngTemplateOutlet]="staging" /></div>
+          }
           <div class="col-12 col-lg-4">
-            <app-moment-field fieldId="staging_at" formControlName="staging_at" label="Bereitstellung beim Kunden" [defaultDate]="startDate()"
-                              [error]="fieldErrors()['staging_at']" hint="Ab dann haben die Gäste Zugang zum Bus." />
-          </div>
-          <div class="col-12 col-lg-4">
-            <app-moment-field fieldId="depot_return_at" formControlName="depot_return_at" label="Geplante Rückkehr Betriebshof" [required]="true" [defaultDate]="startDate()"
+            <app-moment-field fieldId="depot_return_at" formControlName="depot_return_at" [label]="o.ends_at_depot ? 'Geplante ' + o.labels.end : o.labels.end" [required]="true" [defaultDate]="startDate()" [hint]="o.labels.end_place"
                               [error]="fieldErrors()['depot_return_at']" [missing]="missingFields().includes('times')" />
           </div>
+          @if (!o.starts_at_depot) {
+            <div class="col-12 col-lg-4"><ng-container [ngTemplateOutlet]="persons" /></div>
+          }
           <div class="col-12 col-lg-4">
             <label class="form-label" for="vehicle_id">Eigenes Fahrzeug</label>
             <app-assignment-select [unchanged]="!form.dirty" fieldId="vehicle_id" formControlName="vehicle_id" emptyLabel="– keins –" [choices]="vehicleOptions()" [current]="current('vehicle')"
@@ -113,20 +127,44 @@
             <app-assignment-select [unchanged]="!form.dirty" fieldId="driver_id" formControlName="driver_id" [choices]="driverOptions()" [current]="current('driver')"
                                    [availability]="availability()?.drivers ?? null" [error]="fieldErrors()['driver_id']" [missing]="missingFields().includes('driver')" />
           </div>
-          <div class="col-12 col-lg-4">
-            <label class="form-label" for="passengers">Personen</label>
-            <input class="form-control" id="passengers" formControlName="passengers" maxlength="40" [class.is-invalid]="invalid('passengers')" />
-            <div class="invalid-feedback">{{ fieldErrors()['passengers'] }}</div>
-            <div class="form-text">z. B. 20 oder ca. 20 Pers.</div>
-          </div>
+          @if (o.starts_at_depot) {
+            <div class="col-12 col-lg-4"><ng-container [ngTemplateOutlet]="persons" /></div>
+          }
+          @if (chainCount() > 1 && !readOnly()) {
+            <fieldset class="col-12">
+              <legend class="form-label fs-6 mb-1">Bus und Fahrer gelten für</legend>
+              <div class="form-check">
+                <input class="form-check-input" type="radio" name="scope" id="scope_chain" [checked]="together()" (change)="setTogether(true)" />
+                <label class="form-check-label" for="scope_chain">{{ wholeLine() ? 'die ganze Reise (' + chainCount() + ' Strecken)' : 'die ' + chainCount() + ' Strecken, zwischen denen der Bus vor Ort bleibt' }}</label>
+              </div>
+              <div class="form-check">
+                <input class="form-check-input" type="radio" name="scope" id="scope_leg" [checked]="!together()" (change)="setTogether(false)" />
+                <label class="form-check-label" for="scope_leg">nur diese Strecke</label>
+              </div>
+            </fieldset>
+          }
         </div>
       </section>
 
       <div class="form-columns">
       <div class="form-col">
+        @if (o.line; as line) {
+          <section class="form-section">
+            <h2 class="section-title">Strecken der Reise</h2>
+            <app-trip-line [line]="line" [currentId]="o.id" [editable]="!readOnly() && !form.dirty" (changed)="load()" />
+          </section>
+        }
         <section class="form-section">
           <h2 class="section-title">Weitere Angaben</h2>
           <div class="row g-2">
+      @if (!o.unit_price) {
+        <div class="col-12">
+          <label class="form-label" for="title">Bezeichnung <span class="text-danger">*</span></label>
+          <input class="form-control" id="title" formControlName="title" maxlength="150" autocomplete="off" [class.is-invalid]="invalid('title')" />
+          <div class="invalid-feedback">{{ fieldErrors()['title'] }}</div>
+          <div class="form-text">So heißt die Fahrt in der Liste, auf der Plantafel und beim Fahrer. Die Strecke in der Reise bleibt, wie sie ist.</div>
+        </div>
+      }
       <div class="col-12 col-lg-4">
         <label class="form-label" for="external_company">Fremdunternehmer</label>
         <input class="form-control" id="external_company" formControlName="external_company" [class.is-invalid]="invalid('external_company')" />
@@ -147,8 +185,12 @@
         <div class="form-text">bei Langstrecken</div>
       </div>
       <div class="col-12 col-lg-4">
-        <app-moment-field fieldId="departure_at" formControlName="departure_at" label="Abfahrt beim Kunden" [defaultDate]="startDate()"
-                          [error]="fieldErrors()['departure_at']" />
+        @if (o.starts_at_depot) {
+          <app-moment-field fieldId="departure_at" formControlName="departure_at" label="Abfahrt beim Kunden" [defaultDate]="startDate()"
+                            [error]="fieldErrors()['departure_at']" />
+        } @else {
+          <ng-container [ngTemplateOutlet]="staging" />
+        }
       </div>
           </div>
         </section>
@@ -217,7 +259,7 @@
         </section>
       </div>
       </div>
-      @if (issued() && !readOnly()) {
+      @if ((issued() || matesIssued()) && !readOnly()) {
         <section class="form-section">
           <h2 class="section-title">Änderung nach dem Ausgeben</h2>
           <div class="row g-2">
@@ -231,6 +273,7 @@
         </section>
       }
   </form>
+  }
 
   @if (!readOnly()) {
     <div class="form-bar" [class.d-none]="!form.dirty">

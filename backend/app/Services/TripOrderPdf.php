@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\CompanySetting;
 use App\Models\TripOrder;
 use App\Models\TripOrderTime;
+use App\Support\PlaceName;
 use Dompdf\Dompdf;
 use Dompdf\Options;
 use Illuminate\Support\Carbon;
@@ -49,10 +50,11 @@ class TripOrderPdf
         $trip = $route['trip'] ?? null;
         $stops = $trip['stops'] ?? [];
         $legs = $trip['legs'] ?? [];
-        $place = fn (?string $label) => $label === null ? '' : trim(explode(',', $label)[0]);
+        $place = fn (?string $label) => $label === null ? '' : PlaceName::short($label);
 
         $local = fn (?Carbon $m) => $m?->copy()->timezone('Europe/Berlin');
-        $from = $local($order->departure_at ?? $order->staging_at)?->startOfDay() ?? $order->date_from?->copy();
+        $begin = $order->starts_at_depot ? $order->departure_at ?? $order->staging_at : $order->depot_departure_at;
+        $from = $local($begin)?->startOfDay() ?? $order->date_from?->copy();
         $days = max(1, (int) ($trip['days'] ?? $route['own']['days'] ?? 1));
         $to = $order->date_to?->copy() ?? $from?->copy()->addDays($days - 1);
 
@@ -69,13 +71,20 @@ class TripOrderPdf
             'event' => $event, 'date' => $date, 'place' => $place, 'planned' => $local($planned)?->format('d.m.Y H:i'),
         ];
 
+        [$out, $back] = [$order->starts_at_depot, $order->ends_at_depot];
+        // Ausflug vor Ort mit Rückweg: Ziel und Rückreise gehören dazu, das Ende ist wieder am ersten Halt
+        $excursion = ! $out && ! $back && $order->isRoundTrip();
+
+        // Steht der Bus vorher oder nachher am Ziel der Reise, gibt es dort keine Zeile zum Betriebshof. Beginn und Ende des Einsatzes
+        // sind dann die Abfahrt am ersten und das Ende am letzten Halt.
         return array_values(array_filter([
-            $row('Abfahrt Betriebshof', $fmt($local($order->depot_departure_at)), $depotOut, $order->depot_departure_at),
-            $order->staging_at ? $row(TripOrderTime::STAGING, $fmt($local($order->staging_at)), $firstStop, $order->staging_at) : null,
-            $row('Abfahrt erster Halt', $fmt($from), $firstStop, $order->departure_at),
-            $row('Ankunft Ziel', $fmt($to), $lastStop),
-            $row('Abfahrt Rückreise', null, ''),
-            $row('Ende am Betriebshof', $fmt($local($order->depot_return_at)), $depotBack, $order->depot_return_at),
+            ! $out ? null : $row('Abfahrt Betriebshof', $fmt($local($order->depot_departure_at)), $depotOut, $order->depot_departure_at),
+            $out && $order->staging_at ? $row(TripOrderTime::STAGING, $fmt($local($order->staging_at)), $firstStop, $order->staging_at) : null,
+            $row('Abfahrt erster Halt', $fmt($from), $firstStop, $out ? $order->departure_at : $order->depot_departure_at),
+            ! $out && ! $back && ! $excursion ? null : $row('Ankunft Ziel', $fmt($to), $lastStop, $back || $excursion ? null : $order->depot_return_at),
+            ($out && $back) || $excursion ? $row('Abfahrt Rückreise', null, '') : null,
+            ! $out && ! $back ? $row('Ende der Fahrt', $fmt($to), $excursion ? $firstStop : $lastStop, $order->depot_return_at) : null,
+            ! $back ? null : $row('Ende am Betriebshof', $fmt($local($order->depot_return_at)), $depotBack, $order->depot_return_at),
         ]));
     }
 

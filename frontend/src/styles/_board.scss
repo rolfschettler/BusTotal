@@ -165,6 +165,10 @@ button.board-day { padding: 0; border: 0; background: none; font: inherit; &:hov
     cursor: default;
   }
 }
+// Standtage einer Reise: Der Balken läuft durch, ist dort aber hell gestreift. Liegt unter dem Text.
+.board-standing { position: absolute; z-index: -1; top: 0; bottom: 0; }
+.board-standing, .board-standing-key { background: repeating-linear-gradient(135deg, var(--ui-paper) 0 4px, transparent 4px 8px); }
+.board-standing-key { display: inline-block; width: 1.25rem; height: 0.75rem; border-radius: 3px; background-color: var(--ui-line); }
 // Zu lange Texte in Zeilenkopf, Vorschau und Balken abschneiden
 .board-name > *, .board-preview > span, .board-bar > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .board-warn { color: var(--ui-warn); }

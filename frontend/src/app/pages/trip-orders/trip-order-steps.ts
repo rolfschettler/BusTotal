@@ -9,6 +9,7 @@ export const TRIP_ORDER_STEPS = [
 ] as const;
 
 type StepOrder = Pick<TripOrder, 'status' | 'number' | 'cancelled_at'>;
+type ActionOrder = StepOrder & Pick<TripOrder, 'labels'>;
 
 /** Was als Nächstes zu tun ist, in einem Satz. `missing`: auf der Rückerfassung das, was zum Abschließen noch fehlt. */
 export function nextStepText(o: StepOrder, missing: string[] | null = null): string {
@@ -46,9 +47,10 @@ export function issueSummary(o: TripOrder): string {
   const lines = [
     'Bitte prüfen:',
     `Termin: ${period}`,
-    ...at('Abfahrt Betriebshof', o.depot_departure_at),
-    ...at('Bereitstellung beim Kunden', o.staging_at),
-    ...at('Rückkehr Betriebshof', o.depot_return_at),
+    ...(o.starts_at_depot ? [] : at('Bereitstellung', o.staging_at)),
+    ...at(o.labels.start, o.depot_departure_at),
+    ...(o.starts_at_depot ? at('Bereitstellung beim Kunden', o.staging_at) : []),
+    ...at(o.labels.end, o.depot_return_at),
     o.external_company ? `Fremdunternehmer: ${o.external_company}` : `Bus: ${o.vehicle?.display_name ?? 'noch offen'}`,
     ...(drivers ? [`Fahrer: ${drivers}`] : []),
     '',
@@ -59,7 +61,7 @@ export function issueSummary(o: TripOrder): string {
   return lines.join('\n');
 }
 
-/** times: Abfahrt und Rückkehr am Betriebshof */
+/** times: Beginn und Ende des Einsatzes */
 export type AssignmentField = 'times' | 'vehicle' | 'driver';
 
 /** Was für „Disponiert“ noch fehlt (wie auf dem Server): ein Fremdunternehmer, oder Fahrzeug und Fahrer 1. */
@@ -78,13 +80,13 @@ export interface NextAction {
 }
 
 export function nextStepAction(
-  o: StepOrder,
+  o: ActionOrder,
   state: { missing: AssignmentField[]; dirty: boolean; canEdit: boolean; readOnly: boolean },
 ): NextAction | null {
   if (o.cancelled_at) return null;
   if (!state.readOnly) {
     if (state.missing[0] === 'times' && ['entwurf', 'disponiert'].includes(o.status)) {
-      return { kind: 'times', label: 'Zeiten eintragen', icon: 'bi-arrow-down', text: 'Es fehlen noch Abfahrt und Rückkehr am Betriebshof mit Uhrzeit.' };
+      return { kind: 'times', label: 'Zeiten eintragen', icon: 'bi-arrow-down', text: `Es fehlen noch ${o.labels.missing} mit Uhrzeit.` };
     }
     if (['entwurf', 'ausgegeben'].includes(o.status) && state.missing.length) {
       // Aus einem ausgegebenen Auftrag wurden Bus oder Fahrer wieder herausgenommen: erst neu einteilen, dann drucken

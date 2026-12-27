@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Enums\Role;
+use App\Models\Vehicle;
 use App\Models\CompanySetting;
 use App\Models\Customer;
 use App\Models\Document;
@@ -112,10 +113,13 @@ class TripOrderCreateTest extends TestCase
         $this->assertSame($ab['id'], $hin[0]->document_id);
         $this->assertSame($ab['customer_id'], $hin[0]->customer_id);
         $this->assertSame('2027-05-10', $hin[0]->date_from->toDateString());
-        $this->assertSame('2027-05-12', $hin[0]->date_to->toDateString());
+        // Der Bus bleibt am Ziel: Die Hinfahrt dauert nur ihren eigenen Tag, nicht die ganze Reise
+        $this->assertSame('2027-05-10', $hin[0]->date_to->toDateString());
+        $this->assertSame([true, false], [$hin[0]->starts_at_depot, $hin[0]->ends_at_depot]);
         $this->assertSame('offen', $hin[0]->billing_status);
 
         $ort = $orders->where('title', 'Ausflug Ossiacher See');
+        $this->assertSame([false, false, null], [$ort->first()->starts_at_depot, $ort->first()->ends_at_depot, $ort->first()->date_from]);   // Datum der Fahrt vor Ort ist noch offen
         $this->assertSame(['doppeldecker' => 1, 'minibus' => 2], $ort->countBy(fn ($o) => $o->vehicle_type->value)->all());
         $this->assertSame([1, 2], $ort->where('vehicle_type.value', 'minibus')->pluck('bus_no')->sort()->values()->all());
 
@@ -130,6 +134,29 @@ class TripOrderCreateTest extends TestCase
 
         $this->assertSame([], app(TripOrderService::class)->createFromConfirmation(Document::findOrFail($ab['id'])));
         $this->assertSame(4, TripOrder::count());
+    }
+
+    public function test_nachtraeglicher_ausflug_uebernimmt_bus_und_fahrer(): void
+    {
+        $ab = $this->confirmation($this->quote());
+        $hin = TripOrder::where('title', 'München – Wien')->firstOrFail();
+        $trip = fn () => TripOrder::where(['title' => 'Ausflug Ossiacher See', 'vehicle_type' => 'doppeldecker'])->firstOrFail();
+        [$bus, $driver] = [Vehicle::factory()->create(), Driver::factory()->create()];
+        $create = fn () => app(TripOrderService::class)->createFromConfirmation(Document::findOrFail($ab['id']));
+
+        // Der Ausflug kommt erst dazu, als die Hinfahrt schon eingeteilt ist
+        $trip()->delete();
+        $hin->forceFill(['vehicle_id' => $bus->id, 'driver_id' => $driver->id, 'status' => 'disponiert'])->save();
+        $this->assertCount(1, $create());
+        $this->assertSame([$bus->id, $driver->id, 'disponiert'], [$trip()->vehicle_id, $trip()->driver_id, $trip()->status->value]);
+
+        // War die Hinfahrt bisher allein, galt sie als Fahrt nach Hause: Jetzt bleibt der Bus am Ziel
+        $trip()->delete();
+        $hin->fresh()->forceFill(['ends_at_depot' => true])->save();
+        $create();
+        $this->assertSame([false, false], [$hin->fresh()->ends_at_depot, $trip()->starts_at_depot]);
+        // Die Kleinbusse fahren nur den Ausflug und werden für sich eingeteilt
+        $this->assertSame(0, TripOrder::where('vehicle_type', 'minibus')->whereNotNull('vehicle_id')->count());
     }
 
     public function test_die_reise_zeigt_die_fahrtauftraege_und_meldet_abweichungen(): void

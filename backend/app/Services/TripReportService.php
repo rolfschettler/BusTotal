@@ -244,31 +244,31 @@ class TripReportService
      */
     private function prefilledTimes(TripOrder $order): array
     {
-        $sheet = collect($this->sheet->eventRows($order))->keyBy('event');
-        [$depotOut, $staging, $start] = [$sheet['Abfahrt Betriebshof'], $sheet->get(TripOrderTime::STAGING), $sheet['Abfahrt erster Halt']];
-        [$destination, $back, $depotIn] = [$sheet['Ankunft Ziel'], $sheet['Abfahrt Rückreise'], $sheet['Ende am Betriebshof']];
         $rows = [];
-        $add = function (string $event, array $from, ?string $leg) use (&$rows) {
+        // Bis zur Abfahrt am ersten Halt fährt der Bus leer vom Betriebshof an, danach mit Gästen
+        $boarded = false;
+        $lastDate = null;
+        foreach ($this->sheet->eventRows($order) as $r) {
+            $known = $r['place'] !== '' || $r['date'] !== null;
+            if ($r['event'] === 'Abfahrt Betriebshof' && ! $known) {
+                continue;
+            }
+            $home = $r['event'] === 'Ende am Betriebshof';
             $rows[] = [
-                'event' => $event,
-                'date' => $from['date'] ? Carbon::createFromFormat('d.m.Y', $from['date'])->toDateString() : null,
-                'place' => $from['place'] ?: null, 'time' => null, 'km' => null, 'leg' => $leg,
+                'event' => $home && ! $known ? 'Ende der Fahrt' : $r['event'],
+                'date' => $r['date'] ?? ($home ? $lastDate : null),
+                'place' => $r['place'] ?: null, 'time' => null, 'km' => null,
+                'leg' => $rows === [] ? null : (! $boarded || ($home && $known) ? 'betriebshof' : 'befoerderung'),
             ];
-        };
-
-        if ($depotOut['place'] !== '' || $depotOut['date'] !== null) {
-            $add($depotOut['event'], ['date' => $depotOut['date'] ?? $start['date'], 'place' => $depotOut['place']], null);
+            $boarded = $boarded || $r['event'] === 'Abfahrt erster Halt';
+            $lastDate = $r['date'] ?? $lastDate;
         }
-        if ($staging !== null) {
-            $add($staging['event'], $staging, $rows === [] ? null : 'betriebshof');
+        // Eine Abfahrt am Betriebshof ohne eigenes Datum ist am Tag der Abfahrt beim Kunden
+        if ($rows[0]['date'] === null) {
+            $rows[0]['date'] = collect($rows)->firstWhere('event', 'Abfahrt erster Halt')['date'] ?? null;
         }
-        $add($start['event'], $start, $rows === [] ? null : 'betriebshof');
-        $add($destination['event'], $destination, 'befoerderung');
-        $add($back['event'], $back, 'befoerderung');
-        $depot = $depotIn['place'] !== '' || $depotIn['date'] !== null;
-        $add($depot ? $depotIn['event'] : 'Ende der Fahrt', ['date' => $depotIn['date'] ?? $destination['date'], 'place' => $depotIn['place']], $depot ? 'betriebshof' : 'befoerderung');
 
-        return $rows;
+        return array_map(fn (array $r) => ['date' => $r['date'] ? Carbon::createFromFormat('d.m.Y', $r['date'])->toDateString() : null] + $r, $rows);
     }
 
     /**

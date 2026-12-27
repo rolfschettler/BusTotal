@@ -1,14 +1,15 @@
 import { Board, BoardTrip } from '../../core/trip-order.service';
-import { EXTERNAL_ROW, addDays, barPartners, barState, boardDays, boardRows, canAddDriver2, clashRows, daySpan, dropChange, hasAnyClash, hasClash, missingText, monthEnd, monthStart, openTrips, periodText, rowConflicts, touchesHour, tripHours, undatedTrips, withoutDriver2 } from './board';
+import { EXTERNAL_ROW, addDays, barPartners, barState, boardDays, boardRows, canAddDriver2, clashRows, daySpan, dropChange, hasAnyClash, hasClash, legsOfDay, missingText, monthEnd, monthStart, openTrips, periodText, rowConflicts, standingParts, touchesHour, tripHours, undatedTrips, withoutDriver2 } from './board';
 
 const trip = (over: Partial<BoardTrip> = {}): BoardTrip => ({
   id: 't', number: null, title: 'Wien', customer: null, date_from: '2027-05-10', date_to: '2027-05-10', time: null, time_to: null, times_missing: true, depot_departure_at: null, depot_return_at: null, departure_at: null, passengers: null,
+  labels: { start: 'Abfahrt Betriebshof', end: 'Rückkehr Betriebshof', start_place: '', end_place: '', missing: 'Abfahrt und Rückkehr am Betriebshof' },
   vehicle_type_label: null, status: 'entwurf', status_label: '', locked: false, vehicle_id: null, vehicle: null, driver_id: null, driver: null,
-  driver2_id: null, driver2: null, external_company: null, warnings: [], conflicts: [], ...over,
+  driver2_id: null, driver2: null, external_company: null, warnings: [], conflicts: [], legs: [], line: null, needs_reason: false, ...over,
 });
 const res = (id: string) => ({ id, name: id, detail: '', archived: false });
 const board = (over: Partial<Board> = {}): Board => ({
-  from: '2027-05-10', to: '2027-05-23', vehicles: [res('v1'), res('v2')], drivers: [res('d1'), res('d2')], absences: [], trips: [], earlier: { count: 0, date: null }, later: { count: 0, date: null }, ...over,
+  from: '2027-05-10', to: '2027-05-23', vehicles: [res('v1'), res('v2')], drivers: [res('d1'), res('d2')], absences: [], away: [], trips: [], earlier: { count: 0, date: null }, later: { count: 0, date: null }, ...over,
 });
 
 describe('Plantafel', () => {
@@ -21,6 +22,19 @@ describe('Plantafel', () => {
     const days = boardDays('2027-03-22', '2027-04-04');
     expect(days.length).toBe(14);
     expect(days.filter((d) => d.weekend).map((d) => d.day)).toEqual(['2027-03-27', '2027-03-28', '2027-04-03', '2027-04-04']);
+  });
+
+  it('zeigt Standtage einer Reise im Balken und am Tag, was gefahren wird', () => {
+    const leg = (id: string, day: string, over = {}) => ({ id, title: id, date_from: day, date_to: day, time: null, time_to: null, ...over });
+    const t = trip({ vehicle_id: 'v1', date_from: '2027-05-10', date_to: '2027-05-14', legs: [leg('Hin', '2027-05-10', { time: '06:00' }), leg('Ausflug', '2027-05-13', { time: '09:00', time_to: '17:00' }), leg('Rück', '2027-05-14')] });
+    const month = board({ trips: [t] });
+    expect(standingParts(month, boardRows(month, 'vehicles')[0].bars[0])).toEqual([{ left: 20, width: 40 }]);
+    // Der Standtag am Rand der Tafel, und einfache Fahrten haben keinen
+    const late = board({ from: '2027-05-12', trips: [t] });
+    expect(standingParts(late, boardRows(late, 'vehicles')[0].bars[0])[0].left).toBe(0);
+    expect(standingParts(month, { trip: trip(), start: 0, span: 1 })).toEqual([]);
+    expect([legsOfDay(t, '2027-05-10'), legsOfDay(t, '2027-05-11'), legsOfDay(t, '2027-05-13'), legsOfDay(trip(), '2027-05-10')])
+      .toEqual([['ab 06:00 Hin'], ['Bus steht vor Ort'], ['09:00 – 17:00 Ausflug'], []]);
   });
 
   it('schneidet Balken am Rand ab und stellt Überschneidungen untereinander', () => {
@@ -48,6 +62,14 @@ describe('Plantafel', () => {
       ['spät', 50, 25, 0, false, false], ['morgen', 87.5, 12.5, 0, false, true],
     ]);
     expect(rows[0].lanes).toBe(2);
+  });
+
+  it('zeigt Bus und Fahrer zwischen zwei Strecken einer Reise als unterwegs', () => {
+    const away = { id: 'v1', field: 'vehicle' as const, label: 'unterwegs: Dresden', start_date: '2027-05-11', end_date: '2027-05-12' };
+    const [v1, v2] = boardRows(board({ away: [away] }), 'vehicles');
+    expect(v1.bars.map((b) => [b.absence?.label, b.start, b.span])).toEqual([['unterwegs: Dresden', 1, 2]]);
+    expect(v2.bars).toEqual([]);
+    expect(boardRows(board({ away: [away] }), 'drivers').every((r) => !r.bars.length)).toBeTrue();
   });
 
   it('füllt den Tag, wenn Abfahrt oder Rückkehr fehlt', () => {

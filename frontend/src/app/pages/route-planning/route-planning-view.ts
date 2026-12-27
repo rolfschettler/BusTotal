@@ -162,9 +162,31 @@ export function eventTime(e: ScheduleEvent, result: Pick<RouteResult, 'start_at'
   return formatOffset(e.start_s);
 }
 
-/** Kurzer Ortsname: der Teil vor dem ersten Komma ("München Hauptbahnhof, München" → "München Hauptbahnhof"). */
+const REGION = /^((Landkreis|Kreis|Bezirk) .+|[A-Z]{2,3}|Slo|Deutschland|Österreich|Schweiz|Italien|Slowenien|Frankreich|Tschechien|Polen|Niederlande|Belgien|Luxemburg|Dänemark|Ungarn|Kroatien|Baden-Württemberg|Bayern|Brandenburg|Hessen|Mecklenburg-Vorpommern|Niedersachsen|Nordrhein-Westfalen|Rheinland-Pfalz|Saarland|Sachsen|Sachsen-Anhalt|Schleswig-Holstein|Thüringen|Vorarlberg|Tirol|Kärnten|Steiermark|Oberösterreich|Niederösterreich|Burgenland)$/;
+const ZIP = /^(?:[A-Z]{1,2}-)?\d{4,5}\s+(?=\D)/;
+const STREET = /\D\s*\d+\s*[a-z]?([/-]\d+\s*[a-z]?)?$|(straße|strasse|str\.|weg|platz|allee|gasse)$/i;
+
+const labelParts = (label: string) => label.split(',').map((p) => p.trim()).filter((p) => p !== '');
+
+/**
+ * Kurzer Ortsname. Bei einer Straße zählt der Ort ("Messering 6, 01067 Dresden" → "Dresden"), ein anderes Ziel behält seinen Namen
+ * ("Dom, Regensburg" bleibt). Dieselbe Regel steht im Backend (App\Support\PlaceName).
+ */
 export function cityOf(label: string): string {
-  return label.split(',')[0].trim();
+  const [first = '', ...rest] = labelParts(label);
+  if (ZIP.test(first)) return first.replace(ZIP, '');
+  const zip = rest.find((p) => ZIP.test(p));
+  const town = zip ? zip.replace(ZIP, '') : rest[0] ?? '';
+  if (STREET.test(first)) return town || first;
+  if (!town || (!zip && REGION.test(town)) || STREET.test(town) || first.toLowerCase().includes(town.toLowerCase())) return first;
+  return `${first}, ${town}`;
+}
+
+/** "Von – Nach"; liegen zwei Adressen im selben Ort, unterscheiden sie die Straßen: "Messering 6 – Hauptstraße 1, Dresden" */
+function routeTitle(from: string, to: string): string {
+  const [a, b] = [cityOf(from), cityOf(to)];
+  const [streetA, streetB] = [labelParts(from)[0], labelParts(to)[0]];
+  return a === b && streetA !== streetB ? `${streetA} – ${streetB}, ${a}` : `${a} – ${b}`;
 }
 
 /**
@@ -173,7 +195,9 @@ export function cityOf(label: string): string {
  */
 export function tourTitle(legs: RouteLeg[], stops: { label: string }[] = []): string {
   const loaded = legs.filter((l) => !l.empty);
-  if (loaded.length) return `${cityOf(loaded[0].from.label)} – ${cityOf(loaded[loaded.length - 1].to.label)}`;
+  // Hin und zurück: Das Ziel ist der letzte Halt vor dem Rückweg, sonst hieße die Fahrt „Dresden – Dresden“
+  if (loaded.length > 1 && loaded[0].from.label === loaded[loaded.length - 1].to.label) return routeTitle(loaded[0].from.label, loaded[loaded.length - 1].from.label);
+  if (loaded.length) return routeTitle(loaded[0].from.label, loaded[loaded.length - 1].to.label);
   const names = stops.map((s) => cityOf(s.label)).filter((n, i, all) => n !== '' && all.indexOf(n) === i);
   return names.join(' – ');
 }

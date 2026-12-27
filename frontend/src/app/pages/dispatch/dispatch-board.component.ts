@@ -16,7 +16,8 @@ import { Choice } from '../trip-orders/assignment-choices';
 import { MomentFieldComponent, isCompleteMoment, momentParts } from '../../shared/moment-field.component';
 import { fromLocalInput } from '../trip-orders/trip-order-time';
 import { AssignmentSelectComponent } from '../trip-orders/assignment-select.component';
-import { AssignmentChange, BarHours, BoardMode, BoardView, addDays, barPartners, barState, boardDays, boardRows, canAddDriver2, clashRows, daySpan, dropChange, hasAnyClash, hasClash, isDayBoard, missingText, monthEnd, monthStart, openTrips, periodText, rowConflicts, today, touchesHour, tripHours, undatedTrips, withoutDriver2 } from './board';
+import { TripLineComponent } from '../trip-orders/trip-line.component';
+import { AssignmentChange, BarHours, BoardBar, BoardMode, BoardView, addDays, barPartners, barState, boardDays, boardRows, canAddDriver2, clashRows, daySpan, dropChange, hasAnyClash, hasClash, isDayBoard, legsOfDay, missingText, monthEnd, monthStart, openTrips, periodText, rowConflicts, standingParts, today, touchesHour, tripHours, undatedTrips, withoutDriver2 } from './board';
 
 const KEY = 'plantafel';
 type BoardParams = { from: string; view: BoardView; mode: BoardMode };
@@ -24,11 +25,12 @@ type BoardParams = { from: string; view: BoardView; mode: BoardMode };
 /**
  * Plantafel: links was noch einzuteilen ist, in der Mitte je Bus oder Fahrer eine Zeile über einen Monat oder über einen Tag mit Uhrzeiten, rechts die Einteilung der
  * gewählten Fahrt. Eingeteilt wird durch Ziehen auf eine Zeile oder im Feld rechts (auch ohne Maus). Das Datum bleibt fest: Es gehört
- * zum Auftrag des Kunden. Die Buchhaltung sieht nur die Busse.
+ * zum Auftrag des Kunden. Strecken einer Reise, zwischen denen der Bus am Ziel bleibt, sind ein Eintrag und werden zusammen eingeteilt. Eine einzelne Strecke
+ * anders einteilen geht im Fahrtauftrag. Die Buchhaltung sieht nur die Busse.
  */
 @Component({
   selector: 'app-dispatch-board',
-  imports: [DatePipe, ReactiveFormsModule, RouterLink, HelpLinkComponent, AssignmentSelectComponent, MomentFieldComponent],
+  imports: [DatePipe, ReactiveFormsModule, RouterLink, HelpLinkComponent, AssignmentSelectComponent, MomentFieldComponent, TripLineComponent],
   templateUrl: './dispatch-board.component.html',
   // Gemeinsame Gestaltung, aber nur mit dieser Seite geladen (hält das Startpaket klein)
   styleUrl: '../../../styles/_board.scss',
@@ -90,7 +92,7 @@ export class DispatchBoardComponent implements OnInit {
 
   // ---------- Gewählte Fahrt ----------
   selectedId = signal<string | null>(null);
-  selected = computed(() => this.board()?.trips.find((t) => t.id === this.selectedId()) ?? null);
+  selected = computed(() => this.board()?.trips.find((t) => t.id === this.selectedId() || t.legs.some((l) => l.id === this.selectedId())) ?? null);
   availability = signal<AvailabilityResult | null>(null);
   form = this.fb.nonNullable.group({ vehicle_id: [''], driver_id: [''], driver2_id: [''], depot_departure_at: [''], depot_return_at: [''] });
   saving = signal(false);
@@ -251,7 +253,7 @@ export class DispatchBoardComponent implements OnInit {
   // ---------- Einteilung im Feld rechts ----------
 
   async select(t: BoardTrip) {
-    if (t.id === this.selectedId() || !(await this.settled())) return;
+    if (t.id === this.selected()?.id || !(await this.settled())) return;
     this.show(t.id);
   }
 
@@ -319,7 +321,7 @@ export class DispatchBoardComponent implements OnInit {
   /** Ohne Antwort fehlt nur der Hinweis vorab; nach dem Speichern prüft der Server ohnehin. */
   private fetchAvailability(t: BoardTrip, done: (a: AvailabilityResult) => void) {
     if (!t.date_from) return;
-    this.api.availability({ from: t.date_from, to: t.date_to, departureAt: t.departure_at, depotDepartureAt: t.depot_departure_at, depotReturnAt: t.depot_return_at, except: t.id }).subscribe({ next: done, error: () => undefined });
+    this.api.availability({ from: t.date_from, to: t.date_to, departureAt: t.departure_at, depotDepartureAt: t.depot_departure_at, depotReturnAt: t.depot_return_at, except: t.id, scope: 'unit' }).subscribe({ next: done, error: () => undefined });
   }
 
   save() {
@@ -328,7 +330,7 @@ export class DispatchBoardComponent implements OnInit {
     const v = this.form.getRawValue();
     // Erst das Datum: Ohne Tag gibt es weder einen Platz auf der Tafel noch eine Aussage, wer frei ist.
     if (!t.date_from) {
-      if (!isCompleteMoment(v.depot_departure_at) || !isCompleteMoment(v.depot_return_at)) this.panelError.set('Bitte Abfahrt und Rückkehr mit Datum und Uhrzeit angeben.');
+      if (!isCompleteMoment(v.depot_departure_at) || !isCompleteMoment(v.depot_return_at)) this.panelError.set(`Bitte ${t.labels.missing} mit Datum und Uhrzeit angeben.`);
       else void this.store(t, { depot_departure_at: fromLocalInput(v.depot_departure_at), depot_return_at: fromLocalInput(v.depot_return_at) }, this.startDate());
       return;
     }
@@ -346,19 +348,19 @@ export class DispatchBoardComponent implements OnInit {
     const base = { vehicle_id: t.vehicle_id, external_company: t.external_company, driver_id: t.driver_id, driver2_id: t.driver2_id };
     this.saved.set(false);
     this.panelError.set(null);
-    if (t.status === 'ausgegeben') {
+    if (t.status === 'ausgegeben' || t.needs_reason) {
       const done = await askReason(this.modals, {
         title: `Einteilung ändern: ${t.number ?? t.title}`,
-        message: 'Der Fahrtauftrag ist schon ausgegeben. Informieren Sie den Fahrer und geben Sie ihm einen neuen Ausdruck.',
+        message: (t.legs.length ? 'Mindestens eine Strecke ist schon ausgegeben.' : 'Der Fahrtauftrag ist schon ausgegeben.') + ' Informieren Sie den Fahrer und geben Sie ihm einen neuen Ausdruck.',
         confirmLabel: 'Ändern',
         errorText: 'Die Einteilung konnte nicht gespeichert werden.',
-        save: (reason) => this.api.update(t.id, { ...change, base, reason }),
+        save: (reason) => this.api.update(t.id, { ...change, base, reason, scope: 'unit' }),
       });
       if (done) this.stored(day);
       return;
     }
     this.saving.set(true);
-    this.api.update(t.id, { ...change, base }).subscribe({
+    this.api.update(t.id, { ...change, base, scope: 'unit' }).subscribe({
       next: () => {
         this.saving.set(false);
         this.stored(day);
@@ -432,7 +434,7 @@ export class DispatchBoardComponent implements OnInit {
     if (!this.drag() || !found || !this.rowUsable(rowId)) return null;
     const a = (this.view() === 'vehicles' ? found.vehicles : found.drivers)[rowId];
     if (!a) return { css: 'step-done', text: 'frei', title: 'frei' };
-    return { css: 'step-todo', text: { busy: 'belegt', absent: 'abwesend', tight: 'knapp', same_day: 'fährt am selben Tag' }[a.state], title: a.text };
+    return { css: 'step-todo', text: { busy: 'belegt', absent: 'abwesend', tight: 'knapp', same_day: 'fährt am selben Tag', away: 'unterwegs' }[a.state], title: a.text };
   }
 
   /** Auf Archivierte und Fremdunternehmer lässt sich nicht einteilen */
@@ -461,11 +463,21 @@ export class DispatchBoardComponent implements OnInit {
     return hours ? `calc(${hours.width}% - 2px)` : null;
   }
 
+  /** Standtage einer Reise innerhalb ihres Balkens */
+  standing(bar: BoardBar) {
+    return standingParts(this.board()!, bar);
+  }
+
+  legsToday(t: BoardTrip): string[] {
+    return legsOfDay(t, this.board()!.from);
+  }
+
   readonly partners = barPartners;
   readonly canAdd = canAddDriver2;
 
   barTitle(t: BoardTrip): string {
     const who = [t.vehicle ?? t.external_company, t.driver, t.driver2].filter(Boolean).join(', ');
-    return [t.title, t.customer, periodText(t), who, this.state(t).label, ...t.warnings].filter(Boolean).join('\n');
+    const legs = t.legs.map((l) => `${periodText(l)}: ${l.title}`);
+    return [t.title, t.customer, periodText(t), ...legs, who, this.state(t).label, ...t.warnings].filter(Boolean).join('\n');
   }
 }

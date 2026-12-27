@@ -3,7 +3,7 @@ import { LineStep } from '../../shared/route-line.component';
 
 type LineData = Pick<JourneyDetail, 'sections' | 'documents' | 'trip_order_list' | 'state'>;
 
-const LABELS = ['Strecken', 'Angebot', 'Auftrag', 'Fahrt', 'Rechnung bezahlt'];
+const LABELS = ['Strecken', 'Angebot', 'Auftrag', 'Fahrtauftrag', 'Fahrt', 'Rechnung bezahlt'];
 
 /**
  * Wo die Reise steht: je Haltestelle „erledigt“, „hier“ oder „offen“. Stornierte Belege und abgesagte Fahrten zählen nicht.
@@ -19,6 +19,8 @@ export function journeyLine(j: LineData): LineStep[] {
     j.sections.length > 0,
     has('angebot'),
     has('auftragsbestaetigung'),
+    // Bus und Fahrer stehen fest, und jeder Fahrer hat seinen Auftrag
+    trips.length > 0 && trips.every((t) => t.status === 'ausgegeben' || t.status === 'erledigt'),
     trips.length > 0 && trips.every((t) => t.status === 'erledigt'),
     invoices.length > 0 && invoices.every((d) => d.payment_state === 'bezahlt'),
   ];

@@ -219,7 +219,11 @@ class TripOrderPdfTest extends TestCase
         }
 
         foreach ([2, 12, 45] as $stops) {
-            $pages = $this->pages($this->order(['number' => 'FA-2027-0000'.$stops, 'departure_at' => '2027-05-10 04:00:00', 'staging_at' => '2027-05-10 03:45:00'], $stops));
+            // Auch lange Adressen passen in ihre Zeile
+            $route = $this->route($stops);
+            $route['trip']['stops'][0]['label'] = 'Ritter-Heinrich-Straße 13, 89584 Ehingen (Donau)';
+            $route['trip']['stops'][$stops - 1]['label'] = 'Alexander-von-Humboldt-Straße 113, 01936 Königsbrück';
+            $pages = $this->pages($this->order(['route' => $route, 'number' => 'FA-2027-0000'.$stops, 'departure_at' => '2027-05-10 04:00:00', 'staging_at' => '2027-05-10 03:45:00'], $stops));
             $total = count($pages);
 
             $this->assertGreaterThanOrEqual(2, $total, "$stops Halte");

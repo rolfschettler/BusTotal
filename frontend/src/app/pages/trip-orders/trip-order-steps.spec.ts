@@ -2,7 +2,10 @@ import { TripOrder } from '../../core/trip-order.service';
 import { issueSummary, missingAssignment, nextStepAction, nextStepText, reportAction } from './trip-order-steps';
 
 describe('Ablauf des Fahrtauftrags', () => {
-  const order = (over: Partial<TripOrder>) => ({ status: 'disponiert', number: null, cancelled_at: null, ...over }) as TripOrder;
+  const order = (over: Partial<TripOrder>) => ({
+    status: 'disponiert', number: null, cancelled_at: null, starts_at_depot: true, ends_at_depot: true,
+    labels: { start: 'Abfahrt Betriebshof', end: 'Rückkehr Betriebshof', start_place: '', end_place: '', missing: 'Abfahrt und Rückkehr am Betriebshof' }, ...over,
+  }) as TripOrder;
 
   it('nennt je Stand den nächsten Schritt', () => {
     expect(nextStepText(order({ status: 'entwurf' }))).toContain('speichern');
@@ -44,6 +47,14 @@ describe('Ablauf des Fahrtauftrags', () => {
   it('zeigt vor dem Ausgeben die Angaben zur Kontrolle', () => {
     const text = issueSummary(order({ date_from: '2026-12-01', date_to: '2026-12-03', external_company: 'Bus Huber', depot_departure_at: '2026-12-01T05:00:00Z' }));
     expect(text).toContain('Abfahrt Betriebshof: 01.12.');
+    // Fahrt vor Ort: der Bus steht am Ziel, die Gäste steigen vor der Abfahrt ein
+    const onSite = issueSummary(order({
+      starts_at_depot: false, ends_at_depot: false, labels: { start: 'Abfahrt', end: 'Ende der Fahrt', start_place: '', end_place: '', missing: 'Abfahrt und Ende der Fahrt' },
+      staging_at: '2026-12-31T08:00:00Z', depot_departure_at: '2026-12-31T08:30:00Z', depot_return_at: '2026-12-31T15:00:00Z',
+    }));
+    expect(onSite).not.toContain('Betriebshof');
+    expect(onSite.indexOf('Bereitstellung')).toBeLessThan(onSite.indexOf('Abfahrt:'));
+    expect(onSite).toContain('Ende der Fahrt: 31.12.');
     expect(text).toContain('Termin: 01.12.2026 – 03.12.2026');
     expect(text).toContain('Fremdunternehmer: Bus Huber');
     expect(text).toContain('bekommt eine Nummer');

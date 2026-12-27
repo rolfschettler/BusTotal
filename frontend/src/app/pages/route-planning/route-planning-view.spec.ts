@@ -190,6 +190,17 @@ describe('Streckenplanung: Tour-Archiv', () => {
     expect(tourTitle([{ ...legs[1], from: { label: 'München Hbf, München', lat: 1, lon: 1 } }])).toBe('München Hbf – Bonn');
   });
 
+  it('tourTitle: bei Adressen steht der Ort in der Bezeichnung', () => {
+    const title = (from: string, to: string) => tourTitle([{ ...legs[1], from: { label: from, lat: 1, lon: 1 }, to: { label: to, lat: 1, lon: 1 } }]);
+    expect(title('Messering 6, 01067 Dresden', 'Am Schloßpark 19, 01936 Königsbrück')).toBe('Dresden – Königsbrück');
+    expect(title('Messering 6, 01067 Dresden', 'Hauptstraße 1, 01097 Dresden')).toBe('Messering 6 – Hauptstraße 1, Dresden');
+    expect(title('88487 Mietingen', 'Dom, Regensburg,BY')).toBe('Mietingen – Dom, Regensburg');
+    expect(title('Nobelstraße 20, Ehingen', 'Bregenz, AT')).toBe('Ehingen – Bregenz');
+    // Hin und zurück nennt das Ziel
+    const at = (label: string) => ({ label, lat: 1, lon: 1 });
+    expect(tourTitle([{ ...legs[1], from: at('Dresden'), to: at('Königsbrück') }, { ...legs[1], from: at('Königsbrück'), to: at('Dresden') }])).toBe('Dresden – Königsbrück');
+  });
+
   it('tourTitle: ohne Fahrt mit Fahrgästen nennen die Halte die Tour (Betriebshof → Halt → Betriebshof)', () => {
     const onlyEmpty = [legs[0], { ...legs[0], from: legs[0].to, to: legs[0].from }];
     expect(tourTitle(onlyEmpty, [{ label: 'Ulm, Baden-Württemberg' }])).toBe('Ulm');

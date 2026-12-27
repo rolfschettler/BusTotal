@@ -327,6 +327,31 @@ Quellen: Mittwald-Antworten (Ticket #6077836) und [Mittwald-Entwicklerdoku: PHP-
 - [x] Abreise/Rückkehr im Angebotsentwurf und das Datum der Strecken werden abgeglichen (`SectionDates`): eine Strecke = Abreise,
   sonst Hinfahrt = Abreise, Rückfahrt = Rückkehr, vor Ort von Hand. Keine Neuberechnung von Preisen; Bestand per Migration nachgetragen.
 
+## Fahrtauftrag je Strecke der Reise (Vorgabe des Nutzers, 2026-12-27)
+
+- [x] Zwischen Hinfahrt und Rückfahrt steht der Bus am Ziel. `trip_orders.starts_at_depot` und `ends_at_depot` halten das fest (Regel: `App\Support\TripFrame`,
+  ohne neue Frage in der Streckenplanung). `depot_departure_at` und `depot_return_at` sind Beginn und Ende des Einsatzes, die Bezeichnung liefert
+  `TripOrder::labels()` an Formular, Plantafel und Fahrerblatt. Rückerfassung ohne Zeilen zum Betriebshof, sonst fehlten Kilometer mit Gästen im Auslandsanteil.
+- [x] Jeder Fahrtauftrag bekommt die Tage seiner Strecke statt des Zeitraums der ganzen Reise; eine Fahrt vor Ort ohne Datum bleibt ohne Datum.
+- [x] Bus und Fahrer gelten zwischen den Strecken als „unterwegs“ (`TripAvailability::stays`, Zustand `away`): keine Sperre, aber ein Konflikt („Umplanen“).
+- [x] Bezeichnungen nennen den Ort statt der Straße („Dresden – Königsbrück“): Regel in `App\Support\PlaceName` und `route-planning-view.ts` (`cityOf`),
+  beide gleich halten. Strecken und nicht ausgegebene Aufträge per Migration berichtigt, Belege bleiben unverändert.
+- [x] Bestand per Migration nachgetragen, nur bei nicht ausgegebenen Aufträgen ohne Uhrzeiten. Tests: `TripFrameTest`. Im Browser noch nicht geprüft.
+
+## Eine Reise, eine Einteilung (Vorgabe des Nutzers, 2026-12-27)
+
+Leitlinie des Nutzers: ein klarer Ablauf, der auch für einfache Gelegenheitsfahrten passt. Eine einfache Fahrt bekommt deshalb keinen neuen Schritt.
+
+- [x] Strecken, zwischen denen der Bus am Ziel bleibt, werden zusammen eingeteilt. Regel und Begriffe (`line`, `chain`, `unit`): `TripDeployments`. Nichts davon
+  wird gespeichert, es ergibt sich aus `starts_at_depot`, `ends_at_depot` und der Einteilung; keine Migration.
+- [x] Plantafel: Ein Eintrag ist eine `unit` (`TripBoard::unit`), mit Standtagen im Balken. Ziehen und Einteilen gelten immer für den ganzen Eintrag, frei ist nur,
+  wer im ganzen Zeitraum frei ist (`scope` bei `assign()` und `/availability`). Ausnahmen für eine Strecke nur im Fahrtauftrag („Bus und Fahrer gelten für“).
+- [x] „Bus bleibt vor Ort“ oder „Bus fährt nach Hause“ je Lücke (`TripOrderService::setStay`, `app-trip-line`), nur solange beide Strecken nicht ausgegeben sind.
+- [x] Nachträglich gebuchte Strecken schließen an und übernehmen Bus und Fahrer (`TripOrderService::connect`).
+- [x] Ablaufbalken der Reise mit eigenem Schritt „Fahrtauftrag“ zwischen Auftrag und Fahrt, erledigt, sobald alle Aufträge ausgegeben sind (`journeyLine`).
+- Ausgeben und Drucken bleibt je Fahrtauftrag, nicht für die ganze Reise auf einmal (Entscheidung des Nutzers, 2026-12-27).
+- Tests: `TripDeploymentTest`, `trip-line.component.spec.ts`. Im Browser noch nicht geprüft.
+
 ## Browser-Prüfung Redesign (2026-12-08, als Administrator, 1920 × 1080, Stichproben 1366 × 768)
 
 Angesehen: Startseite, alle Listen, Benutzerliste, Streckenplanung mit einer echten Berechnung, Belegblatt (Anzahlungsrechnung),

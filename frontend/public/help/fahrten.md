@@ -219,9 +219,20 @@ Ein neuer Fahrtauftrag hat den Stand **Zu disponieren**: Der Fahrzeugtyp steht f
    - **Bereitstellung beim Kunden** (freiwillig): ab dann haben die Gäste Zugang zum Bus.
    - **Geplante Rückkehr Betriebshof** (Pflicht): ab wann Bus und Fahrer wieder frei sind.
 
-   Kommt der Fahrtauftrag aus einer Auftragsbestätigung, stehen die Tage schon da, es fehlen nur die Uhrzeiten. Ohne diese Zeiten lässt sich der Auftrag nicht ausgeben. **Fahrzeug:** Wählen Sie ein **eigenes Fahrzeug** aus Ihrem Fuhrpark **oder** tragen Sie darunter unter **Weitere Angaben** einen **Fremdunternehmer** mit Kennzeichen ein, wenn ein anderes Unternehmen den Bus stellt. Beides zugleich geht nicht.
+   **Bei einer Reise mit mehreren Strecken** bleibt der Bus am Ziel. Dann fragt der Fahrtauftrag nach den Zeiten, die es wirklich gibt:
+
+   | Strecke | Beginn | Ende |
+   |---|---|---|
+   | Hinfahrt | Abfahrt Betriebshof | Ankunft am Ziel |
+   | Fahrt vor Ort | Abfahrt | Ende der Fahrt |
+   | Rückfahrt | Abfahrt am Ziel | Rückkehr Betriebshof |
+
+   Unter dem Feld steht der Ort aus der Streckenplanung. Die **Bereitstellung** (freiwillig) finden Sie bei der Fahrt vor Ort und der Rückfahrt unter **Weitere Angaben**. Haben Sie in der Streckenplanung eine Leerfahrt zurück zum Betriebshof geplant, bleibt es bei **Rückkehr Betriebshof**.
+
+   Kommt der Fahrtauftrag aus einer Auftragsbestätigung, stehen die Tage der Strecke schon da, es fehlen nur die Uhrzeiten. Hat eine Fahrt vor Ort in der Reise noch kein Datum, tragen Sie es hier ein. Ohne diese Zeiten lässt sich der Auftrag nicht ausgeben. **Fahrzeug:** Wählen Sie ein **eigenes Fahrzeug** aus Ihrem Fuhrpark **oder** tragen Sie darunter unter **Weitere Angaben** einen **Fremdunternehmer** mit Kennzeichen ein, wenn ein anderes Unternehmen den Bus stellt. Beides zugleich geht nicht.
 3. **Fahrer:** **Fahrer 1** steht in der Einteilung, bei Langstrecken wählen Sie unter **Weitere Angaben** zusätzlich **Fahrer 2**. Die Auswahl für Fahrzeug und Fahrer zeigt schon **vor dem Speichern**, wer frei, belegt oder abwesend ist, und folgt Abfahrt und Rückkehr. Einen Überblick über alle Fahrten gibt die [Plantafel](#plantafel).
-4. **Weitere Angaben und Hinweise:** Die **Abfahrt beim Kunden** (freiwillig) steht unter **Weitere Angaben**. Die **Personenzahl** im Block **Einteilung** ist ein freier Text: „20“ oder „ca. 20 Pers.“ gehen beide. Unter „Für den Fahrer“ stehen Treffpunkt und Besonderheiten, sie kommen ins Fahrer-PDF. Die interne Notiz steht **nicht** im PDF.
+   **Bei einer Reise mit mehreren Strecken** steht unter der Einteilung **Bus und Fahrer gelten für**. Vorgewählt ist **die ganze Reise**: Ihre Auswahl gilt dann für alle Strecken. Mit **nur diese Strecke** machen Sie eine Ausnahme, zum Beispiel wenn ein anderer Fahrer die Gruppe abholt. Mehr dazu unter [Eine Reise einteilen](#reise-einteilen).
+4. **Weitere Angaben und Hinweise:** Die **Bezeichnung** kommt aus der Reise und nennt die Orte, zum Beispiel „Dresden – Königsbrück“. Sie können sie überschreiben, auch bei der Strecke selbst (Stift in der Reise). Die **Abfahrt beim Kunden** (freiwillig) steht unter **Weitere Angaben**. Die **Personenzahl** im Block **Einteilung** ist ein freier Text: „20“ oder „ca. 20 Pers.“ gehen beide. Unter „Für den Fahrer“ stehen Treffpunkt und Besonderheiten, sie kommen ins Fahrer-PDF. Die interne Notiz steht **nicht** im PDF.
 5. **Zu- und Ausstiege** (optional): Steigen unterwegs an weiteren Orten Gäste zu oder aus (Werksfahrten, Vereinsfahrten mit Abholung, Ausstiege bei der Rückreise), tragen Sie mit **Zu- oder Ausstieg hinzufügen** je Ort die **Art** (Zustieg oder Ausstieg), den **Ort**, die **Uhrzeit** und, wenn bekannt, die **Personenzahl** dort ein. Das geht von Hand und ist von der Streckenplanung unabhängig. Sie stehen im Fahrer-PDF in der Reihenfolge, in der Sie sie eingetragen haben.
 6. **Speichern.** Sind Fahrzeug und Fahrer (oder ein Fremdunternehmer) eingetragen, steht der Auftrag auf **Disponiert**.
 7. **An Fahrer ausgeben:** Nehmen Sie diese Taste erst, wenn der Fahrer den Auftrag bekommen soll. Eine Rückfrage zeigt Termin, Fahrzeug und Fahrer zur Kontrolle. Mit **Jetzt ausgeben** bekommt der Auftrag seine **Nummer** (FA-Jahr-Nummer, fortlaufend). Es wird nichts verschickt: Drucken Sie ihn und geben Sie ihn dem Fahrer. Die Taste ist erst möglich, wenn der Auftrag disponiert und gespeichert ist.
@@ -229,6 +240,7 @@ Ein neuer Fahrtauftrag hat den Stand **Zu disponieren**: Der Fahrzeugtyp steht f
 
 **Gelber Kasten „Bitte prüfen“:** {{app}} weist darauf hin, wenn etwas nicht zusammenpasst. Das sind **nur Hinweise**, Sie können trotzdem so einteilen. Geprüft wird:
 - Das Fahrzeug ist **schon eingesetzt**, ebenso ein **Fahrer**, auch als Fahrer 2. Es zählen die Uhrzeiten von Abfahrt und Rückkehr am Betriebshof: Zwei Fahrten **nacheinander** am selben Tag sind in Ordnung. Liegen weniger als **30 Minuten** dazwischen, sagt der Hinweis, dass es knapp ist. Fehlen bei einer Fahrt die Uhrzeiten, zählt der ganze Tag.
+- Bus oder Fahrer sind zwischen Hinfahrt und Rückfahrt **mit einer anderen Reise unterwegs**.
 - **Fristen** von Fahrzeug oder Fahrer (zum Beispiel HU, Fahrerkarte, Code 95), die abgelaufen sind oder **vor dem Ende der Fahrt ablaufen**.
 - Ein Fahrer ist in dieser Zeit **abwesend** (Urlaub, krank, Schulung).
 - Die **Führerscheinklasse** passt nicht zum Fahrzeug. Für Busse bis 17 Sitzplätze genügt D1, sonst braucht der Fahrer D oder DE.
@@ -258,6 +270,20 @@ Die Plantafel zeigt **einen Kalendermonat**: je Bus eine Zeile, je Tag eine Spal
 1. **Ziehen:** Ziehen Sie die Fahrt mit der Maus auf die Zeile des Busses oder Fahrers. Während Sie ziehen, steht an jeder Zeile **frei**, **knapp**, **belegt** oder **abwesend**. **Es zählt nur die Zeile, nicht der Tag:** Eine gestrichelte Vorschau zeigt, wo die Fahrt landet, nämlich immer an ihrem eigenen Datum.
 2. **Oder anklicken:** Rechts öffnet sich die Einteilung. Wählen Sie **Bus**, **Fahrer 1** und **Fahrer 2** und speichern Sie. Freie stehen in der Auswahl zuerst.
 
+### Eine Reise einteilen {#reise-einteilen}
+
+Fahren Bus und Fahrer zum Ziel, bleiben dort, machen einen Ausflug und kommen Tage oder Wochen später zurück, dann ist das **ein Eintrag** auf der Plantafel, auch wenn es mehrere Fahrtaufträge sind. Eine einfache Fahrt teilen Sie ein wie bisher.
+
+1. **Einmal einteilen:** Ziehen Sie den Eintrag auf einen Bus und danach auf einen Fahrer. Beides gilt für alle Strecken. **Frei** heißt hier: in der ganzen Zeit frei, auch an den Tagen, an denen der Bus nur steht.
+2. **Tafel lesen:** Der Balken reicht vom ersten bis zum letzten Tag. An den **gestreiften** Tagen steht der Bus vor Ort.
+3. **Zeiten eintragen:** Jede Strecke hat eigene Zeiten. Klicken Sie den Eintrag an und öffnen Sie rechts unter **Strecken der Reise** den jeweiligen Fahrtauftrag. Dort geben Sie ihn auch aus.
+
+**Bleibt der Bus, oder fährt er nach Hause?** Rechts unter **Strecken der Reise** steht zwischen zwei Strecken **Bus bleibt vor Ort**. Fährt er in der Zwischenzeit zurück, klicken Sie auf **Bus fährt nach Hause …**. Dann werden daraus zwei Einträge: Das Abholen teilen Sie für sich ein, auch mit einem anderen Bus und Fahrer. Dazwischen ist der Bus frei. Tragen Sie danach die **Rückkehr** und die neue **Abfahrt am Betriebshof** ein. Der Preis im Auftrag ändert sich dadurch nicht. Ist eine der beiden Strecken schon ausgegeben, nehmen Sie zuerst die Ausgabe zurück.
+
+**Nur eine Strecke anders:** Öffnen Sie den Fahrtauftrag dieser Strecke, wählen Sie **nur diese Strecke** und dann Bus oder Fahrer. Auf der Tafel steht sie danach als eigener Balken, und in der Liste **Strecken der Reise** steht zum Beispiel **anderer Fahrer**.
+
+**Ein Ausflug kommt später dazu:** Er übernimmt Bus und Fahrer der Reise von selbst.
+
 **Zweiter Fahrer:** Fahrer 2 ist freiwillig, ohne ihn gilt die Fahrt als eingeteilt. Schalten Sie oben auf **Fahrer 2**. Links stehen dann alle Fahrten, die nur einen Fahrer haben. Ziehen Sie eine davon auf einen Fahrer, dann wird er **Fahrer 2**. Oder zeigen Sie in der Tafel mit der Maus auf eine Fahrt, klicken Sie auf **+ Fahrer 2** und wählen Sie ihn rechts aus.
 
 **Umplanen:** Ziehen Sie den Balken auf eine andere Zeile. Ist der Fahrtauftrag schon **ausgegeben**, fragt {{app}} nach einer Begründung. Nehmen Sie Bus oder Fahrer ganz heraus, steht die Fahrt wieder links unter **Noch einzuteilen**, auch wenn sie schon ausgegeben war. Rückerfasste Fahrten lassen sich nicht verschieben.
@@ -265,6 +291,7 @@ Die Plantafel zeigt **einen Kalendermonat**: je Bus eine Zeile, je Tag eine Spal
 **Gut zu wissen:**
 - **Ein eingetragenes Datum** lässt sich hier nicht verschieben, denn es gehört zum Auftrag des Kunden. Sie ändern es im Fahrtauftrag.
 - **Überschneidung:** Im Balken stehen **Beginn und Ende**, so sehen Sie, ob Fahrten nacheinander liegen. Ist ein Bus oder Fahrer zur selben Zeit doppelt verplant oder abwesend, wird der Balken **rot**, und am Anfang der Zeile steht zum Beispiel **Überschneidung 21.12.** Rot ist immer nur, was in dieser Ansicht liegt: bei **Busse** der Bus, bei **Fahrer** der Fahrer. Das rote Zeichen am Balken sehen Sie in beiden Ansichten; ist der Balken selbst nicht rot, liegt es an der anderen Ansicht. Am Umschalter **Busse** und **Fahrer** steht ein rotes Zeichen mit der Zahl der Busse oder Fahrer, bei denen es klemmt. Wechseln Sie in diese Ansicht und ziehen Sie dort eine der Fahrten auf eine andere Zeile. Steht dort nichts, passen die Fahrten nacheinander.
+- **Unterwegs:** Steht ein Bus oder Fahrer gerade am Ziel einer Reise, wird eine andere Fahrt in dieser Zeit rot, und an der Zeile steht **Unterwegs**. Fährt er zwischendurch nach Hause, stellen Sie das an der Reise um (siehe [Eine Reise einteilen](#reise-einteilen)).
 - **Mehrere Fahrten am selben Tag:** Ist der Bus von der ersten Fahrt zurück, bevor die nächste beginnt, ist er frei. **Knapp** heißt: weniger als 30 Minuten dazwischen. Fehlt die Uhrzeit der Rückkehr, bekommen Sie nur einen Hinweis und prüfen selbst, ob die Zeit reicht.
 - **Warndreieck:** Etwas anderes ist zu prüfen, zum Beispiel eine abgelaufene Frist oder wenig Zeit zwischen zwei Fahrten. Klicken Sie auf die Fahrt, rechts steht der Grund. Sie können trotzdem so einteilen.
 - **Zwei Personen teilen gleichzeitig ein:** Wer später speichert, bekommt eine Meldung und sieht den neuen Stand. Es wird nichts überschrieben.
@@ -293,7 +320,7 @@ Unter **Nächster Schritt** steht eine Taste: **Fehlendes eintragen** springt zu
 
 Der Fahrer bringt das ausgefüllte **Erfassungsblatt** zurück, Sie tippen es von oben nach unten ab:
 
-1. **Zeiten und Kilometer:** Datum und Ort sind vorbelegt. Unter der Uhrzeit steht die **geplante** Zeit aus dem Fahrtauftrag (Abfahrt Betriebshof, Bereitstellung, Abfahrt beim Kunden, Rückkehr), Sie tragen die **tatsächliche** ein. Lief es wie geplant, klicken Sie auf die geplante Zeit, dann steht sie im Feld. Bei der Bereitstellung ist kein km-Stand nötig. Die **erste Zeile** ist der Anfang, die **letzte** das Ende der Fahrt. Mit **Zeile** fügen Sie eine Zwischenstation ein. **Strecke bis hier** sagt, ob der Bus leer oder mit Fahrgästen gefahren ist. Darunter stehen die gefahrenen und die geplanten Kilometer.
+1. **Zeiten und Kilometer:** Datum und Ort sind vorbelegt. Unter der Uhrzeit steht die **geplante** Zeit aus dem Fahrtauftrag (Abfahrt Betriebshof, Bereitstellung, Abfahrt beim Kunden, Rückkehr), Sie tragen die **tatsächliche** ein. Lief es wie geplant, klicken Sie auf die geplante Zeit, dann steht sie im Feld. Bei der Bereitstellung ist kein km-Stand nötig. Bei Strecken einer Reise gibt es nur die passenden Zeilen, bei der Fahrt vor Ort zum Beispiel keine zum Betriebshof. Die **erste Zeile** ist der Anfang, die **letzte** das Ende der Fahrt. Mit **Zeile** fügen Sie eine Zwischenstation ein. **Strecke bis hier** sagt, ob der Bus leer oder mit Fahrgästen gefahren ist. Darunter stehen die gefahrenen und die geplanten Kilometer.
 2. **Personen tatsächlich.**
 3. **Grenzübertritte:** je Land eine Zeile mit km-Stand bei Ein- und Ausfahrt und woher die Angabe stammt.
 4. **Zusatzleistungen** (Sonderfahrt, Wartezeit): Betrag brutto, bar bezahlt oder auf Rechnung, Steuersatz.

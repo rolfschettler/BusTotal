@@ -10,6 +10,7 @@ use App\Models\TripOrder;
 use App\Services\TripAttention;
 use App\Services\TripAvailability;
 use App\Services\TripBoard;
+use App\Services\TripDeployments;
 use App\Services\TripOrderPdf;
 use App\Services\TripOrderService;
 use App\Support\NameSearch;
@@ -26,7 +27,7 @@ use Illuminate\Validation\Rule;
  */
 class TripOrderController extends Controller
 {
-    public function __construct(private readonly TripOrderService $orders) {}
+    public function __construct(private readonly TripOrderService $orders, private readonly TripDeployments $deployments) {}
 
     /** Die nächste Fahrt zuerst, dann Fahrten ohne Datum, dann vergangene. Die Fahrten einer Reise nach Fahrtbeginn. Die Suche trifft Strecke, Nummer, Fremdunternehmer und den Kunden am Wortanfang. */
     public function index(Request $request, TripAttention $attention): JsonResponse
@@ -148,17 +149,30 @@ class TripOrderController extends Controller
             'from' => ['required', 'date_format:Y-m-d'],
             'to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:from'],
             'departure_at' => ['nullable', 'date'],
-            // Zeiten am Betriebshof: Sind sie bekannt, zählt die Uhrzeit statt des ganzen Tages
+            // Beginn und Ende des Einsatzes: Sind sie bekannt, zählt die Uhrzeit statt des ganzen Tages
             'depot_departure_at' => ['nullable', 'date'],
             'depot_return_at' => ['nullable', 'date'],
             'except' => ['nullable', 'uuid'],
+            // Für wen eingeteilt wird (TripOrderService::assign): bei mehreren Strecken zählt der ganze Zeitraum mit den Standtagen
+            'scope' => ['nullable', Rule::in(['leg', 'unit', 'chain'])],
         ]);
         $moment = fn (string $key) => isset($data[$key]) ? Carbon::parse($data[$key])->utc() : null;
         $planned = (new TripOrder)->forceFill([
             'id' => $data['except'] ?? null, 'date_from' => $data['from'], 'date_to' => $data['to'] ?? $data['from'],
             'departure_at' => $moment('departure_at'), 'depot_departure_at' => $moment('depot_departure_at'), 'depot_return_at' => $moment('depot_return_at'),
         ]);
-        $found = $availability->around($planned);
+        // Die Reise der Fahrt: Ihr eigener Bus ist zwischen Hinfahrt und Rückfahrt für sie frei
+        $planned->journey_section_id = isset($data['except']) ? TripOrder::whereKey($data['except'])->value('journey_section_id') : null;
+        $scope = $data['scope'] ?? 'leg';
+        $own = [];
+        if ($scope !== 'leg' && $planned->journey_section_id !== null && ($saved = TripOrder::find($data['except']))) {
+            // Mit den Zeiten, die gerade im Formular stehen
+            $legs = $this->deployments->{$scope}($saved)->reject(fn (TripOrder $t) => $t->id !== $saved->id && $this->deployments->isLocked($t))
+                ->map(fn (TripOrder $t) => $t->id === $saved->id ? $planned : $t);
+            $own = $legs->pluck('id')->all();
+            $planned = $this->deployments->span($legs) ?? $planned;
+        }
+        $found = $availability->around($planned, $own);
 
         // Leere Listen sollen im JSON Objekte bleiben
         return response()->json(['vehicles' => (object) $found['vehicles'], 'drivers' => (object) $found['drivers']]);
@@ -189,7 +203,10 @@ class TripOrderController extends Controller
     /** Disponieren: nur die übergebenen Felder ändern sich. Nach dem Ausgeben ist für Fahrzeug, Fahrer und Termine eine Begründung nötig. */
     public function update(Request $request, TripOrder $tripOrder): JsonResponse
     {
+        $labels = $tripOrder->labels();
         $data = $request->validate([
+            // Regelmäßige Fahrten: Die Bezeichnung hält die Fahrten einer Serie und der Monatsrechnung zusammen
+            'title' => $tripOrder->unit_price === null ? ['sometimes', 'required', 'string', 'max:150'] : ['prohibited'],
             'vehicle_id' => ['sometimes', 'nullable', 'uuid'],
             'external_company' => ['sometimes', 'nullable', 'string', 'max:150'],
             'external_plate' => ['sometimes', 'nullable', 'string', 'max:30'],
@@ -214,15 +231,19 @@ class TripOrderController extends Controller
             'notes' => ['sometimes', 'nullable', 'string', 'max:2000'],
             'collective_only' => ['sometimes', 'boolean'],
             'reason' => ['nullable', 'string', 'max:255'],
+            'scope' => ['sometimes', Rule::in(['leg', 'unit', 'chain'])],
             // Einteilung, die der Benutzer vor sich hatte: erkennt gleichzeitiges Einteilen
             'base' => ['sometimes', 'array:'.implode(',', TripOrderService::BASE)],
             'base.*' => ['nullable', 'string', 'max:150'],
             'base.depot_departure_at' => ['nullable', 'date'],
             'base.depot_return_at' => ['nullable', 'date'],
         ], [
+            'title.required' => 'Bitte eine Bezeichnung angeben.',
+            'title.max' => 'Die Bezeichnung darf höchstens 150 Zeichen lang sein.',
+            'title.prohibited' => 'Die Bezeichnung einer regelmäßigen Fahrt lässt sich hier nicht ändern.',
             'passengers.max' => 'Die Personenzahl darf höchstens 40 Zeichen lang sein.',
-            'depot_departure_at.required' => 'Bitte Datum und Uhrzeit der Abfahrt am Betriebshof angeben.',
-            'depot_return_at.required' => 'Bitte Datum und Uhrzeit der Rückkehr zum Betriebshof angeben.',
+            'depot_departure_at.required' => "Bitte Datum und Uhrzeit angeben: {$labels['start']}.",
+            'depot_return_at.required' => "Bitte Datum und Uhrzeit angeben: {$labels['end']}.",
             'boardings.max' => 'Es sind höchstens 30 Zu- und Ausstiege möglich.',
             'boardings.*.time.regex' => 'Bitte die Uhrzeit des Zu- oder Ausstiegs als HH:MM angeben, zum Beispiel 06:30.',
             'boardings.*.passengers.max' => 'Die Personenzahl eines Zu- oder Ausstiegs darf höchstens 40 Zeichen lang sein.',
@@ -231,7 +252,8 @@ class TripOrderController extends Controller
         ]);
         $reason = $data['reason'] ?? null;
         $base = $data['base'] ?? null;
-        unset($data['reason'], $data['base']);
+        $scope = $data['scope'] ?? 'leg';
+        unset($data['reason'], $data['base'], $data['scope']);
         foreach (['depot_departure_at', 'staging_at', 'departure_at', 'depot_return_at'] as $field) {
             if (! empty($data[$field])) {
                 $data[$field] = Carbon::parse($data[$field])->utc();
@@ -245,7 +267,15 @@ class TripOrderController extends Controller
             }
         }
 
-        return response()->json($this->present($this->orders->assign($tripOrder, $data, $reason, $base), true));
+        return response()->json($this->present($this->orders->assign($tripOrder, $data, $reason, $base, $scope), true));
+    }
+
+    /** Bleibt der Bus nach dieser Strecke am Ziel, oder fährt er bis zur nächsten nach Hause? Admin und Disponent. */
+    public function stay(Request $request, TripOrder $tripOrder): JsonResponse
+    {
+        $data = $request->validate(['stays' => ['required', 'boolean']]);
+
+        return response()->json($this->present($this->orders->setStay($tripOrder, (bool) $data['stays']), true));
     }
 
     /** Ausgeben: vergibt die Nummer. Admin und Disponent. */
@@ -273,6 +303,7 @@ class TripOrderController extends Controller
         $out['status_label'] = $order->isCancelled() ? 'Abgesagt' : $order->status->label();
         $out['vehicle_type_label'] = $order->vehicle_type?->label();
         $out['journey_id'] = $order->section?->journey_id;
+        $out['labels'] = $order->labels();
         unset($out['section']);
         // Fahrtaufträge aus einem Auftrag tragen keinen Preis, das Feld gibt es nur bei regelmäßigen Fahrten
         if ($order->unit_price === null) {
@@ -281,6 +312,7 @@ class TripOrderController extends Controller
 
         if ($detail) {
             $out['warnings'] = $this->orders->warnings($order);
+            $out['line'] = $this->deployments->describe($this->deployments->line($order), $order);
             $out['document_number'] = $order->document?->number;
             $out['billing_document'] = $order->billingDocument?->only(['id', 'number']);
             unset($out['billing_document_id']);

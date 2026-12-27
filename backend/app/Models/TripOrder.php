@@ -23,9 +23,12 @@ class TripOrder extends Model
 
     /** Nur diese Felder kommen aus Formularen. Alles andere setzt der TripOrderService. */
     protected $fillable = [
-        'vehicle_id', 'external_company', 'external_plate', 'driver_id', 'driver2_id',
+        'title', 'vehicle_id', 'external_company', 'external_plate', 'driver_id', 'driver2_id',
         'date_from', 'date_to', 'depot_departure_at', 'staging_at', 'departure_at', 'depot_return_at', 'passengers', 'driver_note', 'notes', 'collective_only',
     ];
+
+    /** Wie in der Datenbank: ohne andere Angabe beginnt und endet der Einsatz am Betriebshof */
+    protected $attributes = ['starts_at_depot' => true, 'ends_at_depot' => true];
 
     protected function casts(): array
     {
@@ -36,6 +39,8 @@ class TripOrder extends Model
             'route' => 'array',
             'date_from' => 'date:Y-m-d',
             'date_to' => 'date:Y-m-d',
+            'starts_at_depot' => 'boolean',
+            'ends_at_depot' => 'boolean',
             'depot_departure_at' => 'datetime',
             'staging_at' => 'datetime',
             'departure_at' => 'datetime',
@@ -67,13 +72,43 @@ class TripOrder extends Model
         });
     }
 
+    /**
+     * Bezeichnungen für Beginn (`depot_departure_at`) und Ende (`depot_return_at`) des Einsatzes. Steht der Bus vorher oder nachher am
+     * Ziel der Reise, sind das nicht die Zeiten am Betriebshof (App\Support\TripFrame). Formular, Plantafel und Fahrerblatt nutzen dieselben.
+     *
+     * @return array{start: string, end: string, start_place: string, end_place: string, missing: string}
+     */
+    public function labels(): array
+    {
+        [$out, $back] = [$this->starts_at_depot, $this->ends_at_depot];
+        $stops = array_values($this->route['trip']['stops'] ?? []);
+        $end = $back ? 'Rückkehr Betriebshof' : ($out ? 'Ankunft am Ziel' : 'Ende der Fahrt');
+
+        return [
+            'start' => $out ? 'Abfahrt Betriebshof' : ($back ? 'Abfahrt am Ziel' : 'Abfahrt'),
+            'end' => $end,
+            'start_place' => $out ? '' : (string) ($stops[0]['label'] ?? ''),
+            // Ein Ausflug mit Rückweg endet wieder am ersten Halt
+            'end_place' => $back || $stops === [] ? '' : (string) ($stops[$this->isRoundTrip() ? 0 : count($stops) - 1]['label'] ?? ''),
+            // Für Sätze wie „Es fehlen noch …“
+            'missing' => $out && $back ? 'Abfahrt und Rückkehr am Betriebshof' : ($out ? 'Abfahrt am Betriebshof und Ankunft am Ziel'
+                : ($back ? 'Abfahrt am Ziel und Rückkehr zum Betriebshof' : 'Abfahrt und Ende der Fahrt')),
+        ];
+    }
+
+    /** Führt die Strecke wieder zum ersten Halt zurück? Der Rückweg steht nicht unter den Halten. */
+    public function isRoundTrip(): bool
+    {
+        return ! empty($this->route['trip']['round_trip']);
+    }
+
     /** Beginn der Fahrt: ab Betriebshof, bei älteren Aufträgen ohne diese Angabe die Abfahrt beim Kunden */
     public function startsAt(): ?Carbon
     {
         return $this->depot_departure_at ?? $this->departure_at;
     }
 
-    /** Sind Abfahrt und Rückkehr am Betriebshof mit Uhrzeit bekannt? Neue Aufträge aus einer Auftragsbestätigung haben sie noch nicht. */
+    /** Sind Beginn und Ende des Einsatzes mit Uhrzeit bekannt (siehe labels())? Neue Aufträge aus einer Auftragsbestätigung haben sie noch nicht. */
     public function hasTimes(): bool
     {
         return $this->depot_departure_at !== null && $this->depot_return_at !== null;

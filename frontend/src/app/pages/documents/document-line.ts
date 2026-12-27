@@ -8,11 +8,11 @@ import { journeyLine } from '../journeys/journey-line';
  */
 export function documentLine(journey: DocumentJourney, currentId: string, payment: PaymentSummary | null | undefined): LineStep[] {
   const o = journey.trip_orders;
-  const trips = (count: number | undefined, status: 'erledigt' | 'ausgegeben') => Array.from({ length: count ?? 0 }, () => ({ status, cancelled_at: null }));
+  const trips = (count: number | undefined, status: 'erledigt' | 'ausgegeben' | 'entwurf') => Array.from({ length: count ?? 0 }, () => ({ status, cancelled_at: null }));
   return journeyLine({
     sections: journey.sections,
     documents: journey.documents.map((d) => ({ ...d, payment_state: d.id === currentId ? payment?.state : null })),
-    trip_order_list: [...trips(o?.done, 'erledigt'), ...trips((o?.to_plan ?? 0) + (o?.planned ?? 0) + (o?.issued ?? 0), 'ausgegeben')],
+    trip_order_list: [...trips(o?.done, 'erledigt'), ...trips(o?.issued, 'ausgegeben'), ...trips((o?.to_plan ?? 0) + (o?.planned ?? 0), 'entwurf')],
     state: journey.state ?? 'laufend',
   } as unknown as Parameters<typeof journeyLine>[0]);
 }
