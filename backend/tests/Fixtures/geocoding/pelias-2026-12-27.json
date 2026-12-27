@@ -1,0 +1,2383 @@
+{
+    "abgefragt_am": "2026-12-27",
+    "dienst": "openrouteservice (Pelias), GET /pelias/v1/search, size=8, lang=de",
+    "quellen": "© openrouteservice by HeiGIT | OpenStreetMap, Who's On First, GeoNames",
+    "antworten": {
+        "Ulm": {
+            "features": [
+                {
+                    "geometry": {
+                        "coordinates": [
+                            9.964547,
+                            48.396637
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "centroid",
+                        "confidence": 1,
+                        "country": "Deutschland",
+                        "country_a": "DEU",
+                        "county": "Ulm",
+                        "label": "Ulm, BW, Deutschland",
+                        "layer": "locality",
+                        "localadmin": "Ulm",
+                        "locality": "Ulm",
+                        "match_type": "exact",
+                        "name": "Ulm",
+                        "region": "Baden-Württemberg",
+                        "source": "whosonfirst"
+                    }
+                },
+                {
+                    "geometry": {
+                        "coordinates": [
+                            -94.469441,
+                            44.311106
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "centroid",
+                        "confidence": 1,
+                        "country": "Vereinigte Staaten",
+                        "country_a": "USA",
+                        "county": "Braun",
+                        "label": "New Ulm, MN, USA",
+                        "layer": "locality",
+                        "localadmin": "New Ulm",
+                        "locality": "New Ulm",
+                        "match_type": "exact",
+                        "name": "New Ulm",
+                        "region": "Minnesota",
+                        "source": "whosonfirst"
+                    }
+                },
+                {
+                    "geometry": {
+                        "coordinates": [
+                            -106.58922,
+                            44.65164
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "centroid",
+                        "confidence": 1,
+                        "country": "Vereinigte Staaten",
+                        "country_a": "USA",
+                        "county": "Sheridan County",
+                        "label": "Ulm, WY, USA",
+                        "layer": "locality",
+                        "locality": "Ulm",
+                        "match_type": "exact",
+                        "name": "Ulm",
+                        "region": "Wyoming",
+                        "source": "whosonfirst"
+                    }
+                },
+                {
+                    "geometry": {
+                        "coordinates": [
+                            -76.09361,
+                            45.35583
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "centroid",
+                        "confidence": 1,
+                        "country": "Kanada",
+                        "country_a": "CAN",
+                        "county": "Ottawa",
+                        "label": "Ulmen, ON, Kanada",
+                        "layer": "locality",
+                        "locality": "Ulmen",
+                        "match_type": "exact",
+                        "name": "Ulmen",
+                        "region": "Ontario",
+                        "source": "whosonfirst"
+                    }
+                },
+                {
+                    "geometry": {
+                        "coordinates": [
+                            -104.78386,
+                            40.35359
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "centroid",
+                        "confidence": 1,
+                        "country": "Vereinigte Staaten",
+                        "country_a": "USA",
+                        "county": "Weld",
+                        "label": "Ulmen, CO, USA",
+                        "layer": "locality",
+                        "locality": "Ulmen",
+                        "match_type": "exact",
+                        "name": "Ulmen",
+                        "region": "Colorado",
+                        "source": "whosonfirst"
+                    }
+                },
+                {
+                    "geometry": {
+                        "coordinates": [
+                            -76.34885,
+                            40.20398
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "centroid",
+                        "confidence": 1,
+                        "country": "Vereinigte Staaten",
+                        "country_a": "USA",
+                        "county": "Lancaster County",
+                        "label": "Ulmen, PA, USA",
+                        "layer": "locality",
+                        "localadmin": "Penn Township",
+                        "locality": "Ulmen",
+                        "match_type": "exact",
+                        "name": "Ulmen",
+                        "region": "Pennsylvania",
+                        "source": "whosonfirst"
+                    }
+                },
+                {
+                    "geometry": {
+                        "coordinates": [
+                            -111.52525,
+                            47.428511
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "centroid",
+                        "confidence": 1,
+                        "country": "Vereinigte Staaten",
+                        "country_a": "USA",
+                        "county": "Cascade",
+                        "label": "Ulm, MT, USA",
+                        "layer": "locality",
+                        "locality": "Ulm",
+                        "match_type": "exact",
+                        "name": "Ulm",
+                        "region": "Montana",
+                        "source": "whosonfirst"
+                    }
+                },
+                {
+                    "geometry": {
+                        "coordinates": [
+                            -91.461726,
+                            34.576304
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "centroid",
+                        "confidence": 1,
+                        "country": "Vereinigte Staaten",
+                        "country_a": "USA",
+                        "county": "Prairie County",
+                        "label": "Ulm, AR, USA",
+                        "layer": "locality",
+                        "locality": "Ulm",
+                        "match_type": "exact",
+                        "name": "Ulm",
+                        "region": "Arkansas",
+                        "source": "whosonfirst"
+                    }
+                }
+            ]
+        },
+        "89075 Ulm": {
+            "features": [
+                {
+                    "geometry": {
+                        "coordinates": [
+                            10.02022,
+                            48.38316
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "centroid",
+                        "confidence": 0.6,
+                        "country": "Deutschland",
+                        "country_a": "DEU",
+                        "county": "Neu-Ulm",
+                        "label": "Landkreis Neu-Ulm, BY, Deutschland",
+                        "layer": "locality",
+                        "localadmin": "Neu-Ulm",
+                        "locality": "Landkreis Neu-Ulm",
+                        "match_type": "fallback",
+                        "name": "Landkreis Neu-Ulm",
+                        "region": "Bayern",
+                        "source": "geonames"
+                    }
+                },
+                {
+                    "geometry": {
+                        "coordinates": [
+                            9.96222,
+                            48.38722
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "centroid",
+                        "confidence": 0.6,
+                        "country": "Deutschland",
+                        "country_a": "DEU",
+                        "county": "Ulm",
+                        "label": "Stadtkreis Ulm, BW, Deutschland",
+                        "layer": "locality",
+                        "localadmin": "Ulm",
+                        "locality": "Stadtkreis Ulm",
+                        "match_type": "fallback",
+                        "name": "Stadtkreis Ulm",
+                        "region": "Baden-Württemberg",
+                        "source": "geonames"
+                    }
+                },
+                {
+                    "geometry": {
+                        "coordinates": [
+                            9.964547,
+                            48.396637
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "centroid",
+                        "confidence": 0.6,
+                        "country": "Deutschland",
+                        "country_a": "DEU",
+                        "county": "Ulm",
+                        "label": "Ulm, BW, Deutschland",
+                        "layer": "locality",
+                        "localadmin": "Ulm",
+                        "locality": "Ulm",
+                        "match_type": "fallback",
+                        "name": "Ulm",
+                        "region": "Baden-Württemberg",
+                        "source": "whosonfirst"
+                    }
+                },
+                {
+                    "geometry": {
+                        "coordinates": [
+                            10.026622,
+                            48.393453
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "centroid",
+                        "confidence": 0.6,
+                        "country": "Deutschland",
+                        "country_a": "DEU",
+                        "county": "Neu-Ulm",
+                        "label": "Neu-Ulm, BY, Deutschland",
+                        "layer": "locality",
+                        "localadmin": "Neu-Ulm",
+                        "locality": "Neu-Ulm",
+                        "match_type": "fallback",
+                        "name": "Neu-Ulm",
+                        "region": "Bayern",
+                        "source": "whosonfirst"
+                    }
+                },
+                {
+                    "geometry": {
+                        "coordinates": [
+                            -94.469441,
+                            44.311106
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "centroid",
+                        "confidence": 0.6,
+                        "country": "Vereinigte Staaten",
+                        "country_a": "USA",
+                        "county": "Braun",
+                        "label": "New Ulm, MN, USA",
+                        "layer": "locality",
+                        "localadmin": "New Ulm",
+                        "locality": "New Ulm",
+                        "match_type": "fallback",
+                        "name": "New Ulm",
+                        "region": "Minnesota",
+                        "source": "whosonfirst"
+                    }
+                },
+                {
+                    "geometry": {
+                        "coordinates": [
+                            8.29931,
+                            50.58182
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "centroid",
+                        "confidence": 0.6,
+                        "country": "Deutschland",
+                        "country_a": "DEU",
+                        "county": "Lahn-Dill-Kreis",
+                        "label": "Ulm, HE, Deutschland",
+                        "layer": "locality",
+                        "localadmin": "Greifenstein",
+                        "locality": "Ulm",
+                        "match_type": "fallback",
+                        "name": "Ulm",
+                        "region": "Hessen",
+                        "source": "geonames"
+                    }
+                },
+                {
+                    "geometry": {
+                        "coordinates": [
+                            -106.58922,
+                            44.65164
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "centroid",
+                        "confidence": 0.6,
+                        "country": "Vereinigte Staaten",
+                        "country_a": "USA",
+                        "county": "Sheridan County",
+                        "label": "Ulm, WY, USA",
+                        "layer": "locality",
+                        "locality": "Ulm",
+                        "match_type": "fallback",
+                        "name": "Ulm",
+                        "region": "Wyoming",
+                        "source": "whosonfirst"
+                    }
+                },
+                {
+                    "geometry": {
+                        "coordinates": [
+                            -111.52525,
+                            47.428511
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "centroid",
+                        "confidence": 0.6,
+                        "country": "Vereinigte Staaten",
+                        "country_a": "USA",
+                        "county": "Cascade",
+                        "label": "Ulm, MT, USA",
+                        "layer": "locality",
+                        "locality": "Ulm",
+                        "match_type": "fallback",
+                        "name": "Ulm",
+                        "region": "Montana",
+                        "source": "whosonfirst"
+                    }
+                }
+            ]
+        },
+        "Dresden": {
+            "features": [
+                {
+                    "geometry": {
+                        "coordinates": [
+                            13.731021,
+                            51.055604
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "centroid",
+                        "confidence": 1,
+                        "country": "Deutschland",
+                        "country_a": "DEU",
+                        "county": "Dresden",
+                        "label": "Dresden, SN, Deutschland",
+                        "layer": "locality",
+                        "localadmin": "Dresden",
+                        "locality": "Dresden",
+                        "match_type": "exact",
+                        "name": "Dresden",
+                        "region": "Sachsen",
+                        "source": "whosonfirst"
+                    }
+                },
+                {
+                    "geometry": {
+                        "coordinates": [
+                            -96.68055,
+                            32.03071
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "centroid",
+                        "confidence": 1,
+                        "country": "Vereinigte Staaten",
+                        "country_a": "USA",
+                        "county": "Navarro County",
+                        "label": "Dresden, TX, USA",
+                        "layer": "locality",
+                        "locality": "Dresden",
+                        "match_type": "exact",
+                        "name": "Dresden",
+                        "region": "Texas",
+                        "source": "whosonfirst"
+                    }
+                },
+                {
+                    "geometry": {
+                        "coordinates": [
+                            -92.31851,
+                            42.97914
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "centroid",
+                        "confidence": 1,
+                        "country": "Vereinigte Staaten",
+                        "country_a": "USA",
+                        "county": "Chickasaw",
+                        "label": "Dresden, IA, USA",
+                        "layer": "locality",
+                        "locality": "Dresden",
+                        "match_type": "exact",
+                        "name": "Dresden",
+                        "region": "Iowa",
+                        "source": "whosonfirst"
+                    }
+                },
+                {
+                    "geometry": {
+                        "coordinates": [
+                            -81.54566,
+                            36.45818
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "centroid",
+                        "confidence": 1,
+                        "country": "Vereinigte Staaten",
+                        "country_a": "USA",
+                        "county": "Ashe",
+                        "label": "Dresden, NC, USA",
+                        "layer": "locality",
+                        "locality": "Dresden",
+                        "match_type": "exact",
+                        "name": "Dresden",
+                        "region": "North Carolina",
+                        "source": "whosonfirst"
+                    }
+                },
+                {
+                    "geometry": {
+                        "coordinates": [
+                            -92.35574,
+                            41.57778
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "centroid",
+                        "confidence": 1,
+                        "country": "Vereinigte Staaten",
+                        "country_a": "USA",
+                        "county": "Poweshiek County",
+                        "label": "Dresden, IA, USA",
+                        "layer": "locality",
+                        "locality": "Dresden",
+                        "match_type": "exact",
+                        "name": "Dresden",
+                        "region": "Iowa",
+                        "source": "whosonfirst"
+                    }
+                },
+                {
+                    "geometry": {
+                        "coordinates": [
+                            -84.91855,
+                            33.35151
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "centroid",
+                        "confidence": 1,
+                        "country": "Vereinigte Staaten",
+                        "country_a": "USA",
+                        "label": "Dresden, USA",
+                        "layer": "locality",
+                        "locality": "Dresden",
+                        "match_type": "exact",
+                        "name": "Dresden",
+                        "source": "whosonfirst"
+                    }
+                },
+                {
+                    "geometry": {
+                        "coordinates": [
+                            -69.739246,
+                            44.09
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "centroid",
+                        "confidence": 1,
+                        "country": "Vereinigte Staaten",
+                        "country_a": "USA",
+                        "county": "Lincoln County",
+                        "label": "Dresden, ME, USA",
+                        "layer": "locality",
+                        "localadmin": "Dresden",
+                        "locality": "Dresden",
+                        "match_type": "exact",
+                        "name": "Dresden",
+                        "region": "Maine",
+                        "source": "whosonfirst"
+                    }
+                },
+                {
+                    "geometry": {
+                        "coordinates": [
+                            -82.011182,
+                            40.122308
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "centroid",
+                        "confidence": 1,
+                        "country": "Vereinigte Staaten",
+                        "country_a": "USA",
+                        "county": "Muskingum County",
+                        "label": "Dresden, OH, USA",
+                        "layer": "locality",
+                        "localadmin": "Jefferson Township",
+                        "locality": "Dresden",
+                        "match_type": "exact",
+                        "name": "Dresden",
+                        "region": "Ohio",
+                        "source": "whosonfirst"
+                    }
+                }
+            ]
+        },
+        "Neustadt": {
+            "features": [
+                {
+                    "geometry": {
+                        "coordinates": [
+                            23.575996,
+                            47.654209
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "centroid",
+                        "confidence": 1,
+                        "country": "Rumänien",
+                        "country_a": "ROU",
+                        "label": "Baia Mare, MM, Rumänien",
+                        "layer": "locality",
+                        "locality": "Baia Mare",
+                        "match_type": "exact",
+                        "name": "Baia Mare",
+                        "region": "Maramureș",
+                        "source": "whosonfirst"
+                    }
+                },
+                {
+                    "geometry": {
+                        "coordinates": [
+                            8.153556,
+                            49.34987
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "centroid",
+                        "confidence": 1,
+                        "country": "Deutschland",
+                        "country_a": "DEU",
+                        "county": "Neustadt an der Weinstraße",
+                        "label": "Neustadt an der Weinstraße, RP, Deutschland",
+                        "layer": "locality",
+                        "localadmin": "Neustadt an der Weinstraße",
+                        "locality": "Neustadt an der Weinstraße",
+                        "match_type": "exact",
+                        "name": "Neustadt an der Weinstraße",
+                        "region": "Rheinland-Pfalz",
+                        "source": "whosonfirst"
+                    }
+                },
+                {
+                    "geometry": {
+                        "coordinates": [
+                            18.159783,
+                            54.650874
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "centroid",
+                        "confidence": 1,
+                        "country": "Polen",
+                        "country_a": "POL",
+                        "county": "Powiat Wejherowski",
+                        "label": "Wejherowo, PM, Polen",
+                        "layer": "locality",
+                        "localadmin": "Wejherowo",
+                        "locality": "Wejherowo",
+                        "match_type": "exact",
+                        "name": "Wejherowo",
+                        "region": "Woiwodschaft Pommern",
+                        "source": "whosonfirst"
+                    }
+                },
+                {
+                    "geometry": {
+                        "coordinates": [
+                            9.454438,
+                            52.50652
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "centroid",
+                        "confidence": 1,
+                        "country": "Deutschland",
+                        "country_a": "DEU",
+                        "county": "Landkreis Hannover",
+                        "label": "Neustadt am Rübenberge, NI, Deutschland",
+                        "layer": "locality",
+                        "localadmin": "Neustadt am Rübenberge",
+                        "locality": "Neustadt am Rübenberge",
+                        "match_type": "exact",
+                        "name": "Neustadt am Rübenberge",
+                        "region": "Niedersachsen",
+                        "source": "whosonfirst"
+                    }
+                },
+                {
+                    "geometry": {
+                        "coordinates": [
+                            10.820345,
+                            54.103239
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "centroid",
+                        "confidence": 1,
+                        "country": "Deutschland",
+                        "country_a": "DEU",
+                        "county": "Ostholstein",
+                        "label": "Neustadt in Holstein, SH, Deutschland",
+                        "layer": "locality",
+                        "localadmin": "Neustadt in Holstein",
+                        "locality": "Neustadt in Holstein",
+                        "match_type": "exact",
+                        "name": "Neustadt in Holstein",
+                        "region": "Schleswig-Holstein",
+                        "source": "whosonfirst"
+                    }
+                },
+                {
+                    "geometry": {
+                        "coordinates": [
+                            10.212283,
+                            50.32878
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "centroid",
+                        "confidence": 1,
+                        "country": "Deutschland",
+                        "country_a": "DEU",
+                        "county": "Landkreis Rhön-Grabfeld",
+                        "label": "Bad Neustadt a.d. Saale, BY, Deutschland",
+                        "layer": "locality",
+                        "localadmin": "Bad Neustadt a.d. Saale",
+                        "locality": "Bad Neustadt a.d. Saale",
+                        "match_type": "exact",
+                        "name": "Bad Neustadt a.d. Saale",
+                        "region": "Bayern",
+                        "source": "whosonfirst"
+                    }
+                },
+                {
+                    "geometry": {
+                        "coordinates": [
+                            11.118235,
+                            50.327113
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "centroid",
+                        "confidence": 1,
+                        "country": "Deutschland",
+                        "country_a": "DEU",
+                        "county": "Coburg",
+                        "label": "Neustadt b. Coburg, BY, Deutschland",
+                        "layer": "locality",
+                        "localadmin": "Neustadt b. Coburg",
+                        "locality": "Neustadt b. Coburg",
+                        "match_type": "exact",
+                        "name": "Neustadt b. Coburg",
+                        "region": "Bayern",
+                        "source": "whosonfirst"
+                    }
+                },
+                {
+                    "geometry": {
+                        "coordinates": [
+                            9.110727,
+                            50.849771
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "centroid",
+                        "confidence": 1,
+                        "country": "Deutschland",
+                        "country_a": "DEU",
+                        "county": "Landkreis Marburg-Biedenkopf",
+                        "label": "Neustadt (Hessen), HE, Deutschland",
+                        "layer": "locality",
+                        "localadmin": "Neustadt (Hessen)",
+                        "locality": "Neustadt (Hessen)",
+                        "match_type": "exact",
+                        "name": "Neustadt (Hessen)",
+                        "region": "Hessen",
+                        "source": "whosonfirst"
+                    }
+                }
+            ]
+        },
+        "Wien": {
+            "features": [
+                {
+                    "geometry": {
+                        "coordinates": [
+                            16.348388,
+                            48.198674
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "centroid",
+                        "confidence": 1,
+                        "country": "Österreich",
+                        "country_a": "AUT",
+                        "label": "Wien, Österreich",
+                        "layer": "locality",
+                        "localadmin": "Wien",
+                        "locality": "Wien",
+                        "match_type": "exact",
+                        "name": "Wien",
+                        "region": "Wien",
+                        "source": "whosonfirst"
+                    }
+                },
+                {
+                    "geometry": {
+                        "coordinates": [
+                            -83.780577,
+                            43.166668
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "centroid",
+                        "confidence": 1,
+                        "country": "Vereinigte Staaten",
+                        "country_a": "USA",
+                        "county": "Genesee",
+                        "label": "Wien, MI, USA",
+                        "layer": "localadmin",
+                        "localadmin": "Wien",
+                        "match_type": "exact",
+                        "name": "Wien",
+                        "region": "Michigan",
+                        "source": "whosonfirst"
+                    }
+                },
+                {
+                    "geometry": {
+                        "coordinates": [
+                            -75.777679,
+                            43.235908
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "centroid",
+                        "confidence": 1,
+                        "country": "Vereinigte Staaten",
+                        "country_a": "USA",
+                        "county": "Oneida County",
+                        "label": "Wien, NY, USA",
+                        "layer": "localadmin",
+                        "localadmin": "Wien",
+                        "match_type": "exact",
+                        "name": "Wien",
+                        "region": "New York",
+                        "source": "whosonfirst"
+                    }
+                },
+                {
+                    "geometry": {
+                        "coordinates": [
+                            16.096632,
+                            48.192288
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "centroid",
+                        "confidence": 0.4,
+                        "country": "Österreich",
+                        "country_a": "AUT",
+                        "county": "Bezirk Wien-Umgebung",
+                        "label": "Bezirk Wien-Umgebung, NO, Österreich",
+                        "layer": "county",
+                        "match_type": "fallback",
+                        "name": "Bezirk Wien-Umgebung",
+                        "region": "Niederösterreich",
+                        "source": "whosonfirst"
+                    }
+                },
+                {
+                    "geometry": {
+                        "coordinates": [
+                            -92.78436,
+                            39.66086
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "centroid",
+                        "confidence": 1,
+                        "country": "Vereinigte Staaten",
+                        "country_a": "USA",
+                        "county": "Chariton von Aphrodisias",
+                        "label": "Wien, MO, USA",
+                        "layer": "locality",
+                        "localadmin": "Bee Branch Township",
+                        "locality": "Wien",
+                        "match_type": "exact",
+                        "name": "Wien",
+                        "region": "Missouri",
+                        "source": "whosonfirst"
+                    }
+                },
+                {
+                    "geometry": {
+                        "coordinates": [
+                            -90.02458,
+                            44.90191
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "centroid",
+                        "confidence": 1,
+                        "country": "Vereinigte Staaten",
+                        "country_a": "USA",
+                        "county": "Marathonlauf",
+                        "label": "Wien, WI, USA",
+                        "layer": "locality",
+                        "localadmin": "Wien",
+                        "locality": "Wien",
+                        "match_type": "exact",
+                        "name": "Wien",
+                        "region": "Wisconsin",
+                        "source": "whosonfirst"
+                    }
+                },
+                {
+                    "geometry": {
+                        "coordinates": [
+                            125.38917,
+                            7.19389
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "centroid",
+                        "confidence": 1,
+                        "country": "Philippinen",
+                        "country_a": "PHL",
+                        "county": "Davao City",
+                        "label": "Wein, DR, Philippinen",
+                        "layer": "locality",
+                        "locality": "Wein",
+                        "match_type": "exact",
+                        "name": "Wein",
+                        "region": "Davao",
+                        "source": "whosonfirst"
+                    }
+                }
+            ]
+        },
+        "Ulm Hbf": {
+            "features": [
+                {
+                    "geometry": {
+                        "coordinates": [
+                            9.982715,
+                            48.399567
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "point",
+                        "confidence": 1,
+                        "country": "Deutschland",
+                        "country_a": "DEU",
+                        "county": "Ulm",
+                        "label": "Ulm Hauptbahnhof, Ulm, BW, Deutschland",
+                        "layer": "venue",
+                        "localadmin": "Ulm",
+                        "locality": "Ulm",
+                        "match_type": "exact",
+                        "name": "Ulm Hauptbahnhof",
+                        "region": "Baden-Württemberg",
+                        "source": "openstreetmap"
+                    }
+                }
+            ]
+        },
+        "Europa-Park Rust": {
+            "features": [
+                {
+                    "geometry": {
+                        "coordinates": [
+                            7.722114,
+                            48.259499
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "centroid",
+                        "confidence": 1,
+                        "country": "Deutschland",
+                        "country_a": "DEU",
+                        "county": "Ortenaukreis",
+                        "label": "Europa-Park-Straße, Rust, BW, Deutschland",
+                        "layer": "street",
+                        "localadmin": "Ettenheim",
+                        "locality": "Rust",
+                        "match_type": "exact",
+                        "name": "Europa-Park-Straße",
+                        "region": "Baden-Württemberg",
+                        "source": "openstreetmap",
+                        "street": "Europa-Park-Straße"
+                    }
+                },
+                {
+                    "geometry": {
+                        "coordinates": [
+                            7.721168,
+                            48.264828
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "point",
+                        "confidence": 0.8,
+                        "country": "Deutschland",
+                        "country_a": "DEU",
+                        "county": "Ortenaukreis",
+                        "housenumber": "2",
+                        "label": "Europa-Park, Rust, BW, Deutschland",
+                        "layer": "venue",
+                        "localadmin": "Ettenheim",
+                        "locality": "Rust",
+                        "match_type": "fallback",
+                        "name": "Europa-Park",
+                        "postalcode": "77977",
+                        "region": "Baden-Württemberg",
+                        "source": "openstreetmap",
+                        "street": "Europa-Park-Straße"
+                    }
+                },
+                {
+                    "geometry": {
+                        "coordinates": [
+                            7.721273,
+                            48.269538
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "point",
+                        "confidence": 0.8,
+                        "country": "Deutschland",
+                        "country_a": "DEU",
+                        "county": "Ortenaukreis",
+                        "label": "Europa-Park Reserviertes Parken, Rust, BW, Deutschland",
+                        "layer": "venue",
+                        "localadmin": "Ettenheim",
+                        "locality": "Rust",
+                        "match_type": "fallback",
+                        "name": "Europa-Park Reserviertes Parken",
+                        "postalcode": "77977",
+                        "region": "Baden-Württemberg",
+                        "source": "openstreetmap",
+                        "street": "Europa-Park-Straße"
+                    }
+                },
+                {
+                    "geometry": {
+                        "coordinates": [
+                            7.721746,
+                            48.268832
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "point",
+                        "confidence": 0.8,
+                        "country": "Deutschland",
+                        "country_a": "DEU",
+                        "county": "Ortenaukreis",
+                        "housenumber": "2",
+                        "label": "Europa-Park Haupteingang, Rust, BW, Deutschland",
+                        "layer": "venue",
+                        "localadmin": "Ettenheim",
+                        "locality": "Rust",
+                        "match_type": "fallback",
+                        "name": "Europa-Park Haupteingang",
+                        "postalcode": "77977",
+                        "region": "Baden-Württemberg",
+                        "source": "openstreetmap",
+                        "street": "Europa-Park-Straße"
+                    }
+                },
+                {
+                    "geometry": {
+                        "coordinates": [
+                            7.722154,
+                            48.268647
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "point",
+                        "confidence": 0.8,
+                        "country": "Deutschland",
+                        "country_a": "DEU",
+                        "county": "Ortenaukreis",
+                        "label": "Europa-Park Rock Café, Rust, BW, Deutschland",
+                        "layer": "venue",
+                        "localadmin": "Ettenheim",
+                        "locality": "Rust",
+                        "match_type": "fallback",
+                        "name": "Europa-Park Rock Café",
+                        "postalcode": "77977",
+                        "region": "Baden-Württemberg",
+                        "source": "openstreetmap",
+                        "street": "Europa-Park-Straße"
+                    }
+                },
+                {
+                    "geometry": {
+                        "coordinates": [
+                            -0.10753,
+                            53.579856
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "centroid",
+                        "confidence": 1,
+                        "country": "Vereinigtes Königreich",
+                        "country_a": "GBR",
+                        "county": "North East Lincolnshire",
+                        "label": "Europa Park, Great Coates, England, Vereinigtes Königreich",
+                        "layer": "street",
+                        "localadmin": "Great Coates Civil Parish",
+                        "locality": "Great Coates",
+                        "match_type": "exact",
+                        "name": "Europa Park",
+                        "region": "Lincolnshire",
+                        "source": "openstreetmap",
+                        "street": "Europa Park"
+                    }
+                },
+                {
+                    "geometry": {
+                        "coordinates": [
+                            17.119332,
+                            46.553387
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "centroid",
+                        "confidence": 1,
+                        "country": "Ungarn",
+                        "country_a": "HUN",
+                        "label": "Európa park, Zalakaros, ZA, Ungarn",
+                        "layer": "street",
+                        "locality": "Zalakaros",
+                        "match_type": "exact",
+                        "name": "Európa park",
+                        "region": "Zala",
+                        "source": "openstreetmap",
+                        "street": "Európa park"
+                    }
+                },
+                {
+                    "geometry": {
+                        "coordinates": [
+                            -0.579884,
+                            51.247993
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "centroid",
+                        "confidence": 1,
+                        "country": "Vereinigtes Königreich",
+                        "country_a": "GBR",
+                        "county": "Surrey",
+                        "label": "Europa Park Road, Guildford, England, Vereinigtes Königreich",
+                        "layer": "street",
+                        "locality": "Guildford",
+                        "match_type": "exact",
+                        "name": "Europa Park Road",
+                        "region": "Surrey",
+                        "source": "openstreetmap",
+                        "street": "Europa Park Road"
+                    }
+                }
+            ]
+        },
+        "In der Wanne 47, 89075 Ulm": {
+            "features": [
+                {
+                    "geometry": {
+                        "coordinates": [
+                            9.952309,
+                            48.403849
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "point",
+                        "confidence": 1,
+                        "country": "Deutschland",
+                        "country_a": "DEU",
+                        "county": "Ulm",
+                        "housenumber": "47",
+                        "label": "In der Wanne 47, Ulm, BW, Deutschland",
+                        "layer": "address",
+                        "localadmin": "Ulm",
+                        "locality": "Ulm",
+                        "match_type": "exact",
+                        "name": "In der Wanne 47",
+                        "postalcode": "89075",
+                        "region": "Baden-Württemberg",
+                        "source": "openstreetmap",
+                        "street": "In der Wanne"
+                    }
+                },
+                {
+                    "geometry": {
+                        "coordinates": [
+                            9.951954,
+                            48.403962
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "point",
+                        "confidence": 1,
+                        "country": "Deutschland",
+                        "country_a": "DEU",
+                        "county": "Ulm",
+                        "housenumber": "47/1",
+                        "label": "In der Wanne 47/1, Ulm, BW, Deutschland",
+                        "layer": "address",
+                        "localadmin": "Ulm",
+                        "locality": "Ulm",
+                        "match_type": "exact",
+                        "name": "In der Wanne 47/1",
+                        "postalcode": "89075",
+                        "region": "Baden-Württemberg",
+                        "source": "openstreetmap",
+                        "street": "In der Wanne"
+                    }
+                }
+            ]
+        },
+        "Otto Harzer Straße 2, 01156 Dresden-Cotta": {
+            "features": [
+                {
+                    "geometry": {
+                        "coordinates": [
+                            13.64792,
+                            51.034581
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "point",
+                        "confidence": 1,
+                        "country": "Deutschland",
+                        "country_a": "DEU",
+                        "county": "Dresden",
+                        "housenumber": "2",
+                        "label": "Otto-Harzer-Straße 2, Dresden, SN, Deutschland",
+                        "layer": "address",
+                        "localadmin": "Dresden",
+                        "locality": "Dresden",
+                        "match_type": "exact",
+                        "name": "Otto-Harzer-Straße 2",
+                        "postalcode": "01156",
+                        "region": "Sachsen",
+                        "source": "openstreetmap",
+                        "street": "Otto-Harzer-Straße"
+                    }
+                },
+                {
+                    "geometry": {
+                        "coordinates": [
+                            13.646109,
+                            51.03427
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "point",
+                        "confidence": 1,
+                        "country": "Deutschland",
+                        "country_a": "DEU",
+                        "county": "Dresden",
+                        "housenumber": "2a",
+                        "label": "Otto-Harzer-Straße 2a, Dresden, SN, Deutschland",
+                        "layer": "address",
+                        "localadmin": "Dresden",
+                        "locality": "Dresden",
+                        "match_type": "exact",
+                        "name": "Otto-Harzer-Straße 2a",
+                        "postalcode": "01156",
+                        "region": "Sachsen",
+                        "source": "openstreetmap",
+                        "street": "Otto-Harzer-Straße"
+                    }
+                },
+                {
+                    "geometry": {
+                        "coordinates": [
+                            13.646198,
+                            51.034059
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "point",
+                        "confidence": 1,
+                        "country": "Deutschland",
+                        "country_a": "DEU",
+                        "county": "Dresden",
+                        "housenumber": "2b",
+                        "label": "Otto-Harzer-Straße 2b, Dresden, SN, Deutschland",
+                        "layer": "address",
+                        "localadmin": "Dresden",
+                        "locality": "Dresden",
+                        "match_type": "exact",
+                        "name": "Otto-Harzer-Straße 2b",
+                        "postalcode": "01156",
+                        "region": "Sachsen",
+                        "source": "openstreetmap",
+                        "street": "Otto-Harzer-Straße"
+                    }
+                },
+                {
+                    "geometry": {
+                        "coordinates": [
+                            13.645247,
+                            51.038851
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "point",
+                        "confidence": 1,
+                        "country": "Deutschland",
+                        "country_a": "DEU",
+                        "county": "Dresden",
+                        "housenumber": "21b",
+                        "label": "Otto-Harzer-Straße 21b, Dresden, SN, Deutschland",
+                        "layer": "address",
+                        "localadmin": "Dresden",
+                        "locality": "Dresden",
+                        "match_type": "exact",
+                        "name": "Otto-Harzer-Straße 21b",
+                        "postalcode": "01156",
+                        "region": "Sachsen",
+                        "source": "openstreetmap",
+                        "street": "Otto-Harzer-Straße"
+                    }
+                },
+                {
+                    "geometry": {
+                        "coordinates": [
+                            13.645071,
+                            51.039636
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "point",
+                        "confidence": 1,
+                        "country": "Deutschland",
+                        "country_a": "DEU",
+                        "county": "Dresden",
+                        "housenumber": "27",
+                        "label": "Otto-Harzer-Straße 27, Dresden, SN, Deutschland",
+                        "layer": "address",
+                        "localadmin": "Dresden",
+                        "locality": "Dresden",
+                        "match_type": "exact",
+                        "name": "Otto-Harzer-Straße 27",
+                        "postalcode": "01156",
+                        "region": "Sachsen",
+                        "source": "openstreetmap",
+                        "street": "Otto-Harzer-Straße"
+                    }
+                },
+                {
+                    "geometry": {
+                        "coordinates": [
+                            13.645543,
+                            51.039774
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "point",
+                        "confidence": 1,
+                        "country": "Deutschland",
+                        "country_a": "DEU",
+                        "county": "Dresden",
+                        "housenumber": "24",
+                        "label": "Otto-Harzer-Straße 24, Dresden, SN, Deutschland",
+                        "layer": "address",
+                        "localadmin": "Dresden",
+                        "locality": "Dresden",
+                        "match_type": "exact",
+                        "name": "Otto-Harzer-Straße 24",
+                        "postalcode": "01156",
+                        "region": "Sachsen",
+                        "source": "openstreetmap",
+                        "street": "Otto-Harzer-Straße"
+                    }
+                },
+                {
+                    "geometry": {
+                        "coordinates": [
+                            13.645822,
+                            51.039283
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "point",
+                        "confidence": 1,
+                        "country": "Deutschland",
+                        "country_a": "DEU",
+                        "county": "Dresden",
+                        "housenumber": "22",
+                        "label": "Otto-Harzer-Straße 22, Dresden, SN, Deutschland",
+                        "layer": "address",
+                        "localadmin": "Dresden",
+                        "locality": "Dresden",
+                        "match_type": "exact",
+                        "name": "Otto-Harzer-Straße 22",
+                        "postalcode": "01156",
+                        "region": "Sachsen",
+                        "source": "openstreetmap",
+                        "street": "Otto-Harzer-Straße"
+                    }
+                },
+                {
+                    "geometry": {
+                        "coordinates": [
+                            13.645231,
+                            51.039451
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "point",
+                        "confidence": 1,
+                        "country": "Deutschland",
+                        "country_a": "DEU",
+                        "county": "Dresden",
+                        "housenumber": "25",
+                        "label": "Otto-Harzer-Straße 25, Dresden, SN, Deutschland",
+                        "layer": "address",
+                        "localadmin": "Dresden",
+                        "locality": "Dresden",
+                        "match_type": "exact",
+                        "name": "Otto-Harzer-Straße 25",
+                        "postalcode": "01156",
+                        "region": "Sachsen",
+                        "source": "openstreetmap",
+                        "street": "Otto-Harzer-Straße"
+                    }
+                }
+            ]
+        },
+        "Mietingen": {
+            "features": [
+                {
+                    "geometry": {
+                        "coordinates": [
+                            9.905305,
+                            48.183451
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "centroid",
+                        "confidence": 1,
+                        "country": "Deutschland",
+                        "country_a": "DEU",
+                        "county": "Biberach",
+                        "label": "Mietingen, BW, Deutschland",
+                        "layer": "locality",
+                        "localadmin": "Laupheim",
+                        "locality": "Mietingen",
+                        "match_type": "exact",
+                        "name": "Mietingen",
+                        "region": "Baden-Württemberg",
+                        "source": "whosonfirst"
+                    }
+                }
+            ]
+        },
+        "Biberach": {
+            "features": [
+                {
+                    "geometry": {
+                        "coordinates": [
+                            9.790192,
+                            48.095416
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "centroid",
+                        "confidence": 1,
+                        "country": "Deutschland",
+                        "country_a": "DEU",
+                        "county": "Biberach",
+                        "label": "Biberach an der Riß, BW, Deutschland",
+                        "layer": "locality",
+                        "localadmin": "Biberach an der Riß",
+                        "locality": "Biberach an der Riß",
+                        "match_type": "exact",
+                        "name": "Biberach an der Riß",
+                        "region": "Baden-Württemberg",
+                        "source": "whosonfirst"
+                    }
+                },
+                {
+                    "geometry": {
+                        "coordinates": [
+                            9.854635,
+                            48.111282
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "centroid",
+                        "confidence": 0.4,
+                        "country": "Deutschland",
+                        "country_a": "DEU",
+                        "county": "Biberach",
+                        "label": "Biberach, BW, Deutschland",
+                        "layer": "county",
+                        "match_type": "fallback",
+                        "name": "Biberach",
+                        "region": "Baden-Württemberg",
+                        "source": "whosonfirst"
+                    }
+                },
+                {
+                    "geometry": {
+                        "coordinates": [
+                            8.031806,
+                            48.338282
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "centroid",
+                        "confidence": 1,
+                        "country": "Deutschland",
+                        "country_a": "DEU",
+                        "county": "Ortenaukreis",
+                        "label": "Biberach, BW, Deutschland",
+                        "layer": "locality",
+                        "localadmin": "Zell am Harmersbach",
+                        "locality": "Biberach",
+                        "match_type": "exact",
+                        "name": "Biberach",
+                        "region": "Baden-Württemberg",
+                        "source": "whosonfirst"
+                    }
+                },
+                {
+                    "geometry": {
+                        "coordinates": [
+                            10.2178,
+                            48.28856
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "centroid",
+                        "confidence": 0.6,
+                        "country": "Deutschland",
+                        "country_a": "DEU",
+                        "county": "Neu-Ulm",
+                        "label": "Biberach, Roggenburg, BY, Deutschland",
+                        "layer": "neighbourhood",
+                        "localadmin": "Roggenburg",
+                        "locality": "Roggenburg",
+                        "match_type": "fallback",
+                        "name": "Biberach",
+                        "neighbourhood": "Biberach",
+                        "region": "Bayern",
+                        "source": "whosonfirst"
+                    }
+                },
+                {
+                    "geometry": {
+                        "coordinates": [
+                            8.27704,
+                            48.61008
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "centroid",
+                        "confidence": 0.6,
+                        "country": "Deutschland",
+                        "country_a": "DEU",
+                        "county": "Rastatt",
+                        "label": "Biberach, Forbach, BW, Deutschland",
+                        "layer": "neighbourhood",
+                        "localadmin": "Forbach",
+                        "locality": "Forbach",
+                        "match_type": "fallback",
+                        "name": "Biberach",
+                        "neighbourhood": "Biberach",
+                        "region": "Baden-Württemberg",
+                        "source": "whosonfirst"
+                    }
+                }
+            ]
+        },
+        "88400 Biberach": {
+            "features": [
+                {
+                    "geometry": {
+                        "coordinates": [
+                            9.77056,
+                            48.10389
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "centroid",
+                        "confidence": 0.6,
+                        "country": "Deutschland",
+                        "country_a": "DEU",
+                        "county": "Biberach",
+                        "label": "Landkreis Biberach, BW, Deutschland",
+                        "layer": "locality",
+                        "localadmin": "Biberach an der Riß",
+                        "locality": "Landkreis Biberach",
+                        "match_type": "fallback",
+                        "name": "Landkreis Biberach",
+                        "region": "Baden-Württemberg",
+                        "source": "geonames"
+                    }
+                },
+                {
+                    "geometry": {
+                        "coordinates": [
+                            9.790192,
+                            48.095416
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "centroid",
+                        "confidence": 0.6,
+                        "country": "Deutschland",
+                        "country_a": "DEU",
+                        "county": "Biberach",
+                        "label": "Biberach an der Riß, BW, Deutschland",
+                        "layer": "locality",
+                        "localadmin": "Biberach an der Riß",
+                        "locality": "Biberach an der Riß",
+                        "match_type": "fallback",
+                        "name": "Biberach an der Riß",
+                        "region": "Baden-Württemberg",
+                        "source": "whosonfirst"
+                    }
+                },
+                {
+                    "geometry": {
+                        "coordinates": [
+                            9.85,
+                            48.06667
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "centroid",
+                        "confidence": 0.6,
+                        "country": "Deutschland",
+                        "country_a": "DEU",
+                        "county": "Biberach",
+                        "label": "Reichenbach bei Biberach, BW, Deutschland",
+                        "layer": "locality",
+                        "localadmin": "Biberach an der Riß",
+                        "locality": "Reichenbach bei Biberach",
+                        "match_type": "fallback",
+                        "name": "Reichenbach bei Biberach",
+                        "region": "Baden-Württemberg",
+                        "source": "geonames"
+                    }
+                },
+                {
+                    "geometry": {
+                        "coordinates": [
+                            10.2178,
+                            48.28856
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "centroid",
+                        "confidence": 0.6,
+                        "country": "Deutschland",
+                        "country_a": "DEU",
+                        "county": "Neu-Ulm",
+                        "label": "Biberach, BY, Deutschland",
+                        "layer": "locality",
+                        "localadmin": "Roggenburg",
+                        "locality": "Biberach",
+                        "match_type": "fallback",
+                        "name": "Biberach",
+                        "region": "Bayern",
+                        "source": "geonames"
+                    }
+                },
+                {
+                    "geometry": {
+                        "coordinates": [
+                            9.14428,
+                            49.1933
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "centroid",
+                        "confidence": 0.6,
+                        "country": "Deutschland",
+                        "country_a": "DEU",
+                        "county": "Heilbronn",
+                        "label": "Biberach, BW, Deutschland",
+                        "layer": "locality",
+                        "localadmin": "Heilbronn",
+                        "locality": "Biberach",
+                        "match_type": "fallback",
+                        "name": "Biberach",
+                        "region": "Baden-Württemberg",
+                        "source": "geonames"
+                    }
+                },
+                {
+                    "geometry": {
+                        "coordinates": [
+                            8.031806,
+                            48.338282
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "centroid",
+                        "confidence": 0.6,
+                        "country": "Deutschland",
+                        "country_a": "DEU",
+                        "county": "Ortenaukreis",
+                        "label": "Biberach, BW, Deutschland",
+                        "layer": "locality",
+                        "localadmin": "Zell am Harmersbach",
+                        "locality": "Biberach",
+                        "match_type": "fallback",
+                        "name": "Biberach",
+                        "region": "Baden-Württemberg",
+                        "source": "whosonfirst"
+                    }
+                },
+                {
+                    "geometry": {
+                        "coordinates": [
+                            8.27704,
+                            48.61008
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "centroid",
+                        "confidence": 0.6,
+                        "country": "Deutschland",
+                        "country_a": "DEU",
+                        "county": "Rastatt",
+                        "label": "Biberach, BW, Deutschland",
+                        "layer": "locality",
+                        "localadmin": "Forbach",
+                        "locality": "Biberach",
+                        "match_type": "fallback",
+                        "name": "Biberach",
+                        "region": "Baden-Württemberg",
+                        "source": "geonames"
+                    }
+                }
+            ]
+        },
+        "Hauptstraße 5, 91522 Ansbach": {
+            "features": [
+                {
+                    "geometry": {
+                        "coordinates": [
+                            10.621255,
+                            49.315368
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "point",
+                        "confidence": 1,
+                        "country": "Deutschland",
+                        "country_a": "DEU",
+                        "county": "Ansbach",
+                        "housenumber": "5",
+                        "label": "Hauptstraße 5, Ansbach, BY, Deutschland",
+                        "layer": "address",
+                        "localadmin": "Ansbach",
+                        "locality": "Ansbach",
+                        "match_type": "exact",
+                        "name": "Hauptstraße 5",
+                        "postalcode": "91522",
+                        "region": "Bayern",
+                        "source": "openstreetmap",
+                        "street": "Hauptstraße"
+                    }
+                }
+            ]
+        },
+        "Sattendorf": {
+            "features": [
+                {
+                    "geometry": {
+                        "coordinates": [
+                            13.905,
+                            46.66861
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "centroid",
+                        "confidence": 1,
+                        "country": "Österreich",
+                        "country_a": "AUT",
+                        "county": "Bezirk Villach-Land",
+                        "label": "Sattendorf, KA, Österreich",
+                        "layer": "locality",
+                        "localadmin": "Treffen",
+                        "locality": "Sattendorf",
+                        "match_type": "exact",
+                        "name": "Sattendorf",
+                        "region": "Kärnten",
+                        "source": "whosonfirst"
+                    }
+                }
+            ]
+        },
+        "Laupheim": {
+            "features": [
+                {
+                    "geometry": {
+                        "coordinates": [
+                            9.879209,
+                            48.228863
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "centroid",
+                        "confidence": 1,
+                        "country": "Deutschland",
+                        "country_a": "DEU",
+                        "county": "Biberach",
+                        "label": "Laupheim, BW, Deutschland",
+                        "layer": "locality",
+                        "localadmin": "Laupheim",
+                        "locality": "Laupheim",
+                        "match_type": "exact",
+                        "name": "Laupheim",
+                        "region": "Baden-Württemberg",
+                        "source": "whosonfirst"
+                    }
+                }
+            ]
+        },
+        "Germanenstraße 4, 89250 Senden-Ay": {
+            "features": [
+                {
+                    "geometry": {
+                        "coordinates": [
+                            95.130556,
+                            16.793118
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "centroid",
+                        "confidence": 0.3,
+                        "country": "Myanmar",
+                        "country_a": "MMR",
+                        "label": "Irrawaddy, Myanmar",
+                        "layer": "region",
+                        "match_type": "fallback",
+                        "name": "Irrawaddy",
+                        "region": "Irrawaddy",
+                        "source": "whosonfirst"
+                    }
+                },
+                {
+                    "geometry": {
+                        "coordinates": [
+                            28.009341,
+                            37.729594
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "centroid",
+                        "confidence": 0.3,
+                        "country": "Türkei",
+                        "country_a": "TUR",
+                        "label": "Aydın, Türkei",
+                        "layer": "region",
+                        "match_type": "fallback",
+                        "name": "Aydın",
+                        "region": "Aydın",
+                        "source": "whosonfirst"
+                    }
+                },
+                {
+                    "geometry": {
+                        "coordinates": [
+                            -74.19523,
+                            -14.311134
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "centroid",
+                        "confidence": 0.3,
+                        "country": "Peru",
+                        "country_a": "PER",
+                        "label": "Ayacucho, Peru",
+                        "layer": "region",
+                        "match_type": "fallback",
+                        "name": "Ayacucho",
+                        "region": "Ayacucho",
+                        "source": "whosonfirst"
+                    }
+                },
+                {
+                    "geometry": {
+                        "coordinates": [
+                            32.048633,
+                            2.991178
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "centroid",
+                        "confidence": 0.3,
+                        "country": "Uganda",
+                        "country_a": "UGA",
+                        "label": "Amuru, Uganda",
+                        "layer": "region",
+                        "match_type": "fallback",
+                        "name": "Amuru",
+                        "region": "Amuru",
+                        "source": "whosonfirst"
+                    }
+                },
+                {
+                    "geometry": {
+                        "coordinates": [
+                            45.905158,
+                            -23.32683
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "centroid",
+                        "confidence": 0.3,
+                        "country": "Madagaskar",
+                        "country_a": "MDG",
+                        "label": "Anosy, Madagaskar",
+                        "layer": "region",
+                        "match_type": "fallback",
+                        "name": "Anosy",
+                        "region": "Anosy",
+                        "source": "whosonfirst"
+                    }
+                },
+                {
+                    "geometry": {
+                        "coordinates": [
+                            114.455948,
+                            36.010816
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "centroid",
+                        "confidence": 0.4,
+                        "country": "Volksrepublik China",
+                        "country_a": "CHN",
+                        "county": "Anyang",
+                        "label": "Anyang, HE, Volksrepublik China",
+                        "layer": "county",
+                        "match_type": "fallback",
+                        "name": "Anyang",
+                        "region": "Henan",
+                        "source": "whosonfirst"
+                    }
+                },
+                {
+                    "geometry": {
+                        "coordinates": [
+                            82.077837,
+                            26.639813
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "centroid",
+                        "confidence": 0.4,
+                        "country": "Indien",
+                        "country_a": "IND",
+                        "county": "Ayodhya",
+                        "label": "Ayodhya, UP, Indien",
+                        "layer": "county",
+                        "match_type": "fallback",
+                        "name": "Ayodhya",
+                        "region": "Uttar Pradesh",
+                        "source": "whosonfirst"
+                    }
+                },
+                {
+                    "geometry": {
+                        "coordinates": [
+                            35.42206,
+                            36.89022
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "centroid",
+                        "confidence": 0.4,
+                        "country": "Türkei",
+                        "country_a": "TUR",
+                        "county": "Yüreğir",
+                        "label": "Yüreğir, AA, Türkei",
+                        "layer": "county",
+                        "match_type": "fallback",
+                        "name": "Yüreğir",
+                        "region": "Adana",
+                        "source": "whosonfirst"
+                    }
+                }
+            ]
+        },
+        "88487 Mietingen": {
+            "features": [
+                {
+                    "geometry": {
+                        "coordinates": [
+                            9.905305,
+                            48.183451
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "centroid",
+                        "confidence": 0.6,
+                        "country": "Deutschland",
+                        "country_a": "DEU",
+                        "county": "Biberach",
+                        "label": "Mietingen, BW, Deutschland",
+                        "layer": "locality",
+                        "localadmin": "Laupheim",
+                        "locality": "Mietingen",
+                        "match_type": "fallback",
+                        "name": "Mietingen",
+                        "region": "Baden-Württemberg",
+                        "source": "whosonfirst"
+                    }
+                }
+            ]
+        },
+        "89250 Senden": {
+            "features": [
+                {
+                    "geometry": {
+                        "coordinates": [
+                            10.044583,
+                            48.325191
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "centroid",
+                        "confidence": 0.6,
+                        "country": "Deutschland",
+                        "country_a": "DEU",
+                        "county": "Neu-Ulm",
+                        "label": "Senden, BY, Deutschland",
+                        "layer": "locality",
+                        "localadmin": "Senden",
+                        "locality": "Senden",
+                        "match_type": "fallback",
+                        "name": "Senden",
+                        "region": "Bayern",
+                        "source": "whosonfirst"
+                    }
+                },
+                {
+                    "geometry": {
+                        "coordinates": [
+                            7.487819,
+                            51.859122
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "centroid",
+                        "confidence": 0.6,
+                        "country": "Deutschland",
+                        "country_a": "DEU",
+                        "county": "Coesfeld",
+                        "label": "Senden, NW, Deutschland",
+                        "layer": "locality",
+                        "localadmin": "Senden",
+                        "locality": "Senden",
+                        "match_type": "fallback",
+                        "name": "Senden",
+                        "region": "Nordrhein-Westfalen",
+                        "source": "whosonfirst"
+                    }
+                },
+                {
+                    "geometry": {
+                        "coordinates": [
+                            110.58778,
+                            -7.6675
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "centroid",
+                        "confidence": 0.6,
+                        "country": "Indonesien",
+                        "country_a": "IDN",
+                        "county": "Klaten Regency",
+                        "label": "Senden, JT, Indonesien",
+                        "layer": "locality",
+                        "locality": "Senden",
+                        "match_type": "fallback",
+                        "name": "Senden",
+                        "region": "Jawa Tengah",
+                        "source": "whosonfirst"
+                    }
+                },
+                {
+                    "geometry": {
+                        "coordinates": [
+                            109.77972,
+                            -7.76694
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "centroid",
+                        "confidence": 0.6,
+                        "country": "Indonesien",
+                        "country_a": "IDN",
+                        "county": "Kebumen",
+                        "label": "Senden, JT, Indonesien",
+                        "layer": "locality",
+                        "locality": "Senden",
+                        "match_type": "fallback",
+                        "name": "Senden",
+                        "region": "Jawa Tengah",
+                        "source": "whosonfirst"
+                    }
+                },
+                {
+                    "geometry": {
+                        "coordinates": [
+                            110.44694,
+                            -7.38222
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "centroid",
+                        "confidence": 0.6,
+                        "country": "Indonesien",
+                        "country_a": "IDN",
+                        "county": "Semarang",
+                        "label": "Senden, JT, Indonesien",
+                        "layer": "locality",
+                        "locality": "Senden",
+                        "match_type": "fallback",
+                        "name": "Senden",
+                        "region": "Jawa Tengah",
+                        "source": "whosonfirst"
+                    }
+                },
+                {
+                    "geometry": {
+                        "coordinates": [
+                            111.6742,
+                            -8.1859
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "centroid",
+                        "confidence": 0.6,
+                        "country": "Indonesien",
+                        "country_a": "IDN",
+                        "county": "Trenggalek Regency",
+                        "label": "Senden, JI, Indonesien",
+                        "layer": "locality",
+                        "locality": "Senden",
+                        "match_type": "fallback",
+                        "name": "Senden",
+                        "region": "Jawa Timur",
+                        "source": "whosonfirst"
+                    }
+                },
+                {
+                    "geometry": {
+                        "coordinates": [
+                            110.75028,
+                            -7.74361
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "centroid",
+                        "confidence": 0.6,
+                        "country": "Indonesien",
+                        "country_a": "IDN",
+                        "county": "Sukoharjo",
+                        "label": "Senden, JT, Indonesien",
+                        "layer": "locality",
+                        "locality": "Senden",
+                        "match_type": "fallback",
+                        "name": "Senden",
+                        "region": "Jawa Tengah",
+                        "source": "whosonfirst"
+                    }
+                },
+                {
+                    "geometry": {
+                        "coordinates": [
+                            110.92,
+                            -7.58917
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "centroid",
+                        "confidence": 0.6,
+                        "country": "Indonesien",
+                        "country_a": "IDN",
+                        "county": "Karanganyar",
+                        "label": "Senden, JT, Indonesien",
+                        "layer": "locality",
+                        "locality": "Senden",
+                        "match_type": "fallback",
+                        "name": "Senden",
+                        "region": "Jawa Tengah",
+                        "source": "geonames"
+                    }
+                }
+            ]
+        },
+        "Dresden-Cotta": {
+            "features": [
+                {
+                    "geometry": {
+                        "coordinates": [
+                            13.731021,
+                            51.055604
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "centroid",
+                        "confidence": 1,
+                        "country": "Deutschland",
+                        "country_a": "DEU",
+                        "county": "Dresden",
+                        "label": "Dresden, SN, Deutschland",
+                        "layer": "locality",
+                        "localadmin": "Dresden",
+                        "locality": "Dresden",
+                        "match_type": "exact",
+                        "name": "Dresden",
+                        "region": "Sachsen",
+                        "source": "whosonfirst"
+                    }
+                },
+                {
+                    "geometry": {
+                        "coordinates": [
+                            13.75,
+                            51.05
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "centroid",
+                        "confidence": 1,
+                        "country": "Deutschland",
+                        "country_a": "DEU",
+                        "county": "Dresden",
+                        "label": "Dresden, SN, Deutschland",
+                        "layer": "neighbourhood",
+                        "localadmin": "Dresden",
+                        "locality": "Dresden",
+                        "match_type": "exact",
+                        "name": "Dresden",
+                        "region": "Sachsen",
+                        "source": "geonames"
+                    }
+                },
+                {
+                    "geometry": {
+                        "coordinates": [
+                            13.7666,
+                            51.0833
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "centroid",
+                        "confidence": 1,
+                        "country": "Deutschland",
+                        "country_a": "DEU",
+                        "county": "Dresden",
+                        "label": "Kreisfreie Stadt Dresden, SN, Deutschland",
+                        "layer": "locality",
+                        "localadmin": "Dresden",
+                        "locality": "Kreisfreie Stadt Dresden",
+                        "match_type": "exact",
+                        "name": "Kreisfreie Stadt Dresden",
+                        "region": "Sachsen",
+                        "source": "geonames"
+                    }
+                },
+                {
+                    "geometry": {
+                        "coordinates": [
+                            -88.711592,
+                            36.283861
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "centroid",
+                        "confidence": 1,
+                        "country": "Vereinigte Staaten",
+                        "country_a": "USA",
+                        "county": "Weakley County",
+                        "label": "Dresden, TN, USA",
+                        "layer": "locality",
+                        "locality": "Dresden",
+                        "match_type": "exact",
+                        "name": "Dresden",
+                        "region": "Tennessee",
+                        "source": "whosonfirst"
+                    }
+                },
+                {
+                    "geometry": {
+                        "coordinates": [
+                            -82.01069,
+                            40.12146
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "centroid",
+                        "confidence": 1,
+                        "country": "Vereinigte Staaten",
+                        "country_a": "USA",
+                        "county": "Muskingum County",
+                        "label": "Dresden, OH, USA",
+                        "layer": "locality",
+                        "localadmin": "Jefferson Township",
+                        "locality": "Dresden",
+                        "match_type": "exact",
+                        "name": "Dresden",
+                        "region": "Ohio",
+                        "source": "geonames"
+                    }
+                },
+                {
+                    "geometry": {
+                        "coordinates": [
+                            -69.740489,
+                            44.081809
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "centroid",
+                        "confidence": 1,
+                        "country": "Vereinigte Staaten",
+                        "country_a": "USA",
+                        "county": "Lincoln County",
+                        "label": "Dresden, ME, USA",
+                        "layer": "localadmin",
+                        "localadmin": "Dresden",
+                        "match_type": "exact",
+                        "name": "Dresden",
+                        "region": "Maine",
+                        "source": "whosonfirst"
+                    }
+                },
+                {
+                    "geometry": {
+                        "coordinates": [
+                            13.732077,
+                            51.040245
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "point",
+                        "confidence": 1,
+                        "country": "Deutschland",
+                        "country_a": "DEU",
+                        "county": "Dresden",
+                        "housenumber": "4",
+                        "label": "Dresden Hbf, Dresden, SN, Deutschland",
+                        "layer": "venue",
+                        "localadmin": "Dresden",
+                        "locality": "Dresden",
+                        "match_type": "exact",
+                        "name": "Dresden Hbf",
+                        "postalcode": "01069",
+                        "region": "Sachsen",
+                        "source": "openstreetmap",
+                        "street": "Wiener Platz"
+                    }
+                },
+                {
+                    "geometry": {
+                        "coordinates": [
+                            -73.479983,
+                            43.600125
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "centroid",
+                        "confidence": 1,
+                        "country": "Vereinigte Staaten",
+                        "country_a": "USA",
+                        "county": "Washington County",
+                        "label": "Dresden, NY, USA",
+                        "layer": "localadmin",
+                        "localadmin": "Dresden",
+                        "match_type": "exact",
+                        "name": "Dresden",
+                        "region": "New York",
+                        "source": "whosonfirst"
+                    }
+                }
+            ]
+        },
+        "Hauptstraße 999, 91522 Ansbach": {
+            "features": [
+                {
+                    "geometry": {
+                        "coordinates": [
+                            10.622912,
+                            49.315961
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "centroid",
+                        "confidence": 0.8,
+                        "country": "Deutschland",
+                        "country_a": "DEU",
+                        "county": "Ansbach",
+                        "label": "Hauptstraße, Ansbach, BY, Deutschland",
+                        "layer": "street",
+                        "localadmin": "Ansbach",
+                        "locality": "Ansbach",
+                        "match_type": "fallback",
+                        "name": "Hauptstraße",
+                        "region": "Bayern",
+                        "source": "openstreetmap",
+                        "street": "Hauptstraße"
+                    }
+                }
+            ]
+        }
+    }
+}
