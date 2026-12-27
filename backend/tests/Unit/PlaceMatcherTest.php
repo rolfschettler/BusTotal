@@ -126,6 +126,18 @@ class PlaceMatcherTest extends TestCase
         $this->assertSame($labels, array_values(array_unique($labels)));
     }
 
+    /** „Ort suchen“ zeigt alle Treffer: die passenden zuerst, sonst stünde bei „Neustadt“ Baia Mare in Rumänien vorn. */
+    public function test_in_der_liste_aller_treffer_stehen_die_passenden_vorn(): void
+    {
+        $m = $this->match('Neustadt');
+        $this->assertCount(8, $m->hits);   // nichts fällt weg
+        $this->assertSame($m->options, array_slice($m->hits, 0, 6));
+        $this->assertSame(['Baia Mare, MM, Rumänien', 'Wejherowo, PM, Polen'], array_map(fn ($h) => $h->label, array_slice($m->hits, 6)));
+
+        $this->assertSame('Europa-Park, Rust, BW, Deutschland', $this->match('Europa-Park Rust')->hits[0]->label);
+        $this->assertSame('Biberach an der Riß, BW, Deutschland', $this->match('88400 Biberach')->hits[0]->label);
+    }
+
     // ---------- Schreibweisen ----------
 
     public static function spellings(): array

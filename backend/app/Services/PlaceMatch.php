@@ -19,7 +19,7 @@ final readonly class PlaceMatch
     /**
      * @param  GeocodeHit|null  $place  der Ort, nur bei „eindeutig“
      * @param  list<GeocodeHit>  $options  Treffer zur Wahl, nur bei „mehrdeutig“
-     * @param  list<GeocodeHit>  $hits  alle Treffer der Suche (für „Ort suchen“)
+     * @param  list<GeocodeHit>  $hits  alle Treffer der Suche, die passenden zuerst (für „Ort suchen“)
      */
     public function __construct(
         public string $status,

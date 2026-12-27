@@ -151,7 +151,7 @@ export class RouteService {
   /** Text → eindeutiger Ort mit Zeitpunkt. Bleibt im Browser gespeichert: Derselbe Text wird nicht zweimal gesucht. */
   private located = new Map<string, CachedPlace>(this.loadLocated());
 
-  geocode(q: string, limit = 6) {
+  geocode(q: string, limit = 8) {
     const params = new HttpParams().set('q', q).set('limit', limit);
     return this.http.get<{ data: GeoHit[]; match: GeoMatch }>('/api/geocode', { params });
   }

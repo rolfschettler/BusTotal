@@ -28,7 +28,7 @@ Die Ortssuche arbeitet mit dem Text, den Sie eingeben. Ist der Ort **eindeutig**
 
 Bei einem Dorf ist der gefundene Ort manchmal der Mittelpunkt der Gemeinde, der abseits im Wald liegen kann. Neben jedem Ortsfeld steht deshalb die Taste **Ort suchen**. Am sichersten wählen Sie jeden Ort gleich nach der Eingabe:
 
-1. Ort eingeben, dann <kbd>Enter</kbd> oder **Ort suchen**: Es erscheinen bis zu sechs **Treffer** des Ortsdienstes. Der Ort, der gerade gilt, hat ein Häkchen.
+1. Ort eingeben, dann <kbd>Enter</kbd> oder **Ort suchen**: Es erscheinen bis zu acht **Treffer** des Ortsdienstes, die passenden stehen oben. Der Ort, der gerade gilt, hat ein Häkchen.
 2. Kennt der Dienst Ihre Adresse nicht, ändern Sie im kleinen **Suchfeld** der Auswahl den Text, zum Beispiel auf einen **Bahnhof, See oder Ortsteil in der Nähe**, und klicken **Suchen**.
 3. Wählen Sie den richtigen Treffer mit der Maus oder mit den <kbd>Pfeiltasten</kbd> und <kbd>Enter</kbd> (<kbd>Esc</kbd> schließt die Liste). Übernommen wird dessen **Lage**, der **Name** im Feld bleibt Ihr Text. Der Cursor springt ins nächste Ortsfeld; im letzten berechnet <kbd>Enter</kbd> die Strecke.
 

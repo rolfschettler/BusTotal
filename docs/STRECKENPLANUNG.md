@@ -57,6 +57,7 @@ Seit 2026-12-27, Plan und echte Beispiele in `PLAN-ORTSSUCHE.md`. **Nie den erst
 - **Mehrdeutig:** Die Streckenplanung rechnet nicht, sondern öffnet am Feld die Trefferliste (`shared/place-hits.component.ts`) mit den schon geladenen Treffern.
   Beim Betriebshof kommt 422 mit `reason: ambiguous_place` und `place_match` (`AmbiguousPlaceException`), die Wahl geht als `place_choice` zurück. Der Server
   nimmt sie nur an, wenn seine eigene Suche den Treffer geliefert hat.
+- **„Ort suchen“** zeigt alle Treffer, die passenden stehen durch dieselbe Regel oben (`PlaceMatch::hits`).
 - **Eine Auswahl von Hand gilt nur in dieser Planung** (Entscheidung des Nutzers 2026-12-27), beim Betriebshof nur für diesen Betriebshof.
 - **Postleitzahlen:** Orte haben beim Dienst keine PLZ. Ihre Lage steht in `backend/resources/geo/postal-codes.php` (DE, AT, CH), erneuern mit `build.php` daneben.
   Quelle GeoNames, **CC BY 4.0, Nennung ist Pflicht**: Der Hinweis in der Hilfe (`strecken.md`, „Quellen“) muss bleiben.

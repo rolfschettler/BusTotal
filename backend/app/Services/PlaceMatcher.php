@@ -68,16 +68,30 @@ class PlaceMatcher
 
         $options = $this->distinct($this->preferNear($fits));
         if (count($options) === 1) {
-            return new PlaceMatch(PlaceMatch::UNIQUE, $options[0], hits: $hits);
+            return new PlaceMatch(PlaceMatch::UNIQUE, $options[0], hits: $this->first($options, $hits));
         }
         if ($options !== []) {
-            return new PlaceMatch(PlaceMatch::AMBIGUOUS, options: $options, hits: $hits);
+            return new PlaceMatch(PlaceMatch::AMBIGUOUS, options: $options, hits: $this->first($options, $hits));
         }
 
+        $options = $this->distinct($this->preferNear($named ?: $usable));
+
         return new PlaceMatch(PlaceMatch::AMBIGUOUS,
-            options: $this->distinct($this->preferNear($named ?: $usable)),
+            options: $options,
             reason: $named === [] && $this->unknownHouseNumber($parts, $usable) ? PlaceMatch::HOUSE_NUMBER : null,
-            hits: $hits);
+            hits: $this->first($options, $hits));
+    }
+
+    /**
+     * Alle Treffer, die passenden zuerst. Die übrigen bleiben dahinter wählbar, in der Reihenfolge des Dienstes.
+     *
+     * @param  list<GeocodeHit>  $fitting
+     * @param  list<GeocodeHit>  $hits
+     * @return list<GeocodeHit>
+     */
+    private function first(array $fitting, array $hits): array
+    {
+        return [...$fitting, ...array_values(array_filter($hits, fn (GeocodeHit $h) => ! in_array($h, $fitting, true)))];
     }
 
     // ---------- Eingabe zerlegen ----------

@@ -124,7 +124,7 @@ export class PlaceHitsComponent {
     }
     this.loading.set(true);
     this.error.set(null);
-    this.api.geocode(q, 6).subscribe({
+    this.api.geocode(q).subscribe({
       next: ({ data }) => {
         this.hits.set(data);
         this.shownQuery = q;
