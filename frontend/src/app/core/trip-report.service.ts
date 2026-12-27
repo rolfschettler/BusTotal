@@ -36,11 +36,23 @@ export interface ReportCost {
   charge_customer: boolean;
 }
 
+/** Eine Strecke des Auftrags mit ihren Zeiten und Kilometern. */
+export interface ReportLeg {
+  id: string;
+  title: string;
+  date_from: string | null;
+  date_to: string | null;
+  times: ReportTime[];
+  /** geplante Zeit je Ereignis, "TT.MM.JJJJ HH:MM" */
+  planned_times: Record<string, string>;
+  planned_km: number | null;
+}
+
 /** Was das Formular speichert. */
 export interface ReportInput {
   actual_passengers: string | null;
   report_notes: string | null;
-  times: ReportTime[];
+  legs: { id: string; times: ReportTime[] }[];
   borders: ReportBorder[];
   extras: ReportExtra[];
   costs: ReportCost[];
@@ -68,11 +80,9 @@ export interface TripReportOrder {
 
 export interface TripReportData {
   order: TripReportOrder;
-  report: ReportInput & {
+  report: Omit<ReportInput, 'legs'> & {
+    legs: ReportLeg[];
     saved: boolean;
-    planned_km: number | null;
-    /** geplante Zeit je Ereignis, "TT.MM.JJJJ HH:MM" */
-    planned_times: Record<string, string>;
     editable: boolean;
     /** was für „erledigt“ noch fehlt */
     missing: string[];

@@ -225,7 +225,9 @@ Route::middleware(['no-maintenance', 'auth:sanctum', 'account.ok'])->group(funct
     });
     Route::middleware('role:admin,disponent')->group(function () {
         Route::put('/trip-orders/{tripOrder}', [TripOrderController::class, 'update']);
-        Route::put('/trip-orders/{tripOrder}/stay', [TripOrderController::class, 'stay']);
+        // Strecken zu einem eigenen Fahrtauftrag machen und wieder zusammenlegen
+        Route::post('/trip-orders/{tripOrder}/split', [TripOrderController::class, 'split']);
+        Route::post('/trip-orders/{tripOrder}/merge', [TripOrderController::class, 'merge']);
         Route::post('/trip-orders/{tripOrder}/issue', [TripOrderController::class, 'issue']);
         Route::post('/trip-orders/{tripOrder}/revoke', [TripOrderController::class, 'revoke']);
     });
@@ -249,7 +251,8 @@ Route::middleware(['no-maintenance', 'auth:sanctum', 'account.ok'])->group(funct
     Route::get('/worklist', WorkListController::class)->middleware('role:admin,disponent,buchhaltung');
 
     // Belege (Phase 6): Entwürfe anlegen und bearbeiten dürfen Admin, Disponent und Buchhaltung.
-    // Festschreiben (vergibt die Nummer, sperrt den Beleg) und Stornieren nur Admin und Buchhaltung.
+    // Festschreiben (vergibt die Nummer, sperrt den Beleg) darf der Disponent bei Angebot und Auftragsbestätigung; Rechnungen,
+    // Storno und Zahlungen nur Admin und Buchhaltung.
     // Feste Pfade (types) stehen VOR /documents/{document}.
     Route::middleware('role:admin,disponent,buchhaltung')->prefix('documents')->group(function () {
         Route::get('/', [DocumentController::class, 'index']);
@@ -262,6 +265,8 @@ Route::middleware(['no-maintenance', 'auth:sanctum', 'account.ok'])->group(funct
         Route::get('/{document}/zugferd', [DocumentController::class, 'zugferd']);
         Route::put('/{document}', [DocumentController::class, 'update']);
         Route::delete('/{document}', [DocumentController::class, 'destroy']);
+        // Rechnungen nur Admin und Buchhaltung (geprüft im Controller)
+        Route::post('/{document}/finalize', [DocumentController::class, 'finalize']);
         Route::post('/{document}/convert', [DocumentController::class, 'convert']);
         Route::post('/{document}/trip-lines', [DocumentController::class, 'takeTripLine']);
         Route::get('/{document}/payments', [DocumentPaymentController::class, 'index']);
@@ -270,7 +275,6 @@ Route::middleware(['no-maintenance', 'auth:sanctum', 'account.ok'])->group(funct
         Route::post('/{document}/contacts', [ContactNoteController::class, 'store']);
     });
     Route::middleware('role:admin,buchhaltung')->prefix('documents')->group(function () {
-        Route::post('/{document}/finalize', [DocumentController::class, 'finalize']);
         Route::post('/{document}/cancel', [DocumentController::class, 'cancel']);
         // Zahlungseingang und Rückzahlung buchen, Buchung stornieren (nie löschen)
         Route::post('/{document}/payments', [DocumentPaymentController::class, 'store']);

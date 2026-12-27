@@ -34,7 +34,7 @@ export interface TripNextStep {
   document_id?: string | null;
 }
 
-/** Bezeichnungen für Beginn und Ende des Einsatzes: Bei einer Fahrt vor Ort steht der Bus am Ziel, nicht am Betriebshof. */
+/** Bezeichnungen für Beginn und Ende einer Strecke: Am Ziel der Reise startet der Bus nicht vom Betriebshof. */
 export interface TripLabels {
   /** „Abfahrt Betriebshof“, „Abfahrt am Ziel“ oder „Abfahrt“ */
   start: string;
@@ -43,32 +43,25 @@ export interface TripLabels {
   /** Erster und letzter Halt; leer am Betriebshof und ohne geplante Route */
   start_place: string;
   end_place: string;
-  /** Beides für einen Satz: „Es fehlen noch …“ */
-  missing: string;
 }
 
-/** Eine Strecke desselben Busses in einer Reise */
+/** Eine Strecke im Fahrtauftrag. In der Liste kommen nur `id`, `title` und `date_from`. Zeitpunkte sind UTC (ISO). */
 export interface TripLeg {
   id: string;
-  kind_label: string;
   title: string;
   date_from: string | null;
   date_to: string | null;
-  /** Bus oder Fremdunternehmer */
-  vehicle: string | null;
-  driver: string | null;
-  driver2: string | null;
-  status: TripOrderStatus;
-  locked: boolean;
-  /** Der Bus fährt zwischen dieser und der gezeigten Strecke nicht nach Hause: Beide werden zusammen eingeteilt */
-  in_chain: boolean;
-  /** Bleibt der Bus bis zur nächsten Strecke am Ziel? null nach der letzten */
-  stays_after: boolean | null;
-  stay_editable: boolean;
+  /** Beginnt und endet sie am Betriebshof? Sonst steht der Bus am Ziel der Reise. */
+  from_depot: boolean;
+  to_depot: boolean;
+  starts_at: string | null;
+  staging_at: string | null;
+  /** Abfahrt beim Kunden */
+  departure_at: string | null;
+  ends_at: string | null;
+  labels: TripLabels;
+  boardings: TripOrderBoarding[];
 }
-
-/** Für wen eine Einteilung gilt: nur dieser Auftrag, der Eintrag der Plantafel oder alle Strecken, zwischen denen der Bus am Ziel bleibt */
-export type TripScope = 'leg' | 'unit' | 'chain';
 
 export interface TripOrder {
   id: string;
@@ -84,21 +77,13 @@ export interface TripOrder {
   customer: { id: string; customer_number: string; display_name: string; company_name?: string | null; first_name?: string | null; last_name?: string | null; postal_code?: string | null; city?: string | null } | null;
   date_from: string | null;
   date_to: string | null;
-  /** Beginnt und endet der Einsatz am Betriebshof? Sonst steht der Bus vorher oder nachher am Ziel der Reise. */
-  starts_at_depot: boolean;
-  ends_at_depot: boolean;
-  labels: TripLabels;
-  /** Zeitpunkt (UTC, ISO); die Oberfläche zeigt und erfasst ihn in der Zeit des Browsers */
-  /** Geplante Zeiten (UTC). Beginn und Ende in Tagen leitet der Server aus Abfahrt und Rückkehr am Betriebshof ab. */
-  depot_departure_at: string | null;
-  staging_at: string | null;
-  /** Abfahrt beim Kunden */
-  departure_at: string | null;
-  depot_return_at: string | null;
+  /** Alle Strecken dieses Busses, in Fahrtreihenfolge */
+  legs: TripLeg[];
+  /** Beginn der ersten und Ende der letzten Strecke (UTC) */
+  starts_at: string | null;
+  ends_at: string | null;
   /** Personenzahl als Text: „20“ ebenso wie „ca. 20 Pers.“ */
   passengers: string | null;
-  /** weitere Zustiegsstellen unterwegs, von Hand erfasst (nur im Einzelabruf vollständig) */
-  boardings: TripOrderBoarding[];
   vehicle: { id: string; display_name: string; seats: number | null } | null;
   vehicle_id: string | null;
   external_company: string | null;
@@ -116,7 +101,7 @@ export interface TripOrder {
   billing_document?: { id: string; number: string | null } | null;
   /** gesetzt, wenn die Reise abgesagt oder die regelmäßige Fahrt gestrichen wurde; der Stand darunter bleibt für die Rücknahme erhalten */
   cancelled_at?: string | null;
-  /** nur in der Liste; null: Rechnung bezahlt oder Fahrt abgesagt */
+  /** null: Rechnung bezahlt oder Fahrt abgesagt */
   next_step?: TripNextStep | null;
   /** nur in der Liste: kommende (auch laufende), undatierte oder vergangene Fahrt */
   period?: 'upcoming' | 'none' | 'past';
@@ -124,14 +109,20 @@ export interface TripOrder {
   group?: { count: number; to: string } | null;
   /** nur im Einzelabruf */
   warnings?: TripOrderWarning[];
-  /** alle Strecken desselben Busses in der Reise; null, wenn es nur diese gibt */
-  line?: TripLeg[] | null;
+  /** „Es fehlt noch: Fahrer, Uhrzeiten für …“, leer sobald alles geplant ist */
+  missing_text?: string;
+  /** Die Rückerfassung lässt sich ausfüllen (ab dem ersten Fahrttag) */
+  report_open?: boolean;
+  /** Der Auftrag hat sich geändert, seit der Fahrer ihn hat */
+  changed_at?: string | null;
+  /** weitere Aufträge desselben Busses in dieser Reise (abgetrennte Strecken) */
+  siblings?: { id: string; number: string | null; title: string; date_from: string | null; status_label: string; issued: boolean }[];
   document_number?: string | null;
 }
 
 /** Warum ein Bus oder Fahrer im Zeitraum nicht einfach frei ist (immer ein Hinweis, nie eine Sperre). */
 export interface Availability {
-  state: 'busy' | 'absent' | 'tight' | 'same_day' | 'away';
+  state: 'busy' | 'absent' | 'tight' | 'same_day';
   text: string;
 }
 
@@ -148,13 +139,14 @@ export interface BoardConflict {
   day: string;
 }
 
-/** Strecke innerhalb eines Eintrags der Plantafel */
-export type BoardLeg = Pick<BoardTrip, 'id' | 'title' | 'date_from' | 'date_to' | 'time' | 'time_to'>;
+/** Strecke innerhalb eines Fahrtauftrags auf der Plantafel */
+export interface BoardLeg extends Pick<TripLeg, 'id' | 'title' | 'date_from' | 'date_to' | 'labels'> {
+  /** Beginn und Ende als Uhrzeit "HH:MM" */
+  time: string | null;
+  time_to: string | null;
+}
 
-/**
- * Ein Eintrag der Plantafel: eine Fahrt, oder alle Strecken einer Reise, die derselbe Bus mit denselben Fahrern am Stück fährt. Dann reichen Datum und Uhrzeit
- * vom Beginn der ersten bis zum Ende der letzten Strecke, und `id` ist die erste, die sich noch einteilen lässt.
- */
+/** Ein Fahrtauftrag auf der Plantafel, vom Beginn der ersten bis zum Ende der letzten Strecke */
 export interface BoardTrip {
   id: string;
   number: string | null;
@@ -162,15 +154,13 @@ export interface BoardTrip {
   customer: string | null;
   date_from: string | null;
   date_to: string | null;
-  labels: TripLabels;
   /** Beginn des Einsatzes als Uhrzeit "HH:MM" */
   time: string | null;
-  departure_at: string | null;
-  depot_departure_at: string | null;
-  depot_return_at: string | null;
+  starts_at: string | null;
+  ends_at: string | null;
   /** Ende des Einsatzes als Uhrzeit "HH:MM" */
   time_to: string | null;
-  /** Beginn oder Ende hat noch keine Uhrzeit */
+  /** Mindestens einer Strecke fehlen Uhrzeiten */
   times_missing: boolean;
   passengers: string | null;
   vehicle_type_label: string | null;
@@ -185,11 +175,7 @@ export interface BoardTrip {
   driver2_id: string | null;
   driver2: string | null;
   external_company: string | null;
-  /** nur bei mehreren Strecken */
   legs: BoardLeg[];
-  line: TripLeg[] | null;
-  /** eine der Strecken ist schon ausgegeben */
-  needs_reason: boolean;
   warnings: string[];
   /** Terminkonflikte daraus: Bus oder Fahrer ist zur selben Zeit schon verplant oder abwesend */
   conflicts: BoardConflict[];
@@ -209,15 +195,6 @@ export interface BoardAbsence {
   end_date: string;
 }
 
-/** Bus oder Fahrer steht zwischen zwei Strecken einer Reise am Ziel */
-export interface BoardAway {
-  field: 'vehicle' | 'driver';
-  id: string;
-  label: string;
-  start_date: string;
-  end_date: string;
-}
-
 export interface Board {
   from: string;
   to: string;
@@ -225,7 +202,6 @@ export interface Board {
   /** null: ohne Berechtigung für Personendaten (Buchhaltung) */
   drivers: BoardResource[] | null;
   absences: BoardAbsence[];
-  away: BoardAway[];
   trips: BoardTrip[];
   /** noch einzuteilende Fahrten vor und nach dem Zeitraum, mit dem nächstgelegenen Tag */
   earlier: { count: number; date: string | null };
@@ -233,7 +209,7 @@ export interface Board {
 }
 
 /** Einteilung, die der Benutzer beim Ändern vor sich hatte: So erkennt der Server gleichzeitiges Einteilen. */
-export type AssignmentBase = Partial<Pick<TripOrderInput, 'vehicle_id' | 'external_company' | 'driver_id' | 'driver2_id' | 'date_from' | 'date_to' | 'depot_departure_at' | 'depot_return_at'>>;
+export type AssignmentBase = Partial<Pick<TripOrder, 'vehicle_id' | 'external_company' | 'driver_id' | 'driver2_id' | 'date_from' | 'date_to' | 'starts_at' | 'ends_at'>>;
 
 /** Was das Formular an den Server schickt. Fehlende Felder bleiben unverändert. */
 export interface TripOrderInput {
@@ -244,21 +220,13 @@ export interface TripOrderInput {
   external_plate: string | null;
   driver_id: string | null;
   driver2_id: string | null;
-  date_from: string | null;
-  date_to: string | null;
-  /** Geplante Zeiten (UTC). Beginn und Ende in Tagen leitet der Server aus Abfahrt und Rückkehr am Betriebshof ab. */
-  depot_departure_at: string | null;
-  staging_at: string | null;
-  /** Abfahrt beim Kunden */
-  departure_at: string | null;
-  depot_return_at: string | null;
+  /** Zeiten (UTC) und Zustiege je Strecke; die Tage leitet der Server daraus ab */
+  legs: ({ id: string } & Partial<Pick<TripLeg, 'starts_at' | 'staging_at' | 'departure_at' | 'ends_at' | 'boardings'>>)[];
   passengers: string | null;
-  boardings: TripOrderBoarding[];
   driver_note: string | null;
   notes: string | null;
   /** Begründung, nötig bei Änderungen nach dem Ausgeben */
   reason?: string | null;
-  scope?: TripScope;
   base?: AssignmentBase;
 }
 
@@ -309,9 +277,14 @@ export class TripOrderService {
     return this.http.put<TripOrder>(`${this.base}/${id}`, data);
   }
 
-  /** Bleibt der Bus nach dieser Strecke am Ziel, oder fährt er bis zur nächsten nach Hause? */
-  setStay(id: string, stays: boolean) {
-    return this.http.put<TripOrder>(`${this.base}/${id}/stay`, { stays });
+  /** „Strecken abtrennen“: Sie werden ein eigener Auftrag, zurück kommt der neue. `home`: Der Bus fährt dazwischen nach Hause. */
+  split(id: string, legs: string[], home: boolean) {
+    return this.http.post<TripOrder>(`${this.base}/${id}/split`, { legs, home });
+  }
+
+  /** Die Aufträge dieses Busses in der Reise wieder zusammenlegen */
+  merge(id: string) {
+    return this.http.post<TripOrder>(`${this.base}/${id}/merge`, {});
   }
 
   /** Plantafel ab einem Tag ("JJJJ-MM-TT") */
@@ -319,14 +292,12 @@ export class TripOrderService {
     return this.http.get<Board>(`${this.base}/board`, { params: { from, days } });
   }
 
-  /** Wer ist im Zeitraum belegt oder abwesend? `except`: die Fahrt selbst zählt nicht. `scope`: Bei mehreren Strecken zählt der ganze Zeitraum. */
-  availability(o: { from: string; to: string | null; departureAt: string | null; depotDepartureAt: string | null; depotReturnAt: string | null; except: string; scope?: TripScope }) {
+  /** Wer ist im Zeitraum belegt oder abwesend? `except`: die Fahrt selbst zählt nicht. */
+  availability(o: { from: string; to: string | null; startsAt: string | null; endsAt: string | null; except: string }) {
     let params = new HttpParams().set('from', o.from).set('except', o.except);
-    if (o.scope && o.scope !== 'leg') params = params.set('scope', o.scope);
     if (o.to) params = params.set('to', o.to);
-    if (o.departureAt) params = params.set('departure_at', o.departureAt);
-    if (o.depotDepartureAt) params = params.set('depot_departure_at', o.depotDepartureAt);
-    if (o.depotReturnAt) params = params.set('depot_return_at', o.depotReturnAt);
+    if (o.startsAt) params = params.set('starts_at', o.startsAt);
+    if (o.endsAt) params = params.set('ends_at', o.endsAt);
     return this.http.get<AvailabilityResult>(`${this.base}/availability`, { params });
   }
 
@@ -365,7 +336,7 @@ export class TripOrderService {
 /** Die Schritte in der Reihenfolge, in der sie dringend sind. Texte für Startseite und Filter. */
 export const TRIP_STEPS: { value: TripStep; label: string; planning: boolean; waiting?: boolean }[] = [
   { value: 'umplanen', label: 'Umplanen: doppelt verplant oder abwesend', planning: true },
-  { value: 'einteilen', label: 'Einteilen: Bus, Fahrer oder Datum fehlt', planning: true },
+  { value: 'einteilen', label: 'Einteilen: Bus, Fahrer oder Uhrzeit fehlt', planning: true },
   { value: 'ausgeben', label: 'An Fahrer ausgeben', planning: true },
   { value: 'erfassen', label: 'Rückerfassen: Fahrt ist vorbei', planning: false },
   { value: 'abrechnen', label: 'Abrechnen: regelmäßige Fahrt ist vorbei', planning: false },
@@ -384,14 +355,14 @@ export function tripStepLink(o: TripOrder): string[] {
 /** Filter der Liste: die Stände und zusätzlich „Abgesagt“. */
 export const TRIP_ORDER_STATUS: { value: TripOrderStatus | 'abgesagt' | 'zu_erfassen'; label: string }[] = [
   { value: 'zu_erfassen', label: 'Noch zu erfassen' },
-  { value: 'entwurf', label: 'Zu disponieren' },
-  { value: 'disponiert', label: 'Disponiert' },
+  { value: 'entwurf', label: 'Zu planen' },
+  { value: 'disponiert', label: 'Geplant' },
   { value: 'ausgegeben', label: 'Ausgegeben' },
   { value: 'erledigt', label: 'Rückerfasst' },
   { value: 'abgesagt', label: 'Abgesagt' },
 ];
 
-/** Farbe des Stand-Abzeichens: abgesagt = rot, offen = gelb, disponiert = blau, ausgegeben = grün, erledigt = grau */
+/** Farbe des Stand-Abzeichens: abgesagt = rot, offen = gelb, geplant = blau, ausgegeben = grün, erledigt = grau */
 export function statusBadge(order: { status: TripOrderStatus; cancelled_at?: string | null }): string {
   if (order.cancelled_at) return 'text-bg-danger';
   return { entwurf: 'text-bg-warning', disponiert: 'text-bg-info', ausgegeben: 'text-bg-success', erledigt: 'text-bg-secondary' }[order.status];

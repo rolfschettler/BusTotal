@@ -182,14 +182,19 @@ class BackupTenancyTest extends TestCase
         $this->assertSame(0, $this->inTenant($this->b, fn () => ServiceCredential::count()));
     }
 
+    /** Als käme die neueste Migration erst mit der nächsten Version: Eintrag und Tabellen sind weg. */
+    private function undoLastMigration(): string
+    {
+        $name = DB::table('migrations')->where('migration', 'like', '%contact_notes%')->value('migration');
+        (require database_path("migrations/$name.php"))->down();
+        DB::table('migrations')->where('migration', $name)->delete();
+
+        return $name;
+    }
+
     public function test_administrator_aktualisiert_nur_die_datenbank_der_eigenen_firma(): void
     {
-        $forget = function () {
-            $name = DB::table('migrations')->where('migration', 'like', '%name_logos%')->value('migration');
-            DB::table('migrations')->where('migration', $name)->delete();
-
-            return $name;
-        };
+        $forget = $this->undoLastMigration(...);
         $latest = $this->inTenant($this->a, $forget);
         $this->inTenant($this->b, $forget);
         $a = $this->api('a');
@@ -213,13 +218,7 @@ class BackupTenancyTest extends TestCase
 
     public function test_datenbank_aktualisieren_sichert_vorher_und_endet_ohne_sperre(): void
     {
-        $latest = $this->inTenant($this->a, function () {
-            $name = DB::table('migrations')->where('migration', 'like', '%name_logos%')->value('migration');
-            DB::table('migrations')->where('migration', $name)->delete();
-
-            return $name;
-        });
-        $this->assertStringContainsString('name_logos', $latest, 'Diese Migration lässt sich gefahrlos wiederholen');
+        $latest = $this->inTenant($this->a, $this->undoLastMigration(...));
 
         app(TenantProvisioner::class)->migrate($this->a);
 

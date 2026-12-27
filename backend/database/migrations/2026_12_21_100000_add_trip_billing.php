@@ -15,6 +15,7 @@ return new class extends Migration
         Schema::table('documents', function (Blueprint $table) {
             $table->string('price_mode', 10)->default('fest');       // fest, km
             $table->decimal('cash_paid', 12, 2)->default(0);          // unterwegs bar bezahlt (nur Rechnungen)
+            $table->json('trip_list')->nullable();                    // Anlage der Monatsrechnung, beim Festschreiben abgelegt
         });
         Schema::table('document_lines', function (Blueprint $table) {
             $table->string('source_ref', 80)->nullable();             // km:…, extra:…, cost:…
@@ -22,18 +23,12 @@ return new class extends Migration
         Schema::table('document_payments', function (Blueprint $table) {
             $table->boolean('from_trip')->default(false);             // beim Festschreiben aus der Rückerfassung gebucht
         });
-        Schema::table('trip_orders', function (Blueprint $table) {
-            $table->foreignUuid('billing_document_id')->nullable()->constrained('documents')->restrictOnDelete();
-        });
     }
 
     public function down(): void
     {
-        Schema::table('trip_orders', function (Blueprint $table) {
-            $table->dropConstrainedForeignId('billing_document_id');
-        });
         Schema::table('document_payments', fn (Blueprint $table) => $table->dropColumn('from_trip'));
         Schema::table('document_lines', fn (Blueprint $table) => $table->dropColumn('source_ref'));
-        Schema::table('documents', fn (Blueprint $table) => $table->dropColumn(['price_mode', 'cash_paid']));
+        Schema::table('documents', fn (Blueprint $table) => $table->dropColumn(['price_mode', 'cash_paid', 'trip_list']));
     }
 };

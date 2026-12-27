@@ -271,7 +271,7 @@ class PaymentTest extends TestCase
         $this->as(Role::Buchhaltung)->postJson("/api/documents/{$advance}/finalize")->assertOk();
         $this->pay($advance, ['amount' => '357.00'])->assertCreated()->assertJsonPath('summary.state', 'bezahlt');
         $final = $this->invoiceDraftFrom($order)['id'];
-        $this->as(Role::Buchhaltung)->postJson("/api/documents/{$final}/finalize")->assertOk();
+        $this->as(Role::Buchhaltung)->postJson("/api/documents/{$final}/finalize", ['without_trip_values' => true])->assertOk();
 
         $this->as(Role::Buchhaltung)->getJson("/api/documents/{$final}/payments")->assertJsonPath('summary.payable', '833.00');
         $this->pay($final, ['amount' => '833.00'])->assertCreated()->assertJsonPath('summary.state', 'bezahlt');

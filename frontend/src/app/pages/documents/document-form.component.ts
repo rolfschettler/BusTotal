@@ -9,20 +9,21 @@ import { AuthService } from '../../core/auth.service';
 import { ConfirmService } from '../../core/confirm.service';
 import { ListMemory } from '../../core/list-memory.service';
 import { CustomerService } from '../../core/customer.service';
-import { BusDocument, DocumentInput, DocumentService, DocumentTypeInfo, DocumentTypeValue, OpenOrder, PriceMode, TripSuggestion, TripKindValue } from '../../core/document.service';
+import { BusDocument, DocumentInput, DocumentService, DocumentTypeInfo, DocumentTypeValue, OpenOrder, PriceMode, TripSuggestion, TripKindValue, documentState } from '../../core/document.service';
 import { useFormPage } from '../../core/form-page';
 import { fieldErrors, httpErrorText } from '../../core/http-error';
+import { JourneyService } from '../../core/journey.service';
 import { PricingService, PricingSettings } from '../../core/pricing.service';
 import { SettingsService, TaxRate } from '../../core/settings.service';
 import { PrintPreviewService } from '../../core/print-preview.service';
 import { CustomerNameComponent } from '../../shared/customer-name.component';
 import { HelpLinkComponent } from '../../help/help-link.component';
-import { RouteLineComponent } from '../../shared/route-line.component';
+import { LineStep, RouteLineComponent } from '../../shared/route-line.component';
 import { CalcLine, deductionNote, formatAmount, formatCents, summarize } from './document-calc';
 import { DayRateLine, DayRateSuggestion, suggestDayRate } from './day-rate-suggestion';
-import { documentLine } from './document-line';
-import { chainLine, chainStep, finalizeText } from './document-chain';
-import { DocumentAction, documentNextAction } from './document-next-action';
+import { draftStep } from './document-next-action';
+import { journeyLine } from '../journeys/journey-line';
+import { Step, StepAction, journeyStep, paymentStep } from '../journeys/journey-step';
 import { DocumentContactsComponent } from './document-contacts.component';
 import { DocumentPaymentsComponent } from './document-payments.component';
 import { DocumentSheetComponent } from './document-sheet.component';
@@ -58,6 +59,7 @@ const needsServiceDate = (type: unknown): boolean => ['angebot', 'auftragsbestae
 export class DocumentFormComponent implements OnInit {
   private host = inject<ElementRef<HTMLElement>>(ElementRef);
   private api = inject(DocumentService);
+  private journeys = inject(JourneyService);
   private customers = inject(CustomerService);
   private settings = inject(SettingsService);
   private pricingApi = inject(PricingService);
@@ -70,8 +72,10 @@ export class DocumentFormComponent implements OnInit {
   private memory = inject(ListMemory);
   private printPreview = inject(PrintPreviewService);
 
-  /** Festschreiben und Stornieren: nur Administrator und Buchhaltung (der Server prüft zusätzlich). */
-  canFinalize = computed(() => ['admin', 'buchhaltung'].includes(this.auth.user()?.role ?? ''));
+  /** Festschreiben: Rechnungen nur Administrator und Buchhaltung, Angebot und Auftragsbestätigung auch der Disponent (der Server prüft zusätzlich). */
+  canFinalize = computed(() => this.canBook() || (this.canPlan() && ['angebot', 'auftragsbestaetigung'].includes(this.doc()?.type ?? '')));
+  /** Stornieren und Zahlungen buchen */
+  canBook = computed(() => ['admin', 'buchhaltung'].includes(this.auth.user()?.role ?? ''));
   /** Die Streckenplanung sehen nur Administrator und Disponent: Nur ihnen zeigt das neue Angebot den Hinweis darauf. */
   canPlan = computed(() => ['admin', 'disponent'].includes(this.auth.user()?.role ?? ''));
 
@@ -194,6 +198,9 @@ export class DocumentFormComponent implements OnInit {
 
   readonly = computed(() => this.doc()?.status === 'festgeschrieben');
   cancelled = computed(() => !!this.doc()?.cancelled_by_id);
+  /** Eine neuere Fassung gilt: Hier geht es nicht mehr weiter. */
+  replaced = computed(() => !!this.doc()?.replaced_by);
+  readonly documentState = documentState;
   typeInfo = computed(() => this.types().find((t) => t.value === (this.doc()?.type ?? this.form.controls.type.value)));
   /** Beim Anlegen sind alle Arten außer der Gutschrift wählbar (die entsteht nur durch Storno). */
   /** Storno entsteht nur beim Stornieren, die Anzahlungsrechnung nur aus der Auftragsbestätigung. */
@@ -201,91 +208,97 @@ export class DocumentFormComponent implements OnInit {
   canCancel = computed(() => {
     const d = this.doc();
     // Eine abgezogene Anzahlung lässt sich erst nach dem Storno der Rechnung stornieren
-    return !!d && this.readonly() && !this.cancelled() && !!this.typeInfo()?.invoice && d.type !== 'gutschrift' && !d.payment?.settled_by && this.canFinalize();
+    return !!d && this.readonly() && !this.cancelled() && !!this.typeInfo()?.invoice && d.type !== 'gutschrift' && !d.payment?.settled_by && this.canBook();
   });
   /** Aktionen der rechten Spalte an einem festgeschriebenen Beleg: E-Rechnung und Stornieren */
   sideActions = computed(() => this.readonly() && (!!this.typeInfo()?.invoice || this.canCancel()));
   journeyCancelled = computed(() => this.doc()?.journey?.state === 'abgesagt');
   /** Belege der Planung (nicht Rechnung und Storno): Bei einer abgesagten Reise gesperrt, der Server prüft es ebenfalls. */
   blockedByCancellation = computed(() => this.journeyCancelled() && ['angebot', 'auftragsbestaetigung', 'anzahlung'].includes(this.doc()?.type ?? ''));
-  /** Die möglichen Folgebelege; bei einer abgesagten Reise nur noch Verweise auf vorhandene. */
-  followUpTypes = computed(() => {
+  /** Folgebelege, die es noch nicht gibt und die nicht schon der nächste Schritt sind (vor allem die freiwillige Anzahlung) */
+  followUpTypes(): DocumentTypeValue[] {
     const d = this.doc();
-    let types = this.typeInfo()?.convertible_to ?? [];
-    // Nach der festgeschriebenen Rechnung gibt es keine neue Anzahlung mehr: Sie würde nie abgezogen.
-    if (d?.existing_followups?.['rechnung']?.status === 'festgeschrieben') types = types.filter((t) => t !== 'anzahlung' || d.existing_followups?.[t]);
-    return this.journeyCancelled() ? types.filter((t) => d?.existing_followups?.[t]) : types;
-  });
-  /** Welcher Folgebeleg ist der nächste Schritt (gefüllte Taste)? Die Anzahlung ist freiwillig und nie die Haupttaste. */
-  mainFollowUp = computed<DocumentTypeValue | null>(() => {
-    const type = this.doc()?.type;
-    const main = type === 'angebot' ? 'auftragsbestaetigung' : type === 'auftragsbestaetigung' ? 'rechnung' : null;
-    return main && this.followUpTypes().includes(main) && !this.doc()?.existing_followups?.[main] ? main : null;
-  });
-  /** Die vorhandene Anzahlungsrechnung einer festgeschriebenen Auftragsbestätigung (je Auftrag gibt es nur eine). */
-  advance = computed(() => {
-    const d = this.doc();
-    if (d?.type !== 'auftragsbestaetigung' || d.status !== 'festgeschrieben' || this.cancelled() || this.journeyCancelled()) return null;
-    return d.existing_followups?.['anzahlung'] ?? null;
-  });
-  /** Beleg ohne Reise, festgeschrieben: Satz und Taste aus der Belegkette. */
-  chainStep = computed(() => {
-    const d = this.doc();
-    if (!d?.chain || d.status === 'entwurf') return null;
-    const date = d.service_date_to ?? d.service_date_from;
-    return chainStep(d.chain, d.id, { canBook: this.canFinalize(), tripOver: !date || date.slice(0, 10) < new Date().toLocaleDateString('sv-SE') });
-  });
-  /** Kurzer Hinweis zum nächsten Schritt im Kasten, wenn es dafür keine Taste gibt. */
-  nextStep = computed(() => {
-    const d = this.doc();
-    if (!d || (!d.journey && d.status !== 'entwurf') || this.cancelled() || this.journeyCancelled() || d.type === 'gutschrift') return null;
-    if (d.status === 'entwurf' && this.advanceBlocks()) return 'Klären Sie zuerst die Anzahlung (Kasten „Anzahlung klären“ darunter).';
-    if (d.status === 'entwurf' && this.tripBlocks()) return 'Erfassen Sie zuerst die Fahrt (Kasten „Aus der Fahrt“ darunter).';
-    if (d.status === 'entwurf' && this.abroadOpen()) return 'Fahrt ins Ausland: Teilen Sie zuerst im Kasten „Aus der Fahrt“ auf, sonst wird die ganze Fahrt versteuert.';
-    if (d.status === 'entwurf' && !d.journey && !this.canFinalize()) return 'Der Beleg ist fertig zum Festschreiben. Das machen Administrator oder Buchhaltung.';
-    if (d.status === 'entwurf') return 'Kunden wählen, Positionen prüfen und den Beleg festschreiben.';
-    // Was es aus diesem Beleg schon gibt (Auftragsbestätigung), ist kein nächster Schritt mehr
-    const next = this.followUpTypes().filter((t) => !d.existing_followups?.[t]);
-    if (this.advance()) return null; // dafür steht ein eigener Satz mit Verweis im Linienplan
-    if (d.type === 'auftragsbestaetigung' && next.includes('anzahlung')) return 'Wenn Sie eine Anzahlung verlangen möchten: „Anzahlungsrechnung erstellen“ (Taste oben rechts). Das ist freiwillig.';
-    return next.length ? `${next.map((t) => this.typeLabel(t)).join(' oder ')} erstellen (Tasten oben rechts).` : null;
-  });
-  /** Die eine Taste im Kasten „Nächster Schritt“, mit Reise aus deren Stand, ohne Reise aus der Belegkette. */
-  panelAction(): DocumentAction | null {
-    const d = this.doc();
-    if (!d) return null;
-    if (!d.journey && d.status !== 'entwurf') return this.chainStep()?.action ?? null;
-    const action = documentNextAction({
-      type: d.type,
-      draft: d.status === 'entwurf',
-      blocked: this.cancelled() || this.blockedByCancellation() || d.type === 'gutschrift' || (d.status !== 'entwurf' && this.journeyCancelled()),
-      dirty: this.form.dirty,
-      hasCustomer: !!this.form.getRawValue().customer_id,
-      canFinalize: this.canFinalize(),
-      finalizeBlocked: this.finalizeBlocked(),
-      abroadOpen: this.abroadOpen(),
-      canPlan: this.canPlan(),
-      orderMissing: this.followUpTypes().includes('auftragsbestaetigung') && !d.existing_followups?.['auftragsbestaetigung'],
-      tripOrders: d.journey?.trip_orders,
-      paymentState: d.payment?.state,
-    });
-    // Ohne Reise sagt der Satz auch, was erst nach dem Festschreiben geht
-    return action?.kind === 'finalize' && !d.journey ? { ...action, text: finalizeText(d.type) } : action;
+    if (!d || !this.readonly() || this.cancelled() || this.replaced() || this.journeyCancelled()) return [];
+    const next = this.step()?.action?.kind;
+    const existing = d.existing_followups ?? {};
+    return (this.typeInfo()?.convertible_to ?? []).filter((t) => !existing[t]
+      && !(t === 'auftragsbestaetigung' && next === 'order') && !(t === 'rechnung' && next === 'invoice')
+      // Nach der festgeschriebenen Rechnung gibt es keine neue Anzahlung mehr: Sie würde nie abgezogen.
+      && !(t === 'anzahlung' && existing['rechnung']?.status === 'festgeschrieben'));
   }
 
-  doPanelAction({ kind, target }: DocumentAction) {
-    if (kind === 'open') this.openDocument(target!.id, null, target!.fragment);
-    else if (kind === 'invoice') void this.convertTo('rechnung');
-    else if (kind === 'save') this.save();
-    else if (kind === 'finalize') void this.finalize();
-    else if (kind === 'order') void this.convertTo('auftragsbestaetigung');
-    else if (kind === 'trips') void this.router.navigate(['/fahrtauftraege'], { queryParams: { journey_id: this.doc()!.journey!.id } });
-    else if (kind === 'pay') this.startPayment();
-    else {
-      const field = document.getElementById('customerSearch');
-      field?.focus({ preventScroll: true });
-      field?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  /** „Neues Angebot“ oder „Auftrag ändern“: nur am geltenden Beleg, und nur, wenn es nicht schon der nächste Schritt ist */
+  reviseLabel(): string | null {
+    const d = this.doc();
+    const q = d?.journey?.quote;
+    if (!d || !q || q.issued_id !== d.id || !this.canPlan() || this.step()?.action?.kind === 'quote') return null;
+    return q.action === 'new_offer' ? 'Neues Angebot' : q.action === 'change_order' ? 'Auftrag ändern' : null;
+  }
+
+  /** Nächster Schritt: im Entwurf dieser Beleg, danach derselbe wie auf der Reise, ohne Reise die Zahlung. */
+  step(): Step | null {
+    const d = this.doc();
+    if (!d || this.cancelled() || d.type === 'gutschrift' && !d.journey) return null;
+    if (d.status === 'entwurf') {
+      if (this.blockedByCancellation()) return null;
+      const dirty = this.form.dirty;
+      const hasCustomer = !!this.form.getRawValue().customer_id;
+      if (hasCustomer && !dirty) {
+        if (this.advanceBlocks()) return { text: 'Klären Sie zuerst die Anzahlung (Kasten „Anzahlung klären“ darunter).' };
+        if (this.tripBlocks()) return { text: 'Erfassen Sie zuerst die Fahrt (Kasten „Aus der Fahrt“ darunter).' };
+        if (this.abroadOpen()) return { text: 'Fahrt ins Ausland: Teilen Sie zuerst im Kasten „Aus der Fahrt“ auf, sonst wird die ganze Fahrt versteuert.' };
+      }
+      const q = d.journey?.quote;
+      const outdated = q?.draft_id === d.id && q.pending > 0 && this.canPlan();
+      return draftStep({ type: d.type, dirty, hasCustomer, canFinalize: this.canFinalize(), outdatedJourney: outdated ? d.journey!.id : null });
     }
+    if (d.journey) return journeyStep(d.journey, { plan: this.canPlan(), book: this.canBook() });
+    return paymentStep({ id: d.id, type: d.type, number: d.number, payment_state: d.payment?.state ?? null }, this.canBook());
+  }
+
+  doStep(a: StepAction) {
+    switch (a.kind) {
+      case 'save': return this.save();
+      case 'finalize': return void this.finalize();
+      case 'quote': return void this.revise();
+      case 'order': return this.convertTo('auftragsbestaetigung', a.documentId);
+      case 'invoice': return this.convertTo('rechnung', a.documentId);
+      case 'link':
+        if (a.link![0] !== '/belege') return void this.router.navigate(a.link!, { queryParams: a.queryParams });
+        return a.link![1] === this.id ? this.startPayment() : void this.openDocument(a.link![1], null, a.fragment);
+      default: {
+        const field = document.getElementById('customerSearch');
+        field?.focus({ preventScroll: true });
+        field?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    }
+  }
+
+  /** Neue Fassung von Angebot oder Auftrag. Bis sie festgeschrieben ist, gilt die alte weiter. */
+  async revise() {
+    const j = this.doc()?.journey;
+    if (!j || this.working()) return;
+    const order = j.quote.action === 'change_order';
+    const ok = await this.confirm.ask({
+      title: order ? 'Auftrag ändern' : 'Neues Angebot',
+      message: 'Es entsteht ein Entwurf mit denselben Positionen, geänderte Strecken werden neu gerechnet. '
+        + (order
+          ? 'Mit dem Festschreiben ersetzt er die bisherige Auftragsbestätigung, und die Fahrtaufträge ziehen nach. Bus und Fahrer bleiben eingeteilt.'
+          : 'Mit dem Festschreiben ersetzt es das bisherige Angebot.'),
+      confirmLabel: 'Entwurf erstellen',
+    });
+    if (!ok) return;
+    this.working.set(true);
+    this.journeys.quote(j.id).subscribe({
+      next: (r) => {
+        this.working.set(false);
+        void this.router.navigate(['/belege', r.id]);
+      },
+      error: (e: HttpErrorResponse) => {
+        this.working.set(false);
+        this.fail(e, 'Die neue Fassung konnte nicht erstellt werden.');
+      },
+    });
   }
 
   private payments = viewChild(DocumentPaymentsComponent);
@@ -301,28 +314,15 @@ export class DocumentFormComponent implements OnInit {
     document.getElementById('zahlungen')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
-  /** Die Haltestellen für den Linienplan, aus der Reise oder aus der Belegkette. */
-  line = computed(() => {
+  /** Die Haltestellen der Reise; eine Rechnung ohne Reise hat nur sich selbst und die Zahlung. */
+  line = computed<LineStep[]>(() => {
     const d = this.doc();
-    return d?.journey ? documentLine(d.journey, d.id, d.payment) : chainLine(d?.chain ?? []);
+    if (!d) return [];
+    if (d.journey) return journeyLine(d.journey);
+    if (d.type !== 'rechnung' || this.cancelled()) return [];
+    const final = d.status === 'festgeschrieben';
+    return [{ label: 'Rechnung', state: final ? 'done' : 'current' }, { label: 'Bezahlt', state: !final ? 'open' : d.payment?.state === 'bezahlt' ? 'done' : 'current' }];
   });
-
-  /**
-   * Was jetzt dran ist: Diese Taste ist gefüllt (Formular-Muster). Entwurf: speichern, solange etwas offen ist, sonst
-   * festschreiben. Festgeschrieben: aus dem Angebot die Auftragsbestätigung machen; bei offenen Rechnungen die Zahlung (steht
-   * im Abschnitt „Zahlungen“); sonst drucken.
-   */
-  nextAction(): 'save' | 'finalize' | 'followup' | 'pay' | 'print' {
-    if (!this.readonly()) {
-      return this.id && !this.form.dirty && this.canFinalize() && !this.blockedByCancellation() && !this.finalizeBlocked() && !this.abroadOpen() ? 'finalize' : 'save';
-    }
-    const d = this.doc();
-    if (this.chainStep()?.done) return 'print';
-    if (!this.cancelled() && this.mainFollowUp()) return 'followup';
-    const state = d?.payment?.state;
-    if (this.canFinalize() && !d?.payment?.settled_by && (state === 'offen' || state === 'teilweise' || state === 'guthaben')) return 'pay';
-    return 'print';
-  }
 
   // ---------- Details einer Position (aufklappbar) ----------
 
@@ -533,7 +533,7 @@ export class DocumentFormComponent implements OnInit {
   refreshPayment() {
     const id = this.id;
     if (!id) return;
-    this.api.get(id).subscribe((d) => this.doc.update((cur) => (cur ? { ...cur, payment: d.payment, chain: d.chain, existing_followups: d.existing_followups, einvoice_format: d.einvoice_format } : cur)));
+    this.api.get(id).subscribe((d) => this.doc.update((cur) => (cur ? { ...cur, payment: d.payment, journey: d.journey, existing_followups: d.existing_followups, einvoice_format: d.einvoice_format } : cur)));
   }
 
   /** Der Kasten „Anzahlung klären“ zeigt den heutigen Stand, auch wenn sich die Anzahlung inzwischen geändert hat. */
@@ -765,11 +765,14 @@ export class DocumentFormComponent implements OnInit {
 
   async finalize() {
     if (!this.id) return;
+    const type = this.doc()?.type;
     const ok = await this.confirm.ask({
       title: `${this.typeInfo()?.label ?? 'Beleg'} festschreiben`,
       message:
         'Der Beleg erhält jetzt seine Nummer und kann danach nicht mehr geändert oder gelöscht werden.\n' +
-        'Korrekturen sind nur noch über eine Stornierung möglich.',
+        (type === 'auftragsbestaetigung'
+          ? 'Die Fahrtaufträge entstehen oder ziehen nach, je Bus einer. Ändert sich später etwas, gibt es „Auftrag ändern“.'
+          : type === 'angebot' ? 'Ändert sich später etwas, gibt es „Neues Angebot“.' : 'Korrekturen sind nur noch über eine Stornierung möglich.'),
       confirmLabel: 'Festschreiben',
     });
     if (!ok) return;
@@ -840,10 +843,10 @@ export class DocumentFormComponent implements OnInit {
     });
   }
 
-  convertTo(type: DocumentTypeValue) {
-    if (!this.id) return;
+  convertTo(type: DocumentTypeValue, from = this.id) {
+    if (!from) return;
     this.working.set(true);
-    this.api.convert(this.id, type).subscribe({
+    this.api.convert(from, type).subscribe({
       next: (neu) => {
         this.working.set(false);
         this.router.navigate(['/belege', neu.id]);

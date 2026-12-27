@@ -54,7 +54,7 @@ Kommen Sie nicht weiter, hilft **F1** (Hilfe zur Seite) in der Seitenleiste unte
 
 Dafür brauchen Sie eine **Reise** mit Strecke und eine festgeschriebene Auftragsbestätigung. Am einfachsten über **Streckenplanung**: Strecke planen, als Angebot übernehmen, Angebot und Auftragsbestätigung festschreiben.
 
-1. **Fahrtaufträge:** Mit der Auftragsbestätigung entsteht je Strecke und Bus ein Fahrtauftrag. Öffnen Sie ihn, weisen Sie **Fahrzeug und Fahrer** zu. Der Linienplan oben zeigt den Stand.
+1. **Fahrtaufträge:** Mit der Auftragsbestätigung entsteht je Bus ein Fahrtauftrag mit allen seinen Strecken. Öffnen Sie ihn, weisen Sie **Fahrzeug und Fahrer** zu. Der Linienplan oben zeigt den Stand.
 2. **Rückerfassung** (Taste in der Liste oder im Fahrtauftrag): Tragen Sie Zeiten und Kilometerstände ein. Probieren Sie eine **Zusatzleistung** (zum Beispiel Maut) und eine **Barzahlung**. Für den Auslandsteil: erfassen Sie einen **Grenzübertritt** mit Kilometerständen. Danach mit **Fahrt erledigt …** abschließen.
 3. Aus der Auftragsbestätigung **Rechnung erstellen**. Im Kasten **Aus der Fahrt** stehen Vorschläge:
    - Zusatzleistungen und Kosten: **Übernehmen** setzt sie als Position in die Rechnung. Probieren Sie, die Position danach zu ändern oder zu löschen.

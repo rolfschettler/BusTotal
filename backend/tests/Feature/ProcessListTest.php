@@ -52,44 +52,20 @@ class ProcessListTest extends TestCase
         return Journey::create(['title' => $title, 'date_from' => $from, 'date_to' => $from] + $data);
     }
 
-    public function test_reise_und_beleg_ohne_reise_sind_je_ein_vorgang(): void
+    public function test_jede_reise_ist_ein_vorgang_und_eine_rechnung_ohne_reise_auch(): void
     {
         $journey = $this->journey('Weihnachtsmarkt Dresden', '2027-12-11');
-        $id = $this->document(['subject' => 'Fahrt nach Prag']);
+        $offer = $this->document(['subject' => 'Fahrt nach Prag']);
+        $loose = $this->document(['type' => 'rechnung', 'subject' => 'Leihgebühr']);
 
-        $rows = collect($this->list()['data'])->keyBy('id');
+        $rows = collect($this->list()['data'])->keyBy('title');
 
-        $this->assertCount(2, $rows);
-        $this->assertSame('journey', $rows[$journey->id]['kind']);
-        $this->assertSame('Weihnachtsmarkt Dresden', $rows[$journey->id]['title']);
-        $this->assertSame('document', $rows[$id]['kind']);
-        $this->assertSame('Fahrt nach Prag', $rows[$id]['title']);
-        $this->assertSame('2027-05-10', $rows[$id]['date_from']);
-        $this->assertSame('angebot', $rows[$id]['documents'][0]['type']);
-    }
-
-    public function test_eine_belegkette_ohne_reise_steht_in_einer_zeile(): void
-    {
-        $first = $this->document();
-        $second = $this->document(['type' => 'auftragsbestaetigung', 'service_date_from' => '2027-06-01']);
-        Document::findOrFail($second)->forceFill(['source_id' => $first, 'created_at' => now()->addMinute()])->save();
-
-        $page = $this->list();
-
-        $this->assertSame(1, $page['total']);
-        $this->assertSame($first, $page['data'][0]['id']);
-        $this->assertCount(2, $page['data'][0]['documents']);
-        // Das Fahrtdatum kommt vom neuesten Beleg der Kette.
-        $this->assertSame('2027-06-01', $page['data'][0]['date_from']);
-    }
-
-    public function test_nach_einem_storno_heisst_der_vorgang_weiter_nach_der_fahrt(): void
-    {
-        $invoice = $this->document(['type' => 'rechnung', 'subject' => 'Fahrt nach Prag']);
-        $storno = $this->document(['type' => 'rechnung', 'subject' => 'Storno zu RE-2027-00001']);
-        Document::findOrFail($storno)->forceFill(['type' => 'gutschrift', 'source_id' => $invoice, 'created_at' => now()->addMinute()])->saveQuietly();
-
-        $this->assertSame('Fahrt nach Prag', $this->list()['data'][0]['title']);
+        $this->assertCount(3, $rows);
+        $this->assertSame(['journey', $journey->id], [$rows['Weihnachtsmarkt Dresden']['kind'], $rows['Weihnachtsmarkt Dresden']['id']]);
+        // Das Angebot von Hand steht mit seiner Reise da
+        $prag = $rows['Fahrt nach Prag'];
+        $this->assertSame(['journey', Document::findOrFail($offer)->journey_id, '2027-05-10', 'angebot'], [$prag['kind'], $prag['id'], $prag['date_from'], $prag['documents'][0]['type']]);
+        $this->assertSame(['document', $loose], [$rows['Leihgebühr']['kind'], $rows['Leihgebühr']['id']]);
     }
 
     public function test_die_naechste_abfahrt_steht_vorn_vergangene_am_ende(): void
@@ -124,7 +100,7 @@ class ProcessListTest extends TestCase
         $this->assertSame([$journey->id], $found('Haupt'), 'Wortanfang innerhalb eines Ortsnamens');
         $this->assertSame([$journey->id], $found('Mustermann,Max'));
         $this->assertSame([$journey->id], $found('muster dresden'));
-        $this->assertSame([$document], $found('Prag'));
+        $this->assertSame([Document::findOrFail($document)->journey_id], $found('Prag'));
         $this->assertSame([], $found('ipzig'), 'nur am Wortanfang');
     }
 

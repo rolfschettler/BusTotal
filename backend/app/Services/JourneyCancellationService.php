@@ -99,7 +99,7 @@ class JourneyCancellationService
 
     private function all(Journey $journey): Builder
     {
-        return TripOrder::whereIn('journey_section_id', $journey->sections()->reorder()->select('id'));
+        return TripOrder::where('journey_id', $journey->id);
     }
 
     /** Die Fahrtaufträge, die eine Absage trifft: noch nicht abgesagt, nicht erledigt und nicht abgerechnet. */

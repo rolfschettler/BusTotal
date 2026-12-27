@@ -21,7 +21,7 @@ function order(over: Partial<ProcessTripOrder> = {}): ProcessTripOrder {
 function process(over: Partial<Process> = {}): Process {
   return {
     id: 'p1', kind: 'journey', title: 'Dresden', state: 'laufend', date_from: null, date_to: null, customer: null, places: [],
-    documents: [], trip_orders: [], attention: { todo: [], follow_up: [], rejected: false }, ...over,
+    documents: [], trip_orders: [], attention: { todo: [], follow_up: []}, ...over,
   };
 }
 
@@ -32,11 +32,6 @@ describe('Angebot und Kontakte in der Vorgangszeile', () => {
     expect(offerCell(offer({ result: 'zugesagt', contacted_on: '2027-03-10', follow_up_on: null })).map((l) => l.text)).toContain('Kunde hat zugesagt (10.03.2027)');
     expect(offerCell(offer({ result: 'abgesagt', contacted_on: '2027-03-10', follow_up_on: null })).map((l) => l.text)).toContain('Kunde hat abgesagt (10.03.2027)');
     expect(offerCell(offer({ result: 'offen', contacted_on: '2027-03-10', follow_up_on: '2027-03-17' })).map((l) => l.text)).toContain('Kontakt 10.03.2027, nachfassen 17.03.2027');
-  });
-
-  it('bietet bei abgelehntem Angebot keinen nächsten Schritt an', () => {
-    const p = process({ documents: [doc()], attention: { todo: [], follow_up: [], rejected: true } });
-    expect(nextStep(p, all, today)).toBeNull();
   });
 });
 
@@ -54,7 +49,7 @@ describe('Vorgangszeile', () => {
 
   it('fasst mehrere Fahrtaufträge zusammen', () => {
     const p = process({ trip_orders: [order({ id: 'a', status: 'disponiert', vehicle: 'HH-1', drivers: ['Meyer'] }), order({ id: 'b' })] });
-    expect(tripCell(p).map((l) => l.text)).toEqual(['1 von 2 eingeteilt', 'HH-1 · Meyer', 'FA-1 offen']);
+    expect(tripCell(p).map((l) => l.text)).toEqual(['1 von 2 geplant', 'HH-1 · Meyer', 'FA-1 offen']);
   });
 
   it('markiert eine überfällige Rechnung', () => {
@@ -70,7 +65,7 @@ describe('Vorgangszeile', () => {
 
     const confirmed = [doc(), doc({ id: 'ab', type: 'auftragsbestaetigung' })];
     expect(nextStep(process({ documents: confirmed, trip_orders: [order()] }), all, today))
-      .toEqual({ label: 'Fahrer/Fahrzeug disponieren', link: ['/fahrtauftraege', 't1'] });
+      .toEqual({ label: 'Fahrtauftrag planen', link: ['/fahrtauftraege', 't1'] });
     expect(nextStep(process({ documents: confirmed, trip_orders: [order(), order({ id: 't2' })] }), all, today)?.queryParams)
       .toEqual({ journey_id: 'p1' });
     expect(nextStep(process({ documents: confirmed, trip_orders: [order({ status: 'ausgegeben', date_to: '2027-03-01' })] }), all, today)?.label)

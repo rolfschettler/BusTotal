@@ -1,6 +1,6 @@
 # Erste Schritte {#erste-schritte}
 
-Willkommen bei {{app}}, der Verwaltung für Ihr Busunternehmen. Diese Hilfe erklärt, was die Software heute kann. Neue Funktionen werden hier ergänzt, sobald es sie gibt. Wie Sie eine Fahrt vom Angebot bis zur bezahlten Rechnung bearbeiten, zeigt [Fahrten anlegen, durchführen und abrechnen](/hilfe/fahrten). Einen Überblick über alles, was die Software kann und was geplant ist, finden Sie unter [Funktionen und Vorteile](/hilfe/funktionen).
+Willkommen bei {{app}}, der Verwaltung für Ihr Busunternehmen. Diese Hilfe erklärt, was die Software heute kann. Neue Funktionen werden hier ergänzt, sobald es sie gibt. Wie Sie eine Fahrt vom Angebot bis zur bezahlten Rechnung bearbeiten, zeigt [So entstehen die Belege](#belegkette), ausführlich steht es unter [Fahrten anlegen, durchführen und abrechnen](/hilfe/fahrten). Einen Überblick über alles, was die Software kann und was geplant ist, finden Sie unter [Funktionen und Vorteile](/hilfe/funktionen).
 
 ## Die Startseite {#startseite}
 
@@ -38,6 +38,28 @@ Arbeiten Sie die Liste von oben nach unten ab. Ist ein Punkt erledigt, verschwin
 - **Spätere Fahrten** stehen nicht in der Liste, unten steht nur ihre Anzahl. Sie erscheinen von selbst, wenn ihr Termin näher rückt.
 - **Ganz unten:** gestellte Rechnungen, die noch nicht fällig sind. 3 Tage vor der Fälligkeit rücken sie nach oben.
 - **Nichts geht verloren:** Eine Reise steht von der Planung bis zur bezahlten Rechnung in der Liste. Ist gerade nichts zu tun und der Termin liegt nach dem gewählten Zeitraum, wird sie unten mitgezählt. Jede Fahrt bis zur Bezahlung finden Sie unter [Fahrtaufträge](/hilfe/fahrten#fahrten-zu-tun).
+
+## So entstehen die Belege {#belegkette}
+
+Drei Sätze genügen: **Jede Fahrt ist eine Reise. Jeder Bus der Reise hat einen Fahrtauftrag. Jeder Beleg entsteht aus dem vorigen.**
+
+| Schritt | So entsteht er | Wie oft |
+|---|---|---|
+| **1. Reise** | **Neue Reise planen**, **Angebot erstellen** in der Streckenplanung oder ein Angebot von Hand (die Reise entsteht dann im Hintergrund) | eine je Fahrt |
+| **2. Angebot** | aus den Strecken der Reise | eines gilt, ein neues ersetzt das alte |
+| **3. Auftragsbestätigung** | aus dem Angebot. Hat der Kunde schon am Telefon zugesagt, auch gleich aus der Reise | eine gilt, eine geänderte ersetzt die alte |
+| **4. Fahrtauftrag** | von selbst, sobald Sie die Auftragsbestätigung festschreiben | einer je Bus, mit allen seinen Strecken |
+| **5. Anzahlungsrechnung** | aus der Auftragsbestätigung, freiwillig | eine |
+| **6. Rechnung** | aus der Auftragsbestätigung, nach der Rückerfassung | eine, eine bezahlte Anzahlung wird abgezogen |
+| **7. Stornorechnung** | mit **Stornieren** an einer Rechnung oder Anzahlungsrechnung | eine je Beleg |
+
+**Wo stehe ich?** Auf der Reise und oben in jedem Beleg steht derselbe Ablauf, darunter genau **ein nächster Schritt** mit seiner Taste und alle Belege der Reise:
+
+`Strecken → Angebot → Auftrag → Fahrtauftrag → Fahrt → Rechnung → Bezahlt`
+
+**Ändert sich etwas?** Ändern Sie die Strecke auf der Reise. Danach heißt die Taste **Angebot aktualisieren**, **Neues Angebot** oder **Auftrag ändern**, je nachdem, wie weit Sie sind. Siehe [Wenn sich etwas ändert](/hilfe/belege#aendern).
+
+**Zwei Wege brauchen keine Reise:** [regelmäßige Fahrten](/hilfe/fahrten#regelmaessige-fahrten) mit ihrer Monatsrechnung und eine Rechnung ohne Fahrt, zum Beispiel eine Stornogebühr.
 
 ## Aufbau der Oberfläche {#aufbau}
 

@@ -10,6 +10,7 @@ use App\Models\Vehicle;
 use App\Services\TripOrderService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Validation\ValidationException;
+use Tests\Concerns\MakesTripOrders;
 use Tests\TestCase;
 
 /**
@@ -17,17 +18,13 @@ use Tests\TestCase;
  */
 class TripOrderAssignTest extends TestCase
 {
-    use RefreshDatabase;
+    use MakesTripOrders, RefreshDatabase;
 
     private function order(array $over = []): TripOrder
     {
-        $order = new TripOrder;
-        $order->forceFill(array_merge([
-            'status' => TripOrderStatus::Entwurf, 'title' => 'München – Wien', 'trip_kind' => 'gelegenheit',
-            'vehicle_type' => 'reisebus', 'bus_no' => 1, 'date_from' => '2027-05-10', 'date_to' => '2027-05-12',
-        ], $over))->save();
+        $times = array_key_exists('date_from', $over) ? [] : ['starts_at' => '2027-05-10 06:00:00', 'ends_at' => '2027-05-12 16:00:00'];
 
-        return $order;
+        return $this->makeTripOrder($over + $times + ['date_from' => '2027-05-10', 'date_to' => '2027-05-12']);
     }
 
     private function service(): TripOrderService
@@ -53,7 +50,7 @@ class TripOrderAssignTest extends TestCase
         $this->assertSame(TripOrderStatus::Disponiert, $two->status);
         $this->assertSame([], $this->codes($order));
 
-        // Wieder leeren: zurück auf „zu disponieren“
+        // Wieder leeren: zurück auf „Zu planen“
         $this->assertSame(TripOrderStatus::Entwurf, $this->service()->assign($order, ['driver_id' => null])->status);
     }
 
@@ -76,7 +73,7 @@ class TripOrderAssignTest extends TestCase
         foreach ([
             ['driver2_id' => $driver->id],                                          // Fahrer 2 ohne Fahrer 1
             ['driver_id' => $driver->id, 'driver2_id' => $driver->id],             // dieselbe Person
-            ['date_from' => '2027-05-12', 'date_to' => '2027-05-10'],              // Ende vor Beginn
+            $this->leg($order, ['ends_at' => '2027-05-10 05:00:00']),               // Ende vor Beginn
             ['vehicle_id' => '00000000-0000-0000-0000-000000000000'],              // unbekanntes Fahrzeug
         ] as $data) {
             try {
@@ -104,7 +101,7 @@ class TripOrderAssignTest extends TestCase
         $this->assertStringContainsString('Salzburg am 12.05.2027 bis 14.05.2027', $text);
 
         // Ohne Überschneidung keine Warnung
-        $this->service()->assign($order, ['date_from' => '2027-05-20', 'date_to' => '2027-05-21']);
+        $this->service()->assign($order, $this->leg($order, ['starts_at' => '2027-05-20 06:00:00', 'ends_at' => '2027-05-21 16:00:00']));
         $this->assertSame([], $this->codes($order));
         $this->assertNotNull($other->fresh());
     }

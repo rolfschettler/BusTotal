@@ -112,7 +112,7 @@ class PdfPageBreakTest extends TestCase
         $this->as(Role::Buchhaltung)->postJson("/api/documents/$down/finalize")->assertOk();
         $this->payInFull($down);
         $final = $this->invoiceDraftFrom($order)['id'];
-        $this->as(Role::Buchhaltung)->postJson("/api/documents/$final/finalize")->assertOk();
+        $this->as(Role::Buchhaltung)->postJson("/api/documents/$final/finalize", ['without_trip_values' => true])->assertOk();
 
         return Document::findOrFail($final);
     }

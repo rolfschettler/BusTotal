@@ -259,7 +259,7 @@ class JourneySectionTest extends TestCase
         // Die Strecke lässt sich auf der Reise planen, aber das festgeschriebene Angebot bleibt, wie es ist
         $journeyId = $quote['journey_id'];
         $this->as(Role::Disponent)->postJson("/api/journeys/$journeyId/sections", ['kind' => 'rueckfahrt', 'trip_id' => $this->trip(), 'vehicles' => [['type' => 'doppeldecker', 'count' => 1]]])->assertCreated();
-        $this->as(Role::Disponent)->postJson("/api/journeys/$journeyId/quote")->assertUnprocessable()->assertJsonValidationErrors(['journey']);
+        $this->assertSame('new_offer', $this->as(Role::Disponent)->getJson("/api/journeys/$journeyId/quote-status")->json('action'));
         $this->assertCount(1, $this->as(Role::Disponent)->getJson("/api/documents/{$quote['id']}")->json('lines'));
     }
 

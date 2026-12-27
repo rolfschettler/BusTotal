@@ -34,8 +34,8 @@
       </button>
       @if (canEdit() && !issued() && !o.cancelled_at) {
         <button type="button" class="btn btn-outline-secondary"
-                [disabled]="issuing() || o.status !== 'disponiert' || form.dirty || missingFields().length > 0"
-                [attr.title]="o.status !== 'disponiert' ? 'Zuerst Fahrzeug und Fahrer zuweisen (oder einen Fremdunternehmer eintragen).' : form.dirty ? 'Bitte zuerst speichern' : missingFields().length ? 'Zuerst ' + o.labels.missing + ' eintragen.' : 'Vergibt die Nummer'"
+                [disabled]="issuing() || o.status !== 'disponiert' || form.dirty"
+                [attr.title]="form.dirty ? 'Bitte zuerst speichern' : o.missing_text || 'Vergibt die Nummer'"
                 (click)="issue()">
           <i class="bi bi-check2-circle me-1" aria-hidden="true"></i>An Fahrer ausgeben …
         </button>
@@ -87,73 +87,67 @@
 
   @if (order(); as o) {
   <form id="tripOrderForm" class="form-area" [formGroup]="form" (ngSubmit)="save()" novalidate>
-      <!-- Steht der Bus schon am Ziel der Reise, rücken die Personen nach oben und die Bereitstellung zu „Weitere Angaben“ -->
-      <ng-template #staging>
-        <app-moment-field fieldId="staging_at" formControlName="staging_at" [label]="o.starts_at_depot ? 'Bereitstellung beim Kunden' : 'Bereitstellung'" [defaultDate]="startDate()"
-                          [error]="fieldErrors()['staging_at']" [hint]="o.starts_at_depot ? 'Ab dann haben die Gäste Zugang zum Bus.' : 'Freiwillig. Ab dann haben die Gäste vor der Abfahrt Zugang zum Bus.'" />
-      </ng-template>
-      <ng-template #persons>
-        <label class="form-label" for="passengers">Personen</label>
-        <input class="form-control" id="passengers" formControlName="passengers" maxlength="40" [class.is-invalid]="invalid('passengers')" />
-        <div class="invalid-feedback">{{ fieldErrors()['passengers'] }}</div>
-        <div class="form-text">z. B. 20 oder ca. 20 Pers.</div>
-      </ng-template>
       <!-- Kernfelder (Formular-Muster, „Kernblock“) -->
       <section class="form-section form-core">
         <h2 class="section-title">Einteilung</h2>
         <div class="row g-3">
           <div class="col-12 col-lg-4">
-            <app-moment-field fieldId="depot_departure_at" formControlName="depot_departure_at" [label]="o.labels.start" [required]="true" [hint]="o.labels.start_place"
-                              [error]="fieldErrors()['depot_departure_at']" [missing]="missingFields().includes('times')" />
-          </div>
-          @if (o.starts_at_depot) {
-            <div class="col-12 col-lg-4"><ng-container [ngTemplateOutlet]="staging" /></div>
-          }
-          <div class="col-12 col-lg-4">
-            <app-moment-field fieldId="depot_return_at" formControlName="depot_return_at" [label]="o.ends_at_depot ? 'Geplante ' + o.labels.end : o.labels.end" [required]="true" [defaultDate]="startDate()" [hint]="o.labels.end_place"
-                              [error]="fieldErrors()['depot_return_at']" [missing]="missingFields().includes('times')" />
-          </div>
-          @if (!o.starts_at_depot) {
-            <div class="col-12 col-lg-4"><ng-container [ngTemplateOutlet]="persons" /></div>
-          }
-          <div class="col-12 col-lg-4">
             <label class="form-label" for="vehicle_id">Eigenes Fahrzeug</label>
             <app-assignment-select [unchanged]="!form.dirty" fieldId="vehicle_id" formControlName="vehicle_id" emptyLabel="– keins –" [choices]="vehicleOptions()" [current]="current('vehicle')"
-                                   [availability]="availability()?.vehicles ?? null" [error]="fieldErrors()['vehicle_id']" [missing]="missingFields().includes('vehicle')" />
+                                   [availability]="availability()?.vehicles ?? null" [error]="fieldErrors()['vehicle_id']" [missing]="missing().vehicle" />
             <div class="form-text">Gebucht: {{ order()?.vehicle_type_label ?? 'Fahrzeugtyp offen' }}. Fremdes Fahrzeug: unten beim Fremdunternehmer eintragen.</div>
           </div>
           <div class="col-12 col-lg-4">
             <label class="form-label" for="driver_id">Fahrer 1</label>
             <app-assignment-select [unchanged]="!form.dirty" fieldId="driver_id" formControlName="driver_id" [choices]="driverOptions()" [current]="current('driver')"
-                                   [availability]="availability()?.drivers ?? null" [error]="fieldErrors()['driver_id']" [missing]="missingFields().includes('driver')" />
+                                   [availability]="availability()?.drivers ?? null" [error]="fieldErrors()['driver_id']" [missing]="missing().driver" />
           </div>
-          @if (o.starts_at_depot) {
-            <div class="col-12 col-lg-4"><ng-container [ngTemplateOutlet]="persons" /></div>
-          }
-          @if (chainCount() > 1 && !readOnly()) {
-            <fieldset class="col-12">
-              <legend class="form-label fs-6 mb-1">Bus und Fahrer gelten für</legend>
-              <div class="form-check">
-                <input class="form-check-input" type="radio" name="scope" id="scope_chain" [checked]="together()" (change)="setTogether(true)" />
-                <label class="form-check-label" for="scope_chain">{{ wholeLine() ? 'die ganze Reise (' + chainCount() + ' Strecken)' : 'die ' + chainCount() + ' Strecken, zwischen denen der Bus vor Ort bleibt' }}</label>
+          <div class="col-12 col-lg-4">
+            <label class="form-label" for="passengers">Personen</label>
+            <input class="form-control" id="passengers" formControlName="passengers" maxlength="40" [class.is-invalid]="invalid('passengers')" />
+            <div class="invalid-feedback">{{ fieldErrors()['passengers'] }}</div>
+            <div class="form-text">z. B. 20 oder ca. 20 Pers.</div>
+          </div>
+        </div>
+      </section>
+
+      <section class="form-section form-core" formArrayName="legs">
+        <h2 class="section-title">{{ o.legs.length > 1 ? 'Strecken und Uhrzeiten' : 'Uhrzeiten' }}</h2>
+        <div>
+        @if (canSplit() && o.legs.length > 1) {
+          <div class="mb-3">
+            <button type="button" class="btn btn-sm btn-outline-secondary" [disabled]="form.dirty" [attr.title]="form.dirty ? 'Bitte zuerst speichern' : 'Anderer Bus oder Fahrer für einen Teil der Reise'" (click)="split()">
+              <i class="bi bi-scissors me-1" aria-hidden="true"></i>Strecken abtrennen …
+            </button>
+          </div>
+        }
+        @for (l of o.legs; track l.id; let i = $index) {
+          <div [formGroupName]="i" [class.mt-4]="i > 0">
+            @if (o.legs.length > 1) { <h3 class="h6">{{ i + 1 }}. {{ l.title }}</h3> }
+            <div class="row g-3">
+              <div class="col-12 col-lg-3 leg-start">
+                <app-moment-field [fieldId]="'starts_at_' + i" formControlName="starts_at" [label]="l.labels.start" [hint]="l.labels.start_place" [error]="fieldErrors()['legs.' + i + '.starts_at']" [missing]="!readOnly()" />
               </div>
-              <div class="form-check">
-                <input class="form-check-input" type="radio" name="scope" id="scope_leg" [checked]="!together()" (change)="setTogether(false)" />
-                <label class="form-check-label" for="scope_leg">nur diese Strecke</label>
+              <div class="col-12 col-lg-3" [class.order-first]="!l.from_depot">
+                <app-moment-field [fieldId]="'staging_at_' + i" formControlName="staging_at" [label]="l.from_depot ? 'Bereitstellung beim Kunden' : 'Bereitstellung'" [defaultDate]="legDate(i)"
+                                  hint="Freiwillig. Ab dann haben die Gäste Zugang zum Bus." [error]="fieldErrors()['legs.' + i + '.staging_at']" />
               </div>
-            </fieldset>
-          }
+              @if (l.from_depot) {
+                <div class="col-12 col-lg-3">
+                  <app-moment-field [fieldId]="'departure_at_' + i" formControlName="departure_at" label="Abfahrt beim Kunden" [defaultDate]="legDate(i)" hint="Freiwillig" [error]="fieldErrors()['legs.' + i + '.departure_at']" />
+                </div>
+              }
+              <div class="col-12 col-lg-3 leg-end">
+                <app-moment-field [fieldId]="'ends_at_' + i" formControlName="ends_at" [label]="l.labels.end" [defaultDate]="legDate(i)" [hint]="l.labels.end_place" [error]="fieldErrors()['legs.' + i + '.ends_at']" [missing]="!readOnly()" />
+              </div>
+            </div>
+          </div>
+        }
         </div>
       </section>
 
       <div class="form-columns">
       <div class="form-col">
-        @if (o.line; as line) {
-          <section class="form-section">
-            <h2 class="section-title">Strecken der Reise</h2>
-            <app-trip-line [line]="line" [currentId]="o.id" [editable]="!readOnly() && !form.dirty" (changed)="load()" />
-          </section>
-        }
         <section class="form-section">
           <h2 class="section-title">Weitere Angaben</h2>
           <div class="row g-2">
@@ -162,7 +156,7 @@
           <label class="form-label" for="title">Bezeichnung <span class="text-danger">*</span></label>
           <input class="form-control" id="title" formControlName="title" maxlength="150" autocomplete="off" [class.is-invalid]="invalid('title')" />
           <div class="invalid-feedback">{{ fieldErrors()['title'] }}</div>
-          <div class="form-text">So heißt die Fahrt in der Liste, auf der Plantafel und beim Fahrer. Die Strecke in der Reise bleibt, wie sie ist.</div>
+          <div class="form-text">So heißt die Fahrt in der Liste, auf der Plantafel und beim Fahrer. Die Reise behält ihren Namen.</div>
         </div>
       }
       <div class="col-12 col-lg-4">
@@ -184,14 +178,6 @@
                                [availability]="availability()?.drivers ?? null" [error]="fieldErrors()['driver2_id']" />
         <div class="form-text">bei Langstrecken</div>
       </div>
-      <div class="col-12 col-lg-4">
-        @if (o.starts_at_depot) {
-          <app-moment-field fieldId="departure_at" formControlName="departure_at" label="Abfahrt beim Kunden" [defaultDate]="startDate()"
-                            [error]="fieldErrors()['departure_at']" />
-        } @else {
-          <ng-container [ngTemplateOutlet]="staging" />
-        }
-      </div>
           </div>
         </section>
       </div>
@@ -204,6 +190,14 @@
         <div formArrayName="boardings">
           @for (b of boardings.controls; track b; let i = $index) {
             <div class="row g-3 mb-2" [formGroupName]="i">
+              @if (o.legs.length > 1) {
+                <div class="col-12">
+                  <label class="form-label" [for]="'boarding_leg_' + i">Strecke</label>
+                  <select class="form-select" [id]="'boarding_leg_' + i" formControlName="leg_id">
+                    @for (l of o.legs; track l.id) { <option [value]="l.id">{{ l.title }}</option> }
+                  </select>
+                </div>
+              }
               <div class="col-12 col-lg-2">
                 <label class="form-label" [for]="'boarding_kind_' + i">Art</label>
                 <select class="form-select" [id]="'boarding_kind_' + i" formControlName="kind">
@@ -233,8 +227,8 @@
             </div>
           }
         </div>
-        @if (fieldErrors()['boardings.0.time'] || fieldErrors()['boardings']) {
-          <div class="text-danger small mb-2" role="alert">{{ fieldErrors()['boardings.0.time'] || fieldErrors()['boardings'] }}</div>
+        @if (boardingError(); as text) {
+          <div class="text-danger small mb-2" role="alert">{{ text }}</div>
         }
         @if (!readOnly()) {
           <button type="button" class="btn btn-outline-secondary btn-sm" (click)="addBoarding()"><i class="bi bi-plus-lg me-1"></i>Zu- oder Ausstieg hinzufügen</button>
@@ -259,7 +253,7 @@
         </section>
       </div>
       </div>
-      @if ((issued() || matesIssued()) && !readOnly()) {
+      @if (issued() && !readOnly()) {
         <section class="form-section">
           <h2 class="section-title">Änderung nach dem Ausgeben</h2>
           <div class="row g-2">
@@ -267,7 +261,7 @@
               <label class="form-label" for="reason">Begründung</label>
               <input class="form-control" id="reason" formControlName="reason" maxlength="255" [class.is-invalid]="invalid('reason')" />
               <div class="invalid-feedback">{{ fieldErrors()['reason'] || 'Bitte eine Begründung angeben.' }}</div>
-              <div class="form-text">Nötig, wenn Fahrzeug, Fahrer oder Termine geändert werden. Sie steht im Änderungsprotokoll.</div>
+              <div class="form-text">Nötig, wenn Fahrzeug, Fahrer oder Zeiten geändert werden. Sie steht im Änderungsprotokoll.</div>
             </div>
           </div>
         </section>
@@ -295,13 +289,29 @@
         @if (o.customer; as c) { <a [routerLink]="['/kunden', c.id]">{{ c.display_name }}</a> }
         @if (o.journey_id) { <a class="btn btn-outline-secondary" [routerLink]="['/reisen', o.journey_id]"><i class="bi bi-suitcase2 me-1" aria-hidden="true"></i>Reise öffnen</a> }
         @if (o.document_id) { <a class="btn btn-outline-secondary" [routerLink]="['/belege', o.document_id]"><i class="bi bi-file-earmark-text me-1" aria-hidden="true"></i>Auftragsbestätigung{{ o.document_number ? ' ' + o.document_number : '' }}</a> }
-        @if (!o.cancelled_at && o.status !== 'entwurf') {
+        @if (o.report_open || o.status === 'erledigt') {
           <a class="btn btn-outline-secondary" [routerLink]="['/fahrtauftraege', o.id, 'rueckerfassung']" title="Das Erfassungsblatt des Fahrers eintragen">
             <i class="bi bi-clipboard-check me-1" aria-hidden="true"></i>Rückerfassung
           </a>
         }
       </div>
     </div>
+    @if (o.siblings?.length) {
+      <div class="side-panel">
+        <h2>Derselbe Bus in dieser Reise</h2>
+        <div class="side-stack">
+          @for (s of o.siblings; track s.id) {
+            <div>
+              <a [routerLink]="['/fahrtauftraege', s.id]">{{ s.title }}</a>
+              <div class="small text-body-secondary">{{ s.date_from ? (s.date_from | date: 'dd.MM.yyyy') + ', ' : '' }}{{ s.status_label }}</div>
+            </div>
+          }
+          @if (canMerge()) {
+            <button type="button" class="btn btn-outline-secondary" [disabled]="form.dirty" (click)="merge()"><i class="bi bi-union me-1" aria-hidden="true"></i>Wieder zusammenlegen …</button>
+          }
+        </div>
+      </div>
+    }
   }
 </aside>
 </div>

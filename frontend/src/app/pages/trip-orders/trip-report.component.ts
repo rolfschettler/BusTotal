@@ -15,7 +15,7 @@ import { HelpLinkComponent } from '../../help/help-link.component';
 import { askReason } from '../../shared/reason-modal.component';
 import { TripOrderStepsComponent } from './trip-order-steps.component';
 import { NextAction, reportAction } from './trip-order-steps';
-import { completeSummary, drivenKm, kmBetween, plannedText, plannedValue } from './trip-report';
+import { completeSummary, drivenKm, drivenTotal, kmBetween, plannedText, plannedValue } from './trip-report';
 
 /**
  * Rückerfassung (Formular-Muster): das Erfassungsblatt des Fahrers in derselben Reihenfolge abtippen. Speichern geht beliebig
@@ -48,7 +48,7 @@ export class TripReportComponent implements OnInit {
   done = computed(() => this.data()?.order.status === 'erledigt' && this.data()?.order.billing_status !== 'abgerechnet');
 
   form = this.fb.group({
-    times: this.fb.array<FormGroup>([]),
+    legs: this.fb.array<FormGroup>([]),
     borders: this.fb.array<FormGroup>([]),
     extras: this.fb.array<FormGroup>([]),
     costs: this.fb.array<FormGroup>([]),
@@ -56,7 +56,12 @@ export class TripReportComponent implements OnInit {
     report_notes: [''],
   });
 
-  list(name: 'times' | 'borders' | 'extras' | 'costs'): FormArray<FormGroup> {
+  /** Zeilen „Zeiten und Kilometer“ einer Strecke */
+  times(leg: number): FormArray<FormGroup> {
+    return this.form.controls.legs.at(leg).controls['times'] as FormArray<FormGroup>;
+  }
+
+  list(name: 'borders' | 'extras' | 'costs'): FormArray<FormGroup> {
     return this.form.controls[name];
   }
 
@@ -98,10 +103,15 @@ export class TripReportComponent implements OnInit {
   }
 
   /** Neue Zwischenzeile vor der letzten: Die letzte Zeile bleibt das Ende der Fahrt. */
-  addTime() {
-    const times = this.list('times');
+  addTime(leg: number) {
+    const times = this.times(leg);
     times.insert(Math.max(0, times.length - 1), this.timeRow({ leg: 'befoerderung' }));
     times.markAsDirty();
+  }
+
+  removeTime(leg: number, i: number) {
+    this.times(leg).removeAt(i);
+    this.times(leg).markAsDirty();
   }
 
   add(name: 'borders' | 'extras' | 'costs') {
@@ -109,7 +119,7 @@ export class TripReportComponent implements OnInit {
     this.list(name).markAsDirty();
   }
 
-  remove(name: 'times' | 'borders' | 'extras' | 'costs', i: number) {
+  remove(name: 'borders' | 'extras' | 'costs', i: number) {
     this.list(name).removeAt(i);
     this.list(name).markAsDirty();
   }
@@ -121,19 +131,23 @@ export class TripReportComponent implements OnInit {
     row.patchValue({ travel_service: category?.travel_service ?? false });
   }
 
-  driven(): number | null {
-    return drivenKm(this.list('times').getRawValue() as ReportTime[]);
+  driven(leg: number): number | null {
+    return drivenKm(this.times(leg).getRawValue() as ReportTime[]);
   }
 
-  planned(i: number): string {
-    const row = this.list('times').at(i).getRawValue() as ReportTime;
-    return plannedText(this.data()?.report.planned_times ?? {}, row.event, row.date);
+  drivenAll(): number | null {
+    return drivenTotal(this.form.controls.legs.getRawValue() as { times: ReportTime[] }[]);
+  }
+
+  planned(leg: number, i: number): string {
+    const row = this.times(leg).at(i).getRawValue() as ReportTime;
+    return plannedText(this.data()?.report.legs[leg]?.planned_times ?? {}, row.event, row.date);
   }
 
   /** Klick auf „geplant 07:30“: Die Fahrt lief wie geplant, Datum und Uhrzeit kommen in die Zeile. */
-  takePlanned(i: number) {
-    const row = this.list('times').at(i);
-    const value = plannedValue(this.data()?.report.planned_times ?? {}, (row.getRawValue() as ReportTime).event);
+  takePlanned(leg: number, i: number) {
+    const row = this.times(leg).at(i);
+    const value = plannedValue(this.data()?.report.legs[leg]?.planned_times ?? {}, (row.getRawValue() as ReportTime).event);
     if (!value || this.readOnly()) return;
     row.patchValue(value);
     row.markAsDirty();
@@ -148,11 +162,12 @@ export class TripReportComponent implements OnInit {
 
   private apply(d: TripReportData) {
     this.data.set(d);
-    const fill = (name: 'times' | 'borders' | 'extras' | 'costs', rows: FormGroup[]) => {
-      this.list(name).clear({ emitEvent: false });
-      for (const row of rows) this.list(name).push(row, { emitEvent: false });
+    const fill = (name: 'legs' | 'borders' | 'extras' | 'costs', rows: FormGroup[]) => {
+      const list: FormArray<FormGroup> = this.form.controls[name];
+      list.clear({ emitEvent: false });
+      for (const row of rows) list.push(row, { emitEvent: false });
     };
-    fill('times', d.report.times.map((r) => this.timeRow(r)));
+    fill('legs', d.report.legs.map((l) => this.fb.group({ id: [l.id], times: this.fb.array(l.times.map((r) => this.timeRow(r))) })));
     fill('borders', d.report.borders.map((r) => this.borderRow(r)));
     fill('extras', d.report.extras.map((r) => this.extraRow(r)));
     fill('costs', d.report.costs.map((r) => this.costRow(r)));
@@ -170,7 +185,7 @@ export class TripReportComponent implements OnInit {
     return {
       actual_passengers: v.actual_passengers?.trim() || null,
       report_notes: v.report_notes?.trim() || null,
-      times: v.times.map((r) => clean<ReportTime>(r as object)),
+      legs: (v.legs as { id: string; times: object[] }[]).map((l) => ({ id: l.id, times: l.times.map((r) => clean<ReportTime>(r)) })),
       borders: v.borders.map((r) => clean<ReportBorder>(r as object)).filter((r) => r.country || r.km_in !== null || r.km_out !== null),
       extras: v.extras.map((r) => clean<ReportExtra>(r as object)).filter((r) => r.title || r.amount !== null || r.quantity),
       costs: v.costs.map((r) => clean<ReportCost>(r as object)).filter((r) => r.amount !== null || r.receipt_no),

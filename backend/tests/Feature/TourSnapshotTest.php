@@ -8,7 +8,6 @@ use App\Models\Customer;
 use App\Models\Document;
 use App\Models\Journey;
 use App\Models\PricingSetting;
-use App\Models\Trip;
 use App\Models\User;
 use App\Services\DocumentPdf;
 use Database\Seeders\SettingsSeeder;
@@ -163,7 +162,7 @@ class TourSnapshotTest extends TestCase
             'lines' => [['title' => 'Busfahrt', 'quantity' => 1, 'unit' => 'Fahrt', 'unit_price' => '100', 'tax_rate' => 19]],
         ])->assertCreated()->json('id');
         $doc = $this->finalize($manual);
-        $this->assertNull($doc['tour_snapshot']);
+        $this->assertStringNotContainsString('Fahrtbeschreibung', app(DocumentPdf::class)->html(Document::findOrFail($doc['id'])));
     }
 
     public function test_auftragsbestaetigung_uebernimmt_den_stand_des_angebots_auch_nach_aenderung_der_tour(): void

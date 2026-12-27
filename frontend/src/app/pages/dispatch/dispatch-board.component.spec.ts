@@ -11,14 +11,15 @@ import { DispatchBoardComponent } from './dispatch-board.component';
 
 registerLocaleData(localeDe);
 
+const labels = { start: 'Abfahrt Betriebshof', end: 'Rückkehr Betriebshof', start_place: '', end_place: '' };
+const leg = (id: string, day: string | null) => ({ id, title: `Strecke ${id}`, date_from: day, date_to: day, time: null, time_to: null, labels });
 const trip = (over: Partial<BoardTrip>): BoardTrip => ({
-  id: 't1', number: null, title: 'Wien', customer: 'Muster GmbH', date_from: '2027-05-11', date_to: '2027-05-12', time: '06:30', time_to: null, times_missing: true, depot_departure_at: null, depot_return_at: null, departure_at: null, passengers: '20',
-  labels: { start: 'Abfahrt Betriebshof', end: 'Rückkehr Betriebshof', start_place: '', end_place: '', missing: 'Abfahrt und Rückkehr am Betriebshof' },
-  vehicle_type_label: 'Reisebus', status: 'entwurf', status_label: 'Zu disponieren', locked: false, vehicle_id: null, vehicle: null, driver_id: null, driver: null,
-  driver2_id: null, driver2: null, external_company: null, warnings: [], conflicts: [], legs: [], line: null, needs_reason: false, ...over,
+  id: 't1', number: null, title: 'Wien', customer: 'Muster GmbH', date_from: '2027-05-11', date_to: '2027-05-12', time: '06:30', time_to: null, times_missing: true, starts_at: null, ends_at: null, passengers: '20',
+  vehicle_type_label: 'Reisebus', status: 'entwurf', status_label: 'Zu planen', locked: false, vehicle_id: null, vehicle: null, driver_id: null, driver: null,
+  driver2_id: null, driver2: null, external_company: null, warnings: [], conflicts: [], legs: [leg('l1', '2027-05-11')], ...over,
 });
 const board = (trips: BoardTrip[], over: Partial<Board> = {}): Board => ({
-  from: '2027-05-10', to: '2027-05-23', trips, absences: [], away: [], earlier: { count: 0, date: null }, later: { count: 0, date: null },
+  from: '2027-05-10', to: '2027-05-23', trips, absences: [], earlier: { count: 0, date: null }, later: { count: 0, date: null },
   vehicles: [{ id: 'v1', name: 'B-01', detail: '49 Plätze', archived: false }, { id: 'v2', name: 'B-02', detail: '', archived: false }],
   drivers: [{ id: 'd1', name: 'Bauer, Stefan', detail: 'D', archived: false }], ...over,
 });
@@ -74,7 +75,7 @@ describe('DispatchBoardComponent', () => {
 
     el.querySelector<HTMLButtonElement>('.board-panel .btn-primary')!.click();
     const put = http.expectOne((r) => r.method === 'PUT');
-    expect(put.request.body).toEqual({ vehicle_id: 'v1', driver_id: null, driver2_id: null, scope: 'unit', base: { vehicle_id: null, external_company: null, driver_id: null, driver2_id: null } });
+    expect(put.request.body).toEqual({ vehicle_id: 'v1', driver_id: null, driver2_id: null, base: { vehicle_id: null, external_company: null, driver_id: null, driver2_id: null } });
     put.flush({});
     answerBoard(board([trip({ vehicle_id: 'v1', vehicle: 'B-01', warnings: ['Doppelt'] })]));
     answerAvailability();
@@ -127,7 +128,7 @@ describe('DispatchBoardComponent', () => {
     drag('drop', row(1));
     await settle();
     const { base, ...change } = http.expectOne((r) => r.method === 'PUT').request.body;
-    expect(change).toEqual({ driver2_id: 'd2', scope: 'unit' });
+    expect(change).toEqual({ driver2_id: 'd2' });
     expect(base.driver_id).toBe('d1');
     http.match(() => true);
   });
@@ -178,7 +179,7 @@ describe('DispatchBoardComponent', () => {
   });
 
   it('fragt bei einer Fahrt ohne Datum zuerst nach dem Datum und springt dann dorthin', async () => {
-    start(board([trip({ date_from: null, date_to: null, time: null })]));
+    start(board([trip({ date_from: null, date_to: null, time: null, legs: [leg('l1', null)] })]));
     const item = el.querySelector<HTMLElement>('.board-open')!;
     expect(item.textContent).toContain('Datum fehlt');
     expect(item.getAttribute('draggable')).toBeNull();
@@ -199,8 +200,7 @@ describe('DispatchBoardComponent', () => {
     type('#board_to_time', '10:30');   // nur die Uhrzeit: Das Datum folgt der Abfahrt
     el.querySelector<HTMLButtonElement>('.board-panel .btn-primary')!.click();
     const put = http.expectOne((r) => r.method === 'PUT');
-    expect(put.request.body.depot_departure_at).toBe(new Date('2027-06-09T08:00').toISOString());
-    expect(put.request.body.depot_return_at).toBe(new Date('2027-06-09T10:30').toISOString());
+    expect(put.request.body.legs).toEqual([{ id: 'l1', starts_at: new Date('2027-06-09T08:00').toISOString(), ends_at: new Date('2027-06-09T10:30').toISOString() }]);
     expect('driver_id' in put.request.body).toBeFalse();
     put.flush({});
     const load = http.expectOne((r) => r.url.endsWith('/board'));
@@ -276,23 +276,24 @@ describe('DispatchBoardComponent', () => {
     expect(Math.abs(name.left - box(main).left)).toBeLessThan(2);
   });
 
-  it('zeigt eine Reise mit mehreren Strecken als einen Eintrag und teilt sie zusammen ein', async () => {
-    const leg = (id: string, day: string) => ({ id, title: `Strecke ${id}`, date_from: day, date_to: day, time: null, time_to: null });
-    const row = (id: string, last = false) => ({ id, kind_label: 'Hinfahrt', title: `Strecke ${id}`, date_from: null, date_to: null, vehicle: null, driver: null, driver2: null,
-      status: 'entwurf' as const, locked: false, in_chain: true, stays_after: last ? null : true, stay_editable: !last });
-    start(board([trip({ id: 'a', title: 'Klassenfahrt', date_from: '2027-05-11', date_to: '2027-05-14', legs: [leg('a', '2027-05-11'), leg('b', '2027-05-14')], line: [row('a'), row('b', true)] })]));
+  it('zeigt eine Reise mit mehreren Strecken als einen Eintrag und teilt sie einmal ein', async () => {
+    start(board([trip({ id: 'a', title: 'Klassenfahrt', date_to: '2027-05-14', legs: [leg('Hin', '2027-05-11'), leg('Rück', '2027-05-14')] })]));
     expect(el.querySelectorAll('.board-open').length).toBe(1);
     expect(el.querySelector('.board-open')!.textContent).toContain('Reise mit 2 Strecken');
     el.querySelector<HTMLElement>('.board-open')!.click();
     await settle();
-    const query = http.expectOne((r) => r.url.endsWith('/availability'));
-    expect(query.request.params.get('scope')).toBe('unit');
-    query.flush({ vehicles: {}, drivers: {} });
-    fixture.detectChanges();
+    answerAvailability();
     const panel = el.querySelector('.board-panel')!;
     expect(panel.textContent).toContain('gelten für alle 2 Strecken');
-    expect(panel.querySelectorAll('app-trip-line a').length).toBe(2);
-    expect(panel.textContent).toContain('Bus bleibt vor Ort');
+    expect(panel.textContent).toContain('Strecke Rück');
+  });
+
+  it('schickt eine Reise ohne Tage zum Fahrtauftrag, weil jede Strecke eigene Zeiten hat', async () => {
+    start(board([trip({ date_from: null, date_to: null, time: null, legs: [leg('Hin', null), leg('Rück', null)] })]));
+    el.querySelector<HTMLElement>('.board-open')!.click();
+    await settle();
+    expect(el.querySelector('.board-panel form')).toBeNull();
+    expect(el.querySelector('.board-panel a')!.textContent).toContain('Fahrtauftrag öffnen');
   });
 
   it('zeigt am heutigen Tag die aktuelle Uhrzeit', async () => {

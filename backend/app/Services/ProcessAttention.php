@@ -11,7 +11,6 @@ use Illuminate\Support\Carbon;
  *  - `todo`: Wir sind dran (Entwurf festschreiben, Fahrt einteilen, Rechnung erstellen …).
  *  - `follow_up`: Der Kunde ist dran und es dauert (Angebot ohne Antwort, Zahlung überfällig oder in 3 Tagen fällig).
  *    Ein Angebot ohne Antwort zählt sofort, wenn die Abfahrt höchstens 7 Tage entfernt ist: Sonst käme die Erinnerung nach der Fahrt.
- *  - `rejected`: Der Kunde hat das Angebot abgelehnt; der Vorgang ist erledigt.
  * Ein Vorgang kann beides haben; beide Filter finden ihn dann.
  */
 class ProcessAttention
@@ -27,11 +26,11 @@ class ProcessAttention
 
     /**
      * @param  array<string, mixed>  $row
-     * @return array{todo: list<string>, follow_up: list<array{kind: string, document_id: ?string, text: string, days: int}>, rejected: bool}
+     * @return array{todo: list<string>, follow_up: list<array{kind: string, document_id: ?string, text: string, days: int}>}
      */
     public static function of(array $row, ?string $today = null): array
     {
-        $none = ['todo' => [], 'follow_up' => [], 'rejected' => false];
+        $none = ['todo' => [], 'follow_up' => []];
         if (($row['state'] ?? 'laufend') !== 'laufend') {
             return $none;
         }
@@ -54,9 +53,6 @@ class ProcessAttention
         // Angebot: Hat der Kunde reagiert?
         if ($offer && ! $hasOrder && $invoices->isEmpty()) {
             $contact = $offer['contact'] ?? null;
-            if (($contact['result'] ?? null) === 'abgesagt') {
-                return ['todo' => [], 'follow_up' => [], 'rejected' => true];
-            }
             if (($contact['result'] ?? null) === 'zugesagt') {
                 $todo[] = 'Kunde hat zugesagt: Auftragsbestätigung erstellen';
             } else {
@@ -82,7 +78,7 @@ class ProcessAttention
         if ($hasOrder && $invoices->isEmpty()) {
             $orders = collect($row['trip_orders'] ?? [])->reject(fn ($o) => $o['cancelled']);
             if ($orders->contains(fn ($o) => $o['status'] === 'entwurf')) {
-                $todo[] = 'Fahrt einteilen';
+                $todo[] = 'Fahrtauftrag fertig planen';
             }
             if ($orders->contains(fn ($o) => $o['status'] === 'disponiert')) {
                 $todo[] = 'Fahrtauftrag ausgeben';
@@ -119,7 +115,7 @@ class ProcessAttention
             }
         }
 
-        return ['todo' => array_values(array_unique($todo)), 'follow_up' => $follow, 'rejected' => false];
+        return ['todo' => array_values(array_unique($todo)), 'follow_up' => $follow];
     }
 
     private static function departureText(Carbon $departure, Carbon $today): string

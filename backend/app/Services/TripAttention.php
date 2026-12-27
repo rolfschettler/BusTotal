@@ -19,10 +19,10 @@ use Illuminate\Support\Facades\DB;
  *
  * Reihenfolge, das Dringendste gewinnt:
  *  - `abrechnen`: regelmäßige Fahrt ist vorbei und steht noch auf keiner Rechnung (Rückerfassung ist dafür nicht nötig)
- *  - `einteilen`: Datum, Bus oder Fahrer 1 fehlt (Fahrer 2 ist freiwillig)
+ *  - `einteilen`: Datum, Bus, Fahrer 1 oder eine Uhrzeit fehlt (Fahrer 2 ist freiwillig)
  *  - `erfassen`: Fahrt einer Reise ist vorbei, aber noch nicht rückerfasst
  *  - `umplanen`: Bus oder Fahrer doppelt verplant, oder Fahrer abwesend
- *  - `ausgeben`: eingeteilt, der Fahrer hat den Auftrag noch nicht
+ *  - `ausgeben`: alles geplant, der Fahrer hat den Auftrag noch nicht
  *  - `abwarten`: Der Auftrag ist beim Fahrer, die Fahrt steht bevor oder läuft
  *  - `berechnen`: rückerfasst, aber die Rechnung fehlt oder ist noch Entwurf
  *  - `zahlung`: Rechnung festgeschrieben, aber noch nicht vollständig bezahlt
@@ -69,6 +69,15 @@ class TripAttention
         $query->selectRaw("$sql as step", $bindings);
     }
 
+    /** Der nächste Schritt eines einzelnen Auftrags, nach derselben Regel wie in der Liste. */
+    public function next(TripOrder $order, Role $role): ?array
+    {
+        $query = TripOrder::query()->select('trip_orders.id')->whereKey($order->id);
+        $this->select($query);
+
+        return $this->describe($order, $query->first()?->step, $role);
+    }
+
     /** @param list<string> $steps */
     public function filter(Builder $query, array $steps): void
     {
@@ -82,7 +91,7 @@ class TripAttention
      */
     public function group(Builder $query): void
     {
-        $regular = 'trip_orders.unit_price is not null and trip_orders.journey_section_id is null';
+        $regular = 'trip_orders.unit_price is not null';
         $groups = $query->clone()->toBase();
         $groups->columns = null;
         $groups->bindings['select'] = [];
@@ -115,12 +124,12 @@ class TripAttention
             return $this->describeInvoice($order, $step, $role);
         }
         [$label, $text] = match ($step) {
-            'einteilen' => ['Einteilen', (($order->date_to ?? $order->date_from)?->toDateString() < $this->today()->toDateString() && $order->date_from ? 'Fahrt ist vorbei: ' : '').$this->missing($order)],
+            'einteilen' => $this->planning($order),
             'erfassen' => ['Rückerfassen', 'Die Fahrt ist vorbei'],
             'abrechnen' => ['Abrechnen', 'Die Fahrt ist vorbei'],
-            'umplanen' => ['Umplanen', collect($this->orders->warnings($order))->first(fn (array $w) => in_array($w['state'] ?? null, ['busy', 'absent', 'away'], true))['text'] ?? 'Doppelt verplant oder abwesend'],
-            'abwarten' => [null, ($order->date_from->toDateString() <= $this->today()->toDateString() ? 'Unterwegs' : 'Beim Fahrer').', nach der Fahrt '.($this->isRegular($order) ? 'abrechnen' : 'rückerfassen')],
-            'ausgeben' => $order->hasTimes() ? ['Ausgeben', $this->hints($order)] : ['Uhrzeiten eintragen', 'Abfahrt und Rückkehr fehlen'],
+            'umplanen' => ['Umplanen', collect($this->orders->warnings($order))->first(fn (array $w) => in_array($w['state'] ?? null, ['busy', 'absent'], true))['text'] ?? 'Doppelt verplant oder abwesend'],
+            'abwarten' => [null, ($order->date_from->toDateString() <= $this->today()->toDateString() ? 'Unterwegs' : 'Beim Fahrer').', nach der Fahrt '.($order->isRegular() ? 'abrechnen' : 'rückerfassen')],
+            'ausgeben' => ['An Fahrer ausgeben', $this->hints($order)],
         };
 
         return [
@@ -135,7 +144,7 @@ class TripAttention
         $open = [...$this->invoices()['drafts'], ...$this->invoices()['unpaid']];
         $invoice = $order->billing_document_id !== null
             ? Document::find($order->billing_document_id)
-            : Document::where('type', DocumentType::Rechnung)->whereNull('cancelled_by_id')->where('journey_id', $order->section?->journey_id)
+            : Document::where('type', DocumentType::Rechnung)->whereNull('cancelled_by_id')->where('journey_id', $order->journey_id)
                 ->whereNotNull('journey_id')->whereIn('id', $open)->orderByRaw("status = 'entwurf' desc")->orderBy('created_at')->first();
         // Festschreiben und Zahlungen buchen dürfen nur Administrator und Buchhaltung
         $books = $role !== Role::Disponent;
@@ -160,34 +169,23 @@ class TripAttention
         return array_merge($out, ['label' => $books ? $label : null, 'text' => $text, 'soon' => $pay['overdue']]);
     }
 
-    /** Regelmäßige Fahrt ohne Reise: Sie kommt ohne Rückerfassung auf die Monatsrechnung */
-    private function isRegular(TripOrder $order): bool
+    /** @return array{string, string} Taste und Grund */
+    private function planning(TripOrder $order): array
     {
-        return $order->unit_price !== null && $order->journey_section_id === null;
-    }
+        $m = $order->missing();
+        $parts = array_keys(array_filter(['Datum' => $order->date_from === null, 'Bus' => $m['vehicle'], 'Fahrer' => $m['driver'], 'Uhrzeiten' => $m['times'] !== []]));
+        $last = array_pop($parts);
+        $text = $last === null ? 'Noch nicht fertig geplant' : ($parts === [] ? $last.($last === 'Uhrzeiten' ? ' fehlen' : ' fehlt') : implode(', ', $parts)." und $last fehlen");
+        $over = $order->date_from !== null && ($order->date_to ?? $order->date_from)->toDateString() < $this->today()->toDateString();
 
-    private function missing(TripOrder $order): string
-    {
-        $own = blank($order->external_company);
-        $parts = array_keys(array_filter([
-            'Datum' => $order->date_from === null,
-            'Bus' => $own && $order->vehicle_id === null,
-            'Fahrer' => $own && $order->driver_id === null,
-        ]));
-
-        return match (count($parts)) {
-            0 => 'Noch nicht fertig eingeteilt',
-            1 => "{$parts[0]} fehlt",
-            2 => "{$parts[0]} und {$parts[1]} fehlen",
-            default => 'Datum, Bus und Fahrer fehlen',
-        };
+        return [$m['vehicle'] || $m['driver'] ? 'Einteilen' : 'Uhrzeiten eintragen', ($over ? 'Fahrt ist vorbei: ' : '').$text];
     }
 
     private function hints(TripOrder $order): string
     {
         $n = count($this->orders->warnings($order));
 
-        return $n === 0 ? 'Bus und Fahrer stehen fest' : ($n === 1 ? 'Vorher einen Hinweis prüfen' : "Vorher $n Hinweise prüfen");
+        return $n === 0 ? 'Alles geplant' : ($n === 1 ? 'Vorher einen Hinweis prüfen' : "Vorher $n Hinweise prüfen");
     }
 
     /** Grobe Vorauswahl über Spalten mit Index: Der große Bestand bezahlter Fahrten bleibt außen vor. */
@@ -211,11 +209,12 @@ class TripAttention
         return ["(case
             when trip_orders.cancelled_at is not null then null
             when trip_orders.status = 'erledigt' or trip_orders.billing_status = 'abgerechnet'
-                or (trip_orders.unit_price is not null and trip_orders.journey_section_id is null and (trip_orders.billing_document_id is not null or $past)) then $billed
-            when trip_orders.date_from is null or trip_orders.status = 'entwurf'
+                or (trip_orders.unit_price is not null and (trip_orders.billing_document_id is not null or $past)) then $billed
+            when trip_orders.date_from is null
                 or (coalesce(trip_orders.external_company, '') = '' and (trip_orders.vehicle_id is null or trip_orders.driver_id is null)) then 'einteilen'
             when $past then 'erfassen'
             when $isClash then 'umplanen'
+            when trip_orders.status = 'entwurf' then 'einteilen'
             when trip_orders.status = 'disponiert' then 'ausgeben'
             else 'abwarten'
             end)", [$today, ...$billedBindings, $today, ...$clashes]];
@@ -230,14 +229,13 @@ class TripAttention
     private function invoiceExpression(): array
     {
         ['drafts' => $drafts, 'unpaid' => $unpaid] = $this->invoices();
-        $journey = fn (string $condition) => "exists (select 1 from documents d join journey_sections s on s.journey_id = d.journey_id
-            where s.id = trip_orders.journey_section_id and d.type = 'rechnung' and d.cancelled_by_id is null and $condition)";
+        $journey = fn (string $condition) => "exists (select 1 from documents d where d.journey_id = trip_orders.journey_id and d.type = 'rechnung' and d.cancelled_by_id is null and $condition)";
 
         return ["(case
             when trip_orders.billing_document_id is not null then (case
                 when {$this->in('trip_orders.billing_document_id', $drafts)} then 'berechnen'
                 when {$this->in('trip_orders.billing_document_id', $unpaid)} then 'zahlung' end)
-            when trip_orders.unit_price is not null and trip_orders.journey_section_id is null then 'abrechnen'
+            when trip_orders.unit_price is not null then 'abrechnen'
             when {$journey("d.status = 'entwurf'")} then 'berechnen'
             when {$journey($this->in('d.id', $unpaid))} then 'zahlung'
             when {$journey("d.status <> 'entwurf'")} then null
@@ -287,7 +285,7 @@ class TripAttention
             ->whereRaw('coalesce(date_to, date_from) >= ?', [$today])
             ->where(fn ($w) => $w->whereNotNull('vehicle_id')->orWhereNotNull('driver_id'))
             ->orderBy('date_from')->orderBy('id')
-            ->get(['id', 'vehicle_id', 'driver_id', 'driver2_id', 'date_from', 'date_to', 'depot_departure_at', 'depot_return_at']);
+            ->get(['id', 'vehicle_id', 'driver_id', 'driver2_id', 'date_from', 'date_to', 'starts_at', 'ends_at']);
 
         $byResource = [];
         foreach ($trips as $t) {
@@ -303,8 +301,8 @@ class TripAttention
                 // Nach Beginn sortiert: Sobald eine Fahrt nach dem Ende beginnt, kommt keine Überschneidung mehr
                 for ($j = $i + 1; isset($list[$j]) && $list[$j]->date_from <= $a->until; $j++) {
                     $b = $list[$j];
-                    $timed = $a->depot_departure_at && $a->depot_return_at && $b->depot_departure_at && $b->depot_return_at;
-                    if (! $timed || ($a->depot_departure_at < $b->depot_return_at && $b->depot_departure_at < $a->depot_return_at)) {
+                    $timed = $a->starts_at && $a->ends_at && $b->starts_at && $b->ends_at;
+                    if (! $timed || ($a->starts_at < $b->ends_at && $b->starts_at < $a->ends_at)) {
                         $pairs[] = [$a->id, $b->id];
                     }
                 }
@@ -327,10 +325,6 @@ class TripAttention
                     $found[$t->id] = true;
                 }
             }
-        }
-
-        foreach ($this->availability->stayClashes($this->today(), Carbon::parse($trips->max('until') ?? $today)) as $id) {
-            $found[$id] = true;
         }
 
         return $this->clashes = array_map('strval', array_keys($found));

@@ -3,37 +3,36 @@ import { issueSummary, missingAssignment, nextStepAction, nextStepText, reportAc
 
 describe('Ablauf des Fahrtauftrags', () => {
   const order = (over: Partial<TripOrder>) => ({
-    status: 'disponiert', number: null, cancelled_at: null, starts_at_depot: true, ends_at_depot: true,
-    labels: { start: 'Abfahrt Betriebshof', end: 'Rückkehr Betriebshof', start_place: '', end_place: '', missing: 'Abfahrt und Rückkehr am Betriebshof' }, ...over,
+    status: 'disponiert', number: null, cancelled_at: null, legs: [], ...over,
   }) as TripOrder;
 
   it('nennt je Stand den nächsten Schritt', () => {
     expect(nextStepText(order({ status: 'entwurf' }))).toContain('speichern');
     expect(nextStepText(order({}))).toContain('erst aus');
     expect(nextStepText(order({ number: 'FA-2026-00001' }))).toContain('zurückgenommen');
-    expect(nextStepText(order({ status: 'ausgegeben', number: 'FA-2026-00001' }))).toContain('Drucken');
+    expect(nextStepText(order({ status: 'ausgegeben', number: 'FA-2026-00001' }))).toContain('Rückerfassung');
     expect(nextStepText(order({ cancelled_at: '2026-11-26T10:00:00Z' }))).toContain('findet nicht statt');
   });
 
-  it('bietet je Lage genau die Taste für den nächsten Schritt an', () => {
-    const state = { missing: [], dirty: false, canEdit: true, readOnly: false };
+  it('folgt dem Schritt, den der Server nennt, und speichert vorher', () => {
+    const at = (step: string, label: string | null, over: Partial<TripOrder> = {}, dirty = false) =>
+      nextStepAction(order({ next_step: { step, label, text: 'Grund', soon: false } as TripOrder['next_step'], ...over }), { dirty, readOnly: false });
+    expect(at('einteilen', 'Einteilen', { missing_text: 'Es fehlt noch: Uhrzeiten.' })).toEqual(jasmine.objectContaining({ kind: 'plan', text: 'Es fehlt noch: Uhrzeiten.' }));
+    expect(at('einteilen', 'Einteilen', { status: 'ausgegeben' })?.text).toContain('neu eingeteilt');
+    expect(at('einteilen', 'Einteilen', {}, true)?.kind).toBe('save');
+    expect(at('ausgeben', 'An Fahrer ausgeben')?.kind).toBe('issue');
+    expect(at('abwarten', null, { status: 'ausgegeben' })?.kind).toBe('print');
+    expect(at('abwarten', null, { status: 'ausgegeben', changed_at: '2027-05-01' })?.text).toContain('Drucken Sie ihn neu');
+    expect(at('erfassen', 'Rückerfassen')?.kind).toBe('report');
+    expect(at('berechnen', 'Rechnung erstellen')?.kind).toBe('open');
+    expect(at('einteilen', null)).toBeNull();
+    expect(nextStepAction(order({}), { dirty: false, readOnly: true })).toBeNull();
+  });
+
+  it('weiß schon beim Tippen, was fehlt', () => {
     const empty = { vehicle_id: '', external_company: '', driver_id: '' };
-    expect(nextStepAction(order({ status: 'entwurf' }), { ...state, missing: missingAssignment(empty) })?.kind).toBe('vehicle');
-    expect(nextStepAction(order({ status: 'entwurf' }), { ...state, missing: missingAssignment({ ...empty, vehicle_id: 'v' }), dirty: true })?.kind).toBe('driver');
-    expect(missingAssignment({ ...empty, external_company: 'Bus Huber' })).toEqual([]);
-    expect(nextStepAction(order({ status: 'entwurf' }), { ...state, dirty: true })?.kind).toBe('save');
-    expect(nextStepAction(order({}), state)?.kind).toBe('issue');
-    // Ohne Zeiten am Betriebshof geht es auch eingeteilt nicht weiter
-    expect(nextStepAction(order({}), { ...state, missing: ['times'] })?.kind).toBe('times');
-    expect(nextStepAction(order({ status: 'entwurf' }), { ...state, missing: ['times', 'driver'], dirty: true })?.kind).toBe('times');
-    expect(nextStepAction(order({ status: 'ausgegeben' }), state)?.kind).toBe('print');
-    // Bus und Fahrer nach dem Ausgeben herausgenommen: erst neu einteilen, dann drucken
-    const revoked = nextStepAction(order({ status: 'ausgegeben' }), { ...state, missing: missingAssignment(empty) });
-    expect(revoked?.kind).toBe('vehicle');
-    expect(revoked?.text).toContain('neu eingeteilt');
-    expect(nextStepAction(order({}), { ...state, canEdit: false, readOnly: true })).toBeNull();
-    expect(nextStepAction(order({ status: 'erledigt' }), { ...state, readOnly: true })).toBeNull();
-    expect(nextStepAction(order({ cancelled_at: '2026-11-26T10:00:00Z' }), state)).toBeNull();
+    expect(missingAssignment({ ...empty, vehicle_id: 'v' })).toEqual({ vehicle: false, driver: true });
+    expect(missingAssignment({ ...empty, external_company: 'Bus Huber' })).toEqual({ vehicle: false, driver: false });
   });
 
   it('führt auf der Rückerfassung vom Eintragen bis „erledigt“', () => {
@@ -45,16 +44,11 @@ describe('Ablauf des Fahrtauftrags', () => {
   });
 
   it('zeigt vor dem Ausgeben die Angaben zur Kontrolle', () => {
-    const text = issueSummary(order({ date_from: '2026-12-01', date_to: '2026-12-03', external_company: 'Bus Huber', depot_departure_at: '2026-12-01T05:00:00Z' }));
-    expect(text).toContain('Abfahrt Betriebshof: 01.12.');
-    // Fahrt vor Ort: der Bus steht am Ziel, die Gäste steigen vor der Abfahrt ein
-    const onSite = issueSummary(order({
-      starts_at_depot: false, ends_at_depot: false, labels: { start: 'Abfahrt', end: 'Ende der Fahrt', start_place: '', end_place: '', missing: 'Abfahrt und Ende der Fahrt' },
-      staging_at: '2026-12-31T08:00:00Z', depot_departure_at: '2026-12-31T08:30:00Z', depot_return_at: '2026-12-31T15:00:00Z',
-    }));
-    expect(onSite).not.toContain('Betriebshof');
-    expect(onSite.indexOf('Bereitstellung')).toBeLessThan(onSite.indexOf('Abfahrt:'));
-    expect(onSite).toContain('Ende der Fahrt: 31.12.');
+    const leg = (title: string, day: string) => ({ id: title, title, starts_at: `${day}T05:00:00Z`, ends_at: `${day}T15:00:00Z` }) as TripOrder['legs'][number];
+    const text = issueSummary(order({ date_from: '2026-12-01', date_to: '2026-12-03', external_company: 'Bus Huber', legs: [leg('Hin', '2026-12-01'), leg('Zurück', '2026-12-03')] }));
+    expect(text).toContain('Hin: 01.12.');
+    expect(text).toContain('Zurück: 03.12.');
+    expect(issueSummary(order({ legs: [leg('Hin', '2026-12-01')] }))).toContain('Einsatz: 01.12.');
     expect(text).toContain('Termin: 01.12.2026 – 03.12.2026');
     expect(text).toContain('Fremdunternehmer: Bus Huber');
     expect(text).toContain('bekommt eine Nummer');

@@ -11,12 +11,13 @@ use App\Models\Vehicle;
 use Database\Seeders\SettingsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Tests\Concerns\MakesTripOrders;
 use Tests\TestCase;
 
 /** Plantafel: Verfügbarkeit, Übersicht und Einteilen durch zwei Benutzer. */
 class TripBoardTest extends TestCase
 {
-    use RefreshDatabase;
+    use MakesTripOrders, RefreshDatabase;
 
     protected function setUp(): void
     {
@@ -31,14 +32,7 @@ class TripBoardTest extends TestCase
 
     private function order(array $over = []): TripOrder
     {
-        static $n = 0;
-        $order = new TripOrder;
-        $order->forceFill(array_merge([
-            'status' => TripOrderStatus::Entwurf, 'title' => 'Wien', 'trip_kind' => 'gelegenheit',
-            'vehicle_type' => 'reisebus', 'bus_no' => ++$n, 'date_from' => '2027-05-10', 'date_to' => '2027-05-10',
-        ], $over))->save();
-
-        return $order;
+        return $this->makeTripOrder($over + ['title' => 'Wien', 'date_from' => '2027-05-10', 'date_to' => array_key_exists('date_from', $over) ? null : '2027-05-10']);
     }
 
     private function free(array $query): array
@@ -73,18 +67,18 @@ class TripBoardTest extends TestCase
     public function test_frueh_und_spaetschicht_sind_nur_ein_hinweis(): void
     {
         $bus = Vehicle::factory()->create();
-        $this->order(['title' => 'Spätschicht', 'vehicle_id' => $bus->id, 'departure_at' => '2027-05-10 12:00:00']);   // 14:00 deutscher Zeit
+        $this->order(['title' => 'Spätschicht', 'vehicle_id' => $bus->id, 'starts_at' => '2027-05-10 12:00:00']);   // 14:00 deutscher Zeit
 
-        $early = $this->free(['from' => '2027-05-10', 'departure_at' => '2027-05-10T04:00:00Z']);
+        $early = $this->free(['from' => '2027-05-10', 'starts_at' => '2027-05-10T04:00:00Z']);
         $this->assertSame(['state' => 'same_day', 'text' => 'am selben Tag auch um 14:00: Spätschicht'], $early['vehicles'][$bus->id]);
 
         // Ohne Uhrzeit, mit gleicher Uhrzeit oder mehrtägig: belegt
-        foreach ([[], ['departure_at' => '2027-05-10T12:00:00Z'], ['to' => '2027-05-11', 'departure_at' => '2027-05-10T04:00:00Z']] as $over) {
+        foreach ([[], ['starts_at' => '2027-05-10T12:00:00Z'], ['to' => '2027-05-11', 'starts_at' => '2027-05-10T04:00:00Z']] as $over) {
             $this->assertSame('busy', $this->free(['from' => '2027-05-10'] + $over)['vehicles'][$bus->id]['state']);
         }
 
         // Dieselbe Regel nach dem Speichern
-        $order = $this->order(['departure_at' => '2027-05-10 04:00:00', 'vehicle_id' => $bus->id]);
+        $order = $this->order(['starts_at' => '2027-05-10 04:00:00', 'vehicle_id' => $bus->id]);
         $warnings = $this->getJson("/api/trip-orders/{$order->id}")->json('warnings');
         $this->assertSame(['vehicle_same_day'], array_column($warnings, 'code'));
         $this->assertStringContainsString('auch um 14:00: Spätschicht', $warnings[0]['text']);
@@ -97,8 +91,8 @@ class TripBoardTest extends TestCase
     public function test_mit_abfahrt_und_rueckkehr_zaehlt_die_uhrzeit(): void
     {
         $bus = Vehicle::factory()->create();
-        $times = fn (string $from, string $to) => ['depot_departure_at' => "2027-05-10T$from:00+02:00", 'depot_return_at' => "2027-05-10T$to:00+02:00"];
-        $this->order(['title' => 'Ulm', 'vehicle_id' => $bus->id, 'depot_departure_at' => '2027-05-10 06:00:00', 'depot_return_at' => '2027-05-10 08:30:00']);   // 08:00 bis 10:30
+        $times = fn (string $from, string $to) => ['starts_at' => "2027-05-10T$from:00+02:00", 'ends_at' => "2027-05-10T$to:00+02:00"];
+        $this->order(['title' => 'Ulm', 'vehicle_id' => $bus->id, 'starts_at' => '2027-05-10 06:00:00', 'ends_at' => '2027-05-10 08:30:00']);   // 08:00 bis 10:30
         $state = fn (string $from, string $to) => $this->free(['from' => '2027-05-10'] + $times($from, $to))['vehicles'][$bus->id] ?? null;
 
         $this->assertNull($state('11:00', '13:00'));
@@ -108,8 +102,8 @@ class TripBoardTest extends TestCase
         $this->assertSame(['state' => 'busy', 'text' => 'Ulm am 10.05.2027 08:00 bis 10:30 Uhr'], $state('10:00', '12:00'));
 
         // Dieselbe Regel nach dem Speichern, auch über Mitternacht hinweg
-        $order = $this->order(['vehicle_id' => $bus->id, 'depot_departure_at' => '2027-05-10 08:45:00', 'depot_return_at' => '2027-05-10 21:50:00']);   // bis 23:50
-        $late = $this->order(['vehicle_id' => $bus->id, 'date_from' => '2027-05-11', 'date_to' => '2027-05-11', 'depot_departure_at' => '2027-05-10 22:05:00', 'depot_return_at' => '2027-05-11 04:00:00']);
+        $order = $this->order(['vehicle_id' => $bus->id, 'starts_at' => '2027-05-10 08:45:00', 'ends_at' => '2027-05-10 21:50:00']);   // bis 23:50
+        $late = $this->order(['vehicle_id' => $bus->id, 'date_from' => '2027-05-11', 'date_to' => '2027-05-11', 'starts_at' => '2027-05-10 22:05:00', 'ends_at' => '2027-05-11 04:00:00']);
         $this->assertSame(['vehicle_tight'], array_column($this->getJson("/api/trip-orders/{$order->id}")->json('warnings'), 'code'));
         $this->assertStringContainsString('nur 15 Minuten', $this->getJson("/api/trip-orders/{$late->id}")->json('warnings.0.text'));
 
@@ -117,7 +111,7 @@ class TripBoardTest extends TestCase
         $this->assertSame(['08:00', '10:30', false, 'Ulm'], [$trip['time'], $trip['time_to'], $trip['times_missing'], $trip['title']]);
         // Nacheinander mit wenig Abstand ist „knapp“, eine Frist ist kein Konflikt
         $bus->update(['hu_due_date' => '2027-01-01']);
-        $this->order(['title' => 'Bonn', 'vehicle_id' => $bus->id, 'depot_departure_at' => '2027-05-10 07:00:00', 'depot_return_at' => '2027-05-10 08:35:00']);
+        $this->order(['title' => 'Bonn', 'vehicle_id' => $bus->id, 'starts_at' => '2027-05-10 07:00:00', 'ends_at' => '2027-05-10 08:35:00']);
         $trips = collect($this->getJson('/api/trip-orders/board?from=2027-05-10')->json('trips'))->keyBy('title');
         $this->assertSame([['field' => 'vehicle', 'state' => 'busy', 'day' => '2027-05-10', 'other' => 'Bonn am 10.05.2027 09:00 bis 10:35 Uhr', 'who' => $bus->fleet_number]], $trips['Ulm']['conflicts']);
         $this->assertCount(2, $trips['Ulm']['warnings']);
@@ -206,5 +200,24 @@ class TripBoardTest extends TestCase
 
         $this->putJson("/api/trip-orders/{$order->id}", ['vehicle_id' => $b->id, 'base' => ['vehicle_id' => $a->id] + $seen])->assertOk();
         $this->assertSame($b->id, $order->fresh()->vehicle_id);
+    }
+
+    public function test_eine_reise_ist_ein_eintrag_und_belegt_bus_und_fahrer_auch_an_den_standtagen(): void
+    {
+        [$bus, $driver] = [Vehicle::factory()->create(), Driver::factory()->create()];
+        $trip = $this->makeTripOrder(['title' => 'Dresden', 'vehicle_id' => $bus->id, 'driver_id' => $driver->id], [
+            ['title' => 'Hin', 'date_from' => '2027-05-10', 'date_to' => '2027-05-10', 'to_depot' => false, 'starts_at' => '2027-05-10 04:00:00', 'ends_at' => '2027-05-10 14:00:00'],
+            ['title' => 'Zurück', 'date_from' => '2027-05-14', 'date_to' => '2027-05-14', 'from_depot' => false],
+        ]);
+
+        $row = $this->as(Role::Disponent)->getJson('/api/trip-orders/board?from=2027-05-10')->assertOk()->assertJsonCount(1, 'trips')->json('trips.0');
+        $this->assertSame([$trip->id, '2027-05-10', '2027-05-14', '06:00', null, true], [$row['id'], $row['date_from'], $row['date_to'], $row['time'], $row['time_to'], $row['times_missing']]);
+        $this->assertSame([['Hin', '06:00', '16:00', 'Ankunft am Ziel'], ['Zurück', null, null, 'Rückkehr Betriebshof']],
+            array_map(fn ($l) => [$l['title'], $l['time'], $l['time_to'], $l['labels']['end']], $row['legs']));
+
+        // Am 12. steht der Bus in Dresden: für eine andere Fahrt belegt
+        $free = $this->free(['from' => '2027-05-12']);
+        $this->assertSame(['busy', 'busy'], [$free['vehicles'][$bus->id]['state'], $free['drivers'][$driver->id]['state']]);
+        $this->assertSame([], $this->free(['from' => '2027-05-15'])['vehicles']);
     }
 }

@@ -29,6 +29,9 @@ Jeder Benutzer hat eine Rolle. Sie bestimmt, was er sehen und ändern darf.
 | Fahrer ansehen, anlegen, ändern, archivieren | ja | ja | nein | nein |
 | Fahrer wiederherstellen | ja | nein | nein | nein |
 | Streckenplanung nutzen | ja | ja | nein | nein |
+| Angebot und Auftragsbestätigung festschreiben | ja | ja | ja | nein |
+| Rechnungen festschreiben und stornieren, Zahlungen buchen | ja | nein | ja | nein |
+| Fahrtaufträge planen und ausgeben | ja | ja | nein | nein |
 | Kundendaten exportieren (Auskunft) | ja | ja | ja | nein |
 | Kunden anonymisieren (DSGVO-Löschung) | ja | nein | ja | nein |
 | Kunden wiederherstellen | ja | nein | nein | nein |

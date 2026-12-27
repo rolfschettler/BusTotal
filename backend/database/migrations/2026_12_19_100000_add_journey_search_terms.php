@@ -1,9 +1,7 @@
 <?php
 
-use App\Support\JourneySearchTerms;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
@@ -18,9 +16,6 @@ return new class extends Migration
             $table->primary(['journey_id', 'term']);
             $table->index(['term', 'journey_id']);
         });
-
-        // Vorhandene Reisen nachtragen
-        DB::table('journeys')->orderBy('id')->pluck('id')->each(fn (string $id) => JourneySearchTerms::refresh($id));
     }
 
     public function down(): void

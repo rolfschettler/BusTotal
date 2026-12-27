@@ -6,14 +6,13 @@ use App\Enums\DocumentStatus;
 use App\Enums\DocumentType;
 use App\Enums\SectionKind;
 use App\Models\Document;
-use App\Models\Journey;
 use App\Models\JourneySection;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Hält Abreise und Rückkehr im Angebot und das Datum der Strecken gleich, egal wo man es einträgt:
+ * Hält Abreise und Rückkehr im Entwurf (Angebot oder Auftragsbestätigung) und das Datum der Strecken gleich, egal wo man es einträgt:
  *  - Reise mit EINER Strecke: Ihr Datum ist die Abreise.
  *  - Mehrere Strecken: Die Hinfahrt bekommt die Abreise, die Rückfahrt die Rückkehr. Fahrten vor Ort bleiben, wie sie sind.
  * Preise werden dabei nie neu gerechnet. Nur wenn das neue Datum einen anderen Preis ergäbe (Zuschlag), gilt die Strecke
@@ -27,9 +26,10 @@ class SectionDates
      * Vom Beleg an die Strecken. Ein Datum, das an der Strecke fehlt, wird immer ergänzt; ein vorhandenes nur ersetzt,
      * wenn es im Beleg gerade geändert wurde ($fromChanged / $toChanged).
      */
-    public function fromDocument(Journey $journey, ?Carbon $from, ?Carbon $to, bool $fromChanged = false, bool $toChanged = false): void
+    public function fromDocument(Document $document, bool $fromChanged = false, bool $toChanged = false): void
     {
-        $sections = $this->sections($journey->id);
+        [$from, $to] = [$document->service_date_from, $document->service_date_to];
+        $sections = $this->sections($document->journey_id);
         $single = $sections->count() === 1;
 
         foreach ($sections as $section) {
@@ -41,14 +41,14 @@ class SectionDates
             if ($date === null || ($section->start_on !== null && ! $changed) || $section->start_on?->isSameDay($date)) {
                 continue;
             }
-            $this->move($section, $date);
+            $this->move($document, $section, $date);
         }
     }
 
-    /** Eine neue Strecke ohne Datum übernimmt es aus dem Angebotsentwurf (nur Hinfahrt und Rückfahrt). */
+    /** Eine neue Strecke ohne Datum übernimmt es aus dem Entwurf (nur Hinfahrt und Rückfahrt). */
     public function fillNew(JourneySection $section): void
     {
-        $draft = $section->start_on === null ? $this->offerDraft($section->journey_id) : null;
+        $draft = $section->start_on === null ? $this->planningDraft($section->journey_id) : null;
         $date = match ($draft === null ? null : $section->kind) {
             SectionKind::Hinfahrt => $draft->service_date_from,
             SectionKind::Rueckfahrt => $draft->service_date_to?->copy()->subDays($this->days($section) - 1),
@@ -59,10 +59,10 @@ class SectionDates
         }
     }
 
-    /** Von der Strecke an den Angebotsentwurf, nachdem ihr Datum eingetragen oder geändert wurde. */
+    /** Von der Strecke an den Entwurf, nachdem ihr Datum eingetragen oder geändert wurde. */
     public function toDraft(JourneySection $section): void
     {
-        $draft = $this->offerDraft($section->journey_id);
+        $draft = $this->planningDraft($section->journey_id);
         if ($draft === null || $section->start_on === null) {
             return;
         }
@@ -81,16 +81,17 @@ class SectionDates
     }
 
     /** Datum setzen. War die Strecke im Angebot aktuell und ändert sich ihr Preis nicht, bleibt sie aktuell. */
-    private function move(JourneySection $section, Carbon $date): void
+    private function move(Document $document, JourneySection $section, Carbon $date): void
     {
-        $current = $section->priced_signature !== null && $section->priced_signature === $this->quotes->signature($section);
+        $priced = $document->section_signatures[$section->id] ?? null;
+        $current = $priced !== null && $priced === $this->quotes->signature($section);
         $before = $current ? $this->prices($section) : null;
 
         $section->forceFill(['start_on' => $date->toDateString()])->save();
 
         // Auch ohne bildbaren Preis (Strecke ohne Kilometer): Dann gäbe es nichts neu zu rechnen.
         if ($current && $before === $this->prices($section)) {
-            $section->forceFill(['priced_signature' => $this->quotes->signature($section)])->save();
+            $document->forceFill(['section_signatures' => [$section->id => $this->quotes->signature($section)] + $document->section_signatures])->save();
         }
     }
 
@@ -115,10 +116,10 @@ class SectionDates
         return JourneySection::where('journey_id', $journeyId)->with('vehicles')->orderBy('position')->get();
     }
 
-    private function offerDraft(string $journeyId): ?Document
+    private function planningDraft(string $journeyId): ?Document
     {
-        return Document::where('journey_id', $journeyId)->whereNull('source_id')
-            ->where('type', DocumentType::Angebot->value)->where('status', DocumentStatus::Entwurf->value)
+        return Document::where('journey_id', $journeyId)
+            ->whereIn('type', [DocumentType::Angebot->value, DocumentType::Auftragsbestaetigung->value])->where('status', DocumentStatus::Entwurf->value)
             ->orderByDesc('created_at')->orderByDesc('id')->first();
     }
 }

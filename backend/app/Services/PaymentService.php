@@ -115,14 +115,14 @@ class PaymentService
      */
     public function deductingInvoices(Collection $documents): array
     {
-        $advances = $documents->filter(fn (Document $d) => $d->type === DocumentType::Anzahlung && $d->source_id !== null);
+        $advances = $documents->filter(fn (Document $d) => $d->type === DocumentType::Anzahlung && $d->journey_id !== null);
         if ($advances->isEmpty()) {
             return [];
         }
 
         $ids = $advances->pluck('id')->flip();
         $out = [];
-        $invoices = Document::whereIn('source_id', $advances->pluck('source_id')->unique()->values())
+        $invoices = Document::whereIn('journey_id', $advances->pluck('journey_id')->unique()->values())
             ->where('type', DocumentType::Rechnung)->where('status', DocumentStatus::Festgeschrieben)->whereNull('cancelled_by_id')
             ->get(['id', 'number', 'deductions']);
         foreach ($invoices as $invoice) {

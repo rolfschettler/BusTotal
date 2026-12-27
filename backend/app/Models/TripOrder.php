@@ -10,12 +10,12 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Support\Carbon;
 use LogicException;
 
 /**
- * Fahrtauftrag: eine Strecke mit einem Bus. Entsteht als Entwurf aus der Auftragsbestätigung; Fahrzeug und Fahrer weist der Disponent zu.
- * Mit dem ersten Ausgeben gibt es eine Nummer (sie bleibt auch nach dem Zurücknehmen), ab der Abrechnung ist der Auftrag gesperrt. Das Modell setzt das durch, nicht nur die Schnittstelle.
+ * Fahrtauftrag: ein Bus mit allen seinen Strecken einer Reise (oder eine regelmäßige Fahrt ohne Reise). Er entsteht aus der
+ * festgeschriebenen Auftragsbestätigung (TripOrderBuilder); Bus, Fahrer und Zeiten trägt der Disponent ein. Mit dem ersten Ausgeben gibt es
+ * eine Nummer (sie bleibt auch nach dem Zurücknehmen), ab der Abrechnung ist der Auftrag gesperrt. Das Modell setzt das durch, nicht nur die Schnittstelle.
  */
 class TripOrder extends Model
 {
@@ -24,11 +24,8 @@ class TripOrder extends Model
     /** Nur diese Felder kommen aus Formularen. Alles andere setzt der TripOrderService. */
     protected $fillable = [
         'title', 'vehicle_id', 'external_company', 'external_plate', 'driver_id', 'driver2_id',
-        'date_from', 'date_to', 'depot_departure_at', 'staging_at', 'departure_at', 'depot_return_at', 'passengers', 'driver_note', 'notes', 'collective_only',
+        'passengers', 'driver_note', 'notes', 'collective_only',
     ];
-
-    /** Wie in der Datenbank: ohne andere Angabe beginnt und endet der Einsatz am Betriebshof */
-    protected $attributes = ['starts_at_depot' => true, 'ends_at_depot' => true];
 
     protected function casts(): array
     {
@@ -36,15 +33,11 @@ class TripOrder extends Model
             'status' => TripOrderStatus::class,
             'trip_kind' => TripKind::class,
             'vehicle_type' => VehicleType::class,
-            'route' => 'array',
             'date_from' => 'date:Y-m-d',
             'date_to' => 'date:Y-m-d',
-            'starts_at_depot' => 'boolean',
-            'ends_at_depot' => 'boolean',
-            'depot_departure_at' => 'datetime',
-            'staging_at' => 'datetime',
-            'departure_at' => 'datetime',
-            'depot_return_at' => 'datetime',
+            'starts_at' => 'datetime',
+            'ends_at' => 'datetime',
+            'changed_at' => 'datetime',
             'issued_at' => 'datetime',
             'cancelled_at' => 'datetime',
             'completed_at' => 'datetime',
@@ -72,46 +65,56 @@ class TripOrder extends Model
         });
     }
 
-    /**
-     * Bezeichnungen für Beginn (`depot_departure_at`) und Ende (`depot_return_at`) des Einsatzes. Steht der Bus vorher oder nachher am
-     * Ziel der Reise, sind das nicht die Zeiten am Betriebshof (App\Support\TripFrame). Formular, Plantafel und Fahrerblatt nutzen dieselben.
-     *
-     * @return array{start: string, end: string, start_place: string, end_place: string, missing: string}
-     */
-    public function labels(): array
+    /** Alle Strecken dieses Busses, in der Reihenfolge der Reise */
+    public function legs(): HasMany
     {
-        [$out, $back] = [$this->starts_at_depot, $this->ends_at_depot];
-        $stops = array_values($this->route['trip']['stops'] ?? []);
-        $end = $back ? 'Rückkehr Betriebshof' : ($out ? 'Ankunft am Ziel' : 'Ende der Fahrt');
-
-        return [
-            'start' => $out ? 'Abfahrt Betriebshof' : ($back ? 'Abfahrt am Ziel' : 'Abfahrt'),
-            'end' => $end,
-            'start_place' => $out ? '' : (string) ($stops[0]['label'] ?? ''),
-            // Ein Ausflug mit Rückweg endet wieder am ersten Halt
-            'end_place' => $back || $stops === [] ? '' : (string) ($stops[$this->isRoundTrip() ? 0 : count($stops) - 1]['label'] ?? ''),
-            // Für Sätze wie „Es fehlen noch …“
-            'missing' => $out && $back ? 'Abfahrt und Rückkehr am Betriebshof' : ($out ? 'Abfahrt am Betriebshof und Ankunft am Ziel'
-                : ($back ? 'Abfahrt am Ziel und Rückkehr zum Betriebshof' : 'Abfahrt und Ende der Fahrt')),
-        ];
+        return $this->hasMany(TripOrderLeg::class)->orderBy('position');
     }
 
-    /** Führt die Strecke wieder zum ersten Halt zurück? Der Rückweg steht nicht unter den Halten. */
-    public function isRoundTrip(): bool
+    public function journey(): BelongsTo
     {
-        return ! empty($this->route['trip']['round_trip']);
+        return $this->belongsTo(Journey::class);
     }
 
-    /** Beginn der Fahrt: ab Betriebshof, bei älteren Aufträgen ohne diese Angabe die Abfahrt beim Kunden */
-    public function startsAt(): ?Carbon
+    /** Regelmäßige Fahrt ohne Reise (Werksverkehr) */
+    public function isRegular(): bool
     {
-        return $this->depot_departure_at ?? $this->departure_at;
+        return $this->unit_price !== null;
     }
 
-    /** Sind Beginn und Ende des Einsatzes mit Uhrzeit bekannt (siehe labels())? Neue Aufträge aus einer Auftragsbestätigung haben sie noch nicht. */
+    /** Sind Beginn und Ende des ganzen Einsatzes mit Uhrzeit bekannt? Dann rechnet TripAvailability mit Uhrzeiten statt mit Tagen. */
     public function hasTimes(): bool
     {
-        return $this->depot_departure_at !== null && $this->depot_return_at !== null;
+        return $this->starts_at !== null && $this->ends_at !== null;
+    }
+
+    /** Tage und Zeiten des Auftrags folgen seinen Strecken. Listen, Plantafel und Abrechnung nutzen sie. */
+    public function syncSpan(): static
+    {
+        $legs = $this->legs()->get();
+
+        return $this->forceFill([
+            'date_from' => $legs->pluck('date_from')->filter()->min()?->toDateString(),
+            'date_to' => $legs->map(fn (TripOrderLeg $l) => $l->date_to ?? $l->date_from)->filter()->max()?->toDateString(),
+            'starts_at' => $legs->first()?->starts_at,
+            'ends_at' => $legs->last()?->ends_at,
+        ]);
+    }
+
+    /**
+     * Was für den Stand „Geplant“ noch fehlt: Bus, Fahrer (oder Fremdunternehmer) und die Uhrzeiten jeder Strecke.
+     *
+     * @return array{vehicle: bool, driver: bool, times: list<string>} times: Bezeichnungen der Strecken ohne Uhrzeiten
+     */
+    public function missing(): array
+    {
+        $own = blank($this->external_company);
+
+        return [
+            'vehicle' => $own && $this->vehicle_id === null,
+            'driver' => $own && $this->driver_id === null,
+            'times' => $this->legs->reject(fn (TripOrderLeg $l) => $l->hasTimes())->pluck('title')->values()->all(),
+        ];
     }
 
     /** Mit der Reise abgesagt: wird nicht mehr disponiert, behält aber seinen Stand für den Fall, dass die Absage zurückgenommen wird. */
@@ -129,12 +132,6 @@ class TripOrder extends Model
     public function isRevoked(): bool
     {
         return $this->number !== null && ! $this->isIssued();
-    }
-
-    /** Zustiegsstellen in Reihenfolge der Abholung */
-    public function boardings(): HasMany
-    {
-        return $this->hasMany(TripOrderBoarding::class)->orderBy('position');
     }
 
     // ---------- Rückerfassung ----------
@@ -157,11 +154,6 @@ class TripOrder extends Model
     public function costs(): HasMany
     {
         return $this->hasMany(TripOrderCost::class)->orderBy('position');
-    }
-
-    public function section(): BelongsTo
-    {
-        return $this->belongsTo(JourneySection::class, 'journey_section_id');
     }
 
     public function document(): BelongsTo

@@ -28,13 +28,15 @@ class TripReportController extends Controller
         $data = $request->validate([
             'actual_passengers' => ['nullable', 'string', 'max:40'],
             'report_notes' => ['nullable', 'string', 'max:4000'],
-            'times' => ['present', 'array', 'max:60'],
-            'times.*.event' => ['required', 'string', 'max:100'],
-            'times.*.date' => ['nullable', 'date_format:Y-m-d'],
-            'times.*.place' => ['nullable', 'string', 'max:150'],
-            'times.*.time' => ['nullable', 'regex:/^([01]\d|2[0-3]):[0-5]\d$/'],
-            'times.*.km' => $km,
-            'times.*.leg' => ['nullable', 'in:betriebshof,befoerderung,leerfahrt'],
+            'legs' => ['present', 'array', 'max:30'],
+            'legs.*.id' => ['required', 'uuid'],
+            'legs.*.times' => ['present', 'array', 'max:60'],
+            'legs.*.times.*.event' => ['required', 'string', 'max:100'],
+            'legs.*.times.*.date' => ['nullable', 'date_format:Y-m-d'],
+            'legs.*.times.*.place' => ['nullable', 'string', 'max:150'],
+            'legs.*.times.*.time' => ['nullable', 'regex:/^([01]\d|2[0-3]):[0-5]\d$/'],
+            'legs.*.times.*.km' => $km,
+            'legs.*.times.*.leg' => ['nullable', 'in:betriebshof,befoerderung,leerfahrt'],
             'borders' => ['present', 'array', 'max:20'],
             'borders.*.country' => ['required', 'string', 'max:60'],
             'borders.*.km_in' => $km,
@@ -54,9 +56,9 @@ class TripReportController extends Controller
             'costs.*.travel_service' => ['required', 'boolean'],
             'costs.*.charge_customer' => ['required', 'boolean'],
         ], [
-            'times.*.event.required' => 'Bitte jede Zeile bei „Zeiten und Kilometer“ benennen.',
-            'times.*.time.regex' => 'Bitte die Uhrzeit als HH:MM angeben, zum Beispiel 06:30.',
-            'times.*.km.integer' => 'Kilometerstände bitte als ganze Zahl eingeben.',
+            'legs.*.times.*.event.required' => 'Bitte jede Zeile bei „Zeiten und Kilometer“ benennen.',
+            'legs.*.times.*.time.regex' => 'Bitte die Uhrzeit als HH:MM angeben, zum Beispiel 06:30.',
+            'legs.*.times.*.km.integer' => 'Kilometerstände bitte als ganze Zahl eingeben.',
             'borders.*.country.required' => 'Bitte bei jedem Grenzübertritt das Land angeben.',
             'borders.*.km_in.integer' => 'Kilometerstände bitte als ganze Zahl eingeben.',
             'borders.*.km_out.integer' => 'Kilometerstände bitte als ganze Zahl eingeben.',
@@ -65,9 +67,13 @@ class TripReportController extends Controller
             'costs.*.amount.numeric' => 'Beträge bitte als Zahl eingeben.',
         ]);
         // Die geprüften Daten können die Zeilen in anderer Reihenfolge liefern: nach der Zeilennummer ordnen
-        foreach (['times', 'borders', 'extras', 'costs'] as $list) {
+        foreach (['legs', 'borders', 'extras', 'costs'] as $list) {
             ksort($data[$list]);
         }
+        foreach ($data['legs'] as &$leg) {
+            ksort($leg['times']);
+        }
+        unset($leg);
 
         return response()->json($this->payload($this->reports->save($tripOrder, $data)));
     }
@@ -90,7 +96,7 @@ class TripReportController extends Controller
     /** Der Fahrtauftrag in der Kurzform, seine Rückerfassung und die Auswahllisten. */
     private function payload(TripOrder $order): array
     {
-        $order->load(['customer', 'vehicle', 'driver', 'driver2', 'section']);
+        $order->load(['customer', 'vehicle', 'driver', 'driver2']);
         $pricing = PricingSetting::current();
 
         return [
@@ -100,7 +106,7 @@ class TripReportController extends Controller
                 'cancelled_at' => $order->cancelled_at?->toIso8601String(), 'billing_status' => $order->billing_status,
                 'billing_document' => $order->billingDocument?->only(['id', 'number']),
                 'date_from' => $order->date_from?->toDateString(), 'date_to' => $order->date_to?->toDateString(),
-                'journey_id' => $order->section?->journey_id, 'customer' => $order->customer?->display_name,
+                'journey_id' => $order->journey_id, 'customer' => $order->customer?->display_name,
                 'vehicle' => $order->vehicle?->display_name, 'external_company' => $order->external_company,
                 'drivers' => array_values(array_filter([$order->driver?->display_name, $order->driver2?->display_name])),
                 'passengers' => $order->passengers,

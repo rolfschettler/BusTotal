@@ -27,7 +27,7 @@ final class JourneySearchTerms
         }
 
         $texts = [$title];
-        foreach (DB::table('journey_sections')->where('journey_id', $journeyId)->get(['title', 'tour_data']) as $section) {
+        foreach (DB::table('journey_sections')->where('journey_id', $journeyId)->whereNull('deleted_at')->get(['title', 'tour_data']) as $section) {
             $texts[] = (string) $section->title;
             $tour = $section->tour_data ? json_decode($section->tour_data, true) : null;
             foreach ($tour['stops'] ?? [] as $stop) {

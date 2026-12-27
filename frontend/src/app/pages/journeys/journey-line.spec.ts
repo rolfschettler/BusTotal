@@ -8,13 +8,13 @@ describe('Linienplan der Reise', () => {
     journeyLine({ sections: [], documents: [], trip_order_list: [], state: 'laufend', ...over } as unknown as Data).map((s) => s.state);
 
   it('beginnt bei den Strecken', () => {
-    expect(states({})).toEqual(['current', 'open', 'open', 'open', 'open', 'open']);
+    expect(states({})).toEqual(['current', 'open', 'open', 'open', 'open', 'open', 'open']);
   });
 
   it('rückt mit festgeschriebenen Belegen weiter, Entwürfe und Stornos zählen nicht', () => {
     const sections = [{}];
-    expect(states({ sections, documents: [doc('angebot', { status: 'entwurf' })] })).toEqual(['done', 'current', 'open', 'open', 'open', 'open']);
-    expect(states({ sections, documents: [doc('angebot'), doc('auftragsbestaetigung', { cancelled: true })] })).toEqual(['done', 'done', 'current', 'open', 'open', 'open']);
+    expect(states({ sections, documents: [doc('angebot', { status: 'entwurf' })] })).toEqual(['done', 'current', 'open', 'open', 'open', 'open', 'open']);
+    expect(states({ sections, documents: [doc('angebot'), doc('auftragsbestaetigung', { cancelled: true })] })).toEqual(['done', 'done', 'current', 'open', 'open', 'open', 'open']);
   });
 
   it('steht beim Fahrtauftrag, bis jeder Fahrer seinen Auftrag hat', () => {
@@ -27,10 +27,17 @@ describe('Linienplan der Reise', () => {
     const open = [{ status: 'erledigt', cancelled_at: null }, { status: 'ausgegeben', cancelled_at: null }];
     expect(states({ documents, trip_order_list: open })[4]).toBe('current');
     const finished = [{ status: 'erledigt', cancelled_at: null }, { status: 'entwurf', cancelled_at: '2026-11-01' }];
-    expect(states({ documents, trip_order_list: finished })).toEqual(['done', 'done', 'done', 'done', 'done', 'current']);
+    expect(states({ documents, trip_order_list: finished })).toEqual(['done', 'done', 'done', 'done', 'done', 'current', 'open']);
+  });
+
+  it('trennt Rechnung und Zahlung', () => {
+    const at = (state: string) => states({ documents: [doc('rechnung', { payment_state: state })] }).slice(5);
+    expect([at('offen'), at('bezahlt')]).toEqual([['done', 'current'], ['done', 'done']]);
+    // Abgelehntes Angebot: erledigt, aber nicht bezahlt
+    expect(states({ documents: [doc('angebot')], state: 'abgeschlossen' })).toEqual(['done', 'done', 'open', 'open', 'open', 'open', 'open']);
   });
 
   it('zeigt bei einer abgesagten Reise keine aktuelle Haltestelle', () => {
-    expect(states({ sections: [{}], state: 'abgesagt' })).toEqual(['done', 'open', 'open', 'open', 'open', 'open']);
+    expect(states({ sections: [{}], state: 'abgesagt' })).toEqual(['done', 'open', 'open', 'open', 'open', 'open', 'open']);
   });
 });

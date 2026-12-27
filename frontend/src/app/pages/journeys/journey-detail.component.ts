@@ -4,12 +4,14 @@ import { Component, ElementRef, OnInit, computed, effect, inject, signal, viewCh
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { NgbModal } from '@ng-bootstrap/ng-bootstrap';
+import { Observable } from 'rxjs';
 import { AuthService } from '../../core/auth.service';
 import { BackNavigation } from '../../core/back-navigation.service';
 import { ConfirmService } from '../../core/confirm.service';
 import { httpErrorText } from '../../core/http-error';
 import { JourneyDetail, JourneyDetailSection, JourneyService, SectionState } from '../../core/journey.service';
 import { statusBadge } from '../../core/trip-order.service';
+import { DocumentService, documentState } from '../../core/document.service';
 import { HelpLinkComponent } from '../../help/help-link.component';
 import { CustomerPickerComponent, PickedCustomer } from '../../shared/customer-picker.component';
 import { RouteLineComponent } from '../../shared/route-line.component';
@@ -17,6 +19,7 @@ import { formatDuration } from '../route-planning/route-planning-view';
 import { formatAmount } from '../documents/document-calc';
 import { JourneyCancelModalComponent } from './journey-cancel-modal.component';
 import { journeyLine } from './journey-line';
+import { StepAction, journeyStep } from './journey-step';
 import { STAGE_LABELS } from './journey-list.component';
 
 /** Bezeichnungen der Belegarten für die Kette. */
@@ -33,7 +36,7 @@ const STATE_LABELS: Record<SectionState, string> = { neu: 'neu', geaendert: 'ge�
 /**
  * Die Reise: Hier plant man sie Schritt für Schritt. Name und Kunde ändern, Strecken hinzufügen, ändern und entfernen
  * (Hinfahrt, Fahrten vor Ort, Rückfahrt) und aus ihnen das Angebot erstellen. Ändert man später eine Strecke, gleicht
- * „Angebot aktualisieren“ die Positionen dieser Strecke im Entwurf ab. Dazu die Belege und der nächste Schritt.
+ * „Angebot aktualisieren“ die Positionen dieser Strecke im Entwurf ab; nach dem Festschreiben heißt es „Neues Angebot“ oder „Auftrag ändern“. Dazu die Belege und der nächste Schritt.
  */
 @Component({
   selector: 'app-journey-detail',
@@ -43,6 +46,7 @@ const STATE_LABELS: Record<SectionState, string> = { neu: 'neu', geaendert: 'ge�
 })
 export class JourneyDetailComponent implements OnInit {
   private api = inject(JourneyService);
+  private documents = inject(DocumentService);
   private route = inject(ActivatedRoute);
   private router = inject(Router);
   private auth = inject(AuthService);
@@ -176,7 +180,7 @@ export class JourneyDetailComponent implements OnInit {
   async reactivate() {
     const j = this.journey();
     if (!j || this.busy()) return;
-    const orders = j.trip_orders.cancelled ?? 0;
+    const orders = j.trip_orders.cancelled;
     const ok = await this.confirm.ask({
       title: 'Absage zurücknehmen',
       message: `Die Reise „${j.title}“ gilt wieder als laufend.` + (orders
@@ -238,8 +242,10 @@ export class JourneyDetailComponent implements OnInit {
     const inDraft = this.stateOf(s.id) !== 'neu' && !!j.quote.draft_id;
     const ok = await this.confirm.ask({
       title: 'Strecke entfernen',
-      message: inDraft
-        ? `Die Strecke „${s.title}“ aus der Reise und aus dem Angebot entfernen?`
+      message: j.quote.issued_id && !j.quote.draft_id && this.stateOf(s.id) !== 'neu'
+        ? `Die Strecke „${s.title}“ aus der Reise entfernen? Der festgeschriebene Beleg nennt sie weiter, bis Sie ${j.quote.issued_type === 'angebot' ? 'ein neues Angebot erstellen' : 'den Auftrag ändern'}.`
+        : inDraft
+        ? `Die Strecke „${s.title}“ aus der Reise und aus dem Entwurf entfernen?`
         : `Die Strecke „${s.title}“ aus der Reise entfernen?`,
       confirmLabel: 'Entfernen',
       danger: true,
@@ -267,112 +273,78 @@ export class JourneyDetailComponent implements OnInit {
     return j.sections.filter((s) => this.stateOf(s.id) === 'geaendert').map((s) => s.title);
   });
 
-  /** „Angebot erstellen“ oder „Angebot aktualisieren“; bei geänderten Strecken erst nachfragen (Handänderungen daran gehen verloren). */
-  async quote() {
+  /** Angebot oder Auftrag aus den Strecken (siehe `QuoteStatus.action`). Stehen von Hand geänderte Preise auf dem Spiel, erst nachfragen. */
+  async quote(type: 'angebot' | 'auftragsbestaetigung' = 'angebot') {
     const j = this.journey();
     if (!j || this.busy()) return;
     const changed = this.changedTitles();
-    if (j.quote.draft_id && changed.length) {
+    if (j.quote.action !== 'create' && changed.length) {
       const ok = await this.confirm.ask({
-        title: 'Angebot aktualisieren',
-        message: `Im Angebot ${changed.length === 1 ? 'wird die Strecke' : 'werden die Strecken'} ${changed.map((t) => `„${t}“`).join(', ')} neu gerechnet. Preise oder Texte, die Sie dort von Hand geändert haben, gehen dabei verloren. Alle anderen Strecken im Angebot bleiben, wie sie sind. Fortfahren?`,
-        confirmLabel: 'Aktualisieren',
+        title: this.quoteLabel(),
+        message: `${changed.length === 1 ? 'Die Strecke wird' : 'Die Strecken werden'} neu gerechnet: ${changed.map((t) => `„${t}“`).join(', ')}. Preise oder Texte, die Sie dort von Hand geändert haben, gehen dabei verloren. Alle anderen Positionen bleiben, wie sie sind. Fortfahren?`,
+        confirmLabel: 'Neu rechnen',
       });
       if (!ok) return;
     }
+    this.open(this.api.quote(j.id, type), 'Der Beleg konnte nicht erstellt werden.');
+  }
+
+  /** Taste für eine neue Fassung oder den Abgleich des Entwurfs */
+  quoteLabel(): string {
+    const q = this.journey()?.quote;
+    if (q?.action === 'new_offer') return 'Neues Angebot';
+    if (q?.action === 'change_order') return 'Auftrag ändern';
+    return q?.draft_type === 'auftragsbestaetigung' ? 'Auftrag aktualisieren' : 'Angebot aktualisieren';
+  }
+
+  /** Einen Beleg anlegen oder ändern und ihn dann öffnen */
+  private open(request: Observable<{ id: string }>, errorText: string) {
     this.busy.set(true);
-    this.api.quote(j.id).subscribe({
+    request.subscribe({
       next: (r) => {
         this.busy.set(false);
-        this.router.navigate(['/belege', r.id]);
+        void this.router.navigate(['/belege', r.id]);
       },
       error: (e: HttpErrorResponse) => {
         this.busy.set(false);
-        this.notify(false, httpErrorText(e, 'Das Angebot konnte nicht erstellt werden.'));
+        this.notify(false, httpErrorText(e, errorText));
       },
     });
+  }
+
+  /** Die Taste im Kasten „Nächster Schritt“ */
+  doStep(a: StepAction) {
+    if (a.kind === 'quote') void this.quote();
+    else if (a.kind === 'order') this.open(this.documents.convert(a.documentId!, 'auftragsbestaetigung'), 'Die Auftragsbestätigung konnte nicht erstellt werden.');
+    else if (a.kind === 'invoice') this.open(this.documents.convert(a.documentId!, 'rechnung'), 'Die Rechnung konnte nicht erstellt werden.');
+    else void this.router.navigate(a.link!, { queryParams: a.queryParams, fragment: a.fragment });
   }
 
   readonly amount = formatAmount;
   readonly duration = formatDuration;
   readonly stageLabels = STAGE_LABELS;
   readonly badge = statusBadge;
+  readonly documentState = documentState;
   typeLabel = (t: string) => TYPE_LABELS[t] ?? t;
 
-  /** Die Fahrtaufträge der Reise im Überblick (entstehen mit der Auftragsbestätigung). */
-  orders = computed(() => this.journey()?.trip_orders ?? null);
+  /** Zahlungen buchen und Rechnungen festschreiben dürfen Administrator und Buchhaltung. */
+  private canBook = computed(() => ['admin', 'buchhaltung'].includes(this.auth.user()?.role ?? ''));
 
-  /** Der Beleg, bei dem es weitergeht: der zuletzt angelegte, der nicht storniert ist (sonst der letzte). */
-  latest = computed(() => {
-    const docs = this.journey()?.documents ?? [];
-    return [...docs].reverse().find((d) => !d.cancelled && d.type !== 'gutschrift') ?? docs[docs.length - 1] ?? null;
-  });
-
-  /**
-   * Der Auftrag, sobald er verbindlich ist: die gültige festgeschriebene Auftragsbestätigung, solange danach nur Anzahlungen kamen.
-   * Dann führt der nächste Schritt zu den Fahrtaufträgen und zur Auftragsbestätigung, dort entsteht auch die Anzahlung.
-   */
-  confirmation = computed(() => {
-    const d = this.latest();
-    if (!d || d.status === 'entwurf' || !['auftragsbestaetigung', 'anzahlung'].includes(d.type)) return null;
-    return this.journey()?.documents.find((x) => x.type === 'auftragsbestaetigung' && x.status === 'festgeschrieben' && !x.cancelled) ?? null;
-  });
-  /** Gibt es schon eine gültige Anzahlungsrechnung (auch als Entwurf)? */
-  hasAdvance = computed(() => !!this.journey()?.documents.some((x) => x.type === 'anzahlung' && !x.cancelled));
-
-  /** Zahlungen buchen dürfen Administrator und Buchhaltung. */
-  canBook = computed(() => ['admin', 'buchhaltung'].includes(this.auth.user()?.role ?? ''));
-  /** Die älteste Rechnung oder Anzahlungsrechnung der Reise, zu der noch Geld fehlt: Dorthin führt ein Link. */
-  openPayment = computed(
-    () => this.journey()?.documents.find((x) => !x.cancelled && (x.payment_state === 'offen' || x.payment_state === 'teilweise')) ?? null,
-  );
-
-  /** Es wird noch geplant (kein Beleg oder nur ein Entwurf): Dann gehört „Strecke hinzufügen“ zum nächsten Schritt. */
-  planning = computed(() => this.canChange() && (this.latest()?.status ?? 'entwurf') === 'entwurf');
-
-  /** Ist „Strecke hinzufügen“ der naheliegende Schritt (Haupttaste)? Ja, solange es keinen Beleg und keine Rückfahrt gibt. */
-  addFirst = computed(() => !this.latest() && !this.journey()?.sections.some((s) => s.kind === 'rueckfahrt'));
-
-  /** Nach dem Auftrag oder der Rechnung: was die gefüllte Taste anbietet (Fahrtaufträge zuerst, dann das Geld). */
-  followStep = computed<'dispatch' | 'issue' | 'pay' | null>(() => {
-    const o = this.orders();
-    if (this.confirmation() && this.canPlan() && o) {
-      if (o.to_plan > 0) return 'dispatch';
-      if (o.planned > 0) return 'issue';
-    }
-    return this.openPayment() && this.canBook() ? 'pay' : null;
-  });
-
-  /** Was als Nächstes zu tun ist, in einem Satz. */
-  nextStep = computed(() => {
+  step = computed(() => {
     const j = this.journey();
-    const d = this.latest();
-    if (j?.state === 'abgeschlossen') return 'Nichts mehr zu tun: Die Reise ist vorbei und die Rechnung bezahlt.';
-    if (!d) {
-      if (!j?.sections.length) return 'Fügen Sie die erste Strecke hinzu: Hinfahrt, Fahrten vor Ort, Rückfahrt.';
-      if (this.addFirst()) return 'Fügen Sie die nächste Strecke hinzu, zum Beispiel die Rückfahrt. Oder erstellen Sie gleich das Angebot.';
-      return 'Erstellen Sie das Angebot. Fehlt noch etwas, zum Beispiel ein Ausflug vor Ort? Dann klicken Sie vorher auf „Weitere Strecke“.';
-    }
-    if (d.status === 'entwurf') {
-      const pending = j?.quote.pending ?? 0;
-      if (pending > 0) return 'Sie haben Strecken geändert oder neu hinzugefügt. Das Angebot zeigt das noch nicht. Klicken Sie auf „Angebot aktualisieren“.';
-      return `${d.type === 'angebot' ? 'Das Angebot' : `Die ${this.typeLabel(d.type)}`} prüfen, Kunden wählen und festschreiben.`;
-    }
-    if (d.cancelled) return 'Dieser Beleg ist storniert. Erstellen Sie bei Bedarf einen neuen.';
-    switch (d.type) {
-      case 'angebot': return 'Auftragsbestätigung erstellen, sobald der Kunde zusagt. Mit dem Festschreiben entstehen die Fahrtaufträge, dann teilen Sie Bus und Fahrer ein.';
-      case 'auftragsbestaetigung':
-      case 'anzahlung': {
-        const o = this.orders();
-        if (o && o.to_plan > 0) return `Teilen Sie Bus und Fahrer für ${o.to_plan === 1 ? 'den Fahrtauftrag' : `die ${o.to_plan} Fahrtaufträge`} ein.${o.to_plan > 1 ? ' Bleibt der Bus vor Ort, genügt es, wenn Sie das einmal für die ganze Reise tun.' : ''}`;
-        if (o && o.planned > 0) return o.planned === 1 ? 'Der Fahrtauftrag ist geplant. Geben Sie ihn aus, wenn der Fahrer ihn bekommen soll.' : `${o.planned} Fahrtaufträge sind geplant und noch nicht ausgegeben.`;
-        if (o && o.issued > 0) return 'Der Fahrer hat seinen Auftrag. Nach der Fahrt tragen Sie die Rückerfassung ein.';
-        if (o?.done) return 'Die Fahrt ist rückerfasst. Erstellen Sie jetzt die Rechnung aus der Auftragsbestätigung.';
-        return 'Der Auftrag ist bestätigt.';
-      }
-      case 'rechnung': return this.openPayment() ? '' : 'Die Rechnung ist bezahlt.';
-      default: return '';
-    }
+    return j ? journeyStep(j, { plan: this.canPlan(), book: this.canBook() }) : null;
+  });
+
+  /** Es wird noch geplant (kein gültiger Beleg oder nur ein Entwurf): Dann steht „Weitere Strecke“ gleich beim nächsten Schritt. */
+  planning = computed(() => {
+    const j = this.journey();
+    return this.canChange() && !!j?.sections.length && !j.documents.some((d) => !d.cancelled && d.status === 'festgeschrieben');
+  });
+
+  /** Eine neue Fassung ist möglich, ohne dass sich Strecken geändert haben (etwa für einen anderen Preis). */
+  canRevise = computed(() => {
+    const q = this.journey()?.quote;
+    return this.canPlan() && (q?.action === 'new_offer' || q?.action === 'change_order') && this.step()?.action?.kind !== 'quote';
   });
 
   private notify(ok: boolean, text: string) {

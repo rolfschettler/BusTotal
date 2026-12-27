@@ -4,16 +4,12 @@ namespace App\Http\Controllers\Api;
 
 use App\Enums\DocumentStatus;
 use App\Enums\DocumentType;
-use App\Enums\SectionKind;
-use App\Enums\VehicleType;
+use App\Enums\Role;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\DocumentRequest;
-use App\Http\Requests\TourPayload;
 use App\Models\AuditLog;
 use App\Models\Document;
 use App\Models\Journey;
-use App\Models\JourneySection;
-use App\Models\Trip;
 use App\Services\AdvanceService;
 use App\Services\DocumentArchive;
 use App\Services\DocumentPdf;
@@ -21,7 +17,6 @@ use App\Services\DocumentService;
 use App\Services\EInvoiceService;
 use App\Services\JourneyService;
 use App\Services\PaymentService;
-use App\Services\QuoteService;
 use App\Services\RegularTripService;
 use App\Services\TaxHints;
 use App\Services\TripBillingService;
@@ -30,7 +25,6 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Validation\Rule;
-use Illuminate\Validation\ValidationException;
 
 class DocumentController extends Controller
 {
@@ -75,8 +69,7 @@ class DocumentController extends Controller
         $document->setAttribute('payment', $this->payments->summary($document));
         $document->setAttribute('journey', app(JourneyService::class)->summary($document));
         $document->setAttribute('existing_followups', $this->documents->existingFollowUps($document));
-        // Ohne Reise: die Belegkette für Linienplan und „Nächster Schritt“
-        $document->setAttribute('chain', $this->documents->chain($document));
+        $document->setAttribute('replaced_by', $document->replaced_by_id ? $document->replacedBy()->first(['id', 'number']) : null);
 
         return $document->setAttribute('warnings', $this->hints->forDocument($document));
     }
@@ -146,24 +139,24 @@ class DocumentController extends Controller
     public function openOrders(Request $request): JsonResponse
     {
         $data = $request->validate(['customer_id' => ['required', 'uuid']]);
-        $invoices = fn () => Document::query()->where('type', DocumentType::Rechnung)->whereNull('cancelled_by_id')->whereNotNull('source_id');
+        $invoices = fn () => Document::query()->where('type', DocumentType::Rechnung)->valid()->whereNotNull('journey_id');
 
         $orders = Document::query()
             ->where('customer_id', $data['customer_id'])
             ->where('type', DocumentType::Auftragsbestaetigung)
             ->where('status', DocumentStatus::Festgeschrieben)
-            ->whereNull('cancelled_by_id')
-            ->whereNotIn('id', $invoices()->where('status', DocumentStatus::Festgeschrieben)->select('source_id'))
-            ->where(fn ($q) => $q->whereNull('journey_id')->orWhereNotIn('journey_id', Journey::query()->whereNotNull('cancelled_on')->select('id')))
+            ->valid()
+            ->whereNotIn('journey_id', $invoices()->where('status', DocumentStatus::Festgeschrieben)->select('journey_id'))
+            ->whereNotIn('journey_id', Journey::query()->whereNotNull('cancelled_on')->select('id'))
             ->orderByDesc('service_date_from')->orderByDesc('id')
             ->limit(5)
             ->get();
-        $drafts = $invoices()->whereIn('source_id', $orders->pluck('id'))->pluck('id', 'source_id');
+        $drafts = $invoices()->whereIn('journey_id', $orders->pluck('journey_id'))->pluck('id', 'journey_id');
 
         return response()->json($orders->map(fn (Document $d) => [
             'id' => $d->id, 'number' => $d->number, 'subject' => $d->subject,
             'service_date_from' => $d->service_date_from?->toDateString(), 'gross_total' => $d->gross_total,
-            'invoice_draft_id' => $drafts[$d->id] ?? null,
+            'invoice_draft_id' => $drafts[$d->journey_id] ?? null,
         ])->values());
     }
 
@@ -217,9 +210,10 @@ class DocumentController extends Controller
         return response()->json(['message' => 'Entwurf gelöscht.']);
     }
 
-    /** Festschreiben: vergibt die Nummer und sperrt den Beleg. */
+    /** Festschreiben: vergibt die Nummer und sperrt den Beleg. Der Disponent darf Angebot und Auftragsbestätigung, Rechnungen nicht. */
     public function finalize(Request $request, Document $document): JsonResponse
     {
+        abort_if($document->type->isInvoice() && $request->user()->role === Role::Disponent, 403, 'Rechnungen schreibt nur die Buchhaltung oder der Administrator fest.');
         // Antworten „Nur den bezahlten Betrag abziehen“ (Anzahlung) und „Ohne Fahrtwerte abrechnen“
         $data = $request->validate(['accept_partial_advance' => ['nullable', 'boolean'], 'without_trip_values' => ['nullable', 'boolean']]);
         $document = $this->documents->finalize($document, (bool) ($data['accept_partial_advance'] ?? false), (bool) ($data['without_trip_values'] ?? false));

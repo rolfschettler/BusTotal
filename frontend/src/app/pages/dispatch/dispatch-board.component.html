@@ -63,23 +63,23 @@
         <p>Keine Fahrt mit nur einem Fahrer.</p>
       }
       } @else {
-      <h2 id="openTitle">Noch einzuteilen <span class="list-count">{{ open().length }}</span></h2>
+      <h2 id="openTitle">Noch zu planen <span class="list-count">{{ open().length }}</span></h2>
       @for (t of open(); track t.id) {
         <div class="board-open" role="button" tabindex="0" [class.current]="t.id === selectedId()" [attr.aria-pressed]="t.id === selectedId()"
              [attr.draggable]="canEdit()" (dragstart)="dragStart($event, t, null)" (dragend)="dragEnd()"
              (click)="selectFromList(t)" (keydown.enter)="selectFromList(t)" (keydown.space)="selectFromList(t); $event.preventDefault()">
           <strong>{{ t.title }}</strong>
           <span>{{ period(t) }}</span>
-          @if (t.legs.length) { <span>Reise mit {{ t.legs.length }} Strecken</span> }
+          @if (t.legs.length > 1) { <span>Reise mit {{ t.legs.length }} Strecken</span> }
           @if (t.customer) { <span>{{ t.customer }}</span> }
           <span class="step-todo">{{ missing(t) }}</span>
         </div>
       } @empty {
-        <p>{{ dayView() ? 'An diesem Tag' : 'In diesem Monat' }} ist alles eingeteilt.</p>
+        <p>{{ dayView() ? 'An diesem Tag' : 'In diesem Monat' }} ist alles geplant.</p>
       }
       @if (undated().length) {
         <h2 class="mt-4">Ohne Datum <span class="list-count">{{ undated().length }}</span></h2>
-        <p>{{ canEdit() ? 'Klicken Sie eine Fahrt an und tragen Sie das Datum ein. Danach lässt sie sich einteilen.' : 'Diese Fahrten haben noch keinen Tag auf der Tafel.' }}</p>
+        <p>{{ canEdit() ? 'Klicken Sie eine Fahrt an und tragen Sie Datum und Uhrzeit ein. Danach lässt sie sich einteilen.' : 'Diese Fahrten haben noch keinen Tag auf der Tafel.' }}</p>
         @for (t of undated(); track t.id) {
           <div class="board-open" role="button" tabindex="0" [class.current]="t.id === selectedId()" [attr.aria-pressed]="t.id === selectedId()"
                (click)="selectFromList(t)" (keydown.enter)="selectFromList(t)" (keydown.space)="selectFromList(t); $event.preventDefault()">
@@ -198,7 +198,7 @@
         </div>
         <p>
           {{ period(t, true) }}
-          @if (t.date_from && t.times_missing) { <br /><span class="step-todo">{{ t.legs.length ? 'Bei mindestens einer Strecke fehlen noch Uhrzeiten' : t.labels.missing + ' mit Uhrzeit fehlen noch' }}. Bis dahin lässt sich nicht genau sagen, wer frei ist.</span> }
+          @if (t.date_from && t.times_missing) { <br /><span class="step-todo">{{ t.legs.length > 1 ? 'Bei mindestens einer Strecke fehlen' : 'Es fehlen' }} noch Uhrzeiten, sie stehen im Fahrtauftrag. Bis dahin lässt sich nicht genau sagen, wer frei ist.</span> }
           @if (t.customer) { <br />{{ t.customer }} }
           @if (t.passengers) { <br />Personen: {{ t.passengers }} }
           @if (t.vehicle_type_label) { <br />Gebucht: {{ t.vehicle_type_label }} }
@@ -206,7 +206,7 @@
         </p>
 
         @if (panelError()) { <div class="alert alert-danger py-2" role="alert">{{ panelError() }}</div> }
-        @if (saved()) { <div class="alert alert-success py-2" role="status">Gespeichert.@if (missing(t); as m) { {{ ' ' + m }} noch: Ziehen Sie die Fahrt auf eine Zeile oder wählen Sie hier. }</div> }
+        @if (saved()) { <div class="alert alert-success py-2" role="status">Gespeichert.@if (!t.external_company && !(t.vehicle_id && t.driver_id) && missing(t); as m) { {{ ' ' + m }} noch: Ziehen Sie die Fahrt auf eine Zeile oder wählen Sie hier. }</div> }
         @if (t.warnings.length && !form.dirty) {
           <div class="alert alert-warning py-2" role="status">
             <strong>Bitte prüfen</strong>
@@ -214,11 +214,15 @@
           </div>
         }
 
-        @if (!t.date_from && editable()) {
+        @if (!t.date_from && t.legs.length > 1) {
+          <p>Die Tage fehlen noch. Tragen Sie die Uhrzeiten aller Strecken im Fahrtauftrag ein, danach erscheint die Reise auf der Tafel.</p>
+          <a class="btn btn-outline-secondary" [routerLink]="['/fahrtauftraege', t.id]">Fahrtauftrag öffnen</a>
+        } @else if (!t.date_from && editable()) {
+          @let labels = t.legs[0].labels;
           <form [formGroup]="form" (ngSubmit)="save()">
             <p>Wann findet die Fahrt statt? Danach erscheint sie auf der Tafel, und Sie sehen, wer frei ist.</p>
-            <app-moment-field class="mb-3" fieldId="board_from" formControlName="depot_departure_at" [label]="t.labels.start" [required]="true" [hint]="t.labels.start_place" />
-            <app-moment-field class="mb-3" fieldId="board_to" formControlName="depot_return_at" [label]="t.labels.end" [required]="true" [defaultDate]="startDate()" [hint]="t.labels.end_place" />
+            <app-moment-field class="mb-3" fieldId="board_from" formControlName="starts_at" [label]="labels.start" [required]="true" [hint]="labels.start_place" />
+            <app-moment-field class="mb-3" fieldId="board_to" formControlName="ends_at" [label]="labels.end" [required]="true" [defaultDate]="startDate()" [hint]="labels.end_place" />
             <div class="d-flex flex-wrap gap-2">
               @if (form.dirty) { <button type="submit" class="btn btn-primary" [disabled]="saving()">Zeiten speichern</button> }
               <a class="btn btn-outline-secondary" [routerLink]="['/fahrtauftraege', t.id]">Fahrtauftrag öffnen</a>
@@ -226,7 +230,7 @@
           </form>
         } @else if (board()!.drivers) {
           <form [formGroup]="form" (ngSubmit)="save()">
-            @if (t.legs.length) { <p>Bus und Fahrer gelten für alle {{ t.legs.length }} Strecken. Soll eine Strecke anders gefahren werden, öffnen Sie unten ihren Fahrtauftrag.</p> }
+            @if (t.legs.length > 1) { <p>Bus und Fahrer gelten für alle {{ t.legs.length }} Strecken. Fährt ein anderer Bus oder Fahrer einen Teil davon, trennen Sie ihn im Fahrtauftrag ab.</p> }
             @if (t.external_company) {
               <p>Fremdunternehmer: {{ t.external_company }}</p>
             } @else {
@@ -245,18 +249,20 @@
                 <button type="submit" class="btn btn-primary" [disabled]="saving()">Speichern<kbd>Strg S</kbd></button>
                 <button type="button" class="btn btn-outline-secondary" (click)="fill()">Verwerfen</button>
               }
-              @if (!t.line) { <a class="btn btn-outline-secondary" [routerLink]="['/fahrtauftraege', t.id]">Fahrtauftrag öffnen</a> }
+              <a class="btn btn-outline-secondary" [routerLink]="['/fahrtauftraege', t.id]">Fahrtauftrag öffnen</a>
             </div>
           </form>
         } @else {
           <p>
             Bus: {{ t.vehicle ?? t.external_company ?? 'noch offen' }}<br />Fahrer: {{ t.driver ?? 'noch offen' }}@if (t.driver2) {<br />Fahrer 2: {{ t.driver2 }}}
           </p>
-          @if (!t.line) { <a class="btn btn-outline-secondary" [routerLink]="['/fahrtauftraege', t.id]">Fahrtauftrag öffnen</a> }
+          <a class="btn btn-outline-secondary" [routerLink]="['/fahrtauftraege', t.id]">Fahrtauftrag öffnen</a>
         }
-        @if (t.line; as line) {
+        @if (t.legs.length > 1) {
           <h2 class="mt-4">Strecken der Reise</h2>
-          <app-trip-line [line]="line" [currentId]="t.id" [linkCurrent]="true" [editable]="canEdit() && !form.dirty" (changed)="load()" />
+          <ul class="list-unstyled mb-0">
+            @for (l of t.legs; track l.id) { <li class="mb-2">{{ l.title }}<br /><span class="text-body-secondary">{{ period(l) }}</span></li> }
+          </ul>
         }
       </aside>
     }
@@ -266,8 +272,8 @@
 }
 
 <div class="list-foot">
-  <span><i class="bi bi-circle-half" aria-hidden="true"></i> Bus oder Fahrer fehlt</span>
-  <span><i class="bi bi-check2" aria-hidden="true"></i> Eingeteilt</span>
+  <span><i class="bi bi-circle-half" aria-hidden="true"></i> Bus, Fahrer oder Uhrzeit fehlt</span>
+  <span><i class="bi bi-check2" aria-hidden="true"></i> Geplant</span>
   <span><i class="bi bi-send-check" aria-hidden="true"></i> Ausgegeben</span>
   <span><i class="bi bi-check2-all" aria-hidden="true"></i> Rückerfasst</span>
   @if (canEdit()) { <span class="board-clash"><i class="bi bi-exclamation-octagon-fill" aria-hidden="true"></i> Überschneidung oder abwesend</span> }

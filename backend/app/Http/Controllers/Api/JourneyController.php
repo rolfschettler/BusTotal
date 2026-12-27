@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\DocumentType;
 use App\Enums\SectionKind;
 use App\Enums\TripKind;
 use App\Enums\VehicleType;
@@ -267,10 +268,11 @@ class JourneyController extends Controller
         return response()->json($this->planner->status($journey));
     }
 
-    /** „Angebot erstellen“ (noch kein Entwurf) oder „Angebot aktualisieren“ (Entwurf: nur neue und geänderte Strecken neu berechnen). */
-    public function quote(Journey $journey): JsonResponse
+    /** Die nächste Aktion am Beleg der Reise (JourneyPlanner). `type`: bei telefonischer Zusage gleich die Auftragsbestätigung statt des Angebots. */
+    public function quote(Request $request, Journey $journey): JsonResponse
     {
-        $result = $this->planner->quote($journey);
+        $data = $request->validate(['type' => ['nullable', Rule::in([DocumentType::Angebot->value, DocumentType::Auftragsbestaetigung->value])]]);
+        $result = $this->planner->quote($journey, DocumentType::from($data['type'] ?? DocumentType::Angebot->value));
 
         return response()->json($result, $result['created'] ? 201 : 200);
     }

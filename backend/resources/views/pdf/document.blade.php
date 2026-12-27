@@ -27,7 +27,8 @@
     $due = round((float) $doc->payable_total - $cash, 2);
     $reduced = ! empty($deductions) || $cash > 0;
     $hasCredit = $doc->type === DocumentType::Rechnung && $due < 0;
-    $tourSections = $doc->tour_snapshot['sections'] ?? [];
+    // Eine von Hand geschriebene Fahrt hat keine geplante Strecke zu beschreiben
+    $tourSections = array_values(array_filter($doc->tour_snapshot['sections'] ?? [], fn ($s) => ! empty($s['trip']) || ! empty($s['own'])));
     // Was nach den Summen kommt, bleibt mit ihnen zusammen und steht nie allein auf einer Seite (siehe Stilblatt)
     $hasTour = $tourSections !== [];
     $hasNotes = $notes->isNotEmpty();

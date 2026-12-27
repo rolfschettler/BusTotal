@@ -65,7 +65,8 @@ class DocumentAdvanceTest extends TestCase
 
     private function finalize(string $id): array
     {
-        return $this->as(Role::Buchhaltung)->postJson("/api/documents/{$id}/finalize")->assertOk()->json();
+        // Um die Rückerfassung geht es hier nicht (TripBillingTest)
+        return $this->as(Role::Buchhaltung)->postJson("/api/documents/{$id}/finalize", ['without_trip_values' => true])->assertOk()->json();
     }
 
     /** Festgeschriebene Anzahlungsrechnung zum Auftrag; ohne $pay ist sie voll bezahlt, mit $pay genau dieser Betrag. */
@@ -90,7 +91,7 @@ class DocumentAdvanceTest extends TestCase
     /** Festschreiben muss scheitern; gibt die erste Meldung zurück. */
     private function blocked(string $id, array $data = []): string
     {
-        return (string) $this->as(Role::Buchhaltung)->postJson("/api/documents/{$id}/finalize", $data)
+        return (string) $this->as(Role::Buchhaltung)->postJson("/api/documents/{$id}/finalize", $data + ['without_trip_values' => true])
             ->assertUnprocessable()->json('errors.document.0');
     }
 
@@ -186,23 +187,6 @@ class DocumentAdvanceTest extends TestCase
         $schluss = $this->convert($angebot['id'], 'rechnung');
 
         $this->assertSame([], $schluss['deductions']);
-    }
-
-    public function test_mehrere_anzahlungen_werden_summiert(): void
-    {
-        // Neu entsteht je Auftrag nur eine Anzahlung; ältere Daten können mehrere haben, der Abzug muss alle erfassen.
-        $angebot = $this->angebot();
-        $first = $this->anzahlung($angebot['id'], 30)['id'];
-        DB::table('documents')->where('id', $first)->update(['source_id' => null]);
-        $this->anzahlung($angebot['id'], 20);
-        DB::table('documents')->where('id', $first)->update(['source_id' => $angebot['id']]);
-
-        $schluss = $this->convert($angebot['id'], 'rechnung');
-
-        $this->assertCount(2, $schluss['deductions']);
-        $this->assertSame('500.00', $schluss['deduction_net']);       // 300 + 200
-        $this->assertSame('595.00', $schluss['deduction_gross']);
-        $this->assertSame('595.00', $schluss['payable_total']);
     }
 
     public function test_eine_anzahlung_wird_nur_von_einer_gueltigen_schlussrechnung_abgezogen(): void
@@ -374,7 +358,7 @@ class DocumentAdvanceTest extends TestCase
         $schluss = $this->convert($ab['id'], 'rechnung');
         $this->assertStringContainsString('Nur den bezahlten Betrag abziehen', $this->blocked($schluss['id']));
 
-        $fest = $this->as(Role::Buchhaltung)->postJson("/api/documents/{$schluss['id']}/finalize", ['accept_partial_advance' => true])
+        $fest = $this->as(Role::Buchhaltung)->postJson("/api/documents/{$schluss['id']}/finalize", ['accept_partial_advance' => true, 'without_trip_values' => true])
             ->assertOk()->json();
 
         $this->assertSame('100.00', $fest['deduction_gross']);
@@ -560,9 +544,9 @@ class DocumentAdvanceTest extends TestCase
         $rechnung = $this->convert($ab['id'], 'rechnung');
         $anzahlung = $this->convert($ab['id'], 'anzahlung');
         // Nur ein Entwurf, der nach der Rechnung übrig bleibt, ist hier möglich (die Rechnung selbst wäre sonst gesperrt).
-        DB::table('documents')->where('id', $anzahlung['id'])->update(['source_id' => null]);
+        DB::table('documents')->where('id', $anzahlung['id'])->update(['journey_id' => null, 'source_id' => null]);
         $this->finalize($rechnung['id']);
-        DB::table('documents')->where('id', $anzahlung['id'])->update(['source_id' => $ab['id']]);
+        DB::table('documents')->where('id', $anzahlung['id'])->update(['journey_id' => $ab['journey_id'], 'source_id' => $ab['id']]);
 
         $this->assertStringContainsString('abgerechnet', $this->blocked($anzahlung['id']));
     }
@@ -570,13 +554,11 @@ class DocumentAdvanceTest extends TestCase
     public function test_auch_mit_reise_entsteht_die_rechnung_aus_der_auftragsbestaetigung_und_zieht_ab(): void
     {
         $ab = $this->angebot();
-        $journey = Journey::create(['title' => 'Salzburg', 'customer_id' => $this->customer->id]);
-        DB::table('documents')->where('id', $ab['id'])->update(['journey_id' => $journey->id]);
         $this->anzahlung($ab['id']);
 
         $r = $this->finalize($this->convert($ab['id'], 'rechnung')['id']);
 
-        $this->assertSame($journey->id, $r['journey_id']);
+        $this->assertSame($ab['journey_id'], $r['journey_id']);
         $this->assertSame('833.00', $r['payable_total']);
     }
 

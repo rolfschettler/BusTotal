@@ -315,7 +315,7 @@ Quellen: Mittwald-Antworten (Ticket #6077836) und [Mittwald-Entwicklerdoku: PHP-
 - [x] Nahe Abfahrt (2026-12-26): Ist die Abfahrt höchstens 7 Tage entfernt, steht ein Angebot ohne Antwort sofort unter „Nachfassen“ (`ProcessAttention::DEPARTURE_SOON_DAYS`).
   Ein eingetragener Termin vor der Abfahrt gilt weiter. Tests: `ProcessAttentionTest`.
 - [x] Schritt 5 vollständig (2026-12-24): Linienplan und Kasten „Nächster Schritt“ auch bei Belegen ohne Reise. Der Server liefert die Belegkette
-  (`DocumentService::chain`, Feld `chain`), `document-chain.ts` macht daraus Haltestellen, Satz und genau eine Taste. Ersetzt die gelben Hinweise und
+  (`DocumentService::chain`, Feld `chain`), `document-chain.ts` macht daraus Haltestellen, Satz und genau eine Taste (seit 2026-12-27 ersetzt durch `journey-step.ts`). Ersetzt die gelben Hinweise und
   den Kasten zur Anzahlung vom 2026-12-09. Tests: `document-chain.spec.ts`, `ProcessAttentionTest`. Im Browser geprüft (2026-12-24, nur ansehen; Kontakt, Festschreiben und Zahlung nicht gebucht).
 
 ## Belegblatt (Vorgabe des Nutzers, 2026-11-29)
@@ -327,30 +327,22 @@ Quellen: Mittwald-Antworten (Ticket #6077836) und [Mittwald-Entwicklerdoku: PHP-
 - [x] Abreise/Rückkehr im Angebotsentwurf und das Datum der Strecken werden abgeglichen (`SectionDates`): eine Strecke = Abreise,
   sonst Hinfahrt = Abreise, Rückfahrt = Rückkehr, vor Ort von Hand. Keine Neuberechnung von Preisen; Bestand per Migration nachgetragen.
 
-## Fahrtauftrag je Strecke der Reise (Vorgabe des Nutzers, 2026-12-27)
+## Belegkette und Fahrtauftrag neu aufgebaut (Freigabe des Nutzers, 2026-12-27)
 
-- [x] Zwischen Hinfahrt und Rückfahrt steht der Bus am Ziel. `trip_orders.starts_at_depot` und `ends_at_depot` halten das fest (Regel: `App\Support\TripFrame`,
-  ohne neue Frage in der Streckenplanung). `depot_departure_at` und `depot_return_at` sind Beginn und Ende des Einsatzes, die Bezeichnung liefert
-  `TripOrder::labels()` an Formular, Plantafel und Fahrerblatt. Rückerfassung ohne Zeilen zum Betriebshof, sonst fehlten Kilometer mit Gästen im Auslandsanteil.
-- [x] Jeder Fahrtauftrag bekommt die Tage seiner Strecke statt des Zeitraums der ganzen Reise; eine Fahrt vor Ort ohne Datum bleibt ohne Datum.
-- [x] Bus und Fahrer gelten zwischen den Strecken als „unterwegs“ (`TripAvailability::stays`, Zustand `away`): keine Sperre, aber ein Konflikt („Umplanen“).
-- [x] Bezeichnungen nennen den Ort statt der Straße („Dresden – Königsbrück“): Regel in `App\Support\PlaceName` und `route-planning-view.ts` (`cityOf`),
-  beide gleich halten. Strecken und nicht ausgegebene Aufträge per Migration berichtigt, Belege bleiben unverändert.
-- [x] Bestand per Migration nachgetragen, nur bei nicht ausgegebenen Aufträgen ohne Uhrzeiten. Tests: `TripFrameTest`. Im Browser noch nicht geprüft.
+Plan mit Begründung: `PLAN-FAHRTAUFTRAG.md`. Leitsatz: Jede Fahrt ist eine Reise, jeder Bus der Reise hat einen Fahrtauftrag, jeder Beleg entsteht aus dem vorigen.
+Ersetzt die Umbauten vom selben Tag (Aufträge je Strecke, gemeinsame Einteilung).
 
-## Eine Reise, eine Einteilung (Vorgabe des Nutzers, 2026-12-27)
-
-Leitlinie des Nutzers: ein klarer Ablauf, der auch für einfache Gelegenheitsfahrten passt. Eine einfache Fahrt bekommt deshalb keinen neuen Schritt.
-
-- [x] Strecken, zwischen denen der Bus am Ziel bleibt, werden zusammen eingeteilt. Regel und Begriffe (`line`, `chain`, `unit`): `TripDeployments`. Nichts davon
-  wird gespeichert, es ergibt sich aus `starts_at_depot`, `ends_at_depot` und der Einteilung; keine Migration.
-- [x] Plantafel: Ein Eintrag ist eine `unit` (`TripBoard::unit`), mit Standtagen im Balken. Ziehen und Einteilen gelten immer für den ganzen Eintrag, frei ist nur,
-  wer im ganzen Zeitraum frei ist (`scope` bei `assign()` und `/availability`). Ausnahmen für eine Strecke nur im Fahrtauftrag („Bus und Fahrer gelten für“).
-- [x] „Bus bleibt vor Ort“ oder „Bus fährt nach Hause“ je Lücke (`TripOrderService::setStay`, `app-trip-line`), nur solange beide Strecken nicht ausgegeben sind.
-- [x] Nachträglich gebuchte Strecken schließen an und übernehmen Bus und Fahrer (`TripOrderService::connect`).
-- [x] Ablaufbalken der Reise mit eigenem Schritt „Fahrtauftrag“ zwischen Auftrag und Fahrt, erledigt, sobald alle Aufträge ausgegeben sind (`journeyLine`).
-- Ausgeben und Drucken bleibt je Fahrtauftrag, nicht für die ganze Reise auf einmal (Entscheidung des Nutzers, 2026-12-27).
-- Tests: `TripDeploymentTest`, `trip-line.component.spec.ts`. Im Browser noch nicht geprüft.
+- [x] Ein Fahrtauftrag je Bus und Reise, die Strecken sind Abschnitte (`trip_order_legs`, `TripOrderBuilder`). Vier Stände für den ganzen Auftrag: Zu planen, Geplant,
+  Ausgegeben, Rückerfasst. Eine Server-Regel für den nächsten Schritt (`TripAttention`) gilt in Liste, Plantafel, Reise, Beleg und Fahrtauftrag.
+- [x] „Strecken abtrennen“ und „Wieder zusammenlegen“ sind die einzige Ausnahme, nur vor dem Ausgeben.
+- [x] Fahrerblatt und Rückerfassung mit einem Abschnitt je Strecke. Kilometer zwischen zwei Strecken zählen nicht zur Beförderung.
+- [x] Angebot und Auftragsbestätigung von Hand bekommen eine Reise mit einer Strecke. Ohne Reise gibt es nur Rechnungen ohne Fahrt und Monatsrechnungen.
+- [x] Ein Ablaufbalken (`journey-line.ts`) und ein nächster Schritt (`journey-step.ts`) für Reise und Belege; `document-chain.ts` und `document-line.ts` entfallen.
+- [x] „Neues Angebot“ und „Auftrag ändern“ (`DocumentService::revise`, `JourneyPlanner`): Die neue Fassung ersetzt mit dem Festschreiben die alte, die Fahrtaufträge ziehen nach.
+- [x] Der Disponent darf Angebot und Auftragsbestätigung festschreiben, Rechnungen weiterhin nur Administrator und Buchhaltung.
+- [x] Lehnt der Kunde das Angebot ab, ist die Reise abgeschlossen; ein neuer Kontakt öffnet sie wieder.
+- [x] Ortsnamen in Bezeichnungen: `App\Support\PlaceName` und `cityOf` in `route-planning-view.ts` gleich halten.
+- [x] Lokale Firmen-Datenbanken neu angelegt (2026-12-27), Demo-Daten nur in `bustotal_testfirma`. Im Browser noch nicht geprüft, Server noch nicht umgestellt.
 
 ## Browser-Prüfung Redesign (2026-12-08, als Administrator, 1920 × 1080, Stichproben 1366 × 768)
 

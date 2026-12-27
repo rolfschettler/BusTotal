@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Enums\Role;
 use App\Models\CompanySetting;
 use App\Models\Customer;
+use App\Models\Document;
 use App\Models\User;
 use App\Services\ProcessAttention;
 use Database\Seeders\SettingsSeeder;
@@ -61,7 +62,13 @@ class ProcessAttentionTest extends TestCase
 
     private function row(string $id, string $view = 'laufende'): ?array
     {
-        return collect($this->as(Role::Disponent)->getJson('/api/processes?view='.$view)->assertOk()->json('data'))->firstWhere('id', $id);
+        return collect($this->as(Role::Disponent)->getJson('/api/processes?view='.$view)->assertOk()->json('data'))->firstWhere('id', $this->journeyOf($id));
+    }
+
+    /** Der Vorgang ist die Reise, auch bei einem Angebot von Hand */
+    private function journeyOf(string $id): string
+    {
+        return Document::find($id)?->journey_id ?? $id;
     }
 
     // ---------- Regel ----------
@@ -91,7 +98,7 @@ class ProcessAttentionTest extends TestCase
         $this->assertSame(['Abfahrt heute, noch keine Antwort'], $text($this->offer('2027-03-15')));
 
         $id = $this->offer('2027-03-19');
-        $this->assertContains($id, collect($this->as(Role::Disponent)->getJson('/api/processes?view=nachfassen')->assertOk()->json('data'))->pluck('id'));
+        $this->assertContains($this->journeyOf($id), collect($this->as(Role::Disponent)->getJson('/api/processes?view=nachfassen')->assertOk()->json('data'))->pluck('id'));
 
         // Vorbei und immer noch offen: bleibt stehen
         Carbon::setTestNow('2027-03-20 12:00:00');
@@ -211,9 +218,9 @@ class ProcessAttentionTest extends TestCase
 
         $ids = fn (string $view) => collect($this->as(Role::Disponent)->getJson("/api/processes?view={$view}")->assertOk()->json('data'))->pluck('id')->all();
 
-        $this->assertSame([$follow], $ids('nachfassen'));
-        $this->assertSame([$todo], $ids('zu_tun'));
-        $this->assertEqualsCanonicalizing([$quiet, $follow, $todo], $ids('laufende'));
+        $this->assertSame([$this->journeyOf($follow)], $ids('nachfassen'));
+        $this->assertSame([$this->journeyOf($todo)], $ids('zu_tun'));
+        $this->assertEqualsCanonicalizing(array_map($this->journeyOf(...), [$quiet, $follow, $todo]), $ids('laufende'));
 
         // Dieselben Aufgaben stehen in der Arbeitsliste der Startseite, je mit Grund und Taste
         $work = collect($this->as(Role::Disponent)->getJson('/api/worklist')->assertOk()->json('data'))->pluck('text', 'action');
@@ -223,8 +230,8 @@ class ProcessAttentionTest extends TestCase
         $this->as(Role::Fahrer)->getJson('/api/worklist')->assertForbidden();
     }
 
-    /** Grundlage für Linienplan und „Nächster Schritt“ am Beleg ohne Reise */
-    public function test_jeder_beleg_ohne_reise_kennt_seine_ganze_kette(): void
+    /** Grundlage für Ablaufbalken und „Nächster Schritt“, auch bei einem Angebot von Hand */
+    public function test_jeder_beleg_kennt_alle_belege_seiner_reise(): void
     {
         $offer = $this->offer();
         $this->contact($offer, ['result' => 'zugesagt'])->assertCreated();
@@ -242,17 +249,15 @@ class ProcessAttentionTest extends TestCase
 
         // Von jedem Beleg aus dieselbe Kette, fremde Vorgänge kommen nicht vor
         foreach ([$offer, $order, $advance] as $id) {
-            $chain = $this->as(Role::Disponent)->getJson("/api/documents/{$id}")->assertOk()->json('chain');
+            $chain = $this->as(Role::Disponent)->getJson("/api/documents/{$id}")->assertOk()->json('journey.documents');
             $this->assertSame([$offer, $order, $advance], array_column($chain, 'id'));
-            $this->assertSame('zugesagt', $chain[0]['contact_result']);
-            $this->assertNull($chain[1]['payment']);
-            $this->assertSame('offen', $chain[2]['payment']['state']);
+            $this->assertSame([null, 'offen'], [$chain[1]['payment_state'], $chain[2]['payment_state']]);
         }
-        $this->assertSame([$other], array_column($this->as(Role::Disponent)->getJson("/api/documents/{$other}")->json('chain'), 'id'));
+        $this->assertSame([$other], array_column($this->as(Role::Disponent)->getJson("/api/documents/{$other}")->json('journey.documents'), 'id'));
 
         // Der Storno gehört dazu, die stornierte Anzahlung ist gekennzeichnet
         $this->as(Role::Buchhaltung)->postJson("/api/documents/{$advance}/cancel")->assertCreated();
-        $chain = $this->as(Role::Disponent)->getJson("/api/documents/{$order}")->json('chain');
+        $chain = $this->as(Role::Disponent)->getJson("/api/documents/{$order}")->json('journey.documents');
         $this->assertSame(['angebot', 'auftragsbestaetigung', 'anzahlung', 'gutschrift'], array_column($chain, 'type'));
         $this->assertTrue($chain[2]['cancelled']);
     }
@@ -261,6 +266,6 @@ class ProcessAttentionTest extends TestCase
     {
         $row = ['state' => 'abgeschlossen', 'documents' => [['type' => 'angebot', 'status' => 'entwurf', 'cancelled' => false]], 'trip_orders' => []];
 
-        $this->assertSame(['todo' => [], 'follow_up' => [], 'rejected' => false], ProcessAttention::of($row, '2027-03-15'));
+        $this->assertSame(['todo' => [], 'follow_up' => []], ProcessAttention::of($row, '2027-03-15'));
     }
 }

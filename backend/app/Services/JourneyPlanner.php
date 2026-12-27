@@ -12,16 +12,18 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Die Reise Schritt für Schritt planen und daraus das Angebot ableiten.
+ * Die Reise planen und mit ihrem Beleg abgleichen: dem Angebot, nach der Zusage der Auftragsbestätigung.
  *
- * Der Nutzer legt Strecken (Hinfahrt, Fahrt vor Ort, Rückfahrt) auf der Reise an; „Angebot erstellen“ macht daraus einen Entwurf mit
- * allen Strecken. Ändert oder ergänzt er später eine Strecke, gleicht „Angebot aktualisieren“ die Positionen DIESER Strecke im Entwurf
- * ab. Positionen unveränderter Strecken bleiben mit allen Handänderungen unberührt. Nach dem Festschreiben ist Schluss.
+ * Es gibt immer genau eine nächste Aktion (`action` in status()):
+ *  - create        noch kein Beleg: „Angebot erstellen“ (oder bei telefonischer Zusage gleich die Auftragsbestätigung)
+ *  - sync          offener Entwurf: neue und geänderte Strecken übernehmen; unveränderte behalten alle Handänderungen
+ *  - new_offer     Angebot ist fest: „Neues Angebot“, es ersetzt das alte beim Festschreiben
+ *  - change_order  Auftrag ist bestätigt: „Auftrag ändern“, die neue Auftragsbestätigung passt auch die Fahrtaufträge an
  *
- * Zustand einer Strecke gegenüber dem Angebot, also dem Entwurf, sonst dem festgeschriebenen (Signatur: QuoteService::signature):
- *  - neu       keine Positionen im Angebot (oder es gibt noch kein Angebot)
+ * Zustand einer Strecke gegenüber diesem Beleg (Signatur: QuoteService::signature, gespeichert am Beleg):
+ *  - neu       keine Positionen im Beleg (oder es gibt noch keinen)
  *  - geaendert Positionen vorhanden, aber die Eingaben haben sich seit der Berechnung geändert
- *  - aktuell   sonst (auch bei unbekannter Signatur, damit Bestandsdaten nie ungefragt überschrieben werden)
+ *  - aktuell   sonst (auch bei Preisen von Hand, die nie ungefragt überschrieben werden)
  */
 class JourneyPlanner
 {
@@ -31,42 +33,58 @@ class JourneyPlanner
         private readonly JourneyService $journeys,
     ) {}
 
-    /** Der Angebot-Entwurf der Reise (der neueste), sonst null. */
+    /** Der offene Entwurf, an dem gerade geplant wird: die Auftragsbestätigung geht vor dem Angebot. */
     public function draft(Journey $journey): ?Document
     {
-        return Document::where('journey_id', $journey->id)
-            ->where('type', DocumentType::Angebot->value)->where('status', DocumentStatus::Entwurf->value)
-            ->orderByDesc('created_at')->orderByDesc('id')->first();
+        return $this->latest($journey, DocumentStatus::Entwurf);
     }
 
-    /** Das neueste nicht stornierte Angebot, das schon festgeschrieben ist, sonst null. */
-    private function issuedOffer(Journey $journey): ?Document
+    /** Was gerade gilt: die Auftragsbestätigung, sonst das Angebot. */
+    private function issued(Journey $journey): ?Document
     {
-        return Document::where('journey_id', $journey->id)
-            ->where('type', DocumentType::Angebot->value)->where('status', '!=', DocumentStatus::Entwurf->value)
-            ->whereNull('cancelled_by_id')->orderByDesc('created_at')->first();
+        return $this->latest($journey, DocumentStatus::Festgeschrieben);
+    }
+
+    private function latest(Journey $journey, DocumentStatus $status): ?Document
+    {
+        return Document::where('journey_id', $journey->id)->where('status', $status->value)->valid()
+            ->whereIn('type', [DocumentType::Angebot->value, DocumentType::Auftragsbestaetigung->value])
+            ->orderByRaw("type = 'auftragsbestaetigung' desc")->orderByDesc('created_at')->orderByDesc('id')->first();
     }
 
     /**
-     * Stand von Reise und Angebot für die Oberfläche.
+     * Stand von Reise und Beleg für die Oberfläche.
      *
-     * @return array{draft_id: ?string, issued_id: ?string, sections: list<array{id: string, state: string}>, can_create: bool, can_sync: bool, pending: int}
+     * @return array{draft_id: ?string, draft_type: ?string, issued_id: ?string, issued_type: ?string, sections: list<array{id: string, state: string}>, action: ?string, pending: int, blocked: ?string}
      */
     public function status(Journey $journey): array
     {
         $draft = $this->draft($journey);
-        $issued = $draft ? null : $this->issuedOffer($journey);
-        // Ohne Entwurf zählt das festgeschriebene Angebot: Seine Strecken sind nicht „neu“.
-        $sections = $this->states($journey, $draft ?? $issued);
+        $issued = $this->issued($journey);
+        $base = $draft ?? $issued;
+        $sections = $this->states($journey, $base);
         $pending = count(array_filter($sections, fn (array $s) => $s['state'] !== 'aktuell'));
+        if ($draft === null && $issued !== null) {
+            // Entfernte Strecken, die der gültige Beleg noch nennt
+            $pending += JourneySection::onlyTrashed()->where('journey_id', $journey->id)
+                ->whereIn('id', DocumentLine::where('document_id', $issued->id)->select('journey_section_id'))->count();
+        }
+        $order = $issued?->type === DocumentType::Auftragsbestaetigung;
+        $blocked = $draft === null && $order ? ($this->documents->changeProblems($journey->id)[0] ?? null) : null;
 
         return [
-            'draft_id' => $draft?->id,
-            'issued_id' => $issued?->id,
+            'draft_id' => $draft?->id, 'draft_type' => $draft?->type->value,
+            'issued_id' => $issued?->id, 'issued_type' => $issued?->type->value,
             'sections' => $sections,
-            'can_create' => ! $journey->isCancelled() && $draft === null && $issued === null && count($sections) > 0,
-            'can_sync' => ! $journey->isCancelled() && $draft !== null && $pending > 0,
+            'action' => match (true) {
+                $journey->isCancelled() || $blocked !== null => null,
+                $draft !== null => $pending > 0 ? 'sync' : null,
+                $order => 'change_order',
+                $issued !== null => 'new_offer',
+                default => $sections === [] ? null : 'create',
+            },
             'pending' => $pending,
+            'blocked' => $blocked,
         ];
     }
 
@@ -78,10 +96,11 @@ class JourneyPlanner
             : collect();
 
         return JourneySection::where('journey_id', $journey->id)->with('vehicles')->orderBy('position')->get()
-            ->map(function (JourneySection $s) use ($withLines) {
+            ->map(function (JourneySection $s) use ($withLines, $offer) {
+                $priced = $offer?->section_signatures[$s->id] ?? null;
                 $state = match (true) {
                     ! $withLines->has($s->id) => 'neu',
-                    $s->priced_signature !== null && $s->priced_signature !== $this->quotes->signature($s) => 'geaendert',
+                    $priced !== null && $priced !== $this->quotes->signature($s) => 'geaendert',
                     default => 'aktuell',
                 };
 
@@ -90,30 +109,27 @@ class JourneyPlanner
     }
 
     /**
-     * „Angebot erstellen“ oder „Angebot aktualisieren“, je nachdem, ob es schon einen Entwurf gibt.
+     * Die nächste Aktion ausführen (siehe oben). `$type` zählt nur, solange es noch keinen Beleg gibt.
      *
      * @return array{id: string, created: bool, updated: list<string>}  `updated`: Titel der neu berechneten Strecken
      */
-    public function quote(Journey $journey): array
+    public function quote(Journey $journey, DocumentType $type = DocumentType::Angebot): array
     {
-        return DB::transaction(function () use ($journey) {
+        return DB::transaction(function () use ($journey, $type) {
             $this->journeys->assertActive($journey->id);
-            $draft = $this->draft($journey);
-
-            if ($draft === null) {
-                if ($this->issuedOffer($journey) !== null) {
-                    $this->fail('Das Angebot dieser Reise ist schon festgeschrieben. Änderungen an den Strecken wirken nicht mehr auf dieses Angebot.');
-                }
-
-                return $this->create($journey);
+            if ($draft = $this->draft($journey)) {
+                return $this->sync($journey, $draft);
+            }
+            if ($issued = $this->issued($journey)) {
+                return ['created' => true] + $this->sync($journey, $this->documents->revise($issued));
             }
 
-            return $this->sync($journey, $draft);
+            return $this->create($journey, $type);
         });
     }
 
     /** @return array{id: string, created: bool, updated: list<string>} */
-    private function create(Journey $journey): array
+    private function create(Journey $journey, DocumentType $type): array
     {
         $sections = JourneySection::where('journey_id', $journey->id)->with('vehicles')->orderBy('position')->get();
         if ($sections->isEmpty()) {
@@ -126,14 +142,14 @@ class JourneyPlanner
             array_push($lines, ...$this->quotes->linesForSection($s));
         }
 
-        $document = $this->documents->createDraft(DocumentType::Angebot, [
+        $document = $this->documents->createDraft($type, [
             'customer_id' => $journey->customer_id,
             'subject' => mb_substr($journey->title, 0, 255),
             'service_date_from' => $journey->date_from?->toDateString(),
             'service_date_to' => $journey->date_to?->toDateString(),
         ], $lines, $journey->id);
 
-        $this->stamp($sections);
+        $this->stamp($document, $sections);
 
         return ['id' => $document->id, 'created' => true, 'updated' => $sections->pluck('title')->all()];
     }
@@ -155,7 +171,7 @@ class JourneyPlanner
             $this->documents->appendLines($draft, $new[$s->id]);
         }
         $this->orderLines($journey, $draft);
-        $this->stamp($todo);
+        $this->stamp($draft, $todo);
 
         return ['id' => $draft->id, 'created' => false, 'updated' => $todo->pluck('title')->all()];
     }
@@ -181,17 +197,20 @@ class JourneyPlanner
         }
     }
 
-    /** Merkt für jede Strecke, mit welchen Eingaben ihre Positionen berechnet wurden. */
-    private function stamp(iterable $sections): void
+    /** Merkt am Beleg, mit welchen Eingaben die Positionen dieser Strecken berechnet wurden. */
+    private function stamp(Document $document, iterable $sections): void
     {
+        $document = $document->fresh();
+        $signatures = $document->section_signatures ?? [];
         foreach ($sections as $s) {
-            $s->forceFill(['priced_signature' => $this->quotes->signature($s->fresh('vehicles'))])->save();
+            $signatures[$s->id] = $this->quotes->signature($s->fresh('vehicles'));
         }
+        $document->forceFill(['section_signatures' => $signatures])->save();
     }
 
     /**
-     * Strecke entfernen. Zeigt ein festgeschriebener Beleg auf sie, geht es nicht (er behält seinen Stand). Positionen im Entwurf
-     * werden mit entfernt.
+     * Strecke entfernen, mit ihren Positionen im Entwurf. Steht sie schon in einem festgeschriebenen Beleg, behält er seinen Stand; aus
+     * Auftrag und Fahrtauftrag verschwindet sie mit „Auftrag ändern“.
      */
     public function removeSection(JourneySection $section): void
     {
@@ -199,8 +218,11 @@ class JourneyPlanner
             $this->journeys->assertActive($section->journey_id);
             $issued = DocumentLine::where('journey_section_id', $section->id)
                 ->whereHas('document', fn ($q) => $q->where('status', '!=', DocumentStatus::Entwurf->value))->exists();
-            if ($issued) {
-                $this->fail('Diese Strecke steht in einem festgeschriebenen Beleg und lässt sich nicht mehr entfernen.');
+            if ($issued && JourneySection::where('journey_id', $section->journey_id)->count() === 1) {
+                $this->fail('Das ist die einzige Strecke der Reise. Findet die Reise nicht statt, nehmen Sie „Reise absagen“.');
+            }
+            if ($this->documents->validOrder($section->journey_id) && ($problems = $this->documents->changeProblems($section->journey_id)) !== []) {
+                $this->fail($problems[0]);
             }
 
             $drafts = Document::where('journey_id', $section->journey_id)->where('status', DocumentStatus::Entwurf->value)
@@ -210,7 +232,7 @@ class JourneyPlanner
             }
 
             $journey = Journey::findOrFail($section->journey_id);
-            $section->delete();
+            $issued ? $section->delete() : $section->forceDelete();
             $this->journeys->refreshDates($journey);
         });
     }

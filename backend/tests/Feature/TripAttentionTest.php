@@ -14,12 +14,13 @@ use Database\Seeders\SettingsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Tests\Concerns\MakesTripOrders;
 use Tests\TestCase;
 
 /** „Nächster Schritt“ je Fahrtauftrag: Liste, Ansicht „Zu tun“ und Zähler der Startseite. */
 class TripAttentionTest extends TestCase
 {
-    use RefreshDatabase;
+    use MakesTripOrders, RefreshDatabase;
 
     protected function setUp(): void
     {
@@ -35,14 +36,7 @@ class TripAttentionTest extends TestCase
 
     private function order(string $title, array $over = []): TripOrder
     {
-        static $n = 0;
-        $order = new TripOrder;
-        $order->forceFill(array_merge([
-            'status' => 'entwurf', 'title' => $title, 'trip_kind' => 'gelegenheit', 'vehicle_type' => null,
-            'bus_no' => ++$n, 'date_from' => '2027-05-20', 'date_to' => '2027-05-20',
-        ], $over))->save();
-
-        return $order;
+        return $this->makeTripOrder($over + ['title' => $title, 'vehicle_type' => null, 'bus_no' => 1, 'date_from' => '2027-05-20', 'date_to' => '2027-05-20']);
     }
 
     /** Eingeteilt mit eigenem Bus und Fahrer, 08:00 bis 12:00 Uhr UTC am Tag */
@@ -50,7 +44,7 @@ class TripAttentionTest extends TestCase
     {
         return $this->order($title, array_merge([
             'status' => 'disponiert', 'vehicle_id' => Vehicle::factory()->create()->id, 'driver_id' => Driver::factory()->create()->id,
-            'date_from' => $day, 'date_to' => $day, 'depot_departure_at' => "$day 08:00:00", 'depot_return_at' => "$day 12:00:00",
+            'date_from' => $day, 'date_to' => $day, 'starts_at' => "$day 08:00:00", 'ends_at' => "$day 12:00:00",
         ], $over));
     }
 
@@ -68,7 +62,7 @@ class TripAttentionTest extends TestCase
         $this->order('neu');
         $this->planned('Bus entzogen', '2027-05-21', ['status' => 'ausgegeben', 'vehicle_id' => null]);
         $this->planned('eingeteilt', '2027-05-22');
-        $this->planned('ohne Uhrzeit', '2027-05-23', ['depot_departure_at' => null, 'depot_return_at' => null]);
+        $this->planned('ohne Uhrzeit', '2027-05-23', ['status' => 'entwurf', 'starts_at' => null, 'ends_at' => null]);
         $this->planned('beim Fahrer', '2027-05-24', ['status' => 'ausgegeben']);
         $this->order('fremd', ['status' => 'disponiert', 'external_company' => 'Huber']);
         $this->planned('gefahren', '2027-05-09', ['status' => 'ausgegeben']);
@@ -80,7 +74,7 @@ class TripAttentionTest extends TestCase
         $this->planned('berechnet', '2027-05-06', ['billing_status' => 'abgerechnet', 'billing_document_id' => $this->invoice('0.00')->id] + $regular);
 
         $expected = [
-            'ohne Datum' => 'einteilen', 'neu' => 'einteilen', 'Bus entzogen' => 'einteilen', 'eingeteilt' => 'ausgeben', 'ohne Uhrzeit' => 'ausgeben',
+            'ohne Datum' => 'einteilen', 'neu' => 'einteilen', 'Bus entzogen' => 'einteilen', 'eingeteilt' => 'ausgeben', 'ohne Uhrzeit' => 'einteilen',
             'beim Fahrer' => 'abwarten', 'fremd' => 'ausgeben', 'gefahren' => 'erfassen', 'heute' => 'abwarten', 'Werksfahrt gefahren' => 'abrechnen',
             'Werksfahrt kommt' => 'ausgeben', 'erledigt' => 'berechnen', 'abgesagt' => null, 'berechnet' => null,
         ];
@@ -108,10 +102,10 @@ class TripAttentionTest extends TestCase
         $this->as(Role::Disponent);
         $this->order('neu', ['date_from' => '2027-05-17', 'date_to' => '2027-05-17']);
         $this->planned('HU', '2027-05-18', ['vehicle_id' => Vehicle::factory()->create(['hu_due_date' => '2027-01-01'])->id]);
-        $this->planned('Zeiten', '2027-05-19', ['depot_departure_at' => null, 'depot_return_at' => null]);
+        $this->planned('Zeiten', '2027-05-19', ['status' => 'entwurf', 'starts_at' => null, 'ends_at' => null]);
 
         $rows = collect($this->getJson('/api/trip-orders?step=zu_tun')->json('data'))->keyBy('title');
-        $this->assertSame(['step' => 'einteilen', 'label' => 'Einteilen', 'text' => 'Bus und Fahrer fehlen', 'soon' => true], $rows['neu']['next_step']);
+        $this->assertSame(['step' => 'einteilen', 'label' => 'Einteilen', 'text' => 'Bus, Fahrer und Uhrzeiten fehlen', 'soon' => true], $rows['neu']['next_step']);
         $this->assertStringStartsWith('Vorher ', $rows['HU']['next_step']['text']);
         $this->assertFalse($rows['HU']['next_step']['soon']);
         $this->assertSame('Uhrzeiten eintragen', $rows['Zeiten']['next_step']['label']);
@@ -124,10 +118,10 @@ class TripAttentionTest extends TestCase
         $bus = Vehicle::factory()->create()->id;
         $driver = Driver::factory()->create();
         $this->planned('A', '2027-05-20', ['vehicle_id' => $bus, 'status' => 'ausgegeben']);
-        $this->planned('B', '2027-05-20', ['vehicle_id' => $bus, 'depot_departure_at' => '2027-05-20 11:00:00', 'depot_return_at' => '2027-05-20 15:00:00']);
-        $this->planned('danach', '2027-05-20', ['vehicle_id' => $bus, 'depot_departure_at' => '2027-05-20 16:00:00', 'depot_return_at' => '2027-05-20 18:00:00']);
+        $this->planned('B', '2027-05-20', ['vehicle_id' => $bus, 'starts_at' => '2027-05-20 11:00:00', 'ends_at' => '2027-05-20 15:00:00']);
+        $this->planned('danach', '2027-05-20', ['vehicle_id' => $bus, 'starts_at' => '2027-05-20 16:00:00', 'ends_at' => '2027-05-20 18:00:00']);
         // Fahrer 2 im Urlaub, einmal auf einer mehrtägigen Fahrt
-        $this->planned('Urlaub', '2027-06-01', ['driver2_id' => $driver->id, 'date_to' => '2027-06-03', 'depot_return_at' => '2027-06-03 12:00:00']);
+        $this->planned('Urlaub', '2027-06-01', ['driver2_id' => $driver->id, 'date_to' => '2027-06-03', 'ends_at' => '2027-06-03 12:00:00']);
         $driver->absences()->create(['type' => 'krank', 'start_date' => '2027-06-03', 'end_date' => '2027-06-04']);
 
         $this->assertSame(['A' => 'umplanen', 'B' => 'umplanen', 'danach' => 'ausgeben', 'Urlaub' => 'umplanen'], $this->steps('step=zu_tun'));
@@ -188,7 +182,7 @@ class TripAttentionTest extends TestCase
         $section = (string) str()->uuid();
         DB::table('journeys')->insert(['id' => $journey, 'title' => 'Wien', 'created_at' => now(), 'updated_at' => now()]);
         DB::table('journey_sections')->insert(['id' => $section, 'journey_id' => $journey, 'kind' => 'rueckfahrt', 'title' => 'Hin', 'position' => 1, 'created_at' => now(), 'updated_at' => now()]);
-        $trip = $this->planned('Wien', '2027-05-08', ['status' => 'erledigt', 'journey_section_id' => $section]);
+        $trip = $this->planned('Wien', '2027-05-08', ['status' => 'erledigt', 'journey_section_id' => $section, 'journey_id' => $journey]);
         $this->assertSame(['berechnen', 'Rechnung erstellen'], [$this->next($trip)['step'], $this->next($trip)['label']]);
 
         $doc = $this->invoice('500.00', ['status' => 'entwurf', 'number' => null, 'journey_id' => $journey]);
@@ -361,7 +355,7 @@ class TripAttentionTest extends TestCase
             $day = Carbon::parse('2027-05-11')->addDays($i % 300)->toDateString();
             $rows[] = ['id' => (string) str()->uuid(), 'status' => 'disponiert', 'title' => "F$i", 'trip_kind' => 'gelegenheit', 'bus_no' => 1,
                 'date_from' => $day, 'date_to' => $day, 'vehicle_id' => $i < 300 ? $bus : null, 'driver_id' => $i < 300 ? $driver : null,
-                'depot_departure_at' => "$day 08:00:00", 'depot_return_at' => "$day 09:00:00", 'created_at' => now(), 'updated_at' => now()];
+                'starts_at' => "$day 08:00:00", 'ends_at' => "$day 09:00:00", 'created_at' => now(), 'updated_at' => now()];
         }
         foreach (array_chunk($rows, 1000) as $chunk) {
             DB::table('trip_orders')->insert($chunk);

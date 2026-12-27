@@ -32,10 +32,10 @@ const TYPE_LABELS: Record<string, string> = {
   angebot: 'Angebot', auftragsbestaetigung: 'Auftragsbestätigung', anzahlung: 'Anzahlung', rechnung: 'Rechnung', gutschrift: 'Stornorechnung',
 };
 const ORDER_STATES: Record<ProcessTripOrder['status'], { text: string; tone: Tone }> = {
-  entwurf: { text: 'noch einteilen', tone: 'todo' },
-  disponiert: { text: 'eingeteilt', tone: 'todo' },
+  entwurf: { text: 'zu planen', tone: 'todo' },
+  disponiert: { text: 'geplant', tone: 'todo' },
   ausgegeben: { text: 'ausgegeben', tone: 'done' },
-  erledigt: { text: 'erledigt', tone: 'done' },
+  erledigt: { text: 'rückerfasst', tone: 'done' },
 };
 
 export function shortDate(iso: string | null): string {
@@ -65,7 +65,7 @@ function typeCell(p: Process, type: string): CellLine[] {
   const cancelled = p.documents.filter((d) => d.type === type && d.cancelled);
   const lines = docs.length ? documentLines(docs[docs.length - 1]) : [];
   if (docs.length > 1) lines.push({ text: `+ ${docs.length - 1} weitere`, tone: 'muted' });
-  for (const d of cancelled.slice(-1)) lines.push({ text: `${d.number} storniert`, number: d.number ?? '', tone: 'muted', link: docLink(d) });
+  for (const d of cancelled.slice(-1)) lines.push({ text: `${d.number} ${d.replaced ? 'ersetzt' : 'storniert'}`, number: d.number ?? '', tone: 'muted', link: docLink(d) });
   return lines;
 }
 
@@ -113,14 +113,14 @@ export function tripCell(p: Process): CellLine[] {
     return lines;
   }
 
-  // Mehrere Busse oder Strecken: zuerst der Stand aller zusammen, dann die ersten beiden mit Bus und Fahrer
+  // Mehrere Busse: zuerst der Stand aller zusammen, dann die ersten beiden mit Bus und Fahrer
   const count = (status: ProcessTripOrder['status']) => orders.filter((o) => o.status === status).length;
   const todo = count('entwurf');
   const summary: CellLine = todo
-    ? { text: `${orders.length - todo} von ${orders.length} eingeteilt`, tone: 'todo' }
+    ? { text: `${orders.length - todo} von ${orders.length} geplant`, tone: 'todo' }
     : count('disponiert')
-      ? { text: `${orders.length} eingeteilt, ${count('disponiert')} nicht ausgegeben`, tone: 'todo' }
-      : { text: `${orders.length} × ${count('erledigt') === orders.length ? 'erledigt' : 'ausgegeben'}`, tone: 'done' };
+      ? { text: `${orders.length} geplant, ${count('disponiert')} nicht ausgegeben`, tone: 'todo' }
+      : { text: `${orders.length} × ${count('erledigt') === orders.length ? 'rückerfasst' : 'ausgegeben'}`, tone: 'done' };
   const lines: CellLine[] = [{ ...summary }];
   for (const o of orders.slice(0, 2)) {
     lines.push({ text: who(o) || `${o.number ?? 'Fahrtauftrag'} offen`, tone: 'muted', link: link(o) });
@@ -150,14 +150,15 @@ export function invoiceCell(p: Process): CellLine[] {
  * Auftragsbestätigung zum Angebot.
  */
 export function nextStep(p: Process, rights: Rights, today: string): NextStep | null {
-  if (p.state !== 'laufend' || p.attention?.rejected) return null;
+  if (p.state !== 'laufend') return null;
   const docs = p.documents.filter((d) => !d.cancelled && d.type !== 'gutschrift');
   const orders = p.trip_orders.filter((o) => !o.cancelled);
 
   const draft = [...docs].reverse().find((d) => d.status === 'entwurf');
   if (draft) {
     const type = TYPE_LABELS[draft.type];
-    return { label: rights.book ? `${type} festschreiben` : `${type} öffnen`, link: docLink(draft) };
+    const own = rights.book || (rights.plan && ['angebot', 'auftragsbestaetigung'].includes(draft.type));
+    return { label: own ? `${type} festschreiben` : `${type} öffnen`, link: docLink(draft) };
   }
   if (!docs.length) {
     return p.kind === 'journey' && rights.plan ? { label: 'Reise planen', link: ['/reisen', p.id] } : null;
@@ -173,7 +174,7 @@ export function nextStep(p: Process, rights: Rights, today: string): NextStep | 
   if (confirmed && rights.plan) {
     const target = (list: ProcessTripOrder[]) => (list.length === 1 ? { link: ['/fahrtauftraege', list[0].id] } : { link: ['/fahrtauftraege'], queryParams: { journey_id: p.id } });
     const todo = orders.filter((o) => o.status === 'entwurf');
-    if (todo.length) return { label: 'Fahrer/Fahrzeug disponieren', ...target(todo) };
+    if (todo.length) return { label: todo.length === 1 ? 'Fahrtauftrag planen' : 'Fahrtaufträge planen', ...target(todo) };
     const planned = orders.filter((o) => o.status === 'disponiert');
     if (planned.length) return { label: planned.length === 1 ? 'Fahrtauftrag ausgeben' : 'Fahrtaufträge ausgeben', ...target(planned) };
     const back = orders.find((o) => o.status === 'ausgegeben' && (o.date_to ?? o.date_from ?? today) < today);

@@ -63,11 +63,31 @@ class Journey extends Model
     }
 
     /**
-     * Abgeschlossen: Die Reise liegt vor heute (ohne Reisedatum nie), es gibt eine gültige festgeschriebene Rechnung, und keine
+     * Abgeschlossen: Der Kunde hat abgelehnt (rejectedRule), oder die Reise liegt vor heute (ohne Reisedatum nie), es gibt eine gültige festgeschriebene Rechnung, und keine
      * Rechnung der Reise ist noch offen (Entwurf oder nicht voll bezahlt). Anzahlungen zählen nicht. Alle Bedingungen sind auch bei
      * leeren Feldern eindeutig wahr oder falsch, damit die Umkehrung (scopeRunning) keine Reise verliert.
      */
     private static function completionRule(Builder $query): void
+    {
+        $query->where(fn (Builder $w) => self::rejectedRule($w))->orWhere(fn (Builder $w) => self::billedRule($w));
+    }
+
+    /**
+     * Der Kunde hat das geltende Angebot abgelehnt und es gibt keinen anderen gültigen Beleg. Meldet er sich wieder (neuer Kontakt,
+     * neues Angebot), läuft der Vorgang weiter.
+     */
+    private static function rejectedRule(Builder $query): void
+    {
+        $answer = "COALESCE((SELECT n.result FROM contact_notes n WHERE n.document_id = d.id
+            ORDER BY n.contacted_on DESC, n.created_at DESC, n.id DESC LIMIT 1), '')";
+        $valid = fn ($q) => $q->selectRaw('1')->from('documents as d')->whereColumn('d.journey_id', 'journeys.id')
+            ->where('d.type', '!=', DocumentType::Gutschrift->value)->whereNull('d.cancelled_by_id')->whereNull('d.replaced_by_id');
+
+        $query->whereExists(fn ($q) => $valid($q)->whereRaw("$answer = 'abgesagt'"))
+            ->whereNotExists(fn ($q) => $valid($q)->whereRaw("$answer <> 'abgesagt'"));
+    }
+
+    private static function billedRule(Builder $query): void
     {
         $today = Carbon::today('Europe/Berlin')->toDateString();
         $invoices = fn ($q) => $q->selectRaw('1')->from('documents as d')->whereColumn('d.journey_id', 'journeys.id')

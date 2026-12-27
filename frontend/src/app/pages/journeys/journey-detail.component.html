@@ -42,8 +42,7 @@
     <div class="alert py-2" [class.alert-success]="m.ok" [class.alert-danger]="!m.ok" role="status">{{ m.text }}</div>
   }
 
-  <!-- Nächster Schritt: oben der Satz, darunter alle Tasten in EINER Reihe. Solange geplant wird, steht hier auch „Strecke hinzufügen“
-       (Kernfunktion der Reise). -->
+  <!-- Nächster Schritt: derselbe wie in allen Belegen der Reise (journey-step.ts) -->
   <app-route-line [steps]="line()">
   @if (cancelled()) {
   <div class="alert alert-danger d-flex flex-wrap align-items-center gap-2 py-2" role="note">
@@ -54,69 +53,28 @@
     }
   </div>
   } @else {
-  <div role="note">
-    <div class="mb-2">
-      <span>
-        <strong>Nächster Schritt:</strong> {{ nextStep() }}
-        @if (confirmation(); as ab) {
-          <!-- Die Anzahlung entsteht in der Auftragsbestätigung: Der Link führt dorthin -->
-          @if (!j.quote.draft_id && !hasAdvance()) { Optional: <a class="alert-link" [routerLink]="['/belege', ab.id]">Fordern Sie eine Anzahlung</a>. }
-        }
-        @if (openPayment(); as p) {
-          <!-- Der Link springt in der Rechnung direkt zum Abschnitt „Zahlungen“ -->
-          @if (canBook() && followStep() !== 'pay') {
-            <a class="alert-link" [routerLink]="['/belege', p.id]" fragment="zahlungen">Zahlungseingang zu {{ p.number }} erfassen</a>.
-          } @else if (!canBook()) {
-            <a class="alert-link" [routerLink]="['/belege', p.id]" fragment="zahlungen">{{ typeLabel(p.type) }} {{ p.number }}</a> ist noch nicht bezahlt.
-          }
-        }
-      </span>
-    </div>
-    <div class="d-flex flex-wrap gap-2">
-    @if (planning()) {
-      <a class="btn" [class.btn-primary]="addFirst()" [class.btn-outline-primary]="!addFirst()"
-         routerLink="/streckenplanung" [queryParams]="{ journey: j.id }">
-        <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>{{ j.sections.length ? 'Weitere Strecke' : 'Strecke hinzufügen' }}
-      </a>
-    }
-    @if (j.quote.draft_id; as draftId) {
-      <!-- Entwurf vorhanden: auf den Stand der Strecken bringen oder öffnen -->
-      @if (j.quote.can_sync && canPlan()) {
-        <button type="button" class="btn btn-primary" [disabled]="busy()" (click)="quote()">
-          @if (busy()) { <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span> }
-          Angebot aktualisieren ({{ j.quote.pending }})
-        </button>
-        <a class="btn btn-outline-secondary" [routerLink]="['/belege', draftId]">Angebot ansehen</a>
-      } @else {
-        <a class="btn btn-primary" [routerLink]="['/belege', draftId]">Angebot öffnen</a>
-      }
-    } @else if (j.quote.can_create && canPlan()) {
-      <button type="button" class="btn" [class.btn-primary]="!addFirst()" [class.btn-outline-primary]="addFirst()" [disabled]="busy()" (click)="quote()">
-        @if (busy()) { <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span> }
-        Angebot erstellen
+  @if (step(); as s) {
+    <div>@if (!s.done) { <strong>Nächster Schritt:</strong> } {{ s.text }}</div>
+  }
+  <div class="d-flex flex-wrap gap-2 mt-2">
+    @if (step()?.action; as a) {
+      <button type="button" class="btn btn-primary" [disabled]="busy()" (click)="doStep(a)">
+        @if (busy()) { <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span> } @else { <i class="bi me-1" [class]="a.icon" aria-hidden="true"></i> }{{ a.label }}
       </button>
-    } @else {
-      @let step = followStep();
-      @if (step === 'dispatch' || step === 'issue') {
-        @let count = step === 'dispatch' ? orders()!.to_plan : orders()!.planned;
-        <a class="btn btn-primary" [routerLink]="['/fahrtauftraege']" [queryParams]="{ journey_id: j.id }">
-          <i class="bi bi-bus-front me-1" aria-hidden="true"></i>{{ step === 'dispatch' ? 'Fahrer/Fahrzeug disponieren' : count === 1 ? 'Fahrtauftrag ausgeben' : 'Fahrtaufträge ausgeben' }}
-        </a>
-      } @else if (step === 'pay') {
-        <a class="btn btn-primary" [routerLink]="['/belege', openPayment()!.id]" fragment="zahlungen">
-          <i class="bi bi-cash-coin me-1" aria-hidden="true"></i>Zahlungseingang erfassen
-        </a>
-      }
-      @if (confirmation(); as ab) {
-        <a class="btn" [class.btn-primary]="!step" [class.btn-outline-secondary]="step" [routerLink]="['/belege', ab.id]">Auftragsbestätigung öffnen</a>
-      } @else {
-        @if (latest(); as d) {
-          <a class="btn" [class.btn-primary]="!step" [class.btn-outline-secondary]="step" [routerLink]="['/belege', d.id]">{{ typeLabel(d.type) }} öffnen</a>
-        }
-      }
     }
-    </div>
+    @if (planning()) {
+      <a class="btn btn-outline-secondary" routerLink="/streckenplanung" [queryParams]="{ journey: j.id }"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Weitere Strecke</a>
+    }
+    @if (canChange() && j.quote.action === 'create') {
+      <button type="button" class="btn btn-outline-secondary" [disabled]="busy()" (click)="quote('auftragsbestaetigung')" title="Der Kunde hat schon zugesagt, zum Beispiel am Telefon">Ohne Angebot bestätigen</button>
+    }
+    @if (canRevise()) {
+      <button type="button" class="btn btn-outline-secondary" [disabled]="busy()" (click)="quote()">{{ quoteLabel() }}</button>
+    }
   </div>
+  @if (j.quote.pending > 0 && j.quote.blocked; as why) {
+    <div class="step-todo mt-2">Die geänderten Strecken stehen nicht im Auftrag. {{ why }}</div>
+  }
   }
 
   </app-route-line>
@@ -131,7 +89,7 @@
           <tr>
             <th scope="col">Art</th><th scope="col">Strecke</th><th scope="col">Fahrzeuge</th>
             <th scope="col" class="text-end">Kilometer</th><th scope="col" class="text-end">Lenkzeit</th><th scope="col" class="text-end">Tage</th>
-            <th scope="col">Angebot</th>
+            <th scope="col">Im Beleg</th>
             @if (canChange()) { <th scope="col"><span class="visually-hidden">Aktionen</span></th> }
           </tr>
         </thead>
@@ -150,9 +108,6 @@
                 }
                 @if (s.trip; as t) {
                   <div class="small text-body-secondary">{{ t.from }} → {{ t.to }}</div>
-                  @if (t.frozen_by) {
-                    <div class="small text-body-secondary"><i class="bi bi-lock me-1" aria-hidden="true"></i>Stand aus {{ t.frozen_by }}</div>
-                  }
                 }
               </td>
               <td>
@@ -164,13 +119,13 @@
               <td class="text-end">@if (s.trip; as t) { {{ t.days }} } @else if (s.own) { {{ s.own.days }} }</td>
               <td class="text-nowrap">
                 @switch (stateOf(s.id)) {
-                  @case ('neu') { <span class="badge text-bg-info" title="Diese Strecke ist noch nicht im Angebot.">neu</span> }
+                  @case ('neu') { <span class="badge text-bg-info" title="Diese Strecke steht noch in keinem Beleg.">neu</span> }
                   @case ('geaendert') {
                     <span class="badge text-bg-warning" [title]="j.quote.draft_id
-                      ? 'Diese Strecke wurde geändert. Im Angebot stehen noch die alten Preise. „Angebot aktualisieren“ rechnet sie neu.'
-                      : 'Diese Strecke wurde nach dem Festschreiben geändert. Das festgeschriebene Angebot behält seinen Stand.'">geändert</span>
+                      ? 'Diese Strecke wurde geändert. Im Entwurf stehen noch die alten Preise. „Aktualisieren“ rechnet sie neu.'
+                      : 'Diese Strecke wurde nach dem Festschreiben geändert. Der festgeschriebene Beleg behält seinen Stand, bis eine neue Fassung ihn ersetzt.'">geändert</span>
                   }
-                  @case ('aktuell') { <span class="badge text-bg-light border" title="Das Angebot passt zu dieser Strecke.">aktuell</span> }
+                  @case ('aktuell') { <span class="badge text-bg-light border" title="Der Beleg passt zu dieser Strecke.">aktuell</span> }
                 }
               </td>
               @if (canChange()) {
@@ -189,16 +144,15 @@
       </table>
     </div>
 
-    <!-- Nach dem Festschreiben führt „Nächster Schritt“ durch die Belege; eine weitere Strecke fügt man dann hier an. -->
     @if (canChange() && !planning()) {
-      <a class="btn btn-outline-primary mt-2" routerLink="/streckenplanung" [queryParams]="{ journey: j.id }">
+      <a class="btn btn-outline-secondary mt-2" routerLink="/streckenplanung" [queryParams]="{ journey: j.id }">
         <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>{{ j.sections.length ? 'Weitere Strecke' : 'Strecke hinzufügen' }}
       </a>
     }
 
     <div class="form-text">
-      Strecken planen Sie hier, nicht im Angebot. Das Angebot entsteht aus den Strecken. Ändern Sie eine Strecke, rechnet „Angebot aktualisieren“ nur diese Strecke neu, die anderen bleiben, wie sie sind.
-      Bei Strecken mit „Stand aus …“ zeigen Kilometer, Lenkzeit und Tage, was im festgeschriebenen Beleg steht. Wiederverwendbare Vorlagen stehen im <a routerLink="/tour-archiv">Tour-Archiv</a>.
+      Strecken planen Sie hier, nicht im Beleg. Angebot und Auftrag entstehen aus den Strecken; ändern Sie eine, wird nur sie neu gerechnet.
+      Wiederverwendbare Vorlagen stehen im <a routerLink="/tour-archiv">Tour-Archiv</a>.
     </div>
   </div>
   <!-- Die Reise hält alles zusammen: ihre Fahrtaufträge stehen direkt hier -->
@@ -217,6 +171,7 @@
               <td>
                 <a [routerLink]="['/fahrtauftraege', t.id]">{{ t.title }}</a>
                 <div class="small text-body-secondary">@if (t.number) { <code>{{ t.number }}</code> · }{{ t.vehicle_type_label ?? 'Fahrzeug' }}, Bus {{ t.bus_no }}</div>
+                @if (t.legs.length > 1) { <div class="small text-body-secondary">{{ t.legs.join(', ') }}</div> }
               </td>
               <td class="text-nowrap">
                 @if (t.date_from) {
@@ -234,23 +189,15 @@
               </td>
               <td>
                 <span class="badge" [class]="badge(t)">{{ t.status_label }}</span>
-                @if (!t.cancelled_at && t.status !== 'entwurf') {
-                  <a class="d-block small mt-1" [routerLink]="['/fahrtauftraege', t.id, 'rueckerfassung']">Rückerfassung</a>
-                }
+                @if (t.next_step?.text; as todo) { <div class="small text-body-secondary mt-1">{{ todo }}</div> }
               </td>
             </tr>
           } @empty {
-            <tr><td colspan="5" class="text-center text-secondary py-4 small">Noch keine Fahrtaufträge. Sie entstehen, sobald die Auftragsbestätigung festgeschrieben wird: je Strecke und Bus einer.</td></tr>
+            <tr><td colspan="5" class="text-center text-secondary py-4 small">Noch keine Fahrtaufträge. Sie entstehen, sobald die Auftragsbestätigung festgeschrieben wird: je Bus einer mit allen seinen Strecken.</td></tr>
           }
         </tbody>
       </table>
     </div>
-    @if (orders()?.check) {
-      <div class="alert alert-warning py-2 small mt-2 mb-0" role="status">
-        <strong>Fahrtaufträge prüfen:</strong> Die Auftragsbestätigung nennt {{ orders()!.expected }} {{ orders()!.expected === 1 ? 'Bus' : 'Busse' }},
-        es gibt {{ orders()!.count }} {{ orders()!.count === 1 ? 'Fahrtauftrag' : 'Fahrtaufträge' }}. Bitte prüfen, ob ein Fahrtauftrag fehlt oder überzählig ist.
-      </div>
-    }
   </div>
 
   <div class="form-area mb-3">
@@ -269,16 +216,13 @@
               </td>
               <td class="text-nowrap">{{ d.document_date ? (d.document_date | date: 'dd.MM.yyyy') : '' }}</td>
               <td>
-                @if (d.status === 'entwurf') {
-                  <span class="badge text-bg-warning">Entwurf</span>
-                } @else if (d.cancelled) {
-                  <span class="badge text-bg-secondary">Storniert</span>
-                } @else {
-                  <span class="badge text-bg-success">Festgeschrieben</span>
-                }
+                @let state = documentState(d);
+                <span class="badge" [class]="state.badge">{{ state.text }}</span>
               </td>
               <td class="text-end">{{ amount(d.gross_total) }}</td>
             </tr>
+          } @empty {
+            <tr><td colspan="4" class="text-center text-secondary py-4 small">Noch keine Belege. Das Angebot entsteht aus den Strecken.</td></tr>
           }
         </tbody>
       </table>

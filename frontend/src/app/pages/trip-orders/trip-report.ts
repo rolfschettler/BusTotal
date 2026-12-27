@@ -12,6 +12,12 @@ export function drivenKm(times: { km: Km }[]): number | null {
   return times.length > 1 ? kmBetween(times[0].km, times[times.length - 1].km) : null;
 }
 
+/** Gefahrene Kilometer aller Strecken; was der Bus dazwischen am Ziel fährt, zählt nicht. Null, solange eine Strecke fehlt. */
+export function drivenTotal(legs: { times: { km: Km }[] }[]): number | null {
+  const each = legs.map((l) => drivenKm(l.times));
+  return each.length === 0 || each.includes(null) ? null : each.reduce<number>((sum, km) => sum + km!, 0);
+}
+
 /** „geplant 18:30“ zum Ereignis der Zeile; mit Datum, wenn die Zeile einen anderen Tag trägt. Leer ohne geplante Zeit. */
 export function plannedText(planned: Record<string, string>, event: string, date: string | null): string {
   const at = planned[event];
@@ -29,8 +35,8 @@ export function plannedValue(planned: Record<string, string>, event: string): { 
 }
 
 /** Kurzfassung vor „Rückerfassung abschließen“: was eingetragen ist und was danach gilt. */
-export function completeSummary(report: ReportInput, hasNumber: boolean): string {
-  const driven = drivenKm(report.times);
+export function completeSummary(report: Omit<ReportInput, 'legs'> & { legs: { times: { km: Km }[] }[] }, hasNumber: boolean): string {
+  const driven = drivenTotal(report.legs);
   const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
   return [
     'Bitte prüfen:',

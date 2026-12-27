@@ -56,7 +56,7 @@
     @else { Sie ändern die Strecke <strong>{{ se.data.kind_label }}</strong> der Reise <strong>{{ se.data.journey.title }}</strong>. }
     <strong>Speichern</strong> führt zurück zur Reise.
     <app-help-link topic="belege" anchor="strecke-aendern" label="Strecken der Reise" />
-    @if (se.data.frozen_by) { <div class="small mt-1">Der festgeschriebene Beleg {{ se.data.frozen_by }} behält seinen Stand.</div> }
+    @if (se.data.frozen_by) { <div class="small mt-1">Der festgeschriebene Beleg {{ se.data.frozen_by }} behält seinen Stand, bis Sie auf der Reise eine neue Fassung erstellen.</div> }
     @if (se.data.tour && !se.data.plan) { <div class="small mt-1">Zu dieser älteren Strecke ist keine Karte gespeichert. Datum, Fahrzeuge und Werte ändern Sie ohne Berechnung. Für eine neue Route prüfen Sie Orte und Betriebshof und berechnen neu.</div> }
   </div>
 }

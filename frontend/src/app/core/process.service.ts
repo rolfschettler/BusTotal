@@ -12,7 +12,9 @@ export interface ProcessDocument {
   type: DocumentTypeValue;
   number: string | null;
   status: 'entwurf' | 'festgeschrieben';
+  /** storniert oder durch eine neuere Fassung ersetzt */
   cancelled: boolean;
+  replaced?: boolean;
   subject: string | null;
   document_date: string | null;
   gross_total: string;
@@ -26,7 +28,6 @@ export interface ProcessDocument {
 export interface ProcessAttention {
   todo: string[];
   follow_up: { kind: 'angebot' | 'zahlung' | 'zahlung_bald'; text: string; days: number }[];
-  rejected: boolean;
 }
 
 export interface ProcessTripOrder {
@@ -41,7 +42,7 @@ export interface ProcessTripOrder {
   drivers: string[];
 }
 
-/** Ein Vorgang: eine Reise (`journey`) oder eine Belegkette ohne Reise (`document`, ID = erster Beleg). */
+/** Ein Vorgang: eine Reise (`journey`) oder eine Rechnung ohne Reise (`document`). */
 export interface Process {
   id: string;
   kind: 'journey' | 'document';

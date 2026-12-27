@@ -53,7 +53,7 @@ export class ProcessListComponent implements OnInit {
     { value: 'laufende', label: 'Laufende', hint: 'Alle Vorgänge, die noch nicht abgeschlossen oder abgesagt sind.\nWer ist dran? Sie oder der Kunde.' },
     { value: 'zu_tun', label: 'Zu tun', hint: 'Hier wartet Arbeit auf Sie, zum Beispiel: Entwurf festschreiben, Fahrt einteilen, Rechnung erstellen.\nWer ist dran? Sie.' },
     { value: 'nachfassen', label: 'Nachfassen', hint: 'Hier fehlt eine Antwort oder eine Zahlung: Angebot ohne Antwort, Rechnung überfällig oder bald fällig.\nWer ist dran? Der Kunde. Fragen Sie nach.' },
-    { value: 'abgeschlossen', label: 'Abgeschlossen', hint: 'Fahrt vorbei und Rechnung bezahlt. Ohne Reise auch: Der Kunde hat das Angebot abgelehnt.\nWer ist dran? Niemand, alles erledigt.' },
+    { value: 'abgeschlossen', label: 'Abgeschlossen', hint: 'Fahrt vorbei und Rechnung bezahlt, oder der Kunde hat das Angebot abgelehnt.\nWer ist dran? Niemand, alles erledigt.' },
     { value: 'abgesagt', label: 'Abgesagt', hint: 'Reisen, die Sie abgesagt haben.\nWer ist dran? Niemand, die Fahrt findet nicht statt.' },
     { value: 'alle', label: 'Alle', hint: 'Der ganze Bestand: laufende, abgeschlossene und abgesagte Vorgänge.' },
   ];

@@ -4,24 +4,19 @@ namespace Tests\Feature;
 
 use App\Enums\Role;
 use App\Enums\TripOrderStatus;
-use App\Models\Driver;
-use App\Models\Journey;
-use App\Models\JourneySection;
 use App\Models\TripOrder;
 use App\Models\User;
-use App\Models\Vehicle;
 use App\Services\TripOrderPdf;
 use App\Support\TripFrame;
 use Database\Seeders\SettingsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Concerns\MakesTripOrders;
 use Tests\TestCase;
 
-/** Hinfahrt, Fahrt vor Ort und Rückfahrt: Der Bus steht zwischen den Strecken am Ziel, nicht am Betriebshof. */
+/** Hinfahrt, Fahrt vor Ort und Rückfahrt in einem Auftrag: Der Bus steht zwischen den Strecken am Ziel, nicht am Betriebshof. */
 class TripFrameTest extends TestCase
 {
-    use RefreshDatabase;
-
-    private const KINDS = ['hinfahrt', 'vor_ort', 'rueckfahrt'];
+    use MakesTripOrders, RefreshDatabase;
 
     protected function setUp(): void
     {
@@ -30,95 +25,100 @@ class TripFrameTest extends TestCase
         $this->actingAs(User::factory()->create(['role' => Role::Disponent]), 'sanctum');
     }
 
-    /** @return array<string, TripOrder> Reise Dresden vom 10. bis 14.05.2027, Ausflug am 12. */
-    private function journey(array $over = []): array
+    /** Reise Dresden vom 10. bis 14.05.2027, Ausflug am 12. */
+    private function order(array $over = [], array $trip = []): TripOrder
     {
-        $journey = Journey::create(['title' => 'Dresden']);
-        $orders = [];
-        foreach (['hinfahrt' => '2027-05-10', 'vor_ort' => '2027-05-12', 'rueckfahrt' => '2027-05-14'] as $kind => $day) {
-            $section = new JourneySection;
-            $section->forceFill(['journey_id' => $journey->id, 'kind' => $kind, 'title' => $kind, 'position' => count($orders) + 1, 'start_on' => $day])->save();
-            $order = new TripOrder;
-            $order->forceFill($over + TripFrame::depots($kind, self::KINDS, null) + [
-                'status' => TripOrderStatus::Entwurf, 'title' => $kind, 'trip_kind' => 'gelegenheit', 'vehicle_type' => 'reisebus', 'bus_no' => 1,
-                'journey_section_id' => $section->id, 'date_from' => $day, 'date_to' => $day,
-                'route' => ['kind' => $kind, 'trip' => ['loaded_km' => 68, 'empty_km' => 0, 'drive_s' => 5580, 'days' => 1,
-                    'stops' => [['label' => 'Messering 6, Dresden'], ['label' => 'Am Schloßpark 19, Königsbrück']], 'legs' => []]],
-            ])->save();
-            $orders[$kind] = $order;
-        }
+        $route = ['trip' => $trip + ['loaded_km' => 68, 'empty_km' => 0, 'drive_s' => 5580, 'days' => 1,
+            'stops' => [['label' => 'Messering 6, Dresden'], ['label' => 'Am Schloßpark 19, Königsbrück']], 'legs' => []]];
+        $leg = fn (string $title, string $day, bool $from, bool $to) => ['title' => $title, 'date_from' => $day, 'date_to' => $day, 'from_depot' => $from, 'to_depot' => $to,
+            'starts_at' => "$day 07:00:00", 'ends_at' => "$day 15:00:00", 'route' => $route];
 
-        return $orders;
+        return $this->makeTripOrder($over + ['title' => 'Dresden', 'external_company' => 'Bus Huber', 'status' => TripOrderStatus::Disponiert], [
+            $leg('Hin', '2027-05-10', true, false), $leg('Ausflug', '2027-05-12', false, false), $leg('Zurück', '2027-05-14', false, true),
+        ]);
     }
 
-    public function test_betriebshof_nur_wo_der_bus_dort_ist(): void
+    public function test_der_bus_bleibt_am_ziel_bis_er_heimfaehrt(): void
     {
-        $ends = fn (?string $kind, array $kinds, ?array $trip = null) => array_values(TripFrame::depots($kind, $kinds, $trip));
+        $empty = fn (string $kind, array $legs) => ['kind' => $kind, 'trip' => ['legs' => array_map(fn ($e) => ['empty' => $e], $legs)]];
+        $kinds = fn (string ...$k) => TripFrame::stays(array_map(fn ($x) => ['kind' => $x], $k));
 
-        $this->assertSame([true, false], $ends('hinfahrt', self::KINDS));
-        $this->assertSame([false, false], $ends('vor_ort', self::KINDS));
-        $this->assertSame([false, true], $ends('rueckfahrt', self::KINDS));
-        // Einzelne Fahrt und Fahrt ohne Reise
-        $this->assertSame([true, true], $ends('hinfahrt', ['hinfahrt']));
-        $this->assertSame([true, true], $ends('vor_ort', ['vor_ort', 'vor_ort']));
-        $this->assertSame([true, true], $ends(null, []));
-        // Geplante Leerfahrten vom und zum Betriebshof, Hinfahrt mit Rückweg
-        $this->assertSame([true, true], $ends('hinfahrt', self::KINDS, ['legs' => [['empty' => false], ['empty' => true]]]));
-        $this->assertSame([true, true], $ends('rueckfahrt', self::KINDS, ['legs' => [['empty' => true], ['empty' => false]]]));
-        $this->assertSame([true, true], $ends('hinfahrt', self::KINDS, ['round_trip' => true]));
+        $this->assertSame([true, true], $kinds('hinfahrt', 'vor_ort', 'rueckfahrt'));
+        $this->assertSame([true, false], $kinds('hinfahrt', 'rueckfahrt', 'hinfahrt'));
+        $this->assertSame([false], $kinds('vor_ort', 'vor_ort'));
+        $this->assertSame([], $kinds('hinfahrt'));
+        // Geplante Leerfahrt nach Hause oder vom Betriebshof zum Abholen, Hinfahrt mit Rückweg
+        $this->assertSame([false], TripFrame::stays([$empty('hinfahrt', [false, true]), $empty('rueckfahrt', [false])]));
+        $this->assertSame([false], TripFrame::stays([$empty('hinfahrt', [false]), $empty('rueckfahrt', [true, false])]));
+        $this->assertSame([false], TripFrame::stays([['kind' => 'hinfahrt', 'trip' => ['round_trip' => true]], ['kind' => 'vor_ort']]));
     }
 
     public function test_jede_strecke_hat_ihre_eigenen_tage(): void
     {
-        $days = fn (string $kind, array $kinds, ?string $start, array $route = []) => array_values(TripFrame::days($kind, $kinds, $route, $start, '2027-05-10', '2027-05-14'));
+        $days = fn (string $kind, int $count, ?string $start, array $route = []) => array_values(TripFrame::days($kind, $count, $route, $start, '2027-05-10', '2027-05-14'));
 
-        $this->assertSame(['2027-05-10', '2027-05-10'], $days('hinfahrt', self::KINDS, '2027-05-10'));
-        $this->assertSame(['2027-05-12', '2027-05-13'], $days('vor_ort', self::KINDS, '2027-05-12', ['own' => ['days' => 2]]));
-        $this->assertSame([null, null], $days('vor_ort', self::KINDS, null));
-        $this->assertSame(['2027-05-13', '2027-05-14'], $days('rueckfahrt', self::KINDS, null, ['trip' => ['days' => 2]]));
+        $this->assertSame(['2027-05-10', '2027-05-10'], $days('hinfahrt', 3, '2027-05-10'));
+        $this->assertSame(['2027-05-12', '2027-05-13'], $days('vor_ort', 3, '2027-05-12', ['own' => ['days' => 2]]));
+        $this->assertSame([null, null], $days('vor_ort', 3, null));
+        $this->assertSame(['2027-05-13', '2027-05-14'], $days('rueckfahrt', 3, null, ['trip' => ['days' => 2]]));
         // Die einzige Strecke ist die ganze Reise
-        $this->assertSame(['2027-05-10', '2027-05-14'], $days('hinfahrt', ['hinfahrt'], '2027-05-10'));
+        $this->assertSame(['2027-05-10', '2027-05-14'], $days('hinfahrt', 1, '2027-05-10'));
     }
 
-    public function test_fahrt_vor_ort_fragt_nach_abfahrt_und_ende(): void
+    public function test_jede_strecke_fragt_nach_den_passenden_zeiten(): void
     {
-        $order = $this->journey()['vor_ort'];
+        $order = $this->order();
         $url = "/api/trip-orders/{$order->id}";
-        $this->getJson($url)->assertOk()->assertJsonPath('labels.start', 'Abfahrt')->assertJsonPath('labels.end', 'Ende der Fahrt')
-            ->assertJsonPath('labels.start_place', 'Messering 6, Dresden');
+        $labels = array_column($this->getJson($url)->assertOk()->json('legs'), 'labels');
+        $this->assertSame([['Abfahrt Betriebshof', 'Ankunft am Ziel'], ['Abfahrt', 'Ende der Fahrt'], ['Abfahrt am Ziel', 'Rückkehr Betriebshof']], array_map(fn ($l) => [$l['start'], $l['end']], $labels));
+        $this->assertSame('Messering 6, Dresden', $labels[1]['start_place']);
 
-        // Die Gäste steigen vor der Abfahrt ein
-        $times = ['depot_departure_at' => '2027-05-12T07:00:00Z', 'depot_return_at' => '2027-05-12T15:00:00Z'];
-        $this->putJson($url, $times + ['staging_at' => '2027-05-12T07:30:00Z'])->assertUnprocessable();
-        $this->putJson($url, $times + ['staging_at' => '2027-05-12T06:30:00Z'])->assertOk();
-        $this->putJson($url, ['depot_return_at' => '2027-05-12T06:00:00Z'])->assertUnprocessable()
-            ->assertJsonPath('errors.assignment.0', '„Ende der Fahrt“ muss nach „Abfahrt“ liegen.');
+        // Vor Ort steigen die Gäste vor der Abfahrt ein
+        $this->putJson($url, $this->leg($order, ['staging_at' => '2027-05-12T07:30:00Z'], 1))->assertUnprocessable();
+        $this->putJson($url, $this->leg($order, ['staging_at' => '2027-05-12T06:30:00Z'], 1))->assertOk();
+        $this->putJson($url, $this->leg($order, ['ends_at' => '2027-05-12T06:00:00Z'], 1))->assertUnprocessable();
+        // Eine Strecke beginnt nie, bevor die vorige zu Ende ist
+        $text = $this->putJson($url, $this->leg($order, ['starts_at' => '2027-05-10T14:00:00Z', 'staging_at' => null], 1))->assertUnprocessable()->json('errors.assignment.0');
+        $this->assertStringContainsString('„Ausflug“ beginnt, bevor „Hin“ zu Ende ist', $text);
+        $this->assertSame('2027-05-12', $order->legs()->get()[1]->date_from->toDateString());
+    }
 
-        $html = app(TripOrderPdf::class)->html($order->fresh());
-        $this->assertStringNotContainsString('Betriebshof', $html);
-        $this->assertStringContainsString('Ende der Fahrt', $html);
+    public function test_fahrerblatt_und_rueckerfassung_nennen_den_betriebshof_nur_am_anfang_und_am_ende(): void
+    {
+        $order = $this->order(['date_from' => null]);
+        $legs = array_map(fn ($leg) => app(\App\Services\TripReportService::class)->report($order)['legs'][$leg], [0, 1, 2]);
 
-        // Alle Kilometer sind mit Gästen, nichts zählt als leere Fahrt zum Betriebshof
-        $order->fresh()->forceFill(['status' => TripOrderStatus::Disponiert])->save();
-        $report = $this->getJson("$url/report")->assertOk()->json('report');
-        $this->assertSame(['Abfahrt erster Halt', 'Ende der Fahrt'], array_column($report['times'], 'event'));
-        $this->assertSame([null, 'befoerderung'], array_column($report['times'], 'leg'));
-        $this->assertSame(['Abfahrt erster Halt' => '12.05.2027 09:00', 'Ende der Fahrt' => '12.05.2027 17:00'], $report['planned_times']);
+        $this->assertSame([
+            ['Abfahrt Betriebshof', 'Abfahrt erster Halt', 'Ankunft Ziel'],
+            ['Abfahrt erster Halt', 'Ende der Fahrt'],
+            ['Abfahrt erster Halt', 'Ankunft Ziel', 'Ende am Betriebshof'],
+        ], array_map(fn ($l) => array_column($l['times'], 'event'), $legs));
+        // Alle Kilometer des Ausflugs sind mit Gästen
+        $this->assertSame([null, 'befoerderung'], array_column($legs[1]['times'], 'leg'));
+        $this->assertEquals(['Abfahrt erster Halt' => '12.05.2027 09:00', 'Ende der Fahrt' => '12.05.2027 17:00'], (array) $legs[1]['planned_times']);
 
-        // Ausflug mit Rückweg: endet wieder am ersten Halt
-        $order = $order->fresh();
-        $order->forceFill(['route' => array_replace_recursive($order->route, ['trip' => ['round_trip' => true]])])->save();
-        $times = $this->getJson("$url/report")->assertOk()->assertJsonPath('report.planned_times', ['Abfahrt erster Halt' => '12.05.2027 09:00', 'Ende der Fahrt' => '12.05.2027 17:00'])->json('report.times');
+        // Ein Blatt für die ganze Reise, jede Strecke steht darauf
+        $html = app(TripOrderPdf::class)->html($order);
+        foreach (['Hin', 'Ausflug', 'Zurück', 'Rückkehr Betriebshof'] as $text) {
+            $this->assertStringContainsString($text, $html);
+        }
+    }
+
+    public function test_ausflug_mit_rueckweg_endet_wieder_am_ersten_halt(): void
+    {
+        $order = $this->order([], ['round_trip' => true]);
+
+        $this->assertSame('Messering 6, Dresden', $this->getJson("/api/trip-orders/{$order->id}")->json('legs.1.labels.end_place'));
+        $times = app(\App\Services\TripReportService::class)->report($order)['legs'][1]['times'];
         $this->assertSame(['Abfahrt erster Halt', 'Ankunft Ziel', 'Abfahrt Rückreise', 'Ende der Fahrt'], array_column($times, 'event'));
         $this->assertSame(['Messering 6, Dresden', 'Am Schloßpark 19, Königsbrück', null, 'Messering 6, Dresden'], array_column($times, 'place'));
-        $this->getJson($url)->assertJsonPath('labels.end_place', 'Messering 6, Dresden');
     }
 
     public function test_bezeichnung_laesst_sich_ueberschreiben(): void
     {
-        $order = $this->journey()['vor_ort'];
+        $order = $this->order();
         $url = "/api/trip-orders/{$order->id}";
-        $this->putJson($url, ['title' => 'Ausflug Schloss Königsbrück'])->assertOk()->assertJsonPath('title', 'Ausflug Schloss Königsbrück');
+        $this->putJson($url, ['title' => 'Klassenfahrt 8b'])->assertOk()->assertJsonPath('title', 'Klassenfahrt 8b');
         $this->putJson($url, ['title' => ' '])->assertUnprocessable()->assertJsonValidationErrors(['title']);
 
         // Der Fahrer hat den Auftrag schon: nur mit Begründung
@@ -129,35 +129,5 @@ class TripFrameTest extends TestCase
         // Regelmäßige Fahrten hängen über die Bezeichnung zusammen
         $order->fresh()->forceFill(['unit_price' => 180])->save();
         $this->putJson($url, ['title' => 'Anders', 'reason' => 'x'])->assertUnprocessable();
-    }
-
-    public function test_hinfahrt_und_rueckfahrt_haben_nur_eine_zeile_zum_betriebshof(): void
-    {
-        $orders = $this->journey(['depot_departure_at' => '2027-05-10 06:00:00', 'depot_return_at' => '2027-05-10 16:00:00']);
-        $events = fn (string $kind) => array_column($this->getJson("/api/trip-orders/{$orders[$kind]->id}/report")->assertOk()->json('report.times'), 'event');
-
-        $this->assertSame(['Abfahrt Betriebshof', 'Abfahrt erster Halt', 'Ankunft Ziel'], $events('hinfahrt'));
-        $this->assertSame(['Abfahrt erster Halt', 'Ankunft Ziel', 'Ende am Betriebshof'], $events('rueckfahrt'));
-    }
-
-    public function test_zwischen_den_strecken_ist_der_bus_unterwegs(): void
-    {
-        [$bus, $driver] = [Vehicle::factory()->create(), Driver::factory()->create()];
-        $orders = $this->journey(['vehicle_id' => $bus->id, 'driver_id' => $driver->id]);
-
-        $free = fn (string $from, array $more = []) => $this->getJson('/api/trip-orders/availability?'.http_build_query(['from' => $from] + $more))->assertOk()->json();
-        $text = 'mit der Reise „Dresden“ unterwegs (10.05.2027 bis 12.05.2027)';
-        $this->assertSame(['state' => 'away', 'text' => $text], $free('2027-05-11')['vehicles'][$bus->id]);
-        $this->assertSame('away', $free('2027-05-13')['drivers'][$driver->id]['state']);
-        $this->assertSame('busy', $free('2027-05-12')['vehicles'][$bus->id]['state']);
-        $this->assertSame([], $free('2027-05-16')['vehicles']);
-        // Für einen weiteren Ausflug derselben Reise ist der Bus frei
-        $this->assertSame([], $free('2027-05-11', ['except' => $orders['vor_ort']->id])['vehicles']);
-
-        // Auf der Plantafel ist die Reise ein Balken (TripDeploymentTest); an einer anderen Fahrt steht der Hinweis
-        $other = new TripOrder;
-        $other->forceFill(['status' => TripOrderStatus::Entwurf, 'title' => 'Ulm', 'trip_kind' => 'gelegenheit', 'bus_no' => 1, 'date_from' => '2027-05-11', 'date_to' => '2027-05-11'])->save();
-        $this->putJson("/api/trip-orders/{$other->id}", ['vehicle_id' => $bus->id])->assertOk()->assertJsonPath('warnings.0.code', 'vehicle_away')
-            ->assertJsonPath('warnings.0.text', "Das Fahrzeug {$bus->display_name} ist $text.");
     }
 }

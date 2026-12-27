@@ -78,11 +78,12 @@ class RegularTripTest extends TestCase
         $order = TripOrder::orderBy('date_from')->firstOrFail();
         $this->assertSame('180.00', $order->unit_price);
         $this->assertTrue($order->collective_only);
-        $this->assertNull($order->journey_section_id);
+        $this->assertNull($order->journey_id);
+        $leg = $order->legs()->sole();
         $this->assertSame(TripOrderStatus::Entwurf, $order->status);
         // 05:30 Uhr deutscher Sommerzeit
-        $this->assertSame('03:30', $order->departure_at->format('H:i'));
-        $this->assertSame(['2020-05-04 03:00', '2020-05-04 05:15'], [$order->depot_departure_at->format('Y-m-d H:i'), $order->depot_return_at->format('Y-m-d H:i')]);
+        $this->assertSame('03:30', $leg->departure_at->format('H:i'));
+        $this->assertSame(['2020-05-04 03:00', '2020-05-04 05:15'], [$order->starts_at->format('Y-m-d H:i'), $order->ends_at->format('Y-m-d H:i')]);
 
         $this->as(Role::Disponent)->getJson("/api/trip-orders/{$order->id}")->assertOk()->assertJson(['journey_id' => null]);
         $this->as(Role::Disponent)->get("/api/trip-orders/{$order->id}/pdf")->assertOk();
@@ -99,11 +100,8 @@ class RegularTripTest extends TestCase
         $this->series(['dates' => ['2020-05-04'], 'depot_time' => '23:30', 'staging_time' => '23:50', 'time' => '00:10', 'return_time' => '01:00'])->assertCreated();
         $order = TripOrder::firstOrFail();
         $this->assertSame(['2020-05-04', '2020-05-05'], [$order->date_from->toDateString(), $order->date_to->toDateString()]);
-        $this->assertSame('2020-05-04 22:10', $order->departure_at->format('Y-m-d H:i'));
-
-        // Eine ältere Fahrt ohne Zeiten am Betriebshof gilt weiter als dieselbe
-        $order->forceFill(['depot_departure_at' => null, 'depot_return_at' => null, 'staging_at' => null, 'departure_at' => '2020-05-04 03:30:00', 'date_to' => '2020-05-04'])->save();
-        $this->series(['dates' => ['2020-05-04']])->assertCreated()->assertJson(['created' => 0, 'skipped' => 1]);
+        $this->assertSame('2020-05-04 22:10', $order->legs()->sole()->departure_at->format('Y-m-d H:i'));
+        $this->series(['dates' => ['2020-05-04'], 'depot_time' => '23:30', 'staging_time' => '23:50', 'time' => '00:10', 'return_time' => '01:00'])->assertCreated()->assertJson(['created' => 0, 'skipped' => 1]);
     }
 
     public function test_month_invoice_groups_trips_and_finalizing_locks_them(): void

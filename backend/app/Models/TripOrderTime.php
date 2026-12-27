@@ -13,7 +13,7 @@ class TripOrderTime extends Model
     /** Der Bus wartet beim Kunden: Der km-Stand dieser Zeile ist verzichtbar (TripBillingService). */
     public const STAGING = 'Bereitstellung beim Kunden';
 
-    protected $fillable = ['trip_order_id', 'position', 'event', 'date', 'place', 'time', 'km', 'leg'];
+    protected $fillable = ['trip_order_id', 'trip_order_leg_id', 'position', 'event', 'date', 'place', 'time', 'km', 'leg'];
 
     protected $hidden = ['id', 'trip_order_id', 'position', 'created_at', 'updated_at'];
 

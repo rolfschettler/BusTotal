@@ -20,21 +20,15 @@ use Illuminate\Support\Facades\DB;
 /**
  * Vorgangsliste: eine Zeile je Fahrt mit allen Belegen und Fahrtaufträgen. Ein Vorgang ist
  *  - eine Reise (`kind` journey, mit allem, was zu ihr gehört), oder
- *  - eine Belegkette ohne Reise (`kind` document, ID = erster Beleg; die Kette folgt `source_id`).
+ *  - eine Rechnung ohne Reise (`kind` document), etwa die Monatsrechnung über regelmäßige Fahrten, mit ihrem Storno.
  * Nichts davon ist gespeichert, alles wird aus Reisen, Belegen, Zahlungen und Fahrtaufträgen abgeleitet.
  */
 class ProcessList
 {
     public const PER_PAGE = 20;
 
-    /** Belegketten ohne Reise: jeder Beleg mit dem ersten Beleg seiner Kette. */
-    private const CHAINS = <<<'SQL'
-        (WITH RECURSIVE chain (id, root_id) AS (
-            SELECT id, id FROM documents WHERE source_id IS NULL AND journey_id IS NULL
-            UNION ALL
-            SELECT d.id, c.root_id FROM documents d JOIN chain c ON d.source_id = c.id WHERE d.journey_id IS NULL
-        ) SELECT id, root_id FROM chain)
-        SQL;
+    /** Rechnungen ohne Reise: jeder Beleg mit der Rechnung, zu der er gehört (der Storno mit seinem Original). */
+    private const LOOSE = '(SELECT id, COALESCE(cancels_id, id) as root_id FROM documents WHERE journey_id IS NULL)';
 
     private const CUSTOMER_COLUMNS = ['last_name', 'first_name', 'city', 'postal_code', 'customer_number', 'company_name', 'email'];
 
@@ -95,7 +89,7 @@ class ProcessList
         };
         $union = $journeys->toBase();
 
-        // Abgesagt wird nur eine Reise; eine Belegkette ohne Reise kommt in dieser Ansicht nicht vor.
+        // Abgesagt wird nur eine Reise; eine Rechnung ohne Reise kommt in dieser Ansicht nicht vor.
         if ($view !== 'abgesagt') {
             $chains = DB::query()->fromSub($this->chainHeads(), 'k')->select('id', 'kind', 'customer_id', 'date_from', 'date_to', 'created_at');
             if ($view === 'laufende' || $view === 'abgeschlossen') {
@@ -143,32 +137,26 @@ class ProcessList
             ->orWhere('d.subject', 'like', '% '.NameSearch::start($token));
 
         $w->orWhereIn('u.id', fn ($s) => $s->select('d.journey_id')->from('documents as d')->whereNotNull('d.journey_id')->where($document))
-            ->orWhereIn('u.id', fn ($s) => $s->select('m.root_id')->from(DB::raw(self::CHAINS.' as m'))
+            ->orWhereIn('u.id', fn ($s) => $s->select('m.root_id')->from(DB::raw(self::LOOSE.' as m'))
                 ->join('documents as d', 'd.id', '=', 'm.id')->where($document))
-            ->orWhereIn('u.id', fn ($s) => $s->select('js.journey_id')->from('trip_orders as t')
-                ->join('journey_sections as js', 'js.id', '=', 't.journey_section_id')->where('t.number', 'like', $number));
+            ->orWhereIn('u.id', fn ($s) => $s->select('t.journey_id')->from('trip_orders as t')->whereNotNull('t.journey_id')->where('t.number', 'like', $number));
     }
 
     /**
-     * Je Belegkette ohne Reise eine Zeile. Kunde vom ersten Beleg, Fahrtdatum vom neuesten gültigen Beleg mit Datum.
-     * `done`: wie bei der Reise (Journey::completionRule) vorbei, Rechnung festgeschrieben und keine Rechnung offen,
-     * oder das Angebot ist vom Kunden abgelehnt (letzter Kontakt „sagt ab“) und es gibt weder Auftrag noch Rechnung.
+     * Je Rechnung ohne Reise eine Zeile. `done`: wie bei der Reise (Journey::completionRule) vorbei, festgeschrieben und bezahlt.
      */
     private function chainHeads(): Builder
     {
         $invoice = "d.type = '".DocumentType::Rechnung->value."' AND d.cancelled_by_id IS NULL";
         $final = "d.status = '".DocumentStatus::Festgeschrieben->value."'";
 
-        $members = DB::table(DB::raw(self::CHAINS.' as m'))
+        $members = DB::table(DB::raw(self::LOOSE.' as m'))
             ->join('documents as d', 'd.id', '=', 'm.id')
             ->join('documents as r', 'r.id', '=', 'm.root_id')
             ->selectRaw("m.root_id, r.customer_id as root_customer, d.service_date_from, d.service_date_to, d.created_at,
                 ROW_NUMBER() OVER (PARTITION BY m.root_id ORDER BY (d.service_date_from IS NULL), (d.cancelled_by_id IS NOT NULL),
                     (d.type = '".DocumentType::Gutschrift->value."'), d.created_at DESC, d.id DESC) as rn,
                 CASE WHEN {$invoice} AND {$final} THEN 1 ELSE 0 END as billed,
-                CASE WHEN d.type = '".DocumentType::Auftragsbestaetigung->value."' AND d.cancelled_by_id IS NULL THEN 1 ELSE 0 END as ordered,
-                CASE WHEN d.type = '".DocumentType::Angebot->value."' AND d.cancelled_by_id IS NULL AND (SELECT n.result FROM contact_notes n
-                    WHERE n.document_id = d.id ORDER BY n.contacted_on DESC, n.created_at DESC, n.id DESC LIMIT 1) = 'abgesagt' THEN 1 ELSE 0 END as rejected,
                 CASE WHEN {$invoice} AND (NOT ({$final}) OR ROUND(d.payable_total - COALESCE((SELECT SUM(CASE WHEN p.kind = 'eingang' THEN p.amount ELSE -p.amount END)
                     FROM document_payments p WHERE p.document_id = d.id AND p.cancelled_at IS NULL), 0), 2) <> 0) THEN 1 ELSE 0 END as unpaid");
 
@@ -177,9 +165,8 @@ class ProcessList
              MAX(CASE WHEN rn = 1 THEN service_date_from END) as date_from,
              MAX(CASE WHEN rn = 1 THEN COALESCE(service_date_to, service_date_from) END) as date_to,
              MIN(created_at) as created_at,
-             CASE WHEN (MAX(CASE WHEN rn = 1 THEN COALESCE(service_date_to, service_date_from) END) < ?
-                   AND SUM(billed) > 0 AND SUM(unpaid) = 0)
-                   OR (SUM(rejected) > 0 AND SUM(ordered) = 0 AND SUM(billed) = 0) THEN 1 ELSE 0 END as done",
+             CASE WHEN MAX(CASE WHEN rn = 1 THEN COALESCE(service_date_to, service_date_from) END) < ?
+                   AND SUM(billed) > 0 AND SUM(unpaid) = 0 THEN 1 ELSE 0 END as done",
             [$this->today()],
         );
     }
@@ -219,7 +206,7 @@ class ProcessList
         $journeys = Journey::with('sections')->whereIn('id', $journeyIds)->get()->keyBy('id');
         $completed = Journey::query()->completed()->whereIn('journeys.id', $journeyIds)->pluck('journeys.id')->flip();
 
-        $members = $rootIds === [] ? collect() : DB::table(DB::raw(self::CHAINS.' as m'))->whereIn('m.root_id', $rootIds)->pluck('m.root_id', 'm.id');
+        $members = $rootIds === [] ? collect() : DB::table(DB::raw(self::LOOSE.' as m'))->whereIn('m.root_id', $rootIds)->pluck('m.root_id', 'm.id');
         $documents = Document::query()->whereIn('journey_id', $journeyIds)->orWhereIn('id', $members->keys())
             ->orderBy('created_at')->orderBy('id')->get();
         $paid = $this->payments->paidTotals($documents->pluck('id')->all());
@@ -229,10 +216,8 @@ class ProcessList
             ->orderBy('contacted_on')->orderBy('created_at')->orderBy('id')->get()->keyBy('document_id');
         $byProcess = $documents->groupBy(fn (Document $d) => $d->journey_id ?? $members[$d->id]);
 
-        $sectionJourney = $journeys->flatMap(fn (Journey $j) => $j->sections)->pluck('journey_id', 'id');
-        $orders = TripOrder::with(['vehicle', 'driver', 'driver2'])->whereIn('journey_section_id', $sectionJourney->keys())
-            ->orderBy('date_from')->orderBy('bus_no')->orderBy('number')->get()
-            ->groupBy(fn (TripOrder $o) => $sectionJourney[$o->journey_section_id]);
+        $orders = TripOrder::with(['vehicle', 'driver', 'driver2'])->whereIn('journey_id', $journeyIds)
+            ->orderBy('date_from')->orderBy('bus_no')->orderBy('number')->get()->groupBy('journey_id');
 
         $customers = Customer::withTrashed()->whereIn('id', $heads->pluck('customer_id')->filter())
             ->get(['id', 'customer_number', 'company_name', 'first_name', 'last_name', 'postal_code', 'city'])->keyBy('id');
@@ -265,7 +250,7 @@ class ProcessList
                     ->filter()->unique()->values()->all() : [],
                 'documents' => $docs->map(fn (Document $d) => [
                     'id' => $d->id, 'type' => $d->type->value, 'number' => $d->number, 'status' => $d->status->value,
-                    'cancelled' => $d->cancelled_by_id !== null, 'subject' => $d->subject,
+                    'cancelled' => $d->isVoid(), 'replaced' => $d->replaced_by_id !== null, 'subject' => $d->subject,
                     'document_date' => $d->document_date?->toDateString(), 'gross_total' => $d->gross_total,
                     'due_date' => $d->due_date?->toDateString(),
                     'payment' => $this->payments->summary($d, $paid[$d->id] ?? 0, $settled),

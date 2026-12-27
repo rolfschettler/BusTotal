@@ -61,7 +61,7 @@ class QuoteService
 
             // Datum, Zuschlag und Stand der Berechnung an der Strecke festhalten: Sie gilt danach als „aktuell“ gegenüber dem Angebot.
             $section->forceFill(['start_on' => $from, 'surcharge_percent' => (float) ($tour['surcharge_percent'] ?? 0)])->save();
-            $section->forceFill(['priced_signature' => $this->signature($section->fresh('vehicles'))])->save();
+            $document->forceFill(['section_signatures' => [$section->id => $this->signature($section->fresh('vehicles'))]])->save();
 
             return $document;
         });

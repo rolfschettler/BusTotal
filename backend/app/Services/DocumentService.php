@@ -27,12 +27,15 @@ class DocumentService
         private readonly EInvoiceService $einvoice,
         private readonly JourneyService $journeys,
         private readonly TourSnapshotService $snapshots,
-        private readonly TripOrderService $tripOrders,
+        private readonly TripOrderBuilder $tripOrders,
         private readonly AdvanceService $advances,
         private readonly PaymentService $payments,
         private readonly TripBillingService $tripBilling,
         private readonly RegularTripService $regularTrips,
     ) {}
+
+    /** Belege, die eine Fahrt beschreiben */
+    private const CARRIES_JOURNEY = [DocumentType::Angebot, DocumentType::Auftragsbestaetigung];
 
     /**
      * Neuer Entwurf. $lines: Liste mit title, description, quantity, unit, unit_price, tax_rate, tax_note.
@@ -40,6 +43,10 @@ class DocumentService
     public function createDraft(DocumentType $type, array $data, array $lines = [], ?string $journeyId = null): Document
     {
         return DB::transaction(function () use ($type, $data, $lines, $journeyId) {
+            // Jede Fahrt ist eine Reise: Zu einem Angebot oder Auftrag von Hand entsteht sie im Hintergrund.
+            if ($journeyId === null && in_array($type, self::CARRIES_JOURNEY, true)) {
+                $journeyId = $this->journeys->startByHand($data['subject'] ?? null, $data['customer_id'] ?? null, $data['service_date_from'] ?? null, $data['service_date_to'] ?? null)->id;
+            }
             $document = new Document($data);
             $document->forceFill(['type' => $type, 'status' => DocumentStatus::Entwurf, 'journey_id' => $journeyId])->save();
 
@@ -89,8 +96,8 @@ class DocumentService
         return DB::transaction(function () use ($document, $acceptPartialAdvance, $withoutTripValues) {
             $document = $this->lockDraft($document);
             // Die Anzahlungen mitsperren, bevor etwas gelesen wird: Während des Festschreibens ändert sich ihr Zahlungsstand nicht.
-            if ($document->type === DocumentType::Rechnung && $document->source_id !== null) {
-                Document::where('source_id', $document->source_id)->where('type', DocumentType::Anzahlung)->lockForUpdate()->get(['id']);
+            if ($document->type === DocumentType::Rechnung && $document->journey_id !== null) {
+                Document::where('journey_id', $document->journey_id)->where('type', DocumentType::Anzahlung)->lockForUpdate()->get(['id']);
             }
             $document->load(['lines', 'customer']);
             // Zu einer abgesagten Reise entsteht keine Zusage mehr; Rechnungen (etwa über eine Stornogebühr) bleiben möglich.
@@ -107,8 +114,11 @@ class DocumentService
             $errors = $this->validateForFinalize($document, $company, $customer, $acceptPartialAdvance);
             array_push($errors, ...$this->regularTrips->problems($document));
             // Eine Anzahlung nach der Rechnung würde nie abgezogen.
-            if ($document->type === DocumentType::Anzahlung && $document->source_id !== null && ($invoice = $this->finalizedInvoice($document->source_id))) {
+            if ($document->type === DocumentType::Anzahlung && ($invoice = $this->finalizedInvoice($document))) {
                 $errors[] = "Der Auftrag ist schon abgerechnet (Rechnung {$invoice->number}). Bitte diesen Entwurf löschen.";
+            }
+            if ($document->type === DocumentType::Auftragsbestaetigung && $this->validOrder($document->journey_id) !== null) {
+                array_push($errors, ...$this->changeProblems($document->journey_id));
             }
             // Erst erfassen, dann abrechnen; „ohne Fahrtwerte“ ist eine ausdrückliche Entscheidung.
             $trips = $this->tripBilling->problems($document);
@@ -154,8 +164,14 @@ class DocumentService
             $this->tripBilling->bill($document);
             $this->regularTrips->bill($document);
 
-            // Mit der Auftragsbestätigung entstehen die Fahrtaufträge als Entwürfe (je Strecke und Bus); scheitert das, bleibt der Beleg Entwurf.
-            $this->tripOrders->createFromConfirmation($document);
+            // Je Reise gilt ein Angebot und eine Auftragsbestätigung: Der neue Beleg ersetzt den alten.
+            if (in_array($document->type, self::CARRIES_JOURNEY, true)) {
+                Document::where('journey_id', $document->journey_id)->where('type', $document->type)->where('id', '!=', $document->id)
+                    ->where('status', DocumentStatus::Festgeschrieben)->valid()->get()
+                    ->each(fn (Document $old) => $old->forceFill(['replaced_by_id' => $document->id])->save());
+            }
+            // Mit der Auftragsbestätigung entstehen die Fahrtaufträge (einer je Bus) oder werden angepasst; scheitert das, bleibt der Beleg Entwurf.
+            $this->tripOrders->apply($document);
 
             return $document;
         });
@@ -243,22 +259,13 @@ class DocumentService
     private const PLANNING_TYPES = [DocumentType::Angebot, DocumentType::Auftragsbestaetigung, DocumentType::Anzahlung];
 
     /**
-     * Arten, die es aus einem Vorgänger nur einmal (gleichzeitig gültig, auch als Entwurf) geben darf: die Auftragsbestätigung als
-     * die eine Zusage, je Auftrag eine Anzahlungsrechnung und eine Rechnung. Nach einem Storno ist der Platz wieder frei.
-     */
-    private const SINGLE_FOLLOW_UP = [DocumentType::Auftragsbestaetigung, DocumentType::Anzahlung, DocumentType::Rechnung];
-
-    /**
-     * Der gültige (nicht stornierte) Folgebeleg der Art `$type` zu `$source`, wenn die Art nur einmal vorkommen darf; sonst null.
-     * Die Monatsrechnung über regelmäßige Fahrten hat keinen Vorgänger (RegularTripService).
+     * Der gültige Folgebeleg der Art `$type`, auch als Entwurf. Je Reise gibt es nur eine Auftragsbestätigung, eine Anzahlungsrechnung und
+     * eine Rechnung; nach einem Storno ist der Platz wieder frei.
      */
     public function activeFollowUp(Document $source, DocumentType $type): ?Document
     {
-        if (! in_array($type, self::SINGLE_FOLLOW_UP, true)) {
-            return null;
-        }
-
-        return Document::where('source_id', $source->id)->where('type', $type)->whereNull('cancelled_by_id')->orderBy('created_at')->first();
+        return $source->journey_id === null ? null
+            : Document::where('journey_id', $source->journey_id)->where('type', $type)->valid()->orderBy('created_at')->first();
     }
 
     /**
@@ -273,7 +280,7 @@ class DocumentService
     public function existingFollowUps(Document $source): array
     {
         $out = [];
-        foreach (self::SINGLE_FOLLOW_UP as $type) {
+        foreach ($source->type->convertibleTo() as $type) {
             if ($d = $this->activeFollowUp($source, $type)) {
                 $out[$type->value] = ['id' => $d->id, 'number' => $d->number, 'status' => $d->status->value];
                 if ($p = $this->payments->summary($d)) {
@@ -283,43 +290,6 @@ class DocumentService
         }
 
         return $out;
-    }
-
-    /**
-     * Belegkette eines Belegs ohne Reise (Angebot → Auftrag → Anzahlung, Rechnung, Storno) in Reihenfolge der Anlage, mit Zahlstand
-     * und letztem Kontakt. Daraus macht die Oberfläche Linienplan und „Nächster Schritt“. Null bei Belegen einer Reise. Die Kette
-     * folgt `source_id` wie in ProcessList::CHAINS.
-     *
-     * @return list<array<string, mixed>>|null
-     */
-    public function chain(Document $document): ?array
-    {
-        if ($document->journey_id !== null) {
-            return null;
-        }
-
-        $root = $document;
-        while ($root->source_id !== null && ($parent = Document::whereNull('journey_id')->find($root->source_id))) {
-            $root = $parent;
-        }
-        $all = collect([$root]);
-        for ($level = $all; $level->isNotEmpty();) {
-            $level = Document::whereNull('journey_id')->whereIn('source_id', $level->pluck('id'))->get();
-            $all = $all->concat($level);
-        }
-
-        return $all->sortBy([['created_at', 'asc'], ['id', 'asc']])->map(function (Document $d) {
-            $pay = $this->payments->summary($d);
-            $contact = $d->type === DocumentType::Angebot
-                ? $d->contactNotes()->orderByDesc('contacted_on')->orderByDesc('created_at')->orderByDesc('id')->first() : null;
-
-            return [
-                'id' => $d->id, 'type' => $d->type->value, 'number' => $d->number, 'status' => $d->status->value,
-                'cancelled' => $d->cancelled_by_id !== null,
-                'payment' => $pay ? ['state' => $pay['state'], 'open' => $pay['open'], 'paid' => $pay['paid'], 'billed' => $pay['payable']] : null,
-                'contact_result' => $contact?->result,
-            ];
-        })->values()->all();
     }
 
     /**
@@ -339,7 +309,13 @@ class DocumentService
             if (! in_array($target, $source->type->convertibleTo(), true)) {
                 $this->fail("Aus {$source->type->label()} kann kein(e) {$target->label()} erstellt werden.");
             }
-            if ($target === DocumentType::Anzahlung && ($invoice = $this->finalizedInvoice($source->id))) {
+            if ($source->replaced_by_id !== null) {
+                $this->fail("{$source->number} wurde durch {$source->replacedBy->number} ersetzt. Bitte dort weitermachen.");
+            }
+            if (Document::where('journey_id', $source->journey_id)->where('type', $source->type)->where('status', DocumentStatus::Entwurf)->exists()) {
+                $this->fail("Zu dieser Reise gibt es eine neuere Fassung von {$source->type->label()} als Entwurf. Bitte diesen Entwurf zuerst festschreiben oder löschen.");
+            }
+            if ($target === DocumentType::Anzahlung && ($invoice = $this->finalizedInvoice($source))) {
                 $this->fail("Der Auftrag ist schon abgerechnet (Rechnung {$invoice->number}). Eine Anzahlungsrechnung ist nicht mehr möglich.");
             }
             if (in_array($target, self::PLANNING_TYPES, true)) {
@@ -351,38 +327,86 @@ class DocumentService
                 $this->fail("Zu diesem {$source->type->label()} gibt es schon eine {$target->label()} ({$what}).{$then}");
             }
 
-            $document = new Document([
-                'customer_id' => $source->customer_id,
-                'subject' => $source->subject,
-                'intro_text' => $source->intro_text,
-                'footer_text' => $source->footer_text,
-                'service_date_from' => $source->service_date_from,
-                'service_date_to' => $source->service_date_to,
-                'price_mode' => $source->price_mode ?? 'fest',
-            ]);
-            $document->forceFill([
-                'type' => $target, 'status' => DocumentStatus::Entwurf, 'source_id' => $source->id,
-                'journey_id' => $source->journey_id,   // die Reise bleibt über die ganze Kette dieselbe
-            ])->save();
+            $lines = $target === DocumentType::Anzahlung ? $this->advanceLines($source, $percent ?? self::DEFAULT_ADVANCE_PERCENT) : $this->copyLines($source);
 
-            $lines = $target === DocumentType::Anzahlung
-                ? $this->advanceLines($source, $percent ?? self::DEFAULT_ADVANCE_PERCENT)
-                : $source->lines->map(fn ($l) => [
-                    'title' => $l->title, 'description' => $l->description, 'quantity' => (string) $l->quantity,
-                    'unit' => $l->unit, 'trip_kind' => $l->trip_kind?->value, 'unit_price' => (string) $l->unit_price,
-                    'tax_rate' => (string) $l->tax_rate, 'tax_note' => $l->tax_note,
-                    'journey_section_id' => $l->journey_section_id, 'vehicle_type' => $l->vehicle_type,
-                ])->all();
-            $this->replaceLines($document, $lines);
-
-            return $document->fresh(['lines', 'customer']);
+            return $this->copy($source, $target, $source->id, $lines);
         });
     }
 
-    /** Die gültige festgeschriebene Rechnung zu einem Auftrag. */
-    private function finalizedInvoice(string $sourceId): ?Document
+    /**
+     * „Neues Angebot“ oder „Auftrag ändern“: derselbe Beleg noch einmal als Entwurf. Er ersetzt den alten erst mit dem Festschreiben.
+     * Positionen entfernter Strecken fallen weg.
+     */
+    public function revise(Document $source): Document
     {
-        return Document::where('source_id', $sourceId)->where('type', DocumentType::Rechnung)
+        return DB::transaction(function () use ($source) {
+            $source = Document::lockForUpdate()->findOrFail($source->id);
+            if ($source->type === DocumentType::Auftragsbestaetigung && ($problems = $this->changeProblems($source->journey_id)) !== []) {
+                $this->fail($problems[0]);
+            }
+            $gone = JourneySection::onlyTrashed()->where('journey_id', $source->journey_id)->pluck('id')->all();
+            $lines = array_values(array_filter($this->copyLines($source), fn (array $l) => ! in_array($l['journey_section_id'], $gone, true)));
+
+            return $this->copy($source, $source->type, $source->source_id, $lines);
+        });
+    }
+
+    /**
+     * Was einer Änderung des bestätigten Auftrags entgegensteht: eine Rechnung, auch als Entwurf (sie hätte noch die alten Positionen).
+     *
+     * @return list<string>
+     */
+    public function changeProblems(?string $journeyId): array
+    {
+        $invoice = Document::where('journey_id', $journeyId)->where('type', DocumentType::Rechnung)->valid()->first();
+
+        return match (true) {
+            $invoice === null => [],
+            $invoice->isDraft() => ['Zu diesem Auftrag gibt es schon einen Rechnungsentwurf. Bitte den Entwurf löschen und nach der Änderung neu erstellen.'],
+            default => ["Der Auftrag ist schon abgerechnet (Rechnung {$invoice->number}). Für eine Änderung bitte zuerst die Rechnung stornieren."],
+        };
+    }
+
+    /** Die gültige festgeschriebene Auftragsbestätigung einer Reise */
+    public function validOrder(?string $journeyId): ?Document
+    {
+        return $journeyId === null ? null : Document::where('journey_id', $journeyId)->where('type', DocumentType::Auftragsbestaetigung)
+            ->where('status', DocumentStatus::Festgeschrieben)->valid()->orderByDesc('finalized_at')->first();
+    }
+
+    /** @return list<array<string, mixed>> */
+    private function copyLines(Document $source): array
+    {
+        return array_map(fn (array $l) => array_diff_key($l, ['id' => 1, 'source_ref' => 1]), $this->lineArrays($source));
+    }
+
+    /** @param  list<array<string, mixed>>  $lines */
+    private function copy(Document $source, DocumentType $target, ?string $sourceId, array $lines): Document
+    {
+        $document = new Document([
+            'customer_id' => $source->customer_id,
+            'subject' => $source->subject,
+            'intro_text' => $source->intro_text,
+            'footer_text' => $source->footer_text,
+            'service_date_from' => $source->service_date_from,
+            'service_date_to' => $source->service_date_to,
+            'price_mode' => $source->price_mode ?? 'fest',
+        ]);
+        $document->forceFill([
+            'type' => $target, 'status' => DocumentStatus::Entwurf, 'source_id' => $sourceId,
+            'journey_id' => $source->journey_id,   // die Reise bleibt über die ganze Kette dieselbe
+            'section_signatures' => $source->section_signatures,
+        ])->save();
+
+        $this->replaceLines($document, $lines);
+
+        return $document->fresh(['lines', 'customer']);
+    }
+
+    /** Die gültige festgeschriebene Rechnung derselben Reise. */
+    private function finalizedInvoice(Document $of): ?Document
+    {
+        return $of->journey_id === null ? null : Document::where('journey_id', $of->journey_id)->where('type', DocumentType::Rechnung)
             ->where('status', DocumentStatus::Festgeschrieben)->whereNull('cancelled_by_id')->first();
     }
 
@@ -538,8 +562,16 @@ class DocumentService
         // Eine Position darf nur zu einer Strecke der eigenen Reise gehören.
         $sectionIds = array_values(array_unique(array_filter(array_column($lines, 'journey_section_id'))));
         if ($sectionIds !== [] && ($document->journey_id === null
-            || JourneySection::where('journey_id', $document->journey_id)->whereIn('id', $sectionIds)->count() !== count($sectionIds))) {
+            || JourneySection::withTrashed()->where('journey_id', $document->journey_id)->whereIn('id', $sectionIds)->count() !== count($sectionIds))) {
             $this->fail('Eine Position gehört zu einer Strecke, die nicht zu dieser Reise gehört.');
+        }
+
+        // Von Hand geschriebene Positionen gehören zur einen Strecke der Fahrt, damit Fahrtauftrag und Abrechnung sie finden
+        if ($document->journey_id !== null && $document->type !== DocumentType::Anzahlung) {
+            $sections = JourneySection::where('journey_id', $document->journey_id)->get();
+            if ($sections->count() === 1 && $sections[0]->isByHand()) {
+                $lines = array_map(fn (array $l) => ['journey_section_id' => $l['journey_section_id'] ?? $sections[0]->id] + $l, $lines);
+            }
         }
 
         $document->lines()->delete();

@@ -5,7 +5,7 @@ Stand: 2026-11-21 (Konzept, **noch nichts davon gebaut**), **ergänzt 2026-11-22
 ## 1. Leitgedanken
 1. **Strecke ist nicht Fahrzeug.** Eine Strecke wird mit einem **Fahrzeugtyp** (z. B. Doppeldecker, Kleinbus) und einer Anzahl geplant. Das konkrete Fahrzeug und die Fahrer wählt der Disponent kurz vor der Fahrt.
 2. **Ein Angebot kann mehrere Strecken und mehrere Fahrzeuge enthalten** (Beispiel Wien: Doppeldecker und Kleinbus).
-3. **Pro Fahrzeug ein Fahrtauftrag.** Eine Strecke mit zwei Bussen ergibt zwei Fahrtaufträge.
+3. **Pro Fahrzeug und Reise ein Fahrtauftrag**, mit allen Strecken, die der Bus fährt (Stand 2026-12-27, siehe `../PLAN-FAHRTAUFTRAG.md`).
 4. **Der Fahrer ergänzt unterwegs** Zusatzleistungen (z. B. Sonderfahrten vor Ort) und unvorhergesehene Kosten (z. B. Maut) und notiert den **km-Stand bei Grenzein- und Grenzaustritt**.
 5. **Zwei Fahrer auf einem Fahrzeug** sind bei Langstrecken möglich.
 6. **Die Rechnung entsteht aus der Rückerfassung** der Fahrtaufträge, nicht direkt aus der Auftragsbestätigung. Die AB trägt einen **vorläufigen** Preis.

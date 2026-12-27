@@ -33,7 +33,7 @@ class TourSnapshotService
         }
 
         $known = collect($document->source?->tour_snapshot['sections'] ?? [])->keyBy('section_id');
-        $sections = JourneySection::with(['vehicles', 'trip.stops'])->whereIn('id', $ids)->orderBy('position')->get();
+        $sections = JourneySection::withTrashed()->with(['vehicles', 'trip.stops'])->whereIn('id', $ids)->orderBy('position')->get();
 
         return [
             'created_at' => now()->toIso8601String(),
@@ -41,9 +41,12 @@ class TourSnapshotService
                 // Welche Fahrzeugtypen dieser Strecke stehen wirklich in den Positionen dieses Belegs?
                 $types = $document->lines->where('journey_section_id', $section->id)->pluck('vehicle_type')->unique()->all();
 
-                $entry = $known->get($section->id) ?? $this->fromArchive($section);
+                // Neu berechnet (etwa nach „Auftrag ändern“): die Strecke, wie sie jetzt ist. Sonst gilt, was der Vorgänger beschrieben hat.
+                $priced = $document->section_signatures[$section->id] ?? null;
+                $fresh = $priced !== null && $priced === app(QuoteService::class)->signature($section);
+                $entry = ($fresh ? null : $known->get($section->id)) ?? $this->fromArchive($section);
                 $entry['vehicles'] = $section->vehicles
-                    ->filter(fn ($v) => in_array($v->vehicle_type?->value, $types, true))
+                    ->filter(fn ($v) => $section->isByHand() || in_array($v->vehicle_type?->value, $types, true))
                     ->map(fn ($v) => ['type' => $v->vehicle_type?->value, 'label' => $v->vehicle_type?->label(), 'count' => $v->vehicle_count])
                     ->values()->all();
 

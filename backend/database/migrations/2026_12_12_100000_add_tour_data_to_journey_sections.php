@@ -1,7 +1,5 @@
 <?php
 
-use App\Models\JourneySection;
-use App\Services\TourSnapshotService;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
@@ -25,14 +23,6 @@ return new class extends Migration
         });
         Schema::table('journey_sections', function (Blueprint $table) {
             $table->foreign('trip_id')->references('id')->on('trips')->nullOnDelete();
-        });
-
-        // Bestehende Strecken: die Kopie aus der Tour nachholen, wie sie heute im Archiv steht.
-        $snapshots = app(TourSnapshotService::class);
-        JourneySection::whereNotNull('trip_id')->with('trip.stops')->get()->each(function (JourneySection $section) use ($snapshots) {
-            if ($section->trip) {
-                $section->forceFill(['tour_data' => $snapshots->tripData($section->trip)])->saveQuietly();
-            }
         });
     }
 

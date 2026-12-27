@@ -308,7 +308,7 @@ class JourneyListTest extends TestCase
         $this->as(Role::Disponent)->getJson('/api/journeys/3f0e0f6e-7c8b-4c1a-9a53-0d2b1f5b7a11')->assertNotFound();
     }
 
-    public function test_detail_zeigt_den_festgehaltenen_stand_nicht_die_geaenderte_tour(): void
+    public function test_detail_zeigt_die_strecke_der_reise_nicht_die_geaenderte_tour_im_archiv(): void
     {
         $tripBody = fn (float $km, string $to) => [
             'title' => 'München – Wien', 'trip_kind' => 'gelegenheit', 'vehicle_count' => 1, 'loaded_km' => $km, 'empty_km' => 0, 'drive_s' => 18000, 'elapsed_s' => 30000, 'days' => 1,
@@ -318,8 +318,8 @@ class JourneyListTest extends TestCase
         $quote = $this->quote('München – Wien', $this->customer('Reisebüro'), $tripId);
         $journeyId = $quote['journey_id'];
 
-        // vor dem Festschreiben: der aktuelle Stand der Tour
-        $this->as(Role::Disponent)->getJson("/api/journeys/$journeyId")->assertJsonPath('sections.0.trip.frozen_by', null);
+        $sectionId = $this->as(Role::Disponent)->getJson("/api/journeys/$journeyId")->json('sections.0.id');
+        $this->as(Role::Disponent)->getJson("/api/journeys/$journeyId/sections/$sectionId")->assertJsonPath('frozen_by', null);
 
         $number = $this->as(Role::Buchhaltung)->postJson("/api/documents/{$quote['id']}/finalize")->assertOk()->json('number');
         $this->as(Role::Disponent)->putJson("/api/trips/$tripId", $tripBody(520, 'Graz'))->assertOk();
@@ -327,8 +327,9 @@ class JourneyListTest extends TestCase
         $this->as(Role::Disponent)->getJson("/api/journeys/$journeyId")->assertOk()
             ->assertJsonPath('sections.0.trip.loaded_km', 400)
             ->assertJsonPath('sections.0.trip.to', 'Wien')
-            ->assertJsonPath('sections.0.trip.frozen_by', $number)
             ->assertJsonPath('sections.0.trip.id', $tripId);
+        // Beim Ändern der Strecke nennt die Streckenplanung den festgeschriebenen Beleg
+        $this->as(Role::Disponent)->getJson("/api/journeys/$journeyId/sections/$sectionId")->assertJsonPath('frozen_by', $number);
     }
 
     public function test_tour_archiv_zaehlt_die_verwendung_in_reisen(): void

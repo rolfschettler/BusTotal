@@ -60,7 +60,7 @@ class WorkList
         $last = max(1, (int) ceil($entries->count() / self::PER_PAGE));
         $page = min($page, $last);
         $rows = $entries->forPage($page, self::PER_PAGE)->values();
-        $orders = TripOrder::with(['customer', 'vehicle', 'driver', 'driver2', 'section:id,journey_id'])
+        $orders = TripOrder::with(['customer', 'vehicle', 'driver', 'driver2', 'legs'])
             ->findMany($rows->pluck('trip.id')->filter())->keyBy('id');
 
         return [
@@ -116,11 +116,6 @@ class WorkList
 
             // Die Reise selbst, solange es keinen Beleg gibt, an dem etwas zu tun ist
             $journey = $p['kind'] === 'journey' ? ['id' => $p['id'], 'type' => 'reise', 'number' => null, 'subject' => null] : null;
-            if ($p['attention']['rejected']) {
-                $add($journey, 'Kunde hat abgesagt, Reise ist noch offen', 'Reise öffnen', $today);
-
-                continue;
-            }
             if ($docs->isEmpty()) {
                 // Auch weit im Voraus: Der Kunde wartet auf das Angebot. Eine Belegkette nur aus Storniertem ist abgeschlossen.
                 $plans = $role !== Role::Buchhaltung;
@@ -132,7 +127,7 @@ class WorkList
             }
             foreach ($docs->where('status', 'entwurf')->where('type', '!=', 'gutschrift') as $d) {
                 if ($d['type'] !== 'rechnung' || $billable) {
-                    $add($d, ProcessAttention::label($d['type']).' ist noch Entwurf', $books ? 'Festschreiben' : 'Öffnen', $d['type'] === 'rechnung' ? ($end ?? $today) : $today);
+                    $add($d, ProcessAttention::label($d['type']).' ist noch Entwurf', $books || in_array($d['type'], ['angebot', 'auftragsbestaetigung'], true) ? 'Festschreiben' : 'Öffnen', $d['type'] === 'rechnung' ? ($end ?? $today) : $today);
                 }
             }
             $todo = $p['attention']['todo'];

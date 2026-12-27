@@ -90,7 +90,7 @@ class JourneyPlanningTest extends TestCase
         $this->assertSame('Villach-Reise', $res['title']);
         $this->assertSame([], $res['sections']);
         $this->assertSame($customer->id, $res['customer']['id']);
-        $this->assertFalse($res['quote']['can_create']);   // noch keine Strecke
+        $this->assertNull($res['quote']['action']);   // noch keine Strecke
         $this->assertTrue(Journey::firstOrFail()->manual);
 
         $this->as()->putJson("/api/journeys/{$res['id']}", ['title' => 'Villach Pfingsten', 'customer_id' => null])->assertOk()
@@ -126,7 +126,7 @@ class JourneyPlanningTest extends TestCase
         $j = $this->journey(['customer_id' => $customer->id]);
         $this->section($j['id'])->assertCreated();
         $this->section($j['id'], ['kind' => 'rueckfahrt', 'tour' => $this->tour('Villach – Laupheim'), 'start_on' => '2027-05-14'])->assertCreated();
-        $this->assertTrue($this->quoteStatus($j['id'])['can_create']);
+        $this->assertSame('create', $this->quoteStatus($j['id'])['action']);
         $this->assertSame(['neu', 'neu'], $this->states($j['id']));
 
         // Angebot erstellen: Entwurf mit beiden Strecken (je 400 km × 2 €), Kunde und Titel aus der Reise
@@ -134,7 +134,7 @@ class JourneyPlanningTest extends TestCase
         $doc = $this->as()->getJson("/api/documents/{$created['id']}")->assertOk();
         $doc->assertJsonCount(2, 'lines')->assertJsonPath('net_total', '1600.00')->assertJsonPath('customer_id', $customer->id)->assertJsonPath('subject', 'Villach-Reise');
         $this->assertSame(['aktuell', 'aktuell'], $this->states($j['id']));
-        $this->assertFalse($this->quoteStatus($j['id'])['can_sync']);
+        $this->assertNull($this->quoteStatus($j['id'])['action']);
 
         // Der erste Preis wird von Hand geändert
         $lines = array_map(fn (array $l) => array_intersect_key($l, array_flip(['title', 'description', 'quantity', 'unit', 'trip_kind', 'unit_price', 'tax_rate', 'tax_note', 'journey_section_id', 'vehicle_type'])), $doc->json('lines'));
@@ -146,7 +146,7 @@ class JourneyPlanningTest extends TestCase
         $second = JourneySection::where('position', 2)->firstOrFail();
         $this->as()->putJson("/api/journeys/{$j['id']}/sections/{$second->id}", ['vehicles' => [['type' => 'minibus', 'count' => 2]]])->assertOk();
         $this->assertSame(['aktuell', 'geaendert'], $this->states($j['id']));
-        $this->assertTrue($this->quoteStatus($j['id'])['can_sync']);
+        $this->assertSame('sync', $this->quoteStatus($j['id'])['action']);
 
         $sync = $this->as()->postJson("/api/journeys/{$j['id']}/quote")->assertOk()->assertJsonPath('created', false)->json();
         $this->assertSame($created['id'], $sync['id']);
@@ -192,11 +192,10 @@ class JourneyPlanningTest extends TestCase
         $issuedSection = JourneySection::where('position', 1)->firstOrFail();
         $this->as()->putJson("/api/journeys/{$j['id']}/sections/{$issuedSection->id}", ['surcharge_percent' => 10])->assertOk();
         $this->assertSame(['geaendert', 'neu'], $this->states($j['id']));
-        $this->assertFalse($this->quoteStatus($j['id'])['can_sync']);
-        $this->as()->postJson("/api/journeys/{$j['id']}/quote")->assertUnprocessable()->assertJsonValidationErrors(['journey']);
-        // Die festgeschriebene Strecke bleibt
-        $first = JourneySection::where('position', 1)->firstOrFail();
-        $this->as()->deleteJson("/api/journeys/{$j['id']}/sections/{$first->id}")->assertUnprocessable()->assertJsonValidationErrors(['journey']);
+        $this->assertSame(['new_offer', 2], [$this->quoteStatus($j['id'])['action'], $this->quoteStatus($j['id'])['pending']]);
+        // Entfernen geht weiter, das festgeschriebene Angebot nennt die Strecke trotzdem noch
+        $this->as()->deleteJson("/api/journeys/{$j['id']}/sections/{$issuedSection->id}")->assertOk()->assertJsonCount(1, 'sections');
+        $this->assertCount(1, $this->as()->getJson("/api/documents/{$created['id']}")->json('lines'));
     }
 
     public function test_reise_von_hand_bleibt_ohne_entwurf_die_des_kurzwegs_nicht(): void

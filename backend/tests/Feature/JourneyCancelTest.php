@@ -92,7 +92,7 @@ class JourneyCancelTest extends TestCase
     {
         $ids = $this->confirmed();
         [$first, $second] = TripOrder::orderBy('bus_no')->get();
-        $this->as(Role::Disponent)->putJson("/api/trip-orders/{$first->id}", ['external_company' => 'Bus Huber GmbH', 'depot_departure_at' => '2027-05-10T04:00:00Z', 'depot_return_at' => '2027-05-10T18:00:00Z'])->assertOk();
+        $this->as(Role::Disponent)->putJson("/api/trip-orders/{$first->id}", ['external_company' => 'Bus Huber GmbH', 'legs' => [['id' => $first->legs()->value('id'), 'starts_at' => '2027-05-10T04:00:00Z', 'ends_at' => '2027-05-10T18:00:00Z']]])->assertOk();
         $number = $this->as(Role::Disponent)->postJson("/api/trip-orders/{$first->id}/issue")->assertOk()->json('number');
 
         $this->as(Role::Disponent)->getJson("/api/journeys/{$ids['journey']}/cancellation")->assertOk()
@@ -101,11 +101,10 @@ class JourneyCancelTest extends TestCase
 
         $this->as(Role::Buchhaltung)->getJson("/api/journeys/{$ids['journey']}")->assertOk()
             ->assertJsonCount(2, 'trip_order_list')->assertJsonPath('trip_order_list.0.number', $number)->assertJsonPath('trip_order_list.0.external_company', 'Bus Huber GmbH')
-            ->assertJsonPath('trip_order_list.1.bus_no', 2)->assertJsonPath('trip_order_list.1.status_label', 'Zu disponieren');
+            ->assertJsonPath('trip_order_list.1.bus_no', 2)->assertJsonPath('trip_order_list.1.status_label', 'Zu planen');
 
         $this->cancelJourney($ids['journey'])->assertOk()
-            ->assertJsonPath('trip_orders.cancelled', 2)->assertJsonPath('trip_orders.to_plan', 0)->assertJsonPath('trip_orders.issued', 0)
-            ->assertJsonPath('trip_orders.check', false);
+            ->assertJsonPath('trip_orders.cancelled', 2)->assertJsonPath('trip_orders.to_plan', 0)->assertJsonPath('trip_orders.issued', 0);
 
         $this->as(Role::Disponent)->getJson("/api/trip-orders/{$first->id}")->assertOk()
             ->assertJsonPath('status_label', 'Abgesagt')->assertJsonPath('status', 'ausgegeben')->assertJsonCount(0, 'warnings');
@@ -154,7 +153,7 @@ class JourneyCancelTest extends TestCase
         $quote = $this->offer();
         $journeyId = $quote['journey_id'];
         $section = Journey::findOrFail($journeyId)->sections()->first();
-        $this->cancelJourney($journeyId)->assertOk()->assertJsonPath('quote.can_create', false)->assertJsonPath('quote.can_sync', false);
+        $this->cancelJourney($journeyId)->assertOk()->assertJsonPath('quote.action', null);
 
         $this->as(Role::Disponent)->postJson("/api/journeys/$journeyId/sections", [
             'kind' => 'rueckfahrt', 'own' => ['title' => 'Zurück', 'loaded_km' => 50, 'drive_minutes' => 60, 'days' => 1], 'vehicles' => [['type' => 'reisebus', 'count' => 1]],

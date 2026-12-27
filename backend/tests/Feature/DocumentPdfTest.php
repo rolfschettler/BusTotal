@@ -53,7 +53,7 @@ class DocumentPdfTest extends TestCase
 
     private function finalize(string $id): array
     {
-        return $this->as(Role::Buchhaltung)->postJson("/api/documents/{$id}/finalize")->assertOk()->json();
+        return $this->as(Role::Buchhaltung)->postJson("/api/documents/{$id}/finalize", ['without_trip_values' => true])->assertOk()->json();
     }
 
     private function html(string $id): string

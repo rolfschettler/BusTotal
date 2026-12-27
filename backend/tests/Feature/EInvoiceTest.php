@@ -72,7 +72,7 @@ class EInvoiceTest extends TestCase
 
     private function finalize(string $id)
     {
-        return $this->as(Role::Buchhaltung)->postJson("/api/documents/{$id}/finalize");
+        return $this->as(Role::Buchhaltung)->postJson("/api/documents/{$id}/finalize", ['without_trip_values' => true]);
     }
 
     private function xp(string $xml): DOMXPath

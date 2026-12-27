@@ -19,12 +19,13 @@ use App\Services\DocumentService;
 use Database\Seeders\SettingsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
+use Tests\Concerns\MakesTripOrders;
 use Tests\TestCase;
 
 /** Etappe 4b: gefahrene Werte aus der Rückerfassung in die eine Rechnung des Auftrags. */
 class TripBillingTest extends TestCase
 {
-    use RefreshDatabase;
+    use MakesTripOrders, RefreshDatabase;
 
     private Customer $customer;
 
@@ -76,14 +77,10 @@ class TripBillingTest extends TestCase
 
     private function tripOrder(int $bus, array $over = []): TripOrder
     {
-        $order = new TripOrder;
-        $order->forceFill($over + [
-            'status' => TripOrderStatus::Ausgegeben, 'title' => 'München – Wien', 'trip_kind' => 'gelegenheit', 'vehicle_type' => 'reisebus',
-            'bus_no' => $bus, 'journey_section_id' => $this->section->id, 'date_from' => '2020-05-10', 'date_to' => '2020-05-12',
-            'route' => ['trip' => ['loaded_km' => 500, 'empty_km' => 60]],
-        ])->save();
-
-        return $order;
+        return $this->makeTripOrder($over + [
+            'status' => TripOrderStatus::Ausgegeben, 'bus_no' => $bus, 'journey_id' => $this->journey->id, 'journey_section_id' => $this->section->id,
+            'date_from' => '2020-05-10', 'date_to' => '2020-05-12', 'route' => ['trip' => ['loaded_km' => 500, 'empty_km' => 60]],
+        ]);
     }
 
     /** Rückerfassung eintragen und erledigen: 30 km leer hin und zurück, dazwischen mit Gästen. */
@@ -93,7 +90,7 @@ class TripBillingTest extends TestCase
         $km = 1000;
         foreach ([[null, 0], ['betriebshof', 30], ['befoerderung', $loaded], ['betriebshof', 30]] as $i => [$leg, $driven]) {
             $km += $driven;
-            $order->times()->create(['position' => $i + 1, 'event' => "Zeile $i", 'km' => $km, 'leg' => $leg]);
+            $order->times()->create(['position' => $i + 1, 'event' => "Zeile $i", 'km' => $km, 'leg' => $leg, 'trip_order_leg_id' => $order->legs()->value('id')]);
         }
         foreach ($extras as $i => $e) {
             $order->extras()->create($e + ['position' => $i + 1, 'title' => 'Sonderfahrt', 'amount' => '119.00', 'payment' => 'rechnung', 'tax_rate' => 19]);
@@ -273,18 +270,36 @@ class TripBillingTest extends TestCase
         $this->assertSame('1070.00', $this->take($invoice['id'], $cost, ['price' => 11.9])->assertOk()->json('net_total'));
     }
 
-    public function test_die_rechnung_erfasst_nur_die_strecken_ihres_auftrags(): void
+    public function test_die_rechnung_erfasst_alle_auftraege_ihrer_reise_und_keine_andere(): void
     {
         $confirmation = $this->order();
         $this->drive();
-        // Eine weitere Strecke derselben Reise, die zu einem anderen Auftrag gehört
-        $back = $this->journey->sections()->create(['position' => 2, 'kind' => 'rueckfahrt', 'title' => 'Wien – München']);
-        $other = $this->tripOrder(1, ['journey_section_id' => $back->id]);
+        $second = $this->drive(order: $this->tripOrder(2));
+        $other = $this->tripOrder(3, ['journey_id' => Journey::create(['title' => 'Rom'])->id, 'journey_section_id' => null]);
         $invoice = $this->invoice($confirmation);
 
         $this->assertSame([], $invoice['trip_check']['open_orders']);
         $this->finalize($invoice['id'])->assertOk();
+        $this->assertSame('abgerechnet', $second->refresh()->billing_status);
         $this->assertNull($other->refresh()->billing_document_id);
+    }
+
+    public function test_kilometer_zwischen_zwei_strecken_werden_nicht_berechnet(): void
+    {
+        $confirmation = $this->order('km');
+        $order = TripOrder::firstOrFail();
+        $back = $this->journey->sections()->create(['position' => 2, 'kind' => 'rueckfahrt', 'title' => 'Wien – München']);
+        $leg = $order->legs()->make();
+        $leg->forceFill(['journey_section_id' => $back->id, 'vehicle_type' => 'reisebus', 'bus_no' => 1, 'position' => 2, 'title' => 'Wien – München', 'from_depot' => false])->save();
+        $this->drive(300);   // 300 mit Gästen + 60 leer zu 50 % = 330
+        // 80 km in Wien ohne Auftrag, dann 260 km zurück mit Gästen
+        $order->times()->create(['position' => 5, 'event' => 'Abfahrt', 'km' => 1440, 'trip_order_leg_id' => $leg->id]);
+        $order->times()->create(['position' => 6, 'event' => 'Ende', 'km' => 1700, 'leg' => 'befoerderung', 'trip_order_leg_id' => $leg->id]);
+
+        // Hinfahrt 330 statt 530 km zu 2,00 €. Die 80 km dazwischen stehen nirgends.
+        $check = $this->invoice($confirmation)['trip_check'];
+        $this->assertSame('-400.00', $check['suggestions'][0]['net']);
+        $this->assertStringContainsString('gefahren 330 km', $check['suggestions'][0]['detail']);
     }
 
     public function test_fahrt_ins_ausland_wird_nach_kilometern_aufgeteilt(): void
@@ -294,8 +309,8 @@ class TripBillingTest extends TestCase
         $order = $this->drive();
         // Eine Bereitstellung ohne km-Stand stört die Rechnung nicht (die geplante Leerfahrt würde sonst zählen, hier absichtlich falsch)
         $order->times()->where('position', '>', 1)->increment('position');
-        $order->times()->create(['position' => 2, 'event' => TripOrderTime::STAGING, 'leg' => 'betriebshof']);
-        $order->forceFill(['route' => ['trip' => ['loaded_km' => 500, 'empty_km' => 10]]])->save();
+        $order->times()->create(['position' => 2, 'event' => TripOrderTime::STAGING, 'leg' => 'betriebshof', 'trip_order_leg_id' => $order->legs()->value('id')]);
+        $order->legs()->first()->forceFill(['route' => ['trip' => ['loaded_km' => 500, 'empty_km' => 10]]])->save();
         $order->borders()->create(['position' => 1, 'country' => 'Österreich', 'km_in' => 1100, 'km_out' => 1520]);
         $invoice = $this->invoice($confirmation);
 

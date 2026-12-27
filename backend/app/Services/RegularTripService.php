@@ -28,6 +28,8 @@ class RegularTripService
 
     private const TIMEZONE = 'Europe/Berlin';
 
+    public function __construct(private readonly TripOrderBuilder $builder) {}
+
     /**
      * Je Termin ein Fahrtauftrag. Einen Termin, den es für diesen Kunden mit gleicher Bezeichnung und Abfahrt schon gibt, legt
      * ein zweiter Klick nicht noch einmal an.
@@ -58,11 +60,8 @@ class RegularTripService
                     $this->fail('Die Uhrzeiten passen nicht zusammen. Reihenfolge: Abfahrt Betriebshof, Bereitstellung, Abfahrt beim Kunden, Rückkehr zum Betriebshof.');
                 }
                 $depot = $start->copy()->utc();
-                $exists = TripOrder::where('customer_id', $data['customer_id'])->whereNull('journey_section_id')
-                    ->whereNull('cancelled_at')->where('title', $data['title'])->whereDate('date_from', $date)
-                    // Ältere Fahrten kennen nur die Abfahrt beim Kunden
-                    ->where(fn ($q) => $q->where('depot_departure_at', $depot)->orWhere(fn ($old) => $old->whereNull('depot_departure_at')
-                        ->when($departure, fn ($d) => $d->where('departure_at', $departure), fn ($d) => $d->whereNull('departure_at'))))
+                $exists = TripOrder::where('customer_id', $data['customer_id'])->whereNotNull('unit_price')
+                    ->whereNull('cancelled_at')->where('title', $data['title'])->where('starts_at', $depot)
                     ->lockForUpdate()->exists();
                 if ($exists) {
                     continue;
@@ -73,11 +72,15 @@ class RegularTripService
                     'customer_id' => $data['customer_id'], 'title' => $data['title'], 'unit_price' => $data['unit_price'],
                     'trip_kind' => $data['trip_kind'], 'vehicle_type' => $vehicle?->type, 'vehicle_id' => $vehicle?->id,
                     'driver_id' => $data['driver_id'] ?? null, 'bus_no' => 1, 'collective_only' => true,
-                    'date_from' => $date, 'date_to' => $return->copy()->setTimezone(self::TIMEZONE)->toDateString(),
-                    'depot_departure_at' => $depot, 'staging_at' => $staging, 'departure_at' => $departure, 'depot_return_at' => $return,
-                    'status' => $vehicle !== null && ! empty($data['driver_id']) ? TripOrderStatus::Disponiert : TripOrderStatus::Entwurf,
+                    'status' => TripOrderStatus::Entwurf,
                     'created_by' => auth()->id(),
                 ])->save();
+                $order->legs()->make()->forceFill([
+                    'position' => 1, 'title' => $data['title'], 'vehicle_type' => $vehicle?->type?->value,
+                    'date_from' => $date, 'date_to' => $return->copy()->setTimezone(self::TIMEZONE)->toDateString(),
+                    'starts_at' => $depot, 'staging_at' => $staging, 'departure_at' => $departure, 'ends_at' => $return,
+                ])->save();
+                $this->builder->refreshStatus($order->syncSpan())->save();
                 $created++;
             }
 
@@ -109,7 +112,7 @@ class RegularTripService
     /** Regelmäßige Fahrten bis heute, die noch in keiner Rechnung stehen. */
     private function open(): Builder
     {
-        return TripOrder::query()->whereNotNull('unit_price')->whereNull('journey_section_id')->whereNotNull('customer_id')
+        return TripOrder::query()->whereNotNull('unit_price')->whereNotNull('customer_id')
             ->whereNull('cancelled_at')->whereNull('billing_document_id')
             ->whereDate('date_from', '<=', Carbon::today(self::TIMEZONE)->toDateString());
     }
@@ -121,7 +124,7 @@ class RegularTripService
      */
     public function groups(): array
     {
-        return $this->open()->with(['customer', 'vehicle'])->orderBy('date_from')->orderBy('departure_at')->get()
+        return $this->open()->with(['customer', 'vehicle', 'legs'])->orderBy('date_from')->orderBy('starts_at')->get()
             ->groupBy(fn (TripOrder $o) => $o->customer_id.'|'.$o->date_from->format('Y-m'))
             ->map(fn (Collection $orders) => [
                 'customer' => $orders->first()->customer->only([
@@ -143,7 +146,7 @@ class RegularTripService
     public function invoice(array $ids): Document
     {
         return DB::transaction(function () use ($ids) {
-            $orders = $this->open()->whereIn('id', $ids)->orderBy('date_from')->orderBy('departure_at')->lockForUpdate()->get();
+            $orders = $this->open()->whereIn('id', $ids)->orderBy('date_from')->orderBy('starts_at')->lockForUpdate()->get();
             if ($orders->isEmpty() || $orders->count() !== count(array_unique($ids))) {
                 $this->fail('Die Auswahl hat sich geändert. Bitte die Seite neu laden.');
             }
@@ -187,8 +190,8 @@ class RegularTripService
             return collect();
         }
 
-        return TripOrder::with('vehicle')->where('billing_document_id', $document->id)->whereNotNull('unit_price')
-            ->orderBy('date_from')->orderBy('departure_at')->orderBy('id')->get();
+        return TripOrder::with(['vehicle', 'legs'])->where('billing_document_id', $document->id)->whereNotNull('unit_price')
+            ->orderBy('date_from')->orderBy('starts_at')->orderBy('id')->get();
     }
 
     public function count(Document $document): int
@@ -239,7 +242,7 @@ class RegularTripService
     {
         return [
             'date' => $order->date_from->toDateString(),
-            'time' => $order->departure_at?->copy()->timezone(self::TIMEZONE)->format('H:i'),
+            'time' => ($order->legs->first()?->departure_at ?? $order->starts_at)?->copy()->timezone(self::TIMEZONE)->format('H:i'),
             'title' => $order->title,
             'number' => $order->number,
             'vehicle' => $order->vehicle?->display_name ?? (trim($order->external_company.' '.$order->external_plate) ?: null),

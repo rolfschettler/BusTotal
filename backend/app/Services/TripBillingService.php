@@ -11,6 +11,7 @@ use App\Models\DocumentLine;
 use App\Models\DocumentPayment;
 use App\Models\PricingSetting;
 use App\Models\TripOrder;
+use App\Models\TripOrderLeg;
 use App\Models\TripOrderTime;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -32,15 +33,14 @@ class TripBillingService
 
     public function __construct(private readonly PaymentService $payments, private readonly DocumentCalculator $calculator) {}
 
-    /** Gilt nur für die Rechnung zu einer Auftragsbestätigung mit Reise. */
+    /** Gilt für die Rechnung einer Reise. */
     public function applies(Document $invoice): bool
     {
-        return $invoice->type === DocumentType::Rechnung && $invoice->journey_id !== null && $invoice->source_id !== null
-            && $invoice->source?->type === DocumentType::Auftragsbestaetigung;
+        return $invoice->type === DocumentType::Rechnung && $invoice->journey_id !== null;
     }
 
     /**
-     * Die Fahrtaufträge dieser Rechnung: zu den Strecken des eigenen Auftrags (eine Reise kann mehrere Aufträge haben), nicht abgesagt, nicht „Nur Sammelrechnung“, noch mit keiner anderen Rechnung abgerechnet.
+     * Die Fahrtaufträge dieser Rechnung: alle der Reise, nicht abgesagt, nicht „Nur Sammelrechnung“, noch mit keiner anderen Rechnung abgerechnet.
      *
      * @return Collection<int, TripOrder>
      */
@@ -50,26 +50,12 @@ class TripBillingService
             return collect();
         }
 
-        return TripOrder::with(['times', 'borders', 'extras', 'costs', 'section'])
-            ->whereHas('section', fn ($q) => $q->where('journey_id', $invoice->journey_id))
-            ->whereIn('journey_section_id', $this->orderSections($invoice->source))
+        return TripOrder::with(['legs.times', 'borders', 'extras', 'costs'])
+            ->where('journey_id', $invoice->journey_id)
             ->whereNull('cancelled_at')
             ->when(! $withCollective, fn ($q) => $q->where('collective_only', false))
             ->where(fn ($q) => $q->whereNull('billing_document_id')->orWhere('billing_document_id', $invoice->id))
             ->orderBy('date_from')->orderBy('bus_no')->get();
-    }
-
-    /**
-     * Die Strecken, die der Auftrag umfasst. Über die Strecke statt über den Beleg am Fahrtauftrag, weil ein Fahrtauftrag auch aus einer
-     * früheren Auftragsbestätigung derselben Strecke stammen kann.
-     *
-     * @return list<string>
-     */
-    private function orderSections(Document $confirmation): array
-    {
-        return $confirmation->lines()->pluck('journey_section_id')
-            ->merge(array_column($confirmation->tour_snapshot['sections'] ?? [], 'section_id'))
-            ->filter()->unique()->values()->all();
     }
 
     /**
@@ -238,7 +224,7 @@ class TripBillingService
         foreach ($orders->where('status', TripOrderStatus::Erledigt) as $order) {
             $base = [
                 'order_id' => $order->id, 'trip_kind' => $order->trip_kind?->value,
-                'journey_section_id' => $order->journey_section_id, 'vehicle_type' => $order->vehicle_type?->value,
+                'journey_section_id' => $order->legs->first()?->journey_section_id, 'vehicle_type' => $order->vehicle_type?->value,
             ];
             $where = collect([
                 $order->date_from?->format('d.m.Y'), 'Fahrtauftrag '.($order->number ?? $order->title),
@@ -338,25 +324,49 @@ class TripBillingService
     }
 
     /** Zeilen für die Kilometer. Eine Bereitstellung ohne km-Stand zählt nicht mit: Sie liegt am selben Ort wie die Abfahrt danach. */
-    private function measuredRows(TripOrder $order): Collection
+    private function measuredRows(TripOrderLeg $leg): Collection
     {
-        return $order->times->reject(fn (TripOrderTime $t) => $t->event === TripOrderTime::STAGING && $t->km === null)->values();
+        return $leg->times->reject(fn (TripOrderTime $t) => $t->event === TripOrderTime::STAGING && $t->km === null)->values();
     }
 
-    /** Kilometer der Beförderung eines Busses: alles außer der leeren Fahrt vom und zum Betriebshof. */
+    /**
+     * Kilometer der Beförderung eines Busses: alle Strecken ohne die leere Fahrt vom und zum Betriebshof. Was der Bus zwischen zwei
+     * Strecken am Ziel fährt, gehört nicht dazu.
+     */
     private function passengerKm(TripOrder $order): ?float
     {
-        $rows = $this->measuredRows($order);
+        $sum = 0.0;
+        foreach ($order->legs as $leg) {
+            $km = $this->legKm($leg, ['betriebshof']);
+            if ($km === null) {
+                return null;
+            }
+            $sum += $km['total'] - $km['empty'];
+        }
+
+        return $order->legs->isEmpty() ? null : $sum;
+    }
+
+    /**
+     * Gefahrene Kilometer einer Strecke und wie viele davon leer. Sind die Teilstrecken nicht vollständig gekennzeichnet, gilt die
+     * geplante Leerfahrt. Null ohne Kilometerstände am Anfang und Ende.
+     *
+     * @param  list<string>  $empty  Arten, die als leer zählen
+     * @return array{total: float, empty: float}|null
+     */
+    private function legKm(TripOrderLeg $leg, array $empty): ?array
+    {
+        $rows = $this->measuredRows($leg);
         if ($rows->count() < 2 || $rows->first()->km === null || $rows->last()->km === null) {
             return null;
         }
         $total = (float) ($rows->last()->km - $rows->first()->km);
         $marked = $rows->every(fn ($t) => $t->km !== null) && $rows->slice(1)->every(fn ($t) => filled($t->leg));
-        $depot = $marked
-            ? (float) $rows->slice(1)->filter(fn ($t) => $t->leg === 'betriebshof')->sum(fn ($t) => $t->km - $rows[$rows->search($t) - 1]->km)
-            : (float) ($order->route['trip']['empty_km'] ?? 0);
+        $km = $marked
+            ? (float) $rows->slice(1)->filter(fn ($t) => in_array($t->leg, $empty, true))->sum(fn ($t) => $t->km - $rows[$rows->search($t) - 1]->km)
+            : (float) ($leg->route['trip']['empty_km'] ?? 0);
 
-        return max(0.0, $total - $depot);
+        return ['total' => $total, 'empty' => max(0.0, min($km, $total))];
     }
 
     /** Zur Beförderung gehören die besteuerten Positionen einer Strecke, ohne Zusatzleistungen und Kosten von unterwegs. */
@@ -428,24 +438,27 @@ class TripBillingService
         if ($this->isSplit($lines->pluck('source_ref')->filter()->all())) {
             return [[], []];
         }
-        $all = $this->orders($invoice, true);
-        $key = fn (TripOrder $o) => $o->journey_section_id.':'.$o->vehicle_type?->value;
+        // Je Strecke und Fahrzeugtyp: die Strecken aller Busse, die sie fahren
+        $legs = fn (Collection $orders) => $orders->flatMap(fn (TripOrder $o) => $o->legs->map(fn (TripOrderLeg $l) => ['order' => $o, 'leg' => $l]))
+            ->groupBy(fn (array $r) => $r['leg']->journey_section_id.':'.$r['order']->vehicle_type?->value);
+        $all = $legs($this->orders($invoice, true));
         $number = $this->number(...);
 
-        foreach ($orders->groupBy($key) as $group => $own) {
-            $first = $own->first();
+        foreach ($legs($orders) as $group => $own) {
+            $first = $own->first()['leg'];
+            $type = $own->first()['order']->vehicle_type?->value;
             $name = '„'.$first->title.'“';
             $ref = 'km:'.$group;
-            if ($own->contains(fn (TripOrder $o) => $o->status !== TripOrderStatus::Erledigt)) {
+            if ($own->contains(fn (array $r) => $r['order']->status !== TripOrderStatus::Erledigt)) {
                 continue;
             }
-            if ($all->filter(fn (TripOrder $o) => $key($o) === $group)->count() !== $own->count()) {
+            if ($all[$group]->count() !== $own->count()) {
                 $hints[] = "{$name}: Ein Teil der Busse gehört zur Sammelrechnung. Bitte die Kilometer von Hand anpassen.";
 
                 continue;
             }
             $matching = $lines->filter(fn (DocumentLine $l) => $l->journey_section_id === $first->journey_section_id
-                && $l->vehicle_type === $first->vehicle_type?->value && $l->unit === 'km');
+                && $l->vehicle_type === $type && $l->unit === 'km');
             if ($matching->count() !== 1) {
                 $hints[] = "{$name}: Es gibt nicht genau eine Position mit der Einheit „km“. Bitte den Preis von Hand anpassen.";
 
@@ -453,8 +466,8 @@ class TripBillingService
             }
             $driven = 0.0;
             $complete = true;
-            foreach ($own as $order) {
-                $billed = $this->billedKm($order, (int) $pricing->empty_km_percent);
+            foreach ($own as $row) {
+                $billed = $this->billedKm($row['leg'], (int) $pricing->empty_km_percent);
                 $complete = $complete && $billed !== null;
                 $driven += (float) $billed;
             }
@@ -485,24 +498,12 @@ class TripBillingService
         return [$items, $hints];
     }
 
-    /**
-     * Abrechenbare Kilometer eines Busses: Fahrt mit Gästen plus Leerfahrten zum Prozentsatz der Preise. Sind die Teilstrecken
-     * nicht vollständig gekennzeichnet, gilt die geplante Leerfahrt. Null ohne Kilometerstände am Anfang und Ende.
-     */
-    private function billedKm(TripOrder $order, int $emptyPercent): ?float
+    /** Abrechenbare Kilometer einer Strecke: Fahrt mit Gästen plus Leerfahrten zum Prozentsatz der Preise. */
+    private function billedKm(TripOrderLeg $leg, int $emptyPercent): ?float
     {
-        $rows = $this->measuredRows($order);
-        if ($rows->count() < 2 || $rows->first()->km === null || $rows->last()->km === null) {
-            return null;
-        }
-        $total = (float) ($rows->last()->km - $rows->first()->km);
-        $marked = $rows->every(fn ($t) => $t->km !== null) && $rows->slice(1)->every(fn ($t) => filled($t->leg));
-        $empty = $marked
-            ? (float) $rows->slice(1)->filter(fn ($t) => in_array($t->leg, self::EMPTY_LEGS, true))->sum(fn ($t) => $t->km - $rows[$rows->search($t) - 1]->km)
-            : (float) ($order->route['trip']['empty_km'] ?? 0);
-        $empty = max(0.0, min($empty, $total));
+        $km = $this->legKm($leg, self::EMPTY_LEGS);
 
-        return $total - $empty + $empty * $emptyPercent / 100;
+        return $km === null ? null : $km['total'] - $km['empty'] + $km['empty'] * $emptyPercent / 100;
     }
 
     /** Netto aus einem Bruttobetrag, kaufmännisch auf den Cent. */

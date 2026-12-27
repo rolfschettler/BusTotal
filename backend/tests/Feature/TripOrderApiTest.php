@@ -11,12 +11,13 @@ use App\Models\User;
 use App\Models\Vehicle;
 use Database\Seeders\SettingsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Concerns\MakesTripOrders;
 use Tests\TestCase;
 
 /** Etappe 2, Schritt 4: Schnittstelle /api/trip-orders. */
 class TripOrderApiTest extends TestCase
 {
-    use RefreshDatabase;
+    use MakesTripOrders, RefreshDatabase;
 
     protected function setUp(): void
     {
@@ -31,15 +32,9 @@ class TripOrderApiTest extends TestCase
 
     private function order(array $over = []): TripOrder
     {
-        static $n = 0;
-        $order = new TripOrder;
-        $order->forceFill(array_merge([
-            'status' => TripOrderStatus::Entwurf, 'title' => 'München – Wien', 'trip_kind' => 'gelegenheit',
-            'vehicle_type' => 'reisebus', 'bus_no' => ++$n, 'date_from' => '2027-05-10', 'date_to' => '2027-05-12',
-            'depot_departure_at' => '2027-05-10 04:00:00', 'depot_return_at' => '2027-05-12 18:00:00',
-        ], $over))->save();
+        $times = array_key_exists('date_from', $over) ? [] : ['starts_at' => '2027-05-10 04:00:00', 'ends_at' => '2027-05-12 18:00:00'];
 
-        return $order;
+        return $this->makeTripOrder($over + $times + ['date_from' => '2027-05-10', 'date_to' => $over['date_from'] ?? '2027-05-12']);
     }
 
     public function test_rechte(): void
@@ -86,7 +81,7 @@ class TripOrderApiTest extends TestCase
         $order = $this->order(['vehicle_id' => $vehicle->id]);
 
         $res = $this->as(Role::Disponent)->getJson("/api/trip-orders/{$order->id}")->assertOk()
-            ->assertJsonPath('status_label', 'Zu disponieren')
+            ->assertJsonPath('status_label', 'Zu planen')
             ->assertJsonPath('vehicle_type_label', 'Reisebus')
             ->assertJsonPath('warnings.0.code', 'vehicle_deadline');
         $this->assertStringNotContainsString('price', json_encode($res->json()));
@@ -98,51 +93,55 @@ class TripOrderApiTest extends TestCase
         $vehicle = Vehicle::factory()->create();
         $driver = Driver::factory()->create();
 
-        $this->as(Role::Disponent)->putJson("/api/trip-orders/{$order->id}", ['vehicle_id' => $vehicle->id, 'driver_id' => $driver->id, 'passengers' => 'ca. 40 Pers.', 'staging_at' => '2027-05-10T06:30:00+02:00', 'driver_note' => 'Treffpunkt 6 Uhr'])
+        $this->as(Role::Disponent)->putJson("/api/trip-orders/{$order->id}", ['vehicle_id' => $vehicle->id, 'driver_id' => $driver->id, 'passengers' => 'ca. 40 Pers.', 'driver_note' => 'Treffpunkt 6 Uhr'] + $this->leg($order, ['staging_at' => '2027-05-10T06:30:00+02:00']))
             ->assertOk()->assertJsonPath('status', 'disponiert')->assertJsonPath('vehicle.id', $vehicle->id)->assertJsonPath('driver.id', $driver->id)
-            ->assertJsonPath('passengers', 'ca. 40 Pers.')->assertJsonPath('staging_at', '2027-05-10T04:30:00.000000Z');
+            ->assertJsonPath('passengers', 'ca. 40 Pers.')->assertJsonPath('legs.0.staging_at', '2027-05-10T04:30:00.000000Z');
 
         // Unmögliches und fehlerhafte Eingaben
         $this->as(Role::Disponent)->putJson("/api/trip-orders/{$order->id}", ['driver2_id' => $driver->id])->assertUnprocessable()->assertJsonValidationErrors(['assignment']);
         $this->as(Role::Disponent)->putJson("/api/trip-orders/{$order->id}", ['passengers' => str_repeat('x', 41)])->assertUnprocessable()->assertJsonValidationErrors(['passengers']);
-        $this->as(Role::Disponent)->putJson("/api/trip-orders/{$order->id}", ['staging_at' => 'halb sieben'])->assertUnprocessable()->assertJsonValidationErrors(['staging_at']);
-        $this->as(Role::Disponent)->putJson("/api/trip-orders/{$order->id}", ['boardings' => [['place' => 'Ulm', 'time' => '6 Uhr']]])->assertUnprocessable()->assertJsonValidationErrors(['boardings.0.time']);
-        $this->as(Role::Disponent)->putJson("/api/trip-orders/{$order->id}", ['boardings' => [['place' => '', 'time' => '06:30']]])->assertUnprocessable()->assertJsonValidationErrors(['assignment']);
+        $this->as(Role::Disponent)->putJson("/api/trip-orders/{$order->id}", $this->leg($order, ['staging_at' => 'halb sieben']))->assertUnprocessable()->assertJsonValidationErrors(['legs.0.staging_at']);
+        $this->as(Role::Disponent)->putJson("/api/trip-orders/{$order->id}", $this->leg($order, ['boardings' => [['place' => 'Ulm', 'time' => '6 Uhr']]]))->assertUnprocessable()->assertJsonValidationErrors(['legs.0.boardings.0.time']);
+        $this->as(Role::Disponent)->putJson("/api/trip-orders/{$order->id}", $this->leg($order, ['boardings' => [['place' => '', 'time' => '06:30']]]))->assertUnprocessable()->assertJsonValidationErrors(['assignment']);
         $this->as(Role::Disponent)->putJson("/api/trip-orders/{$order->id}", ['vehicle_id' => 'kein-uuid'])->assertUnprocessable()->assertJsonValidationErrors(['vehicle_id']);
 
         // Leerer Fremdunternehmer zählt als nicht angegeben
         $this->as(Role::Disponent)->putJson("/api/trip-orders/{$order->id}", ['external_company' => '  '])->assertOk()->assertJsonPath('external_company', null);
     }
 
-    public function test_zeiten_am_betriebshof_sind_pflicht_und_bestimmen_die_tage(): void
+    public function test_zeiten_duerfen_beim_planen_fehlen_und_bestimmen_die_tage(): void
     {
-        $order = $this->order(['external_company' => 'Bus Huber', 'status' => TripOrderStatus::Disponiert, 'depot_departure_at' => null, 'depot_return_at' => null]);
+        $order = $this->order(['external_company' => 'Bus Huber', 'date_from' => '2027-05-10']);
         $url = "/api/trip-orders/{$order->id}";
         $this->as(Role::Disponent);
 
-        // Ohne Zeiten lässt sich einteilen, aber nicht ausgeben
-        $this->putJson($url, ['notes' => 'x'])->assertOk();
-        $this->assertStringContainsString('Rückkehr am Betriebshof', $this->postJson("$url/issue")->assertUnprocessable()->json('errors.assignment.0'));
-        $this->putJson($url, ['depot_departure_at' => null, 'depot_return_at' => ''])->assertUnprocessable()->assertJsonValidationErrors(['depot_departure_at', 'depot_return_at']);
-        $this->putJson($url, ['depot_departure_at' => '2027-05-20T04:00:00Z'])->assertUnprocessable()->assertJsonValidationErrors(['assignment']);
+        // Ohne Zeiten lässt sich einteilen, aber nicht ausgeben. Eine Seite allein genügt nicht.
+        $this->putJson($url, ['notes' => 'x'])->assertOk()->assertJsonPath('status', 'entwurf')->assertJsonPath('missing_text', 'Es fehlt noch: Uhrzeiten.');
+        $this->assertSame('Es fehlt noch: Uhrzeiten.', $this->postJson("$url/issue")->assertUnprocessable()->json('errors.assignment.0'));
+        $this->putJson($url, $this->leg($order, ['starts_at' => '2027-05-20T04:00:00Z']))->assertOk()->assertJsonPath('status', 'entwurf');
 
         // Nach Mitternacht deutscher Zeit zählt der neue Tag, auch wenn es in UTC noch der alte ist
-        $this->putJson($url, ['depot_departure_at' => '2027-05-20T04:00:00Z', 'depot_return_at' => '2027-05-20T22:30:00Z', 'staging_at' => '2027-05-20T04:45:00Z'])
-            ->assertOk()->assertJsonPath('date_from', '2027-05-20')->assertJsonPath('date_to', '2027-05-21');
+        $this->putJson($url, $this->leg($order, ['starts_at' => '2027-05-20T04:00:00Z', 'ends_at' => '2027-05-20T22:30:00Z', 'staging_at' => '2027-05-20T04:45:00Z']))
+            ->assertOk()->assertJsonPath('date_from', '2027-05-20')->assertJsonPath('date_to', '2027-05-21')->assertJsonPath('status', 'disponiert')->assertJsonPath('missing_text', '');
 
-        $times = ['depot_departure_at' => '2027-05-20T04:00:00Z', 'depot_return_at' => '2027-05-20T10:00:00Z'];
+        $times = ['starts_at' => '2027-05-20T04:00:00Z', 'ends_at' => '2027-05-20T10:00:00Z'];
         foreach ([
-            ['depot_return_at' => '2027-05-20T04:00:00Z'], ['staging_at' => '2027-05-20T03:00:00Z'], ['staging_at' => '2027-05-20T11:00:00Z'],
+            ['ends_at' => '2027-05-20T04:00:00Z'], ['staging_at' => '2027-05-20T03:00:00Z'], ['staging_at' => '2027-05-20T11:00:00Z'],
             ['staging_at' => '2027-05-20T06:00:00Z', 'departure_at' => '2027-05-20T05:00:00Z'],
         ] as $wrong) {
-            $this->putJson($url, $wrong + $times)->assertUnprocessable()->assertJsonValidationErrors(['assignment']);
+            $this->putJson($url, $this->leg($order, $wrong + $times))->assertUnprocessable()->assertJsonValidationErrors(['assignment']);
         }
 
         // Wer noch die alten Zeiten vor sich hat, überschreibt nichts
-        $this->putJson($url, $times + ['base' => ['depot_departure_at' => null]])->assertUnprocessable()->assertJsonValidationErrors(['conflict']);
-        $this->putJson($url, $times + ['base' => ['depot_departure_at' => '2027-05-20T04:00:00.000000Z']])->assertOk();
+        $this->putJson($url, $this->leg($order, $times) + ['base' => ['starts_at' => null]])->assertUnprocessable()->assertJsonValidationErrors(['conflict']);
+        $this->putJson($url, $this->leg($order, $times) + ['base' => ['starts_at' => '2027-05-20T04:00:00.000000Z']])->assertOk();
         $this->postJson("$url/issue")->assertOk();
-        $this->putJson($url, ['depot_return_at' => '2027-05-20T11:00:00Z'])->assertUnprocessable();
+        $this->putJson($url, $this->leg($order, ['ends_at' => '2027-05-20T11:00:00Z']))->assertUnprocessable();
+        $this->putJson($url, $this->leg($order, ['ends_at' => '2027-05-20T11:00:00Z']) + ['reason' => 'Stau'])->assertOk()->assertJsonPath('status', 'ausgegeben');
+        $this->assertNotNull($order->fresh()->changed_at);
+
+        // Eine fremde Strecke gehört nicht hierher
+        $this->putJson($url, $this->leg($this->order(), $times))->assertUnprocessable()->assertJsonValidationErrors(['assignment']);
     }
 
     public function test_zustiegsstellen_werden_ersetzt_geordnet_und_nach_dem_ausgeben_nur_mit_begruendung_geaendert(): void
@@ -150,33 +149,33 @@ class TripOrderApiTest extends TestCase
         $order = $this->order(['external_company' => 'Bus Huber GmbH', 'status' => TripOrderStatus::Disponiert]);
 
         // Leere Zeilen entfallen, die Reihenfolge bleibt, Personenzahl ist Text
-        $res = $this->as(Role::Disponent)->putJson("/api/trip-orders/{$order->id}", ['boardings' => [
+        $res = $this->as(Role::Disponent)->putJson("/api/trip-orders/{$order->id}", $this->leg($order, ['boardings' => [
             ['place' => 'Ulm Hbf', 'time' => '06:30', 'passengers' => '5'],
             ['place' => '', 'time' => '', 'passengers' => ''],
             ['place' => 'Neu-Ulm, Bahnhof', 'time' => null, 'passengers' => 'ca. 8 Pers.', 'kind' => 'ausstieg'],
-        ]])->assertOk();
-        $this->assertSame(['Ulm Hbf', 'Neu-Ulm, Bahnhof'], array_column($res->json('boardings'), 'place'));
+        ]]))->assertOk();
+        $this->assertSame(['Ulm Hbf', 'Neu-Ulm, Bahnhof'], array_column($res->json('legs.0.boardings'), 'place'));
         // Ohne Angabe gilt Zustieg
-        $this->assertSame(['zustieg', 'ausstieg'], array_column($res->json('boardings'), 'kind'));
-        $this->as(Role::Disponent)->putJson("/api/trip-orders/{$order->id}", ['boardings' => [['place' => 'X', 'kind' => 'umstieg']]])->assertUnprocessable()->assertJsonValidationErrors(['boardings.0.kind']);
-        $this->assertSame(['06:30', null], array_column($res->json('boardings'), 'time'));
-        $this->assertSame(['5', 'ca. 8 Pers.'], array_column($res->json('boardings'), 'passengers'));
-        $this->as(Role::Buchhaltung)->getJson("/api/trip-orders/{$order->id}")->assertJsonCount(2, 'boardings');
+        $this->assertSame(['zustieg', 'ausstieg'], array_column($res->json('legs.0.boardings'), 'kind'));
+        $this->as(Role::Disponent)->putJson("/api/trip-orders/{$order->id}", $this->leg($order, ['boardings' => [['place' => 'X', 'kind' => 'umstieg']]]))->assertUnprocessable()->assertJsonValidationErrors(['legs.0.boardings.0.kind']);
+        $this->assertSame(['06:30', null], array_column($res->json('legs.0.boardings'), 'time'));
+        $this->assertSame(['5', 'ca. 8 Pers.'], array_column($res->json('legs.0.boardings'), 'passengers'));
+        $this->as(Role::Buchhaltung)->getJson("/api/trip-orders/{$order->id}")->assertJsonCount(2, 'legs.0.boardings');
 
         // Ohne den Schlüssel bleiben sie, mit leerer Liste entfallen sie
-        $this->as(Role::Disponent)->putJson("/api/trip-orders/{$order->id}", ['driver_note' => 'x'])->assertJsonCount(2, 'boardings');
+        $this->as(Role::Disponent)->putJson("/api/trip-orders/{$order->id}", ['driver_note' => 'x'])->assertJsonCount(2, 'legs.0.boardings');
 
         // Nach dem Ausgeben braucht die Änderung eine Begründung, gleiche Liste nicht
         $this->as(Role::Disponent)->postJson("/api/trip-orders/{$order->id}/issue")->assertOk();
-        $this->as(Role::Disponent)->putJson("/api/trip-orders/{$order->id}", ['boardings' => []])->assertUnprocessable()->assertJsonValidationErrors(['assignment']);
-        $this->as(Role::Disponent)->putJson("/api/trip-orders/{$order->id}", ['boardings' => [
+        $this->as(Role::Disponent)->putJson("/api/trip-orders/{$order->id}", $this->leg($order, ['boardings' => []]))->assertUnprocessable()->assertJsonValidationErrors(['assignment']);
+        $this->as(Role::Disponent)->putJson("/api/trip-orders/{$order->id}", $this->leg($order, ['boardings' => [
             ['place' => 'Ulm Hbf', 'time' => '06:30', 'passengers' => '5'], ['place' => 'Neu-Ulm, Bahnhof', 'time' => null, 'passengers' => 'ca. 8 Pers.', 'kind' => 'ausstieg'],
-        ]])->assertOk();
+        ]]))->assertOk();
         // Nur die Art zu ändern ist eine Änderung und braucht ebenfalls eine Begründung
-        $this->as(Role::Disponent)->putJson("/api/trip-orders/{$order->id}", ['boardings' => [
+        $this->as(Role::Disponent)->putJson("/api/trip-orders/{$order->id}", $this->leg($order, ['boardings' => [
             ['place' => 'Ulm Hbf', 'time' => '06:30', 'passengers' => '5'], ['place' => 'Neu-Ulm, Bahnhof', 'time' => null, 'passengers' => 'ca. 8 Pers.', 'kind' => 'zustieg'],
-        ]])->assertUnprocessable()->assertJsonValidationErrors(['assignment']);
-        $this->as(Role::Disponent)->putJson("/api/trip-orders/{$order->id}", ['boardings' => [], 'reason' => 'Gruppe sagt ab'])->assertOk()->assertJsonCount(0, 'boardings');
+        ]]))->assertUnprocessable()->assertJsonValidationErrors(['assignment']);
+        $this->as(Role::Disponent)->putJson("/api/trip-orders/{$order->id}", $this->leg($order, ['boardings' => []]) + ['reason' => 'Gruppe sagt ab'])->assertOk()->assertJsonCount(0, 'legs.0.boardings');
     }
 
     public function test_ausgabe_zuruecknehmen_behaelt_die_nummer(): void

@@ -4,17 +4,19 @@ namespace Tests\Feature;
 
 use App\Enums\Role;
 use App\Enums\TripOrderStatus;
+use App\Models\Driver;
 use App\Models\TripOrder;
 use App\Models\User;
 use App\Models\Vehicle;
 use Database\Seeders\SettingsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Concerns\MakesTripOrders;
 use Tests\TestCase;
 
 /** Etappe 3: Rückerfassung eines Fahrtauftrags. */
 class TripReportTest extends TestCase
 {
-    use RefreshDatabase;
+    use MakesTripOrders, RefreshDatabase;
 
     protected function setUp(): void
     {
@@ -29,27 +31,23 @@ class TripReportTest extends TestCase
 
     private function order(array $over = []): TripOrder
     {
-        static $n = 0;
-        $order = new TripOrder;
-        $order->forceFill(array_merge([
-            'status' => TripOrderStatus::Disponiert, 'title' => 'München – Wien', 'trip_kind' => 'gelegenheit', 'vehicle_type' => 'reisebus',
-            'bus_no' => ++$n, 'date_from' => '2020-05-10', 'date_to' => '2020-05-12',
+        return $this->makeTripOrder($over + [
+            'status' => TripOrderStatus::Disponiert, 'vehicle_id' => Vehicle::factory()->create()->id, 'driver_id' => Driver::factory()->create()->id,
+            'date_from' => '2020-05-10', 'date_to' => '2020-05-12',
             'route' => ['trip' => ['loaded_km' => 500, 'empty_km' => 60, 'days' => 3,
                 'stops' => [['label' => 'Ulm, Bayern'], ['label' => 'Wien']],
                 'legs' => [['from' => 'Hof, Ort', 'to' => 'Ulm', 'empty' => true], ['from' => 'Ulm', 'to' => 'Wien', 'empty' => false], ['from' => 'Wien', 'to' => 'Hof', 'empty' => true]]]],
-        ], $over))->save();
-
-        return $order;
+        ]);
     }
 
     /** Die vorbelegten Zeilen mit den Kilometerständen der ersten und letzten Zeile. */
     private function body(TripOrder $order, ?int $start = 1000, ?int $end = 1560, array $over = []): array
     {
-        $times = $this->as(Role::Disponent)->getJson($this->url($order))->assertOk()->json('report.times');
-        $times[0]['km'] = $start;
-        $times[count($times) - 1]['km'] = $end;
+        $times = $this->as(Role::Disponent)->getJson($this->url($order))->assertOk()->json('report.legs');
+        $times[0]['times'][0]['km'] = $start;
+        $times[0]['times'][count($times[0]['times']) - 1]['km'] = $end;
 
-        return array_merge(['times' => $times, 'borders' => [], 'extras' => [], 'costs' => []], $over);
+        return array_merge(['legs' => $times, 'borders' => [], 'extras' => [], 'costs' => []], $over);
     }
 
     private function url(TripOrder $order, string $suffix = ''): string
@@ -69,10 +67,10 @@ class TripReportTest extends TestCase
     public function test_zeilen_sind_wie_auf_dem_blatt_vorbelegt(): void
     {
         $res = $this->as(Role::Disponent)->getJson($this->url($this->order()))->assertOk()
-            ->assertJsonPath('report.saved', false)->assertJsonPath('report.planned_km', 560)->assertJsonPath('report.editable', true)
+            ->assertJsonPath('report.saved', false)->assertJsonPath('report.legs.0.planned_km', 560)->assertJsonPath('report.editable', true)
             ->assertJsonPath('choices.default_tax_rate', 19);
 
-        $times = $res->json('report.times');
+        $times = $res->json('report.legs.0.times');
         $this->assertSame(['Abfahrt Betriebshof', 'Abfahrt erster Halt', 'Ankunft Ziel', 'Abfahrt Rückreise', 'Ende am Betriebshof'], array_column($times, 'event'));
         $this->assertSame([null, 'betriebshof', 'befoerderung', 'befoerderung', 'betriebshof'], array_column($times, 'leg'));
         $this->assertSame('2020-05-10', $times[0]['date']);
@@ -80,16 +78,16 @@ class TripReportTest extends TestCase
 
         // ohne Leerfahrt: keine Zeile zum Betriebshof, die letzte Zeile ist das Ende der Fahrt
         $own = $this->order(['route' => ['own' => ['loaded_km' => 40, 'days' => 1]]]);
-        $rows = $this->as(Role::Disponent)->getJson($this->url($own))->json('report.times');
+        $rows = $this->as(Role::Disponent)->getJson($this->url($own))->json('report.legs.0.times');
         $this->assertSame(['Abfahrt erster Halt', 'Ankunft Ziel', 'Abfahrt Rückreise', 'Ende der Fahrt'], array_column($rows, 'event'));
     }
 
     public function test_geplante_zeiten_stehen_neben_den_tatsaechlichen(): void
     {
-        $order = $this->order(['depot_departure_at' => '2020-05-09 21:00:00', 'staging_at' => '2020-05-09 22:30:00', 'depot_return_at' => '2020-05-12 16:30:00',
+        $order = $this->order(['starts_at' => '2020-05-09 21:00:00', 'staging_at' => '2020-05-09 22:30:00', 'ends_at' => '2020-05-12 16:30:00',
             'route' => ['own' => ['loaded_km' => 40, 'days' => 1]]]);
 
-        $report = $this->as(Role::Disponent)->getJson($this->url($order))->assertOk()->json('report');
+        $report = $this->as(Role::Disponent)->getJson($this->url($order))->assertOk()->json('report.legs.0');
         $this->assertSame(['Abfahrt Betriebshof', 'Bereitstellung beim Kunden', 'Abfahrt erster Halt', 'Ankunft Ziel', 'Abfahrt Rückreise', 'Ende am Betriebshof'], array_column($report['times'], 'event'));
         $this->assertSame(['2020-05-09', '2020-05-10', '2020-05-10'], array_slice(array_column($report['times'], 'date'), 0, 3));
         $this->assertSame('2020-05-12', $report['times'][5]['date']);
@@ -130,7 +128,7 @@ class TripReportTest extends TestCase
 
         $this->as(Role::Disponent)->postJson($this->url($order, '/reopen'), [])->assertUnprocessable()->assertJsonValidationErrors(['reason']);
         $this->as(Role::Disponent)->postJson($this->url($order, '/reopen'), ['reason' => 'km falsch'])->assertOk()
-            ->assertJsonPath('order.status', 'ausgegeben')->assertJsonPath('order.number', $number)->assertJsonPath('report.times.0.km', 1000);
+            ->assertJsonPath('order.status', 'ausgegeben')->assertJsonPath('order.number', $number)->assertJsonPath('report.legs.0.times.0.km', 1000);
         $this->assertDatabaseHas('audit_logs', ['event' => 'report_reopened', 'auditable_id' => $order->id]);
         $this->as(Role::Disponent)->postJson($this->url($order, '/complete'))->assertOk()->assertJsonPath('order.number', $number);
     }
@@ -144,12 +142,12 @@ class TripReportTest extends TestCase
         $this->assertSame(0, $order->times()->count());
 
         $future = $this->order(['date_from' => '2099-01-01', 'date_to' => '2099-01-02']);
-        $this->as(Role::Disponent)->putJson($this->url($future), $this->body($future))->assertOk();
+        $this->as(Role::Disponent)->putJson($this->url($future), $this->body($future))->assertUnprocessable();
         $this->as(Role::Disponent)->postJson($this->url($future, '/complete'))->assertUnprocessable();
 
-        foreach ([['status' => TripOrderStatus::Entwurf], ['cancelled_at' => now()]] as $over) {
+        foreach ([['vehicle_id' => null], ['cancelled_at' => now()]] as $over) {
             $closed = $this->order($over);
-            $this->as(Role::Disponent)->putJson($this->url($closed), ['times' => [], 'borders' => [], 'extras' => [], 'costs' => []])->assertUnprocessable();
+            $this->as(Role::Disponent)->putJson($this->url($closed), ['legs' => [], 'borders' => [], 'extras' => [], 'costs' => []])->assertUnprocessable();
         }
     }
 
@@ -161,7 +159,7 @@ class TripReportTest extends TestCase
         ]))->assertOk();
         $this->as(Role::Disponent)->postJson($this->url($order, '/complete'))->assertUnprocessable();
 
-        $external = $this->order(['external_company' => 'Bus Huber']);
+        $external = $this->order(['external_company' => 'Bus Huber', 'vehicle_id' => null, 'driver_id' => null]);
         $this->as(Role::Disponent)->putJson($this->url($external), $this->body($external, null, null))->assertOk()->assertJsonPath('report.missing', []);
         $this->as(Role::Disponent)->postJson($this->url($external, '/complete'))->assertOk();
     }
@@ -189,11 +187,39 @@ class TripReportTest extends TestCase
     {
         $past = $this->order();
         $this->order(['date_from' => '2099-01-01', 'date_to' => '2099-01-01']);
-        $this->order(['status' => TripOrderStatus::Entwurf]);
+        $this->order(['status' => TripOrderStatus::Entwurf, 'driver_id' => null]);
         $this->order(['status' => TripOrderStatus::Erledigt]);
         $this->order(['cancelled_at' => now()]);
         $this->order(['date_from' => null, 'date_to' => null]);
 
         $this->as(Role::Disponent)->getJson('/api/trip-orders?status=zu_erfassen')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $past->id);
+    }
+
+    public function test_mehrere_strecken_haben_je_eigene_zeiten_und_kilometer(): void
+    {
+        $crew = ['status' => TripOrderStatus::Ausgegeben, 'number' => 'FA-2020-00001', 'vehicle_id' => Vehicle::factory()->create()->id, 'driver_id' => Driver::factory()->create()->id];
+        $order = $this->makeTripOrder($crew, [
+            ['title' => 'Ulm – Dresden', 'date_from' => '2020-05-10', 'date_to' => '2020-05-10', 'to_depot' => false, 'route' => ['own' => ['loaded_km' => 500, 'days' => 1]]],
+            ['title' => 'Dresden – Ulm', 'date_from' => '2020-05-14', 'date_to' => '2020-05-14', 'from_depot' => false, 'route' => ['own' => ['loaded_km' => 500, 'days' => 1]]],
+        ]);
+        $legs = $this->as(Role::Disponent)->getJson($this->url($order))->assertOk()->json('report.legs');
+        $this->assertSame(['Ulm – Dresden', 'Dresden – Ulm'], array_column($legs, 'title'));
+
+        $set = function (int $i, int $from, ?int $to) use (&$legs) {
+            $legs[$i]['times'][0]['km'] = $from;
+            $legs[$i]['times'][count($legs[$i]['times']) - 1]['km'] = $to;
+        };
+        $set(0, 1000, 1500);
+        $set(1, 1540, null);
+        $save = function () use (&$legs, $order) {
+            return $this->putJson($this->url($order), ['legs' => $legs, 'borders' => [], 'extras' => [], 'costs' => []]);
+        };
+        $this->assertSame(['km-Stand am Ende bei „Dresden – Ulm“ (letzte Zeile)'], $save()->assertOk()->json('report.missing'));
+        $this->postJson($this->url($order, '/complete'))->assertUnprocessable();
+
+        // 40 km vor Ort zwischen den Strecken gehören zu keiner von beiden
+        $set(1, 1540, 2040);
+        $save()->assertOk()->assertJsonPath('report.missing', [])->assertJsonPath('report.warnings', []);
+        $this->postJson($this->url($order, '/complete'))->assertOk()->assertJsonPath('order.status', 'erledigt');
     }
 }

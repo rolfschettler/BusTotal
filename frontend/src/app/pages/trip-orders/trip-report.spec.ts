@@ -1,10 +1,11 @@
-import { completeSummary, drivenKm, kmBetween, plannedText, plannedValue } from './trip-report';
+import { completeSummary, drivenKm, drivenTotal, kmBetween, plannedText, plannedValue } from './trip-report';
 
 describe('Rückerfassung', () => {
   it('rechnet die gefahrenen Kilometer aus erster und letzter Zeile', () => {
     expect(drivenKm([{ km: 1000 }, { km: null }, { km: 1560 }])).toBe(560);
     expect(drivenKm([{ km: 1000 }, { km: null }])).toBeNull();
     expect(drivenKm([{ km: 1000 }])).toBeNull();
+    expect(drivenTotal([{ times: [{ km: 10 }, { km: 30 }] }, { times: [{ km: 35 }, { km: null }] }])).toBeNull();
     expect(kmBetween(200, 100)).toBeNull();
     expect(kmBetween(0, 0)).toBe(0);
   });
@@ -21,9 +22,10 @@ describe('Rückerfassung', () => {
   it('fasst vor „Fahrt erledigt“ die Angaben zusammen', () => {
     const report = {
       actual_passengers: '42', report_notes: null, borders: [], extras: [], costs: [],
-      times: [{ km: 10 }, { km: 30 }] as never[],
+      // Zwischen den Strecken fährt der Bus 5 km ohne Auftrag
+      legs: [{ times: [{ km: 10 }, { km: 30 }] }, { times: [{ km: 35 }, { km: 65 }] }],
     };
-    expect(completeSummary(report, false)).toContain('Gefahren: 20 km');
+    expect(completeSummary(report, false)).toContain('Gefahren: 50 km');
     expect(completeSummary(report, false)).toContain('bekommt jetzt seine Nummer');
     expect(completeSummary(report, true)).not.toContain('Nummer');
   });

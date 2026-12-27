@@ -2,7 +2,6 @@
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
@@ -18,9 +17,6 @@ return new class extends Migration
             $table->decimal('deduction_gross', 12, 2)->default(0)->after('deduction_tax');
             $table->decimal('payable_total', 12, 2)->default(0)->after('deduction_gross'); // Brutto minus Anzahlungen
         });
-
-        // Bestehende Belege: Zahlbetrag = Brutto.
-        DB::table('documents')->update(['payable_total' => DB::raw('gross_total')]);
     }
 
     public function down(): void

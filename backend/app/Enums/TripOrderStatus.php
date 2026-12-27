@@ -2,7 +2,7 @@
 
 namespace App\Enums;
 
-/** Stand eines Fahrtauftrags: Entwurf → disponiert (Fahrzeug und Fahrer zugewiesen) → ausgegeben (Nummer, Fahrer-PDF) → erledigt (Anzeige „Rückerfasst“; ganz erledigt ist eine Fahrt erst mit bezahlter Rechnung, siehe TripAttention). */
+/** Stand eines Fahrtauftrags: Zu planen → Geplant (Bus, Fahrer und alle Uhrzeiten stehen fest) → Ausgegeben (Nummer, Fahrerblatt) → Rückerfasst. Ganz erledigt ist eine Fahrt erst mit bezahlter Rechnung, siehe TripAttention. */
 enum TripOrderStatus: string
 {
     case Entwurf = 'entwurf';
@@ -13,8 +13,8 @@ enum TripOrderStatus: string
     public function label(): string
     {
         return match ($this) {
-            self::Entwurf => 'Zu disponieren',
-            self::Disponiert => 'Disponiert',
+            self::Entwurf => 'Zu planen',
+            self::Disponiert => 'Geplant',
             self::Ausgegeben => 'Ausgegeben',
             self::Erledigt => 'Rückerfasst',
         };

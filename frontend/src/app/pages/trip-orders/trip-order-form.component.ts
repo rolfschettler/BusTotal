@@ -1,4 +1,4 @@
-import { CurrencyPipe, NgTemplateOutlet } from '@angular/common';
+import { CurrencyPipe, DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, ElementRef, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -16,30 +16,33 @@ import { useFormPage } from '../../core/form-page';
 import { httpErrorText } from '../../core/http-error';
 import { ListMemory } from '../../core/list-memory.service';
 import { PrintPreviewService } from '../../core/print-preview.service';
-import { AvailabilityResult, TripOrder, TripOrderBoarding, TripOrderInput, TripOrderService, TripScope, statusBadge } from '../../core/trip-order.service';
+import { AvailabilityResult, TripLeg, TripOrder, TripOrderBoarding, TripOrderInput, TripOrderService, statusBadge, tripStepLink } from '../../core/trip-order.service';
 import { VehicleChoice, VehicleService } from '../../core/vehicle.service';
 import { HelpLinkComponent } from '../../help/help-link.component';
 
 import { askReason } from '../../shared/reason-modal.component';
 import { Choice } from './assignment-choices';
 import { AssignmentSelectComponent } from './assignment-select.component';
-import { TripLineComponent } from './trip-line.component';
+import { askSplit } from './split-legs-modal.component';
 import { TripOrderStepsComponent } from './trip-order-steps.component';
-import { AssignmentField, NextAction, issueSummary, missingAssignment, nextStepAction } from './trip-order-steps';
+import { NextAction, issueSummary, missingAssignment, nextStepAction } from './trip-order-steps';
 import { fromLocalInput, toLocalInput } from './trip-order-time';
 
 const KEY = 'fahrtauftraege';
-const MOMENTS = ['depot_departure_at', 'staging_at', 'departure_at', 'depot_return_at'] as const;
+const MOMENTS = ['starts_at', 'staging_at', 'departure_at', 'ends_at'] as const;
+const ASSIGNMENT = ['title', 'vehicle_id', 'external_company', 'external_plate', 'driver_id', 'driver2_id', 'passengers'] as const;
+type LegForm = { id: string } & Record<(typeof MOMENTS)[number], string>;
+type BoardingForm = { leg_id: string; kind: string; place: string; time: string; passengers: string };
 
 /**
  * Fahrtauftrag nach dem Formular-Muster (docs/ClaudeCodePatterns/EditFormPattern.md), Drittelraster.
- * Hier disponiert der Disponent: Fahrzeug (eigenes oder Fremdunternehmer), Fahrer 1 und 2, Termine, Hinweise. Hinweise des Servers zur
+ * Ein Auftrag gilt für einen Bus und alle seine Strecken in der Reise: einmal Bus und Fahrer, darunter die Zeiten je Strecke. Hinweise des Servers zur
  * Zuweisung (Doppelbelegung, Fristen, Führerschein …) sind Warnungen, nie eine Sperre. Angelegt wird ein Fahrtauftrag hier nie:
  * Er entsteht mit der festgeschriebenen Auftragsbestätigung. Die Buchhaltung darf lesen und drucken, aber nicht ändern.
  */
 @Component({
   selector: 'app-trip-order-form',
-  imports: [CurrencyPipe, NgTemplateOutlet, ReactiveFormsModule, RouterLink, HelpLinkComponent, TripOrderStepsComponent, EmptyDateDirective, AssignmentSelectComponent, MomentFieldComponent, TripLineComponent],
+  imports: [CurrencyPipe, DatePipe, ReactiveFormsModule, RouterLink, HelpLinkComponent, TripOrderStepsComponent, EmptyDateDirective, AssignmentSelectComponent, MomentFieldComponent],
   templateUrl: './trip-order-form.component.html',
   host: { class: 'form-page form-page-record' },
 })
@@ -85,27 +88,6 @@ export class TripOrderFormComponent implements OnInit {
   /** Gerade ausgegeben (der Stand zählt: nach dem Zurücknehmen behält der Auftrag seine Nummer, ist aber wieder frei). */
   issued = computed(() => ['ausgegeben', 'erledigt'].includes(this.order()?.status ?? ''));
 
-  // ---------- Reise mit mehreren Strecken ----------
-  /** Strecken, zwischen denen der Bus am Ziel bleibt und die sich noch einteilen lassen, diese eingeschlossen */
-  private chain = computed(() => (this.order()?.line ?? []).filter((l) => l.in_chain && !l.locked));
-  chainCount = computed(() => this.chain().length);
-  /** Reicht die gemeinsame Einteilung über alle Strecken der Reise? */
-  wholeLine = computed(() => this.chainCount() === (this.order()?.line ?? []).length);
-  /** Gelten Bus und Fahrer für alle verbundenen Strecken oder nur für diese? */
-  together = signal(false);
-  scope = computed<TripScope>(() => (this.together() && this.chainCount() > 1 ? 'chain' : 'leg'));
-
-  setTogether(value: boolean) {
-    this.together.set(value);
-    // Frei ist jetzt, wer für die ganze Reise oder nur für diese Strecke frei ist
-    this.applied.next();
-  }
-
-  /** Eine andere Strecke, für die die Änderung auch gilt, ist schon beim Fahrer */
-  matesIssued(): boolean {
-    return this.scope() === 'chain' && this.assignmentChanged() && this.chain().some((l) => l.id !== this.id && l.status === 'ausgegeben');
-  }
-
   form = this.fb.nonNullable.group({
     title: [''],
     vehicle_id: [''],
@@ -113,13 +95,10 @@ export class TripOrderFormComponent implements OnInit {
     external_plate: [''],
     driver_id: [''],
     driver2_id: [''],
-    // Zeitpunkte "JJJJ-MM-TTTHH:MM" (MomentFieldComponent), auch halb ausgefüllt
-    depot_departure_at: [''],
-    staging_at: [''],
-    departure_at: [''],
-    depot_return_at: [''],
     passengers: [''],
-    /** Zustiegsstellen: weitere Orte unterwegs mit Uhrzeit und Personenzahl, von Hand erfasst */
+    /** Je Strecke ihre Zeitpunkte "JJJJ-MM-TTTHH:MM" (MomentFieldComponent), auch halb ausgefüllt */
+    legs: this.fb.array<FormGroup>([]),
+    /** Zu- und Ausstiege aller Strecken in einer Liste */
     boardings: this.fb.array<FormGroup>([]),
     driver_note: [''],
     notes: [''],
@@ -130,8 +109,12 @@ export class TripOrderFormComponent implements OnInit {
     return this.form.controls.boardings;
   }
 
-  private newBoarding(row?: TripOrderBoarding): FormGroup {
-    return this.fb.nonNullable.group({ kind: [row?.kind ?? 'zustieg'], place: [row?.place ?? ''], time: [row?.time ?? ''], passengers: [row?.passengers ?? ''] });
+  get legs(): FormArray<FormGroup> {
+    return this.form.controls.legs;
+  }
+
+  private newBoarding(row?: BoardingForm): FormGroup {
+    return this.fb.nonNullable.group(row ?? { leg_id: this.order()?.legs[0]?.id ?? '', kind: 'zustieg', place: '', time: '', passengers: '' });
   }
 
   addBoarding() {
@@ -145,14 +128,18 @@ export class TripOrderFormComponent implements OnInit {
   }
 
   ngOnInit() {
-    this.id = this.route.snapshot.paramMap.get('id') ?? '';
-    this.memory.follow(KEY, this.id);
     if (this.canEdit()) {
       this.vehicles.choices().subscribe((v) => this.vehicleChoices.set(v));
       this.drivers.choices().subscribe((d) => this.driverChoices.set(d));
     }
     if (this.canEdit()) this.followAvailability();
-    this.load();
+    // Auch der Wechsel zu einem anderen Auftrag desselben Busses bleibt auf dieser Seite
+    this.route.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((p) => {
+      this.id = p.get('id') ?? '';
+      this.memory.follow(KEY, this.id);
+      this.message.set(null);
+      this.load();
+    });
   }
 
   /** Die Belegung folgt Abfahrt und Rückkehr schon während der Eingabe. */
@@ -160,15 +147,11 @@ export class TripOrderFormComponent implements OnInit {
     merge(this.form.valueChanges, this.applied).pipe(
       debounceTime(300),
       map(() => {
-        const v = this.form.getRawValue();
-        const from = this.startDate();
-        const to = momentParts(v.depot_return_at).date;
-        // Vor dem Laden, ohne Abfahrt oder mit Rückkehr vor der Abfahrt gibt es keinen Zeitraum zu prüfen
-        if (!this.order() || this.readOnly() || !from || (to && to < from)) return null;
-        return {
-          from, to: to || null, departureAt: fromLocalInput(v.departure_at),
-          depotDepartureAt: fromLocalInput(v.depot_departure_at), depotReturnAt: fromLocalInput(v.depot_return_at), except: this.id, scope: this.scope(),
-        };
+        const legs = this.legValues();
+        const days = legs.flatMap((l) => [momentParts(l.starts_at).date, momentParts(l.ends_at).date]).filter(Boolean).sort();
+        // Vor dem Laden oder ganz ohne Datum gibt es keinen Zeitraum zu prüfen
+        if (!this.order() || this.readOnly() || !days.length) return null;
+        return { from: days[0], to: days.at(-1)!, startsAt: fromLocalInput(legs[0].starts_at), endsAt: fromLocalInput(legs.at(-1)!.ends_at), except: this.id };
       }),
       distinctUntilChanged((a, b) => JSON.stringify(a) === JSON.stringify(b)),
       // Ohne Antwort fehlt nur der Hinweis in der Auswahl; nach dem Speichern prüft der Server ohnehin.
@@ -177,9 +160,13 @@ export class TripOrderFormComponent implements OnInit {
     ).subscribe((a) => this.availability.set(a));
   }
 
-  /** Tag, an dem der Einsatz beginnt, Vorgabe für die übrigen Zeiten */
-  startDate(): string {
-    return momentParts(this.form.controls.depot_departure_at.value).date;
+  /** Tag, an dem die Strecke beginnt, Vorgabe für ihre übrigen Zeiten */
+  legDate(i: number): string {
+    return momentParts(this.legValues()[i]?.starts_at ?? '').date;
+  }
+
+  private legValues(): LegForm[] {
+    return this.legs.getRawValue() as LegForm[];
   }
 
   /** Der gespeicherte Eintrag, falls er nicht (mehr) in der Auswahl steht */
@@ -219,13 +206,12 @@ export class TripOrderFormComponent implements OnInit {
   private apply(o: TripOrder) {
     this.order.set(o);
     this.conflict.set(false);
-    // Vorgabe: alle zusammen. Ist schon eine Strecke anders eingeteilt, gilt eine Änderung erst einmal nur hier.
-    const chain = this.chain();
-    this.together.set(chain.every((l) => l.vehicle === chain[0].vehicle && l.driver === chain[0].driver && l.driver2 === chain[0].driver2));
     this.form.reset(this.toFormValue(o), { emitEvent: false });
-    // Die Zustiegsstellen sind eine Liste: nach dem Zurücksetzen neu aufbauen
+    // Strecken und Zustiege sind Listen: nach dem Zurücksetzen neu aufbauen
+    this.legs.clear({ emitEvent: false });
+    for (const l of o.legs) this.legs.push(this.fb.nonNullable.group(this.legForm(l)), { emitEvent: false });
     this.boardings.clear({ emitEvent: false });
-    for (const b of o.boardings ?? []) this.boardings.push(this.newBoarding(b), { emitEvent: false });
+    for (const b of this.savedBoardings(o)) this.boardings.push(this.newBoarding(b), { emitEvent: false });
     this.form.markAsPristine();
     if (this.readOnly()) this.form.disable({ emitEvent: false });
     else this.form.enable({ emitEvent: false });
@@ -240,11 +226,6 @@ export class TripOrderFormComponent implements OnInit {
       external_plate: o.external_plate ?? '',
       driver_id: o.driver_id ?? '',
       driver2_id: o.driver2_id ?? '',
-      // Aus der Auftragsbestätigung sind oft nur die Tage bekannt: Dann fehlt nur noch die Uhrzeit
-      depot_departure_at: toLocalInput(o.depot_departure_at) || (o.date_from ? `${o.date_from}T` : ''),
-      staging_at: toLocalInput(o.staging_at),
-      departure_at: toLocalInput(o.departure_at),
-      depot_return_at: toLocalInput(o.depot_return_at) || (o.date_from ? `${o.date_to ?? o.date_from}T` : ''),
       passengers: o.passengers ?? '',
       driver_note: o.driver_note ?? '',
       notes: o.notes ?? '',
@@ -252,10 +233,26 @@ export class TripOrderFormComponent implements OnInit {
     };
   }
 
+  /** Aus der Auftragsbestätigung sind oft nur die Tage bekannt: Dann fehlt nur noch die Uhrzeit. */
+  private legForm(l: TripLeg): LegForm {
+    return {
+      id: l.id,
+      starts_at: toLocalInput(l.starts_at) || (l.date_from ? `${l.date_from}T` : ''),
+      staging_at: toLocalInput(l.staging_at),
+      departure_at: toLocalInput(l.departure_at),
+      ends_at: toLocalInput(l.ends_at) || (l.date_from ? `${l.date_to ?? l.date_from}T` : ''),
+    };
+  }
+
+  private savedBoardings(o: TripOrder): BoardingForm[] {
+    return o.legs.flatMap((l) => l.boardings.map((b) => ({ leg_id: l.id, kind: b.kind, place: b.place, time: b.time ?? '', passengers: b.passengers ?? '' })));
+  }
+
   private toInput(): Partial<TripOrderInput> {
     const o = this.order();
     const v = this.form.getRawValue();
     const text = (s: string) => (s.trim() === '' ? null : s.trim());
+    const boardings = this.boardingValues();
     return {
       ...(o?.unit_price ? {} : { title: text(v.title) }),
       vehicle_id: text(v.vehicle_id),
@@ -263,17 +260,16 @@ export class TripOrderFormComponent implements OnInit {
       external_plate: text(v.external_plate),
       driver_id: text(v.driver_id),
       driver2_id: text(v.driver2_id),
-      depot_departure_at: fromLocalInput(v.depot_departure_at),
-      staging_at: fromLocalInput(v.staging_at),
-      departure_at: fromLocalInput(v.departure_at),
-      depot_return_at: fromLocalInput(v.depot_return_at),
       passengers: text(v.passengers),
-      boardings: this.boardingValues(),
+      legs: this.legValues().map((l) => ({
+        id: l.id,
+        starts_at: fromLocalInput(l.starts_at), staging_at: fromLocalInput(l.staging_at), departure_at: fromLocalInput(l.departure_at), ends_at: fromLocalInput(l.ends_at),
+        boardings: boardings.filter((b) => b.leg_id === l.id).map(({ leg_id: _, ...b }) => b as TripOrderBoarding),
+      })),
       driver_note: text(v.driver_note),
       notes: text(v.notes),
       reason: text(v.reason),
-      scope: this.scope(),
-      base: o ? { vehicle_id: o.vehicle_id, external_company: o.external_company, driver_id: o.driver_id, driver2_id: o.driver2_id, date_from: o.date_from, date_to: o.date_to, depot_departure_at: o.depot_departure_at, depot_return_at: o.depot_return_at } : undefined,
+      base: o ? { vehicle_id: o.vehicle_id, external_company: o.external_company, driver_id: o.driver_id, driver2_id: o.driver2_id, date_from: o.date_from, date_to: o.date_to, starts_at: o.starts_at, ends_at: o.ends_at } : undefined,
     };
   }
 
@@ -293,13 +289,11 @@ export class TripOrderFormComponent implements OnInit {
       return;
     }
     // Nach dem Ausgeben braucht eine Änderung an Fahrzeug, Fahrern oder Terminen eine Begründung (der Server prüft es ebenfalls).
-    if (((this.issued() && this.needsReason()) || this.matesIssued()) && this.form.controls.reason.value.trim() === '') {
+    if (this.issued() && this.needsReason() && this.form.controls.reason.value.trim() === '') {
       this.fieldErrors.set({ reason: 'Bitte eine Begründung für die Änderung angeben.' });
-      this.notify(false, (this.issued() ? 'Der Fahrtauftrag' : 'Eine andere Strecke der Reise') + ' ist schon ausgegeben. Bitte eine Begründung für die Änderung angeben.');
+      this.notify(false, 'Der Fahrtauftrag ist schon ausgegeben. Bitte eine Begründung für die Änderung angeben.');
       return;
     }
-    const forAll = this.scope() === 'chain' && this.assignmentChanged();
-    const count = this.chainCount();
     this.saving.set(true);
     this.api.update(this.id, this.toInput()).subscribe({
       next: (o) => {
@@ -307,33 +301,31 @@ export class TripOrderFormComponent implements OnInit {
         this.formSubmitted.set(false);
         this.fieldErrors.set({});
         this.apply(o);
-        this.notify(true, forAll ? `Gespeichert. Bus und Fahrer gelten für ${count} Strecken der Reise.` : 'Gespeichert.');
+        this.notify(true, o.missing_text ? `Gespeichert. ${o.missing_text}` : 'Gespeichert.');
       },
       error: (e: HttpErrorResponse) => this.fail(e, 'Speichern fehlgeschlagen.', () => this.saving.set(false)),
     });
   }
 
-  /** Beginn und Ende des Einsatzes sind Pflicht; die anderen Zeiten entweder ganz oder gar nicht. */
+  /** Zeiten dürfen fehlen, solange geplant wird. Falsch ist nur eine halbe Eingabe; der vorgegebene Tag ohne Uhrzeit zählt nicht als Eingabe. */
   private timeErrors(): Record<string, string> {
-    const v = this.form.getRawValue();
-    const wrong = MOMENTS.filter((k) => (k === 'depot_departure_at' || k === 'depot_return_at' || v[k] !== '') && !isCompleteMoment(v[k]));
-    return Object.fromEntries(wrong.map((k) => [k, !momentParts(v[k]).date ? 'Bitte Datum und Uhrzeit angeben.' : 'Bitte auch die Uhrzeit angeben.']));
+    const saved = (this.order()?.legs ?? []).map((l) => this.legForm(l));
+    return Object.fromEntries(this.legValues().flatMap((l, i) => MOMENTS
+      .filter((k) => l[k] !== '' && !isCompleteMoment(l[k]) && l[k] !== saved[i]?.[k])
+      .map((k) => [`legs.${i}.${k}`, momentParts(l[k]).date ? 'Bitte auch die Uhrzeit angeben.' : 'Bitte Datum und Uhrzeit angeben.'])));
   }
 
-  /** Die Zustiegsstellen wie der Server sie bekommt: getrimmt, ohne ganz leere Zeilen. */
+  /** Die Zu- und Ausstiege getrimmt, ohne ganz leere Zeilen */
   private boardingValues() {
-    const t = (s: string | null | undefined) => (s ?? '').trim();
-    return this.boardings.getRawValue()
-      .map((b) => ({ kind: (b['kind'] === 'ausstieg' ? 'ausstieg' : 'zustieg') as TripOrderBoarding['kind'], place: t(b['place']), time: t(b['time']) || null, passengers: t(b['passengers']) || null }))
+    const t = (s: string) => s.trim();
+    return (this.boardings.getRawValue() as BoardingForm[])
+      .map((b) => ({ leg_id: b.leg_id, kind: b.kind, place: t(b.place), time: t(b.time) || null, passengers: t(b.passengers) || null }))
       .filter((b) => b.place !== '' || b.time !== null || b.passengers !== null);
   }
 
-  private assignmentChanged(): boolean {
-    const o = this.order();
-    if (!o) return false;
-    const was = this.toFormValue(o);
-    const now = this.form.getRawValue();
-    return (['vehicle_id', 'external_company', 'external_plate', 'driver_id', 'driver2_id'] as const).some((k) => was[k] !== now[k].trim());
+  /** Meldung des Servers zu einer Zeile der Zu- und Ausstiege */
+  boardingError(): string | undefined {
+    return Object.entries(this.fieldErrors()).find(([k]) => k.includes('.boardings'))?.[1];
   }
 
   /** Hat sich etwas geändert, das nach dem Ausgeben eine Begründung braucht (nicht nur Hinweise und Notizen)? */
@@ -342,10 +334,44 @@ export class TripOrderFormComponent implements OnInit {
     if (!o) return false;
     const was = this.toFormValue(o);
     const now = this.form.getRawValue();
-    const fields = (['title', 'vehicle_id', 'external_company', 'external_plate', 'driver_id', 'driver2_id', ...MOMENTS, 'passengers'] as const)
-      .some((k) => String(was[k] ?? '') !== String(now[k] ?? ''));
-    const savedBoardings = (o.boardings ?? []).map((b) => ({ kind: b.kind ?? 'zustieg', place: b.place, time: b.time || null, passengers: b.passengers || null }));
-    return fields || JSON.stringify(savedBoardings) !== JSON.stringify(this.boardingValues());
+    const boardings = this.savedBoardings(o).map((b) => ({ ...b, time: b.time || null, passengers: b.passengers || null }));
+    return ASSIGNMENT.some((k) => was[k] !== now[k])
+      || JSON.stringify(o.legs.map((l) => this.legForm(l))) !== JSON.stringify(this.legValues())
+      || JSON.stringify(boardings) !== JSON.stringify(this.boardingValues());
+  }
+
+  // ---------- Strecken abtrennen ----------
+
+  /** Aufteilen und Zusammenlegen geht nur, solange kein Fahrer den Auftrag hat. */
+  canSplit = computed(() => !this.readOnly() && !this.issued() && !!this.order()?.journey_id);
+
+  canMerge = computed(() => this.canSplit() && (this.order()?.siblings ?? []).every((s) => !s.issued && !s.number));
+
+  async split() {
+    const o = this.order();
+    if (!o || this.form.dirty) return;
+    const created = await askSplit(this.modals, o);
+    if (!created) return;
+    this.notify(true, `Abgetrennt: „${created.title}“ ist jetzt ein eigener Fahrtauftrag. Sie finden ihn rechts unter „Derselbe Bus in dieser Reise“.`);
+    this.load();
+  }
+
+  async merge() {
+    const o = this.order();
+    if (!o || this.form.dirty) return;
+    const ok = await this.confirm.ask({
+      title: 'Wieder zusammenlegen',
+      message: 'Alle Strecken dieses Busses stehen danach in diesem Fahrtauftrag. Bus und Fahrer von hier gelten für alle. Der Bus bleibt zwischen den Strecken am Ziel.',
+      confirmLabel: 'Zusammenlegen',
+    });
+    if (!ok) return;
+    this.api.merge(this.id).subscribe({
+      next: (r) => {
+        this.apply(r);
+        this.notify(true, 'Zusammengelegt.' + (r.missing_text ? ` ${r.missing_text}` : ''));
+      },
+      error: (e: HttpErrorResponse) => this.fail(e, 'Das Zusammenlegen hat nicht geklappt.', () => undefined),
+    });
   }
 
   async issue() {
@@ -436,32 +462,29 @@ export class TripOrderFormComponent implements OnInit {
     },
   });
 
-  /** Was noch fehlt: vor dem Ausgeben Beginn und Ende, Fahrzeug und Fahrer 1, danach nur eine wieder entzogene Einteilung. */
-  missingFields(): AssignmentField[] {
-    const status = this.order()?.status;
-    if (this.readOnly() || !status || status === 'erledigt') return [];
-    const v = this.form.getRawValue();
-    if (status === 'ausgegeben') return missingAssignment(v);
-    const times = isCompleteMoment(v.depot_departure_at) && isCompleteMoment(v.depot_return_at) ? [] : ['times' as const];
-    return [...times, ...(status === 'entwurf' ? missingAssignment(v) : [])];
+  /** Was für „Geplant“ noch fehlt, schon während der Eingabe: diese Felder sind markiert. */
+  missing() {
+    if (this.readOnly()) return { vehicle: false, driver: false };
+    return missingAssignment(this.form.getRawValue());
   }
 
   /** Die eine Taste im Kasten „Nächster Schritt“ */
   nextAction(): NextAction | null {
     const o = this.order();
-    if (!o) return null;
-    return nextStepAction(o, { missing: this.missingFields(), dirty: this.form.dirty, canEdit: this.canEdit(), readOnly: this.readOnly() });
+    return o ? nextStepAction(o, { dirty: this.form.dirty, readOnly: this.readOnly() }) : null;
   }
 
   doNext(kind: NextAction['kind']) {
+    const o = this.order()!;
     if (kind === 'save') this.save();
     else if (kind === 'issue') void this.issue();
     else if (kind === 'print') this.print();
+    else if (kind === 'report' || kind === 'open') void this.router.navigate(tripStepLink(o), { fragment: o.next_step?.step === 'zahlung' ? 'zahlungen' : undefined });
     else {
       const root = this.host.nativeElement;
-      const field = kind === 'times'
-        ? Array.from(root.querySelectorAll<HTMLInputElement>('#depot_departure_at_date, #depot_departure_at_time, #depot_return_at_date, #depot_return_at_time')).find((f) => !f.value)
-        : root.querySelector<HTMLElement>(kind === 'vehicle' ? '#vehicle_id' : '#driver_id');
+      const m = this.missing();
+      const field = m.vehicle ? root.querySelector<HTMLElement>('#vehicle_id') : m.driver ? root.querySelector<HTMLElement>('#driver_id')
+        : (Array.from(root.querySelectorAll<HTMLInputElement>('.leg-start input, .leg-end input')).find((f) => !f.value) ?? root.querySelector<HTMLElement>('#vehicle_id'));
       field?.focus({ preventScroll: true });
       field?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }

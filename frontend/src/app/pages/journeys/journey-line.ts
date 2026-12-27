@@ -1,9 +1,16 @@
-import { JourneyDetail } from '../../core/journey.service';
+import { JourneyDocument } from '../../core/document.service';
+import { JourneyState, JourneyTripOrderRow } from '../../core/journey.service';
 import { LineStep } from '../../shared/route-line.component';
 
-type LineData = Pick<JourneyDetail, 'sections' | 'documents' | 'trip_order_list' | 'state'>;
+/** Reise und Beleg liefern dieselben Angaben */
+interface LineData {
+  sections: unknown[];
+  documents: JourneyDocument[];
+  trip_order_list: JourneyTripOrderRow[];
+  state: JourneyState;
+}
 
-const LABELS = ['Strecken', 'Angebot', 'Auftrag', 'Fahrtauftrag', 'Fahrt', 'Rechnung bezahlt'];
+const LABELS = ['Strecken', 'Angebot', 'Auftrag', 'Fahrtauftrag', 'Fahrt', 'Rechnung', 'Bezahlt'];
 
 /**
  * Wo die Reise steht: je Haltestelle „erledigt“, „hier“ oder „offen“. Stornierte Belege und abgesagte Fahrten zählen nicht.
@@ -22,9 +29,11 @@ export function journeyLine(j: LineData): LineStep[] {
     // Bus und Fahrer stehen fest, und jeder Fahrer hat seinen Auftrag
     trips.length > 0 && trips.every((t) => t.status === 'ausgegeben' || t.status === 'erledigt'),
     trips.length > 0 && trips.every((t) => t.status === 'erledigt'),
+    invoices.length > 0,
     invoices.length > 0 && invoices.every((d) => d.payment_state === 'bezahlt'),
   ];
-  const done = j.state === 'abgeschlossen' ? LABELS.length - 1 : reached.lastIndexOf(true);
+  // Abgeschlossen ohne Rechnung heißt: Der Kunde hat abgelehnt
+  const done = j.state === 'abgeschlossen' && invoices.length ? LABELS.length - 1 : reached.lastIndexOf(true);
 
   return LABELS.map((label, i) => ({
     label,

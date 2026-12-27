@@ -1,6 +1,7 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Page } from './customer.service';
+import type { JourneyState, JourneyTripOrderRow, QuoteStatus } from './journey.service';
 
 export type DocumentTypeValue = 'angebot' | 'auftragsbestaetigung' | 'anzahlung' | 'rechnung' | 'gutschrift';
 
@@ -199,10 +200,10 @@ export interface BusDocument {
   einvoice_format?: string | null;
   /** Fahrtbeschreibung, wie sie beim Festschreiben galt (nur festgeschriebene Belege mit Strecken, sonst null) */
   tour_snapshot?: TourSnapshot | null;
-  /** Reisevorhaben des Belegs (nur bei Belegen aus der Streckenplanung) mit allen Belegen der Reise in Reihenfolge der Anlage */
+  /** Reise des Belegs (null nur bei Rechnungen ohne Reise) mit allen Belegen der Reise in Reihenfolge der Anlage */
   journey?: DocumentJourney | null;
-  /** Belegkette ohne Reise in Reihenfolge der Anlage; null bei Belegen einer Reise */
-  chain?: ChainDocument[] | null;
+  /** Neuere Fassung, die dieses Angebot oder diese Auftragsbestätigung ersetzt */
+  replaced_by?: { id: string; number: string | null } | null;
   customer?: {
     id: string; customer_number: string; display_name: string;
     company_name?: string | null; first_name?: string | null; last_name?: string | null; postal_code?: string | null; city?: string | null;
@@ -327,18 +328,36 @@ export class DocumentService {
   }
 }
 
-/** Die Reise eines Belegs: Titel, Zeitraum und alle Belege der Reise (Angebot, Auftrag, Rechnung …). */
-/** Ein Beleg der Kette ohne Reise, mit Zahlstand und letzter Antwort des Kunden (nur Angebot). */
-export interface ChainDocument {
+/** Ein Beleg in der Kette der Reise */
+export interface JourneyDocument {
   id: string;
   type: DocumentTypeValue;
   number: string | null;
   status: 'entwurf' | 'festgeschrieben';
+  /** gilt nicht mehr: storniert oder durch eine neuere Fassung ersetzt */
   cancelled: boolean;
-  payment: { state: PaymentSummary['state']; open: string; paid: string; billed: string } | null;
-  contact_result: string | null;
+  replaced: boolean;
+  gross_total: string;
+  /** nur bei festgeschriebenen Rechnungen und Anzahlungsrechnungen */
+  payment_state: PaymentSummary['state'] | null;
 }
 
+/** Stand eines Belegs in einem Wort, mit der Farbe seines Abzeichens */
+export function documentState(d: Pick<JourneyDocument, 'status' | 'cancelled' | 'replaced' | 'payment_state'>): { text: string; badge: string } {
+  if (d.status === 'entwurf') return { text: 'Entwurf', badge: 'text-bg-warning' };
+  if (d.replaced) return { text: 'Ersetzt', badge: 'text-bg-secondary' };
+  if (d.cancelled) return { text: 'Storniert', badge: 'text-bg-secondary' };
+  switch (d.payment_state) {
+    case 'offen': return { text: 'Nicht bezahlt', badge: 'text-bg-warning' };
+    case 'teilweise': return { text: 'Teilweise bezahlt', badge: 'text-bg-warning' };
+    case 'guthaben': return { text: 'Guthaben offen', badge: 'text-bg-warning' };
+    case 'bezahlt': return { text: 'Bezahlt', badge: 'text-bg-success' };
+    case 'erledigt': return { text: 'Verrechnet', badge: 'text-bg-success' };
+    default: return { text: 'Festgeschrieben', badge: 'text-bg-success' };
+  }
+}
+
+/** Die Reise eines Belegs: Titel, Zeitraum, alle ihre Belege und Fahrtaufträge. */
 export interface DocumentJourney {
   id: string;
   title: string;
@@ -346,25 +365,25 @@ export interface DocumentJourney {
   date_to: string | null;
   /** Die Strecken der Reise in Reihenfolge, mit dem Fahrzeugbedarf */
   sections: JourneySectionInfo[];
-  documents: { id: string; type: DocumentTypeValue; number: string | null; status: 'entwurf' | 'festgeschrieben'; cancelled: boolean }[];
-  trip_orders?: JourneyTripOrders;
-  state?: 'laufend' | 'abgeschlossen' | 'abgesagt';
+  documents: JourneyDocument[];
+  trip_orders: JourneyTripOrders;
+  trip_order_list: JourneyTripOrderRow[];
+  quote: QuoteStatus;
+  state: JourneyState;
   cancelled_on?: string | null;
   cancel_reason?: string | null;
 }
 
-/** Die Fahrtaufträge einer Reise im Überblick. `check`: Zahl der Busse in der Auftragsbestätigung und der Fahrtaufträge weichen ab. */
+/** Die Fahrtaufträge einer Reise im Überblick. */
 export interface JourneyTripOrders {
   count: number;
   to_plan: number;
   planned: number;
   issued: number;
-  /** erledigt (Rückerfassung abgeschlossen) */
-  done?: number;
+  /** rückerfasst */
+  done: number;
   /** mit der Reise abgesagt */
-  cancelled?: number;
-  expected: number | null;
-  check: boolean;
+  cancelled: number;
 }
 
 export type SectionKindValue = 'hinfahrt' | 'vor_ort' | 'rueckfahrt';

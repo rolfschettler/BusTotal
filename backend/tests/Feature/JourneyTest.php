@@ -139,12 +139,13 @@ class JourneyTest extends TestCase
             ->assertJsonPath('journey.documents.0.status', 'entwurf');
     }
 
-    public function test_von_hand_angelegter_beleg_hat_keine_reise(): void
+    public function test_angebot_von_hand_bekommt_eine_reise_eine_rechnung_von_hand_nicht(): void
     {
-        $id = $this->as(Role::Buchhaltung)->postJson('/api/documents', ['type' => 'angebot', 'service_date_from' => '2027-05-10', 'lines' => $this->lines()])
-            ->assertCreated()->assertJsonPath('journey', null)->json('id');
+        $make = fn (string $type) => $this->as(Role::Buchhaltung)->postJson('/api/documents', ['type' => $type, 'subject' => 'Ausflug Prag', 'service_date_from' => '2027-05-10', 'lines' => $this->lines()])->assertCreated();
 
-        $this->assertNull(Document::findOrFail($id)->journey_id);
+        $make('angebot')->assertJsonPath('journey.title', 'Ausflug Prag')->assertJsonPath('journey.date_from', '2027-05-10')->assertJsonCount(1, 'journey.sections');
+        $make('rechnung')->assertJsonPath('journey', null);
+        $this->assertDatabaseCount('journeys', 1);
     }
 
     public function test_der_kunde_im_entwurf_gilt_auch_fuer_die_reise_und_der_zeitraum_bleibt(): void
@@ -186,7 +187,7 @@ class JourneyTest extends TestCase
             ->assertJsonPath('journey.documents.2.cancelled', true);
     }
 
-    public function test_folgebeleg_aendert_die_reise_nicht(): void
+    public function test_ein_beleg_ohne_kunde_nimmt_der_reise_den_kunden_nicht(): void
     {
         $customer = $this->customer();
         $quote = $this->quote(['customer_id' => $customer->id]);
@@ -199,7 +200,8 @@ class JourneyTest extends TestCase
 
         $journey = Journey::firstOrFail();
         $this->assertSame($customer->id, $journey->customer_id);
-        $this->assertSame('2027-05-10', $journey->date_from->toDateString());
+        // Der Auftrag bestimmt, wann gefahren wird
+        $this->assertSame('2030-01-01', $journey->date_from->toDateString());
     }
 
     public function test_entwurf_loeschen_nimmt_die_leere_reise_mit(): void

@@ -6,16 +6,19 @@ use App\Enums\DocumentType;
 use App\Models\AuditLog;
 use App\Models\Customer;
 use App\Models\Document;
+use App\Models\Driver;
+use App\Models\TripOrder;
 use App\Models\User;
+use App\Models\Vehicle;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Legt Demo-Belege an: Belegketten (Angebot → Auftragsbestätigung → Anzahlung/Rechnung → Storno) in allen Zuständen,
- * damit die Belegliste mit ihren Ketten, Zahlständen und Fälligkeiten Testdaten hat.
+ * Legt Demo-Vorgänge an: Angebot → Auftragsbestätigung → Fahrtauftrag → Rechnung in allen Zuständen, dazu Anzahlung und Storno.
+ * Berechnete Fahrten sind gefahren und rückerfasst, eine bestätigte Fahrt ist noch einzuteilen.
  *
- * Alles läuft über dieselben Wege wie in der Anwendung (DocumentService, PaymentService): echte Nummern aus den
+ * Alles läuft über dieselben Wege wie in der Anwendung (DocumentService, TripOrderService, TripReportService, PaymentService): echte Nummern aus den
  * Nummernkreisen, festgeschriebene Belege mit Archiv-PDF, Zahlungen mit Prüfung. Nur das Belegdatum wird in die Vergangenheit
  * gelegt. Ein zweiter Lauf legt nichts an, solange es Belege von Demo-Kunden gibt (Belege lassen sich nach dem Festschreiben
  * nicht mehr löschen, das ist Absicht; zum Neubeginn die Firmen-Datenbank neu aufbauen).
@@ -25,6 +28,8 @@ class DemoDocumentService
     public function __construct(
         private readonly DocumentService $documents,
         private readonly PaymentService $payments,
+        private readonly TripOrderService $orders,
+        private readonly TripReportService $reports,
     ) {}
 
     public function exists(): bool
@@ -92,7 +97,7 @@ class DemoDocumentService
         $offer = $this->documents->createDraft(DocumentType::Angebot, [
             'customer_id' => $customer->id,
             'subject' => ['Busfahrt Ulm – Salzburg', 'Klassenfahrt Berlin', 'Vereinsausflug Bodensee', 'Tagesfahrt Europa-Park', 'Busfahrt Hamburg – Sylt'][$n % 5],
-            'service_date_from' => $start->copy()->addDays(40)->toDateString(),
+            'service_date_from' => $start->copy()->addDays(in_array($kind, ['angebot_entwurf', 'angebot', 'bestaetigt'], true) ? 40 : 4)->toDateString(),
             'document_date' => $start->toDateString(),
         ], [['title' => 'Busfahrt, 1 Reisebus', 'quantity' => 1, 'unit' => 'Fahrt', 'unit_price' => $price, 'tax_rate' => 19]]);
 
@@ -117,6 +122,7 @@ class DemoDocumentService
             $count++;
         }
 
+        $this->drive($confirmation, $n);
         $invoice = $this->step($base, DocumentType::Rechnung, $start->copy()->addDays(5));
         $count++;
 
@@ -128,6 +134,33 @@ class DemoDocumentService
         };
 
         return $count;
+    }
+
+    /** Die Fahrt einteilen, ausgeben und rückerfassen. Ohne Bus oder Fahrer in den Demo-Daten fährt ein Fremdunternehmer. */
+    private function drive(Document $confirmation, int $n): void
+    {
+        $vehicle = Vehicle::orderBy('fleet_number')->skip($n % max(1, Vehicle::count()))->first();
+        $driver = Driver::orderBy('last_name')->skip($n % max(1, Driver::count()))->first();
+        $crew = $vehicle && $driver ? ['vehicle_id' => $vehicle->id, 'driver_id' => $driver->id] : ['external_company' => 'Bus Huber GmbH'];
+
+        foreach (TripOrder::where('journey_id', $confirmation->journey_id)->with('legs')->get() as $order) {
+            $legs = $order->legs->map(function ($leg) use ($confirmation) {
+                $day = ($leg->date_from ?? $confirmation->service_date_from)->toDateString();
+
+                return ['id' => $leg->id, 'starts_at' => Carbon::parse("$day 07:00", 'Europe/Berlin')->utc(), 'ends_at' => Carbon::parse("$day 19:30", 'Europe/Berlin')->utc()];
+            })->all();
+            $order = $this->orders->issue($this->orders->assign($order, $crew + ['legs' => $legs]));
+
+            $km = 120000 + $n * 1000;
+            $report = array_map(function (array $leg) use (&$km) {
+                $times = $leg['times'];
+                $times[0]['km'] = $km;
+                $times[count($times) - 1]['km'] = $km += 420;
+
+                return ['id' => $leg['id'], 'times' => $times];
+            }, $this->reports->report($order)['legs']);
+            $this->reports->complete($this->reports->save($order, ['legs' => $report]));
+        }
     }
 
     /** Folgebeleg mit Datum anlegen und festschreiben. */

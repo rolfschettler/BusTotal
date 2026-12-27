@@ -12,7 +12,7 @@ use App\Models\NumberRange;
 use App\Models\PricingSetting;
 use App\Models\TripOrder;
 use App\Models\User;
-use App\Services\TripOrderService;
+use App\Services\TripOrderBuilder;
 use Database\Seeders\SettingsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
@@ -22,7 +22,8 @@ use Tests\Concerns\CreatesInvoiceDrafts;
 use Tests\TestCase;
 
 /**
- * Etappe 2, Schritt 1 und 2: Mit der festgeschriebenen Auftragsbestätigung entsteht je Strecke und Bus ein Fahrtauftrag als Entwurf.
+ * Mit der festgeschriebenen Auftragsbestätigung entsteht je Bus ein Fahrtauftrag mit allen seinen Strecken. Abtrennen, Zusammenlegen und
+ * eine geänderte Auftragsbestätigung passen die vorhandenen Aufträge an.
  */
 class TripOrderCreateTest extends TestCase
 {
@@ -94,89 +95,163 @@ class TripOrderCreateTest extends TestCase
         $this->assertSame(0, TripOrder::count());
     }
 
-    public function test_die_festgeschriebene_ab_erzeugt_je_strecke_und_bus_einen_entwurf(): void
+    private function coach(): TripOrder
     {
-        $quote = $this->quote();
-        $ab = $this->confirmation($quote);
+        return TripOrder::where('vehicle_type', 'doppeldecker')->with('legs')->sole();
+    }
 
-        // Hinfahrt: 1 Doppeldecker; Fahrt vor Ort: 1 Doppeldecker und 2 Kleinbusse
-        $this->assertSame(4, TripOrder::count());
-        $orders = TripOrder::orderBy('created_at')->get();
+    private function change(TripOrder $order, array $data)
+    {
+        return $this->as(Role::Disponent)->putJson("/api/trip-orders/{$order->id}", $data);
+    }
 
-        $hin = $orders->where('title', 'München – Wien')->values();
-        $this->assertCount(1, $hin);
-        $this->assertSame('entwurf', $hin[0]->status->value);
-        $this->assertNull($hin[0]->number);
-        $this->assertNull($hin[0]->vehicle_id);
-        $this->assertNull($hin[0]->driver_id);
-        $this->assertSame('doppeldecker', $hin[0]->vehicle_type->value);
-        $this->assertSame($ab['id'], $hin[0]->document_id);
-        $this->assertSame($ab['customer_id'], $hin[0]->customer_id);
-        $this->assertSame('2027-05-10', $hin[0]->date_from->toDateString());
-        // Der Bus bleibt am Ziel: Die Hinfahrt dauert nur ihren eigenen Tag, nicht die ganze Reise
-        $this->assertSame('2027-05-10', $hin[0]->date_to->toDateString());
-        $this->assertSame([true, false], [$hin[0]->starts_at_depot, $hin[0]->ends_at_depot]);
-        $this->assertSame('offen', $hin[0]->billing_status);
+    /** Bus, Fahrer und alle Uhrzeiten eintragen */
+    private function plan(TripOrder $order): TripOrder
+    {
+        $times = [['2027-05-10T05:00:00Z', '2027-05-10T15:00:00Z'], ['2027-05-11T08:00:00Z', '2027-05-11T14:00:00Z'], ['2027-05-12T08:00:00Z', '2027-05-12T18:00:00Z']];
+        $legs = $order->legs()->get()->map(fn ($l, $i) => ['id' => $l->id, 'starts_at' => $times[$i][0], 'ends_at' => $times[$i][1]])->all();
+        $this->change($order, ['vehicle_id' => Vehicle::factory()->create()->id, 'driver_id' => Driver::factory()->create()->id, 'legs' => $legs])
+            ->assertOk()->assertJsonPath('status', 'disponiert');
 
-        $ort = $orders->where('title', 'Ausflug Ossiacher See');
-        $this->assertSame([false, false, null], [$ort->first()->starts_at_depot, $ort->first()->ends_at_depot, $ort->first()->date_from]);   // Datum der Fahrt vor Ort ist noch offen
-        $this->assertSame(['doppeldecker' => 1, 'minibus' => 2], $ort->countBy(fn ($o) => $o->vehicle_type->value)->all());
-        $this->assertSame([1, 2], $ort->where('vehicle_type.value', 'minibus')->pluck('bus_no')->sort()->values()->all());
+        return $order->fresh('legs');
+    }
+
+    public function test_die_festgeschriebene_ab_erzeugt_je_bus_einen_auftrag_mit_allen_strecken(): void
+    {
+        $ab = $this->confirmation($this->quote());
+
+        // Der Doppeldecker fährt beide Strecken, die zwei Kleinbusse nur den Ausflug
+        $this->assertSame(3, TripOrder::count());
+        $order = $this->coach();
+        $this->assertSame(['München – Wien', 'Ausflug Ossiacher See'], $order->legs->pluck('title')->all());
+        $this->assertSame(['entwurf', null, null, null, 'offen'], [$order->status->value, $order->number, $order->vehicle_id, $order->driver_id, $order->billing_status]);
+        $this->assertSame([$ab['id'], $ab['customer_id'], $ab['journey_id']], [$order->document_id, $order->customer_id, $order->journey_id]);
+
+        // Der Bus bleibt nach der Hinfahrt am Ziel. Der Ausflug hat noch kein Datum.
+        $this->assertSame([[true, false], [false, true]], $order->legs->map(fn ($l) => [$l->from_depot, $l->to_depot])->all());
+        $this->assertSame(['2027-05-10', null], $order->legs->map(fn ($l) => $l->date_from?->toDateString())->all());
+
+        $small = TripOrder::where('vehicle_type', 'minibus')->with('legs')->orderBy('bus_no')->get();
+        $this->assertSame([1, 2], $small->pluck('bus_no')->all());
+        $this->assertCount(1, $small[0]->legs);
+        $this->assertStringContainsString('Ausflug Ossiacher See', $small[0]->title);
 
         // Die Strecke steht ohne Preise und ohne Fahrzeugliste im Auftrag
-        $this->assertSame(60, $ort->first()->route['own']['loaded_km']);
-        $this->assertArrayNotHasKey('vehicles', $ort->first()->route);
+        $this->assertSame(60, $order->legs[1]->route['own']['loaded_km']);
+        $this->assertArrayNotHasKey('vehicles', $order->legs[1]->route);
     }
 
-    public function test_erneutes_erzeugen_legt_nichts_doppelt_an(): void
+    public function test_erneutes_erzeugen_aendert_nichts(): void
     {
         $ab = $this->confirmation($this->quote());
 
-        $this->assertSame([], app(TripOrderService::class)->createFromConfirmation(Document::findOrFail($ab['id'])));
-        $this->assertSame(4, TripOrder::count());
+        $this->assertSame([], app(TripOrderBuilder::class)->apply(Document::findOrFail($ab['id'])));
+        $this->assertSame(3, TripOrder::count());
     }
 
-    public function test_nachtraeglicher_ausflug_uebernimmt_bus_und_fahrer(): void
+    public function test_strecken_abtrennen_und_wieder_zusammenlegen(): void
+    {
+        $this->confirmation($this->quote());
+        $order = $this->plan($this->coach());
+        $url = "/api/trip-orders/{$order->id}";
+        [$out, $trip] = $order->legs;
+
+        $this->as(Role::Buchhaltung)->postJson("$url/split", ['legs' => [$trip->id], 'home' => false])->assertForbidden();
+        $this->as(Role::Disponent)->postJson("$url/split", ['legs' => [$out->id, $trip->id], 'home' => false])->assertUnprocessable();
+
+        // Der Bus bleibt am Ziel: Die Zeiten gelten weiter, für den Ausflug fehlen Bus und Fahrer
+        $new = $this->postJson("$url/split", ['legs' => [$trip->id], 'home' => false])->assertSuccessful()->json();
+        $this->assertSame([null, null, 'entwurf'], [$new['vehicle'] ?? null, $new['driver'] ?? null, $new['status']]);
+        $this->assertSame($order->id, $new['siblings'][0]['id']);
+        $this->assertSame(['disponiert', '2027-05-10'], [$order->fresh()->status->value, $order->fresh()->date_to->toDateString()]);
+
+        // Wieder ein Auftrag: Bus und Fahrer von hier gelten für alle
+        $this->postJson("$url/merge")->assertOk()->assertJsonCount(2, 'legs')->assertJsonPath('status', 'disponiert')->assertJsonPath('siblings', []);
+        $this->assertSame(3, TripOrder::count());
+
+        // Der Bus fährt dazwischen nach Hause: Rückkehr und neue Abfahrt am Betriebshof sind noch offen
+        $new = $this->postJson("$url/split", ['legs' => [$trip->id], 'home' => true])->assertSuccessful()->json();
+        $this->assertSame([true, true, null], [$new['legs'][0]['from_depot'], $new['legs'][0]['to_depot'], $new['legs'][0]['starts_at']]);
+        $this->assertSame('2027-05-11T08:00:00.000000Z', $new['legs'][0]['departure_at']);
+        $this->assertSame([true, null, 'entwurf'], [$out->fresh()->to_depot, $out->fresh()->ends_at, $order->fresh()->status->value]);
+    }
+
+    public function test_ein_ausgegebener_auftrag_laesst_sich_nicht_aufteilen(): void
+    {
+        $this->confirmation($this->quote());
+        $order = $this->plan($this->coach());
+        $url = "/api/trip-orders/{$order->id}";
+        $this->as(Role::Disponent)->postJson("$url/issue")->assertOk();
+
+        $this->postJson("$url/split", ['legs' => [$order->legs[1]->id], 'home' => false])->assertUnprocessable()->assertJsonValidationErrors(['assignment']);
+        $this->postJson("$url/merge")->assertUnprocessable();
+    }
+
+    /** Der Kunde bucht nach der Auftragsbestätigung eine Rückfahrt dazu, die Kleinbusse fallen weg. */
+    public function test_auftrag_aendern_passt_die_fahrtauftraege_an_und_behaelt_bus_und_fahrer(): void
     {
         $ab = $this->confirmation($this->quote());
-        $hin = TripOrder::where('title', 'München – Wien')->firstOrFail();
-        $trip = fn () => TripOrder::where(['title' => 'Ausflug Ossiacher See', 'vehicle_type' => 'doppeldecker'])->firstOrFail();
-        [$bus, $driver] = [Vehicle::factory()->create(), Driver::factory()->create()];
-        $create = fn () => app(TripOrderService::class)->createFromConfirmation(Document::findOrFail($ab['id']));
+        $order = $this->plan($this->coach());
+        $journey = "/api/journeys/{$ab['journey_id']}";
+        $this->as(Role::Disponent)->postJson("/api/trip-orders/{$order->id}/issue")->assertOk();
 
-        // Der Ausflug kommt erst dazu, als die Hinfahrt schon eingeteilt ist
-        $trip()->delete();
-        $hin->forceFill(['vehicle_id' => $bus->id, 'driver_id' => $driver->id, 'status' => 'disponiert'])->save();
-        $this->assertCount(1, $create());
-        $this->assertSame([$bus->id, $driver->id, 'disponiert'], [$trip()->vehicle_id, $trip()->driver_id, $trip()->status->value]);
+        $this->assertSame('change_order', $this->getJson("$journey/quote-status")->json('action'));
+        $this->postJson("$journey/sections", ['kind' => 'rueckfahrt', 'start_on' => '2027-05-12', 'own' => ['title' => 'Wien – München', 'loaded_km' => 400, 'drive_minutes' => 300, 'days' => 1],
+            'vehicles' => [['type' => 'doppeldecker', 'count' => 1]]])->assertCreated();
+        $trip = $order->legs[1]->journey_section_id;
+        $this->putJson("$journey/sections/$trip", ['vehicles' => [['type' => 'doppeldecker', 'count' => 1]]])->assertOk();
+        // Bis die geänderte Auftragsbestätigung fest ist, gilt die alte
+        $this->assertCount(2, $order->fresh()->legs);
 
-        // War die Hinfahrt bisher allein, galt sie als Fahrt nach Hause: Jetzt bleibt der Bus am Ziel
-        $trip()->delete();
-        $hin->fresh()->forceFill(['ends_at_depot' => true])->save();
-        $create();
-        $this->assertSame([false, false], [$hin->fresh()->ends_at_depot, $trip()->starts_at_depot]);
-        // Die Kleinbusse fahren nur den Ausflug und werden für sich eingeteilt
-        $this->assertSame(0, TripOrder::where('vehicle_type', 'minibus')->whereNotNull('vehicle_id')->count());
+        $draft = $this->postJson("$journey/quote")->assertSuccessful()->json('id');
+        $this->assertNotSame($ab['id'], $draft);
+        $this->postJson("/api/documents/$draft/finalize")->assertOk();
+
+        $order = $order->fresh('legs');
+        $this->assertSame(['München – Wien', 'Ausflug Ossiacher See', 'Wien – München'], $order->legs->pluck('title')->all());
+        $this->assertSame([false, false, true], $order->legs->pluck('to_depot')->all());
+        $this->assertNotNull($order->vehicle_id);
+        $this->assertNotNull($order->changed_at);        // der Fahrer hat noch den alten Ausdruck
+        $this->assertSame('entwurf', $order->status->value);        // die Uhrzeiten der Rückfahrt fehlen
+        $this->assertSame($draft, $order->document_id);
+        $this->assertSame(1, TripOrder::count());
+
+        // Die alte Auftragsbestätigung ist ersetzt und nennt die neue
+        $this->getJson("/api/documents/{$ab['id']}")->assertJsonPath('replaced_by.id', $draft);
+        $this->assertSame([$ab['id']], collect($this->getJson($journey)->json('documents'))->where('replaced', true)->pluck('id')->values()->all());
     }
 
-    public function test_die_reise_zeigt_die_fahrtauftraege_und_meldet_abweichungen(): void
+    public function test_neues_angebot_ersetzt_das_alte(): void
     {
         $quote = $this->quote();
-        $journeyId = Document::findOrFail($quote['id'])->journey_id;
+        $journey = "/api/journeys/{$quote['journey_id']}";
+        $this->as(Role::Disponent)->postJson("$journey/sections", ['kind' => 'rueckfahrt', 'own' => ['title' => 'Zurück', 'loaded_km' => 400, 'drive_minutes' => 300, 'days' => 1],
+            'vehicles' => [['type' => 'doppeldecker', 'count' => 1]]])->assertCreated();
 
-        // Nur Angebot: nichts zu erwarten
-        $this->as(Role::Disponent)->getJson("/api/journeys/$journeyId")->assertOk()
-            ->assertJsonPath('trip_orders', ['count' => 0, 'to_plan' => 0, 'planned' => 0, 'issued' => 0, 'done' => 0, 'cancelled' => 0, 'expected' => null, 'check' => false]);
+        $new = $this->postJson("$journey/quote")->assertSuccessful()->json('id');
+        $this->assertNotSame($quote['id'], $new);
+        $this->postJson("/api/documents/$new/finalize")->assertOk();
+
+        $this->getJson("/api/documents/{$quote['id']}")->assertJsonPath('replaced_by.id', $new)->assertJsonPath('status', 'festgeschrieben');
+        $this->postJson("/api/documents/{$quote['id']}/convert", ['type' => 'auftragsbestaetigung'])->assertUnprocessable();
+        $this->postJson("/api/documents/$new/convert", ['type' => 'auftragsbestaetigung'])->assertCreated();
+    }
+
+    public function test_die_reise_nennt_je_auftrag_stand_und_naechsten_schritt(): void
+    {
+        $quote = $this->quote();
+        $empty = ['count' => 0, 'to_plan' => 0, 'planned' => 0, 'issued' => 0, 'done' => 0, 'cancelled' => 0];
+        $url = "/api/journeys/{$quote['journey_id']}";
+        $this->as(Role::Disponent)->getJson($url)->assertOk()->assertJsonPath('trip_orders', $empty);
 
         $ab = $this->confirmation($quote);
-        $this->as(Role::Disponent)->getJson("/api/journeys/$journeyId")
-            ->assertJsonPath('trip_orders.count', 4)->assertJsonPath('trip_orders.to_plan', 4)->assertJsonPath('trip_orders.expected', 4)->assertJsonPath('trip_orders.check', false);
-        // dieselbe Zusammenfassung im Beleg (Reise-Leiste)
-        $this->as(Role::Disponent)->getJson("/api/documents/{$ab['id']}")->assertJsonPath('journey.trip_orders.count', 4)->assertJsonPath('journey.trip_orders.check', false);
+        $this->as(Role::Disponent)->getJson($url)->assertJsonPath('trip_orders', ['count' => 3, 'to_plan' => 3] + $empty)
+            ->assertJsonCount(3, 'trip_order_list')->assertJsonPath('trip_order_list.0.next_step.step', 'einteilen');
+        // dieselbe Zusammenfassung im Beleg
+        $this->getJson("/api/documents/{$ab['id']}")->assertJsonPath('journey.trip_orders.count', 3);
 
-        // Ein Auftrag fehlt oder ist überzählig: Hinweis „prüfen“
-        TripOrder::firstOrFail()->delete();
-        $this->as(Role::Disponent)->getJson("/api/journeys/$journeyId")->assertJsonPath('trip_orders.count', 3)->assertJsonPath('trip_orders.check', true);
+        $this->plan($this->coach());
+        $this->getJson($url)->assertJsonPath('trip_orders.planned', 1)->assertJsonPath('trip_orders.to_plan', 2);
     }
 
     public function test_fahrerauswahl_nur_fuer_admin_und_disponent(): void

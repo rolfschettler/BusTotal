@@ -1,0 +1,52 @@
+import { StepData, journeyStep, paymentStep } from './journey-step';
+
+describe('Nächster Schritt der Reise', () => {
+  const all = { plan: true, book: true };
+  const doc = (type: string, over: object = {}) => ({ id: type, type, number: 'X-1', status: 'festgeschrieben', cancelled: false, replaced: false, payment_state: null, ...over });
+  const trip = (over: object = {}) => ({ id: 't', title: 'Dresden', bus_no: 1, status: 'entwurf', cancelled_at: null, next_step: { step: 'einteilen', label: 'Einteilen', text: 'Bus fehlt' }, ...over });
+  const quote = { draft_id: null, issued_id: null, sections: [], action: null, pending: 0, blocked: null };
+  const at = (over: object, rights = all) => journeyStep({ id: 'j', state: 'laufend', sections: [{}], documents: [], trip_order_list: [], quote, ...over } as unknown as StepData, rights);
+  const ordered = [doc('angebot'), doc('auftragsbestaetigung')];
+
+  it('führt von der ersten Strecke zum Angebot und zum Auftrag', () => {
+    expect(at({ sections: [] })?.action?.link).toEqual(['/streckenplanung']);
+    expect(at({})?.action?.label).toBe('Angebot erstellen');
+    expect(at({}, { plan: false, book: true })?.action).toBeUndefined();
+    expect(at({ documents: [doc('angebot', { status: 'entwurf' })] })?.action?.label).toBe('Entwurf öffnen');
+    expect(at({ documents: [doc('angebot')] })?.action).toEqual(jasmine.objectContaining({ kind: 'order', documentId: 'angebot' }));
+  });
+
+  it('bringt geänderte Strecken in Entwurf, Angebot oder Auftrag', () => {
+    const draft = [doc('angebot', { status: 'entwurf' })];
+    expect(at({ documents: draft, quote: { ...quote, draft_id: 'angebot', action: 'sync', pending: 1 } })?.action?.label).toBe('Angebot aktualisieren');
+    expect(at({ documents: [doc('angebot')], quote: { ...quote, action: 'new_offer', pending: 1 } })?.action?.label).toBe('Neues Angebot');
+    expect(at({ documents: ordered, quote: { ...quote, action: 'change_order', pending: 2 } })?.action?.label).toBe('Auftrag ändern');
+    // Ohne Änderung bleibt es beim normalen Weg
+    expect(at({ documents: [doc('angebot')], quote: { ...quote, action: 'new_offer' } })?.action?.kind).toBe('order');
+  });
+
+  it('nennt beim Fahrtauftrag denselben Schritt wie die Fahrt selbst', () => {
+    expect(at({ documents: ordered, trip_order_list: [trip()] })).toEqual(jasmine.objectContaining({ text: 'Fahrtauftrag: Bus fehlt.', action: jasmine.objectContaining({ label: 'Einteilen', link: ['/fahrtauftraege', 't'] }) }));
+    expect(at({ documents: ordered, trip_order_list: [trip(), trip({ id: 'u', bus_no: 2 })] })?.text).toBe('Fahrtauftrag „Dresden“ (Bus 1): Bus fehlt. Danach ein weiterer.');
+    const back = trip({ status: 'ausgegeben', next_step: { step: 'erfassen', label: 'Rückerfassen', text: 'Die Fahrt ist vorbei' } });
+    expect(at({ documents: ordered, trip_order_list: [back] })?.action?.link).toEqual(['/fahrtauftraege', 't', 'rueckerfassung']);
+    const away = trip({ status: 'ausgegeben', next_step: { step: 'abwarten', label: null, text: 'Beim Fahrer' } });
+    expect(at({ documents: ordered, trip_order_list: [away] })?.action).toBeUndefined();
+    expect(at({ documents: [...ordered, doc('anzahlung', { payment_state: 'offen' })], trip_order_list: [away] })?.action?.link).toEqual(['/belege', 'anzahlung']);
+  });
+
+  it('führt nach der Rückerfassung zur Rechnung und zur Zahlung', () => {
+    const done = [trip({ status: 'erledigt', next_step: { step: 'berechnen', label: 'Rechnung erstellen', text: '' } })];
+    expect(at({ documents: ordered, trip_order_list: done })?.action).toEqual(jasmine.objectContaining({ kind: 'invoice', documentId: 'auftragsbestaetigung' }));
+    expect(at({ documents: [...ordered, doc('rechnung', { payment_state: 'offen' })], trip_order_list: done })?.action?.fragment).toBe('zahlungen');
+    expect(paymentStep(doc('rechnung', { payment_state: 'guthaben' }) as never, true).action?.label).toBe('Rückzahlung erfassen');
+    expect(paymentStep(doc('rechnung', { payment_state: 'offen' }) as never, false).action).toBeUndefined();
+    expect(paymentStep(doc('rechnung', { payment_state: 'bezahlt' }) as never, true).done).toBeTrue();
+  });
+
+  it('endet mit Zahlung, Ablehnung oder Absage', () => {
+    expect(at({ state: 'abgesagt' })).toBeNull();
+    expect(at({ state: 'abgeschlossen', documents: [doc('angebot')] })?.text).toContain('abgelehnt');
+    expect(at({ state: 'abgeschlossen', documents: [doc('rechnung')] })?.text).toContain('bezahlt');
+  });
+});

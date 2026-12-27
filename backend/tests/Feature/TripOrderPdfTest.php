@@ -15,12 +15,13 @@ use App\Services\TripOrderPdf;
 use Database\Seeders\SettingsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
+use Tests\Concerns\MakesTripOrders;
 use Tests\TestCase;
 
 /** Etappe 2, Schritt 5: Fahrer-Fassung des Fahrtauftrags als PDF, ohne Preise, mit Erfassungsblatt. */
 class TripOrderPdfTest extends TestCase
 {
-    use RefreshDatabase;
+    use MakesTripOrders, RefreshDatabase;
 
     protected function setUp(): void
     {
@@ -53,14 +54,11 @@ class TripOrderPdfTest extends TestCase
     private function order(array $over = [], int $stops = 3): TripOrder
     {
         $customer = Customer::factory()->create(['company_name' => 'Reisebüro Sonnenschein', 'last_name' => null, 'first_name' => null]);
-        $order = new TripOrder;
-        $order->forceFill(array_merge([
-            'status' => TripOrderStatus::Disponiert, 'title' => 'München – Wien', 'trip_kind' => 'gelegenheit', 'vehicle_type' => 'reisebus',
-            'bus_no' => 1, 'date_from' => '2027-05-10', 'date_to' => '2027-05-12', 'customer_id' => $customer->id, 'route' => $this->route($stops),
-            'passengers' => 42, 'driver_note' => 'Treffpunkt 6 Uhr am Busbahnhof',
-        ], $over))->save();
 
-        return $order;
+        return $this->makeTripOrder($over + [
+            'status' => TripOrderStatus::Disponiert, 'date_from' => '2027-05-10', 'date_to' => '2027-05-12', 'customer_id' => $customer->id,
+            'route' => $this->route($stops), 'passengers' => 42, 'driver_note' => 'Treffpunkt 6 Uhr am Busbahnhof',
+        ]);
     }
 
     public function test_die_vorlage_zeigt_strecke_fahrzeug_fahrer_und_hinweise_aber_keine_preise(): void
@@ -88,7 +86,7 @@ class TripOrderPdfTest extends TestCase
         $route['trip']['stops'][2]['label'] = 'Villach, Kärnten, Österreich';
         $order = $this->order(['departure_at' => '2027-05-10 04:00:00', 'route' => $route]);
 
-        $rows = collect(app(TripOrderPdf::class)->eventRows($order))->keyBy('event');
+        $rows = collect(app(TripOrderPdf::class)->eventRows($order->legs[0]))->keyBy('event');
 
         $this->assertSame(['date' => '10.05.2027', 'place' => 'Mietingen'], ['date' => $rows['Abfahrt erster Halt']['date'], 'place' => $rows['Abfahrt erster Halt']['place']]);
         $this->assertSame(['date' => '12.05.2027', 'place' => 'Villach'], ['date' => $rows['Ankunft Ziel']['date'], 'place' => $rows['Ankunft Ziel']['place']]);
@@ -103,7 +101,7 @@ class TripOrderPdfTest extends TestCase
     {
         $order = $this->order(['date_from' => '2027-05-10', 'date_to' => null]);   // Tour hat 2 Tage
 
-        $rows = collect(app(TripOrderPdf::class)->eventRows($order))->keyBy('event');
+        $rows = collect(app(TripOrderPdf::class)->eventRows($order->legs[0]))->keyBy('event');
 
         $this->assertSame('10.05.2027', $rows['Abfahrt erster Halt']['date']);
         $this->assertSame('11.05.2027', $rows['Ankunft Ziel']['date']);
@@ -116,7 +114,7 @@ class TripOrderPdfTest extends TestCase
         $route['trip']['legs'][] = ['from' => 'x', 'to' => 'Betriebshof Muster, Hauptstr. 1', 'distance_m' => 1000, 'duration_s' => 600, 'empty' => true];
         $order = $this->order(['date_from' => null, 'date_to' => null, 'route' => $route]);
 
-        $rows = collect(app(TripOrderPdf::class)->eventRows($order))->keyBy('event');
+        $rows = collect(app(TripOrderPdf::class)->eventRows($order->legs[0]))->keyBy('event');
 
         $this->assertSame('Betriebshof Muster', $rows['Abfahrt Betriebshof']['place']);
         $this->assertSame('Betriebshof Muster', $rows['Ende am Betriebshof']['place']);
@@ -125,14 +123,14 @@ class TripOrderPdfTest extends TestCase
 
         // Strecke ohne Tour: nichts zu nennen
         $own = $this->order(['route' => ['title' => 'Ausflug', 'own' => ['loaded_km' => 60.0, 'drive_s' => 9000, 'days' => 1]]]);
-        $this->assertSame('', collect(app(TripOrderPdf::class)->eventRows($own))->firstWhere('event', 'Ankunft Ziel')['place']);
+        $this->assertSame('', collect(app(TripOrderPdf::class)->eventRows($own->legs[0]))->firstWhere('event', 'Ankunft Ziel')['place']);
     }
 
     public function test_pdf_nennt_bereitstellung_personen_als_text_zustiegsstellen_und_den_auftraggeber_auf_dem_erfassungsblatt(): void
     {
-        $order = $this->order(['staging_at' => '2027-05-10 04:00:00', 'depot_departure_at' => '2027-05-10 03:15:00', 'depot_return_at' => '2027-05-12 17:45:00', 'passengers' => 'ca. 20 Pers.']);
-        $order->boardings()->create(['position' => 1, 'place' => 'Ulm Hbf', 'time' => '06:30', 'passengers' => '5']);
-        $order->boardings()->create(['position' => 2, 'kind' => 'ausstieg', 'place' => 'Neu-Ulm Bahnhof', 'time' => null, 'passengers' => 'ca. 8 Pers.']);
+        $order = $this->order(['staging_at' => '2027-05-10 04:00:00', 'starts_at' => '2027-05-10 03:15:00', 'ends_at' => '2027-05-12 17:45:00', 'passengers' => 'ca. 20 Pers.']);
+        $order->legs[0]->boardings()->create(['position' => 1, 'place' => 'Ulm Hbf', 'time' => '06:30', 'passengers' => '5']);
+        $order->legs[0]->boardings()->create(['position' => 2, 'kind' => 'ausstieg', 'place' => 'Neu-Ulm Bahnhof', 'time' => null, 'passengers' => 'ca. 8 Pers.']);
 
         $html = app(TripOrderPdf::class)->html($order->fresh());
 

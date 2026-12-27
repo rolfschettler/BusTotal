@@ -11,7 +11,7 @@ use Illuminate\Support\Collection;
  * Anzahlungen einer Rechnung: Was wird abgezogen, was ist noch zu klären?
  *
  * Abgezogen wird nur, was tatsächlich eingegangen ist (Zahlungen minus Rückzahlungen), aus festgeschriebenen, nicht stornierten
- * Anzahlungsrechnungen desselben Auftrags (`source_id`), die noch keine andere gültige Rechnung abzieht. Netto und Steuer werden je
+ * Anzahlungsrechnungen derselben Reise (auch wenn der Auftrag danach geändert wurde), die noch keine andere gültige Rechnung abzieht. Netto und Steuer werden je
  * Steuersatz ausgewiesen; bei Teilzahlung verteilt sich der Eingang im Verhältnis der Bruttobeträge je Satz. Gerechnet wird in Cent.
  */
 class AdvanceService
@@ -41,11 +41,11 @@ class AdvanceService
      */
     public function open(Document $invoice): array
     {
-        if ($invoice->type !== DocumentType::Rechnung || $invoice->source_id === null) {
+        if ($invoice->type !== DocumentType::Rechnung || $invoice->journey_id === null) {
             return [];
         }
 
-        $drafts = Document::where('source_id', $invoice->source_id)->where('type', DocumentType::Anzahlung)
+        $drafts = Document::where('journey_id', $invoice->journey_id)->where('type', DocumentType::Anzahlung)
             ->where('status', DocumentStatus::Entwurf)->orderBy('created_at')->get();
         $finalized = $this->candidates($invoice);
         $paid = $this->payments->paidTotals($finalized->pluck('id')->all());
@@ -75,11 +75,11 @@ class AdvanceService
      */
     public function refundsOpen(Document $invoice): array
     {
-        if ($invoice->type !== DocumentType::Rechnung || $invoice->source_id === null) {
+        if ($invoice->type !== DocumentType::Rechnung || $invoice->journey_id === null) {
             return [];
         }
 
-        $cancelled = Document::where('source_id', $invoice->source_id)->where('type', DocumentType::Anzahlung)
+        $cancelled = Document::where('journey_id', $invoice->journey_id)->where('type', DocumentType::Anzahlung)
             ->where('status', DocumentStatus::Festgeschrieben)->whereNotNull('cancelled_by_id')->orderBy('finalized_at')->get();
         $paid = $this->payments->paidTotals($cancelled->pluck('id')->all());
 
@@ -91,11 +91,11 @@ class AdvanceService
     /** Die Anzahlungen desselben Auftrags, die für diese Rechnung in Frage kommen (festgeschrieben, gültig, noch frei). */
     public function candidates(Document $invoice): Collection
     {
-        if ($invoice->type !== DocumentType::Rechnung || $invoice->source_id === null) {
+        if ($invoice->type !== DocumentType::Rechnung || $invoice->journey_id === null) {
             return collect();
         }
 
-        $advances = Document::where('source_id', $invoice->source_id)
+        $advances = Document::where('journey_id', $invoice->journey_id)
             ->where('type', DocumentType::Anzahlung)
             ->where('status', DocumentStatus::Festgeschrieben)
             ->whereNull('cancelled_by_id')

@@ -1,10 +1,10 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Page } from './customer.service';
-import { DocumentTypeValue, JourneyTripOrders, OwnFigures, SectionKindValue, TripKindValue } from './document.service';
+import { DocumentTypeValue, JourneyDocument, JourneyTripOrders, OwnFigures, SectionKindValue, TripKindValue } from './document.service';
 import { TourPayload } from './pricing.service';
 import { RouteResult } from './route.service';
-import { TripOrderStatus } from './trip-order.service';
+import { TripNextStep, TripOrderStatus } from './trip-order.service';
 
 /** Der Kunde einer Reise in der Kurzform der Oberfläche */
 export interface JourneyCustomer {
@@ -18,7 +18,7 @@ export interface JourneyCustomer {
   city?: string | null;
 }
 
-/** Stand der Reise: abgesagt von Hand, abgeschlossen von selbst (vorbei und Rechnung bezahlt), sonst laufend. */
+/** Stand der Reise: abgesagt von Hand, abgeschlossen von selbst (vorbei und Rechnung bezahlt, oder der Kunde hat abgelehnt), sonst laufend. */
 export type JourneyState = 'laufend' | 'abgeschlossen' | 'abgesagt';
 
 /** Ansicht der Reisenliste (gefiltert wird auf dem Server). */
@@ -61,18 +61,22 @@ export interface JourneyRow {
   created_at: string;
 }
 
-/** Zustand einer Strecke gegenüber dem Angebot (Entwurf, sonst das festgeschriebene): neu (noch keine Positionen), geändert (Eingaben anders als bei der Berechnung), aktuell. */
+/** Zustand einer Strecke gegenüber dem geltenden Beleg: neu (noch keine Positionen), geändert (Eingaben anders als bei der Berechnung), aktuell. */
 export type SectionState = 'neu' | 'geaendert' | 'aktuell';
 
-/** Stand der Reise und ihres Angebots: Entwurf, festgeschriebenes Angebot, Zustand je Strecke und was die Tasten dürfen. */
+/** Strecken gegenüber dem geltenden Beleg (Entwurf, sonst Auftragsbestätigung, sonst Angebot) und was die Taste tut. */
 export interface QuoteStatus {
   draft_id: string | null;
+  draft_type: DocumentTypeValue | null;
   issued_id: string | null;
+  issued_type: DocumentTypeValue | null;
   sections: { id: string; state: SectionState }[];
-  can_create: boolean;
-  can_sync: boolean;
-  /** Zahl der neuen und geänderten Strecken */
+  /** erstellen, Entwurf aktualisieren, neues Angebot, Auftrag ändern; null: nichts davon ist möglich oder nötig */
+  action: 'create' | 'sync' | 'new_offer' | 'change_order' | null;
+  /** Zahl der neuen, geänderten und entfernten Strecken */
   pending: number;
+  /** Warum sich der Auftrag nicht mehr ändern lässt (zum Beispiel schon berechnet) */
+  blocked: string | null;
 }
 
 /** Eine Strecke auf der Reise-Seite. */
@@ -87,8 +91,7 @@ export interface JourneyDetailSection {
   /** Eigene Angaben einer Strecke ohne Tour (etwa einer Fahrt vor Ort), sonst null */
   own?: OwnFigures | null;
   vehicles: { type: string | null; label: string | null; count: number }[];
-  /** frozen_by: Nummer des festgeschriebenen Belegs, aus dem die Angaben stammen (Stand beim Festschreiben); null = Kopie der Strecke aus dem Angebot */
-  trip: { id: string | null; title: string; loaded_km: number; empty_km: number; drive_s: number; days: number; from: string | null; to: string | null; frozen_by: string | null } | null;
+  trip: { id: string | null; title: string; loaded_km: number; empty_km: number; drive_s: number; days: number; from: string | null; to: string | null } | null;
 }
 
 /** Ein Fahrtauftrag in der Tabelle auf der Reise-Seite. */
@@ -106,6 +109,11 @@ export interface JourneyTripOrderRow {
   vehicle: string | null;
   external_company: string | null;
   drivers: string[];
+  /** Titel der Strecken, die dieser Bus fährt */
+  legs: string[];
+  /** Der Auftrag hat sich geändert, seit der Fahrer ihn hat */
+  changed_at: string | null;
+  next_step: TripNextStep | null;
 }
 
 export interface JourneyDetail {
@@ -115,18 +123,7 @@ export interface JourneyDetail {
   date_to: string | null;
   customer: JourneyCustomer | null;
   sections: JourneyDetailSection[];
-  documents: {
-    id: string;
-    type: DocumentTypeValue;
-    number: string | null;
-    status: 'entwurf' | 'festgeschrieben';
-    cancelled: boolean;
-    document_date: string | null;
-    gross_total: string;
-    subject: string | null;
-    /** nur bei festgeschriebenen Rechnungen und Anzahlungsrechnungen */
-    payment_state?: 'offen' | 'teilweise' | 'bezahlt' | 'storniert' | 'erledigt' | 'guthaben' | null;
-  }[];
+  documents: (JourneyDocument & { document_date: string | null; subject: string | null })[];
   stage: DocumentTypeValue | null;
   stage_document_id: string | null;
   amount: string | null;
@@ -284,8 +281,11 @@ export class JourneyService {
     return this.http.delete<JourneyDetail>(`${this.base}/${id}/sections/${sectionId}`);
   }
 
-  /** Angebot erstellen (noch kein Entwurf) oder aktualisieren (Entwurf: nur neue und geänderte Strecken neu berechnen). */
-  quote(id: string) {
-    return this.http.post<QuoteResult>(`${this.base}/${id}/quote`, {});
+  /**
+   * Angebot erstellen, Entwurf aktualisieren (nur neue und geänderte Strecken neu berechnen) oder eine neue Fassung von Angebot oder
+   * Auftrag beginnen, je nach `QuoteStatus.action`. `auftragsbestaetigung`: ohne Angebot gleich bestätigen.
+   */
+  quote(id: string, type: 'angebot' | 'auftragsbestaetigung' = 'angebot') {
+    return this.http.post<QuoteResult>(`${this.base}/${id}/quote`, { type });
   }
 }

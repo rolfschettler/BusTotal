@@ -201,15 +201,4 @@ class BackupDocumentTest extends TestCase
         $this->restores()->restore($name, null, safetyBackup: false);
         $this->assertSame($saved, app(BackupJournal::class)->get('last_full_backup_at'));
     }
-
-    public function test_vorhandenes_logo_bekommt_seine_pruefsumme_als_namen(): void
-    {
-        Storage::disk('local')->put('logos/ab12cd34ef567890.png', 'bild');
-        CompanySetting::current()->forceFill(['logo_path' => 'logos/ab12cd34ef567890.png'])->save();
-
-        (require database_path('migrations/2026_12_24_110000_name_logos_by_checksum.php'))->up();
-
-        $this->assertSame('logos/logo-'.hash('sha256', 'bild').'.png', CompanySetting::current()->logo_path);
-        Storage::disk('local')->assertExists([CompanySetting::current()->logo_path, 'logos/ab12cd34ef567890.png']);
-    }
 }

@@ -11,7 +11,7 @@ import { TripOrderListComponent } from './trip-order-list.component';
 
 registerLocaleData(localeDe);
 
-const row = (id: string, status: string, next_step: unknown) => ({ id, title: 'Fahrt ' + id, number: null, status, status_label: status, bus_no: 1, date_from: '2027-05-10', date_to: '2027-05-10', next_step });
+const row = (id: string, status: string, next_step: unknown) => ({ id, title: 'Fahrt ' + id, number: null, status, status_label: status, bus_no: 1, legs: [], date_from: '2027-05-10', date_to: '2027-05-10', next_step });
 const page = (data: unknown[]) => ({ data, current_page: 1, last_page: 1, total: data.length });
 
 describe('Fahrtaufträge: was ist zu tun', () => {

@@ -30,7 +30,7 @@ class ContactNoteController extends Controller
 
     public function store(Request $request, Document $document): JsonResponse
     {
-        if ($document->type !== DocumentType::Angebot || $document->status !== DocumentStatus::Festgeschrieben || $document->cancelled_by_id !== null) {
+        if ($document->type !== DocumentType::Angebot || $document->status !== DocumentStatus::Festgeschrieben || $document->isVoid()) {
             throw ValidationException::withMessages(['document' => 'Kontakte lassen sich nur zu einem festgeschriebenen Angebot eintragen. Schreiben Sie das Angebot zuerst fest.']);
         }
 

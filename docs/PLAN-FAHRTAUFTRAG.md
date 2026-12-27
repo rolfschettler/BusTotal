@@ -1,6 +1,6 @@
 # Plan: Belegkette und Fahrtauftrag neu aufbauen
 
-Stand 2026-12-27, **freigegeben mit allen drei Empfehlungen aus Abschnitt 8.** Alle vorhandenen Daten sind Demodaten.
+Stand 2026-12-27, **freigegeben mit allen drei Empfehlungen aus Abschnitt 8, Schritte 1 bis 9 gebaut.** Alle vorhandenen Daten sind Demodaten.
 
 **Vorgaben des Nutzers:** keine Baustelle, ein klar verständlicher Ablauf, der auch einfache Gelegenheitsfahrten trägt. Danach beginnt er mit
 einer neuen Datenbank, deshalb keine Rücksicht auf Altbestände, auch nicht auf dem Server.

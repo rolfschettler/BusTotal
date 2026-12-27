@@ -8,9 +8,10 @@ use Illuminate\Support\Facades\Schema;
  * Die Reise ist der Ort, an dem man Strecken Schritt für Schritt plant; das Angebot entsteht daraus.
  *
  *  - journey_sections.start_on / surcharge_percent: Fahrtdatum und Zuschlag der Strecke (für die Preise an Wochenende und Feiertag).
- *    Bisher steckten sie nur in der Anfrage und gingen verloren.
- *  - journey_sections.priced_signature: Hash der Eingaben, mit denen die Positionen der Strecke zuletzt berechnet wurden. Der Abgleich
- *    des Angebots erkennt daran, welche Strecke „geändert“ ist (null: unbekannt, gilt als aktuell, nie ungefragt überschreiben).
+ *  - journey_sections.deleted_at: Eine Strecke, die schon in einem festgeschriebenen Beleg steht, verschwindet nur aus der Planung.
+ *  - documents.section_signatures: je Strecke der Hash der Eingaben, mit denen ihre Positionen in DIESEM Beleg berechnet wurden. Daran
+ *    erkennt der Abgleich, welche Strecke „geändert“ ist (ohne Eintrag: Preise von Hand, nie ungefragt überschreiben).
+ *  - documents.replaced_by_id: Ein neues Angebot oder eine geänderte Auftragsbestätigung ersetzt den alten Beleg.
  *  - journeys.manual: Die Reise wurde von Hand angelegt („Neue Reise planen“). Eine solche Reise verschwindet nicht mit ihrem
  *    einzigen Entwurf (anders als die Reise, die mit dem Kurzweg „Angebot erstellen“ entstand).
  */
@@ -21,7 +22,12 @@ return new class extends Migration
         Schema::table('journey_sections', function (Blueprint $table) {
             $table->date('start_on')->nullable()->after('days');
             $table->decimal('surcharge_percent', 5, 2)->default(0)->after('start_on');
-            $table->string('priced_signature', 64)->nullable()->after('surcharge_percent');
+            $table->softDeletes();
+        });
+
+        Schema::table('documents', function (Blueprint $table) {
+            $table->json('section_signatures')->nullable();
+            $table->foreignUuid('replaced_by_id')->nullable()->constrained('documents')->restrictOnDelete();
         });
 
         Schema::table('journeys', function (Blueprint $table) {
@@ -34,8 +40,12 @@ return new class extends Migration
         Schema::table('journeys', function (Blueprint $table) {
             $table->dropColumn('manual');
         });
+        Schema::table('documents', function (Blueprint $table) {
+            $table->dropConstrainedForeignId('replaced_by_id');
+            $table->dropColumn('section_signatures');
+        });
         Schema::table('journey_sections', function (Blueprint $table) {
-            $table->dropColumn(['start_on', 'surcharge_percent', 'priced_signature']);
+            $table->dropColumn(['start_on', 'surcharge_percent', 'deleted_at']);
         });
     }
 };

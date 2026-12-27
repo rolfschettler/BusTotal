@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 /**
  * Abschnitt eines Reisevorhabens (Hinfahrt, Fahrt vor Ort, Rückfahrt): entweder mit einer Tour aus dem Archiv oder mit eigenen
@@ -15,9 +16,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  */
 class JourneySection extends Model
 {
-    use HasUuids;
+    use HasUuids, SoftDeletes;
 
-    protected $fillable = ['journey_id', 'position', 'kind', 'title', 'trip_id', 'tour_data', 'plan', 'loaded_km', 'drive_s', 'days', 'start_on', 'surcharge_percent', 'priced_signature'];
+    protected $fillable = ['journey_id', 'position', 'kind', 'title', 'trip_id', 'tour_data', 'plan', 'loaded_km', 'drive_s', 'days', 'start_on', 'surcharge_percent'];
 
     protected function casts(): array
     {
@@ -45,6 +46,12 @@ class JourneySection extends Model
         return $this->tour_data === null && $this->loaded_km !== null
             ? ['loaded_km' => $this->loaded_km, 'drive_s' => (int) $this->drive_s, 'days' => max(1, (int) $this->days)]
             : null;
+    }
+
+    /** Entstand mit einem Angebot oder Auftrag von Hand: Es gibt keine Route und keine Kilometer, die Preise stehen nur im Beleg. */
+    public function isByHand(): bool
+    {
+        return $this->tour_data === null && $this->loaded_km === null;
     }
 
     public function journey(): BelongsTo

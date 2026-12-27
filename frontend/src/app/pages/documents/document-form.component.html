@@ -9,13 +9,16 @@
       <span class="flag flag-warn">Entwurf</span>
     } @else if (cancelled()) {
       <span class="flag">Storniert</span>
+    } @else if (replaced()) {
+      <span class="flag">Ersetzt</span>
     } @else {
       <span class="flag flag-ok">Festgeschrieben</span>
       @if (d.einvoice_format) { <span class="flag">E-Rechnung</span> }
     }
     <app-help-link topic="belege" anchor="entwurf-und-festschreiben" label="Entwurf und Festschreiben" />
-    @if (d.source || d.cancelled_by) {
+    @if (d.source || d.cancelled_by || d.replaced_by) {
       <p class="form-meta">
+        @if (d.replaced_by; as r) { Ersetzt durch <a [href]="'/belege/' + r.id" (click)="openDocument(r.id, $event)">{{ r.number }}</a>. }
         @if (cancelled() && d.cancelled_by; as c) { Storniert durch <a [href]="'/belege/' + c.id" (click)="openDocument(c.id, $event)">{{ c.number }}</a>. }
         @if (d.source; as s) {
           {{ d.cancels_id ? 'Storno zu' : 'Entstanden aus' }} <a [href]="'/belege/' + s.id" (click)="openDocument(s.id, $event)">{{ typeLabel(s.type) }} {{ s.number }}</a>
@@ -29,32 +32,23 @@
   @if (id && doc()) {
     <div class="head-actions">
       @if (readonly()) {
-    @for (t of followUpTypes(); track t) {
-      @if (doc()?.existing_followups?.[t]; as ex) {
-        <!-- Diese Art gibt es aus diesem Beleg nur einmal: statt der Taste ein Verweis auf den vorhandenen Beleg -->
-        <span class="small text-body-secondary">
-          {{ typeLabel(t) }} vorhanden:
-          <a [href]="'/belege/' + ex.id" (click)="openDocument(ex.id, $event)">{{ ex.number ?? 'Entwurf' }}</a>
-        </span>
-      } @else {
-        <button type="button" class="btn" [class.btn-primary]="!panelAction() && nextAction() === 'followup' && mainFollowUp() === t"
-                [class.btn-outline-secondary]="panelAction() || nextAction() !== 'followup' || mainFollowUp() !== t"
-                [disabled]="working()" (click)="convertTo(t)">
-          <i class="bi bi-arrow-right-circle me-1" aria-hidden="true"></i>{{ typeLabel(t) }} erstellen
-        </button>
-      }
-    }
+        @if (reviseLabel(); as label) {
+          <button type="button" class="btn btn-outline-secondary" [disabled]="working()" (click)="revise()">{{ label }}</button>
+        }
+        @for (t of followUpTypes(); track t) {
+          <button type="button" class="btn btn-outline-secondary" [disabled]="working()" (click)="convertTo(t)">{{ typeLabel(t) }} erstellen</button>
+        }
     @if (doc()?.type === 'angebot' || doc()?.type === 'auftragsbestaetigung') {
       <!-- Warum hier nur bestimmte Folgebelege angeboten werden -->
       <app-help-link topic="belege" anchor="rechnung-nach-ab" label="Folgebelege und Rechnung" />
     }
       }
-      <button type="button" class="btn" [class.btn-primary]="!panelAction() && nextAction() === 'print'" [class.btn-outline-secondary]="panelAction() || nextAction() !== 'print'"
+      <button type="button" class="btn" [class.btn-primary]="readonly() && !step()?.action" [class.btn-outline-secondary]="!readonly() || step()?.action"
               [attr.title]="form.dirty ? 'Zeigt den gespeicherten Stand. Ungespeicherte Änderungen bitte zuerst speichern.' : 'Druckvorschau öffnen'" (click)="openPdf()">
         <i class="bi bi-printer me-1" aria-hidden="true"></i>Drucken
       </button>
       @if (!readonly() && canFinalize() && !blockedByCancellation()) {
-        <button type="button" class="btn" [class.btn-primary]="!panelAction() && nextAction() === 'finalize'" [class.btn-outline-secondary]="panelAction() || nextAction() !== 'finalize'"
+        <button type="button" class="btn btn-outline-secondary"
                 [disabled]="saving() || working() || finalizeBlocked()" [attr.title]="advanceBlocks() ? 'Zuerst die Anzahlung klären' : tripBlocks() ? 'Zuerst die Fahrt erfassen' : null" (click)="finalize()">
           <i class="bi bi-lock me-1" aria-hidden="true"></i>Festschreiben
         </button>
@@ -63,9 +57,10 @@
   }
 </div>
 
-@if (doc()?.journey; as j) {
-  <!-- Reise: Wo steht der Vorgang, welche Belege gehören dazu, was kommt als Nächstes -->
+@if (line().length) {
+  <!-- Wo steht der Vorgang, welche Belege gehören dazu, was kommt als Nächstes (derselbe Schritt wie auf der Reise) -->
   <app-route-line [steps]="line()">
+  @if (doc()?.journey; as j) {
     <div class="d-flex flex-wrap align-items-baseline gap-2">
       <span class="text-body-secondary">Reise</span>
       <a class="fw-semibold" [routerLink]="['/reisen', j.id]" [title]="journeyCancelled() ? 'Reise öffnen' : 'Reise öffnen und Strecken ändern'">{{ j.title }}</a>
@@ -79,7 +74,7 @@
         <li>
           <a [href]="'/belege/' + x.id" (click)="openDocument(x.id, $event)" [class.active]="x.id === doc()!.id"
              [class.text-decoration-line-through]="x.cancelled" [attr.aria-current]="x.id === doc()!.id ? 'page' : null">
-            {{ typeLabel(x.type) }} {{ x.number ?? '(Entwurf)' }}
+            {{ typeLabel(x.type) }} {{ x.number }} <span class="small text-body-secondary">{{ documentState(x).text }}</span>
           </a>
         </li>
       }
@@ -89,65 +84,15 @@
         <i class="bi bi-x-circle me-1" aria-hidden="true"></i>Die Reise ist seit {{ j.cancelled_on | date: 'dd.MM.yyyy' }} abgesagt. Angebot, Auftragsbestätigung und Anzahlung lassen sich nicht mehr erstellen oder festschreiben.
       </div>
     }
-    @if (panelAction(); as a) {
-      <div><strong>Nächster Schritt:</strong> {{ a.text }}</div>
-      <!-- Ist das Zahlungsformular offen, ist „Buchen“ die gefüllte Taste -->
-      <button type="button" class="btn mt-2" [class.btn-primary]="!(a.kind === 'pay' && paymentFormOpen())" [class.btn-outline-secondary]="a.kind === 'pay' && paymentFormOpen()"
-              [disabled]="saving() || working()" (click)="doPanelAction(a)">
-        <i class="bi me-1" [class]="a.icon" aria-hidden="true"></i>{{ a.label }}
-      </button>
-    } @else {
-      @if (nextStep(); as ns) { <div><strong>Nächster Schritt:</strong> {{ ns }}</div> }
-    }
-    @if (advance(); as a) {
-      <div class="small mt-2">
-        @if (a.number) {
-          Anzahlung <a [href]="'/belege/' + a.id" (click)="openDocument(a.id, $event)">{{ a.number }}</a> ist erstellt.
-        } @else {
-          Die Anzahlung ist als <a [href]="'/belege/' + a.id" (click)="openDocument(a.id, $event)">Entwurf</a> angelegt. Bitte prüfen und festschreiben.
-        }
-      </div>
-    }
-    @if (j.trip_orders; as o) {
-      @if (o.count > 0) {
-        <div class="small text-body-secondary mt-1">
-          {{ o.count }} {{ o.count === 1 ? 'Fahrtauftrag' : 'Fahrtaufträge' }}
-          ({{ o.to_plan }} zu disponieren, {{ o.planned }} disponiert, {{ o.issued }} ausgegeben@if (o.done) {, {{ o.done }} rückerfasst}@if (o.cancelled) {, {{ o.cancelled }} abgesagt})
-          @if (panelAction()?.kind !== 'trips') { · <a routerLink="/fahrtauftraege" [queryParams]="{ journey_id: j.id }">Fahrtaufträge öffnen</a> }
-        </div>
+  }
+    @if (step(); as s) {
+      <div>@if (!s.done) { <strong>Nächster Schritt:</strong> } {{ s.text }}</div>
+      @if (s.action; as a) {
+        <!-- Ist ein Formular (Zahlung, Kontakt) offen, ist dessen Taste die gefüllte -->
+        <button type="button" class="btn mt-2" [class.btn-primary]="!entryFormOpen()" [class.btn-outline-secondary]="entryFormOpen()" [disabled]="saving() || working()" (click)="doStep(a)">
+          <i class="bi me-1" [class]="a.icon" aria-hidden="true"></i>{{ a.label }}
+        </button>
       }
-      @if (o.check) {
-        <div class="small text-warning-emphasis mt-1"><i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>Fahrtaufträge prüfen: Die Auftragsbestätigung nennt {{ o.expected }} {{ o.expected === 1 ? 'Bus' : 'Busse' }}, es gibt {{ o.count }}.</div>
-      }
-    }
-  </app-route-line>
-}
-
-@if (doc()?.chain; as chain) {
-  <!-- Beleg ohne Reise: dieselbe Führung aus der Belegkette -->
-  <app-route-line [steps]="line()">
-    @if (chain.length > 1) {
-      <ol class="doc-chain" aria-label="Belege des Vorgangs">
-        @for (x of chain; track x.id) {
-          <li>
-            <a [href]="'/belege/' + x.id" (click)="openDocument(x.id, $event)" [class.active]="x.id === doc()!.id"
-               [class.text-decoration-line-through]="x.cancelled" [attr.aria-current]="x.id === doc()!.id ? 'page' : null">
-              {{ typeLabel(x.type) }} {{ x.number ?? '(Entwurf)' }}
-            </a>
-          </li>
-        }
-      </ol>
-    }
-    @if (panelAction(); as a) {
-      <div class="fs-5"><strong>Nächster Schritt:</strong> {{ a.text }}</div>
-      <!-- Ist ein Formular (Zahlung, Kontakt) offen, ist dessen Taste die gefüllte -->
-      <button type="button" class="btn mt-2" [class.btn-primary]="!entryFormOpen()" [class.btn-outline-secondary]="entryFormOpen()"
-              [disabled]="saving() || working()" (click)="doPanelAction(a)">
-        <i class="bi me-1" [class]="a.icon" aria-hidden="true"></i>{{ a.label }}
-      </button>
-    } @else {
-      @if (chainStep(); as c) { <div class="fs-5">@if (!c.done) { <strong>Nächster Schritt:</strong> } {{ c.text }}</div> }
-      @if (nextStep(); as ns) { <div class="fs-5"><strong>Nächster Schritt:</strong> {{ ns }}</div> }
     }
   </app-route-line>
 }
@@ -239,7 +184,7 @@
           <button type="button" class="btn btn-sm btn-outline-secondary" (click)="openReport(o.id, o.status)">{{ o.status === 'entwurf' ? 'Fahrtauftrag öffnen' : 'Fahrt erfassen' }}</button>
         </div>
       }
-      @if (canFinalize()) {
+      @if (canBook()) {
         <button type="button" class="btn btn-sm btn-outline-secondary mt-2" (click)="skipTrips.set(!skipTrips())">{{ skipTrips() ? 'Zurücknehmen' : 'Ohne Fahrtwerte abrechnen' }}</button>
       }
     }
@@ -298,7 +243,7 @@
           @case ('offen') {
             Die Anzahlung {{ a.number }} über {{ amount(a.billed) }} ist noch nicht bezahlt. Deshalb kann die Rechnung noch nicht festgeschrieben werden.
             <div class="d-flex flex-wrap gap-2 mt-2">
-              @if (canFinalize()) {
+              @if (canBook()) {
                 <button type="button" class="btn btn-sm btn-outline-secondary" (click)="openDocument(a.document_id, $event, 'zahlungen')">Geld ist da: Zahlung buchen</button>
                 <button type="button" class="btn btn-sm btn-outline-secondary" (click)="openDocument(a.document_id, $event)">Geld kommt nicht: Anzahlung stornieren</button>
               } @else {
@@ -308,7 +253,7 @@
           }
           @default {
             Von der Anzahlung {{ a.number }} über {{ amount(a.billed) }} sind erst {{ amount(a.paid) }} bezahlt.
-            @if (!canFinalize()) {
+            @if (!canBook()) {
               Die Buchhaltung entscheidet, wie es weitergeht.
             } @else if (acceptPartial()) {
               <strong>Die Rechnung zieht nur {{ amount(a.paid) }} ab. Der Rest der Anzahlung wird nicht mehr gefordert.</strong>
@@ -316,7 +261,7 @@
               Soll die Rechnung nur diese {{ amount(a.paid) }} abziehen?
             }
             <div class="d-flex flex-wrap gap-2 mt-2">
-              @if (canFinalize()) {
+              @if (canBook()) {
                 <button type="button" class="btn btn-sm btn-outline-secondary" (click)="acceptPartial.set(!acceptPartial())">
                   {{ acceptPartial() ? 'Zurücknehmen' : 'Ja, nur ' + amount(a.paid) + ' abziehen' }}
                 </button>
@@ -340,7 +285,7 @@
     @for (r of openRefunds(); track r.document_id) {
       <div>
         Die stornierte Anzahlung {{ r.number }} ist mit {{ amount(r.amount) }} bezahlt, das Geld ist noch nicht zurückgezahlt. Die Rechnung zieht es nicht ab.
-        @if (canFinalize()) {
+        @if (canBook()) {
           <button type="button" class="btn btn-sm btn-outline-secondary ms-2" (click)="openDocument(r.document_id, $event, 'zahlungen')">Rückzahlung buchen</button>
         }
       </div>
@@ -352,7 +297,7 @@
   @if (d.payment && readonly()) {
     <!-- Zahlungen: nur bei festgeschriebenen Rechnungen und Anzahlungsrechnungen. Sie stehen oben: Das ist dann zu tun. -->
     <div id="zahlungen">
-      <app-document-payments [documentId]="d.id" [canBook]="canFinalize()" [primaryElsewhere]="!!panelAction()" [withCash]="cash() > 0" (changed)="refreshPayment()" />
+      <app-document-payments [documentId]="d.id" [canBook]="canBook()" [primaryElsewhere]="!!step()?.action" [withCash]="cash() > 0" (changed)="refreshPayment()" />
     </div>
   }
   @if (d.type === 'angebot' && readonly() && !cancelled()) {

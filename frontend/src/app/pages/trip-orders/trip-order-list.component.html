@@ -41,7 +41,7 @@
   } @else if (view() === 'todo' && waiting()) {
     <div class="list-note">{{ waiting() === 1 ? 'Eine weitere Fahrt läuft' : waiting() + ' weitere Fahrten laufen' }}, dort ist gerade nichts zu tun. <button type="button" class="btn btn-link btn-sm p-0 align-baseline" (click)="showView('running')">Alle laufenden Fahrten anzeigen</button></div>
   } @else {
-    <div class="list-note">Fahrtaufträge entstehen mit der Auftragsbestätigung, je Strecke und Bus einer, oder als regelmäßige Fahrten.</div>
+    <div class="list-note">Fahrtaufträge entstehen mit der Auftragsbestätigung, je Bus einer für die ganze Reise, oder als regelmäßige Fahrten.</div>
   }
 </div>
 
@@ -93,7 +93,7 @@
               <a [routerLink]="['/fahrtauftraege', o.id]" class="fw-semibold text-decoration-none"><app-highlight [text]="o.title" [query]="shownQuery()" mode="start" /></a>
               <div class="small text-body-secondary">
                 @if (o.number) { <app-highlight [text]="o.number" [query]="shownQuery()" mode="start" />{{ ' · ' }} }
-                {{ o.unit_price ? 'Regelmäßige Fahrt' : (o.vehicle_type_label ?? 'Fahrzeug') + ', Bus ' + o.bus_no }}
+                {{ o.unit_price ? 'Regelmäßige Fahrt' : (o.vehicle_type_label ?? 'Fahrzeug') + ', Bus ' + o.bus_no + (o.legs.length > 1 ? ', ' + o.legs.length + ' Strecken' : '') }}
               </div>
               }
             </td>
@@ -143,7 +143,7 @@
             </td>
             <td class="col-actions">
             @if (!o.group) {
-            @if (!o.cancelled_at && o.status !== 'entwurf') {
+            @if (!o.cancelled_at && (o.status === 'erledigt' || o.next_step?.step === 'erfassen')) {
               <a class="btn-action" [routerLink]="['/fahrtauftraege', o.id, 'rueckerfassung']" title="Rückerfassung" [attr.aria-label]="'Rückerfassung von ' + o.title">
                 <i class="bi bi-clipboard-check" aria-hidden="true"></i>
               </a>
@@ -166,7 +166,7 @@
               } @else if (shownQuery() || status) {
                 Kein Fahrtauftrag zu dieser Suche gefunden.
               } @else {
-                Noch kein Fahrtauftrag. Sie entstehen, sobald eine <a routerLink="/belege">Auftragsbestätigung</a> festgeschrieben wird: je Strecke und Bus einer.
+                Noch kein Fahrtauftrag. Sie entstehen, sobald eine <a routerLink="/belege">Auftragsbestätigung</a> festgeschrieben wird: je Bus einer für die ganze Reise.
               }
             </td>
           </tr>

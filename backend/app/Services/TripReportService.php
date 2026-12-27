@@ -5,7 +5,7 @@ namespace App\Services;
 use App\Enums\TripOrderStatus;
 use App\Models\AuditLog;
 use App\Models\TripOrder;
-use App\Models\TripOrderTime;
+use App\Models\TripOrderLeg;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -13,7 +13,7 @@ use Illuminate\Validation\ValidationException;
 /**
  * Rückerfassung: Das Büro tippt das Erfassungsblatt des Fahrers ein und setzt den Fahrtauftrag auf „erledigt“.
  *
- * Erfasst werden disponierte und ausgegebene Aufträge. Pflicht für „erledigt“ sind nur die Kilometerstände am Anfang und Ende
+ * Erfasst wird ab dem ersten Fahrttag, je Strecke ein Abschnitt. Pflicht für „erledigt“ sind nur die Kilometerstände am Anfang und Ende jeder Strecke
  * (bei Fremdunternehmern auch die nicht) und vollständige Grenzzeilen. Alles andere sind Hinweise, nie eine Sperre; abgelehnt
  * wird nur Unmögliches. Solange nicht abgerechnet ist, lässt sich „erledigt“ mit Begründung zurücknehmen.
  */
@@ -34,20 +34,24 @@ class TripReportService
      */
     public function report(TripOrder $order): array
     {
-        $order->load(['times', 'borders', 'extras', 'costs']);
-        $times = $order->times->isEmpty() ? $this->prefilledTimes($order) : $order->times->toArray();
+        $order->load(['legs.times', 'times', 'borders', 'extras', 'costs']);
+        $saved = $order->times->isNotEmpty();
 
         return [
-            'saved' => $order->times->isNotEmpty(),
-            'times' => $times,
+            'saved' => $saved,
+            'legs' => $order->legs->map(fn (TripOrderLeg $leg) => [
+                'id' => $leg->id, 'title' => $leg->title,
+                'date_from' => $leg->date_from?->toDateString(), 'date_to' => $leg->date_to?->toDateString(),
+                'times' => $saved ? $leg->times->toArray() : $this->prefilledTimes($leg),
+                // Geplante Zeit je Ereignis („Ende am Betriebshof“ => „10.05.2027 18:30“), steht neben der tatsächlichen
+                'planned_times' => (object) array_filter(array_column($this->sheet->eventRows($leg), 'planned', 'event')),
+                'planned_km' => $this->plannedKm($leg),
+            ])->all(),
             'borders' => $order->borders->toArray(),
             'extras' => $order->extras->toArray(),
             'costs' => $order->costs->toArray(),
             'actual_passengers' => $order->actual_passengers,
             'report_notes' => $order->report_notes,
-            // Geplante Zeit je Ereignis („Ende am Betriebshof“ => „10.05.2027 18:30“), steht neben der tatsächlichen
-            'planned_times' => (object) array_filter(array_column($this->sheet->eventRows($order), 'planned', 'event')),
-            'planned_km' => $this->plannedKm($order),
             'editable' => $this->editable($order),
             'missing' => $this->missing($order),
             'warnings' => $this->warnings($order),
@@ -63,7 +67,7 @@ class TripReportService
     {
         return DB::transaction(function () use ($order, $data) {
             $order = $this->lockEditable($order);
-            $times = array_values($data['times'] ?? []);
+            $times = $this->timeRows($order, array_values($data['legs'] ?? []));
             $borders = array_values($data['borders'] ?? []);
             $this->assertPossible($times, $borders);
 
@@ -88,15 +92,30 @@ class TripReportService
         });
     }
 
+    /**
+     * Die Zeilen aller Strecken in Fahrtreihenfolge, durchgehend nummeriert.
+     *
+     * @param  list<array{id: string, times: list<array<string, mixed>>}>  $legs
+     * @return list<array<string, mixed>>
+     */
+    private function timeRows(TripOrder $order, array $legs): array
+    {
+        $given = array_column($legs, 'times', 'id');
+        if (array_diff(array_keys($given), $order->legs()->pluck('id')->all()) !== []) {
+            $this->fail('Die Strecken dieses Fahrtauftrags haben sich geändert. Bitte die Seite neu laden.');
+        }
+
+        return $order->legs()->get()->flatMap(fn (TripOrderLeg $leg) => array_map(
+            fn (array $row) => $row + ['trip_order_leg_id' => $leg->id], array_values($given[$leg->id] ?? []),
+        ))->all();
+    }
+
     /** Fahrt abschließen. Fehlt die Nummer (nie ausgegeben), wird sie jetzt vergeben. */
     public function complete(TripOrder $order): TripOrder
     {
         return DB::transaction(function () use ($order) {
             $order = $this->lockEditable($order);
 
-            if ($order->date_from !== null && $order->date_from->toDateString() > Carbon::today('Europe/Berlin')->toDateString()) {
-                $this->fail('Die Fahrt hat noch nicht begonnen und lässt sich noch nicht rückerfassen.');
-            }
             if (($missing = $this->missing($order)) !== []) {
                 $this->fail('Für die Rückerfassung fehlt noch: '.implode(', ', $missing).'.');
             }
@@ -130,10 +149,21 @@ class TripReportService
         });
     }
 
+    /**
+     * Ab dem ersten Fahrttag, sobald Bus und Fahrer feststehen. Wurde das Ausgeben oder eine Uhrzeit vergessen, hält das nach der Fahrt
+     * niemanden mehr auf.
+     */
     public function editable(TripOrder $order): bool
     {
-        return ! $order->isCancelled() && $order->billing_status !== 'abgerechnet'
-            && in_array($order->status, [TripOrderStatus::Disponiert, TripOrderStatus::Ausgegeben], true);
+        $m = $order->missing();
+
+        return ! $order->isCancelled() && $order->billing_status !== 'abgerechnet' && $order->status !== TripOrderStatus::Erledigt
+            && ! $m['vehicle'] && ! $m['driver'] && $this->hasBegun($order);
+    }
+
+    private function hasBegun(TripOrder $order): bool
+    {
+        return $order->date_from !== null && $order->date_from->toDateString() <= Carbon::today('Europe/Berlin')->toDateString();
     }
 
     /**
@@ -143,14 +173,18 @@ class TripReportService
      */
     public function missing(TripOrder $order): array
     {
-        $order->load(['times', 'borders']);
+        $order->load(['legs.times', 'borders']);
         $out = [];
         if (blank($order->external_company)) {
-            if ($order->times->first()?->km === null) {
-                $out[] = 'km-Stand am Anfang (erste Zeile)';
-            }
-            if ($order->times->count() < 2 || $order->times->last()->km === null) {
-                $out[] = 'km-Stand am Ende (letzte Zeile)';
+            $many = $order->legs->count() > 1;
+            foreach ($order->legs as $leg) {
+                $of = $many ? " bei „{$leg->title}“" : '';
+                if ($leg->times->first()?->km === null) {
+                    $out[] = "km-Stand am Anfang$of (erste Zeile)";
+                }
+                if ($leg->times->count() < 2 || $leg->times->last()->km === null) {
+                    $out[] = "km-Stand am Ende$of (letzte Zeile)";
+                }
             }
         }
         foreach ($order->borders as $b) {
@@ -169,7 +203,7 @@ class TripReportService
      */
     public function warnings(TripOrder $order): array
     {
-        $order->load(['times', 'borders', 'extras']);
+        $order->load(['legs.times', 'times', 'borders', 'extras']);
         $out = [];
         $km = $order->times->pluck('km')->filter(fn ($v) => $v !== null)->values();
         if ($km->all() !== $km->sort()->values()->all()) {
@@ -191,10 +225,12 @@ class TripReportService
         $start = $order->times->first()?->km;
         $end = $order->times->count() > 1 ? $order->times->last()->km : null;
         if ($start !== null && $end !== null) {
-            $planned = $this->plannedKm($order);
-            $driven = $end - $start;
-            if ($planned !== null && $planned > 0 && abs($driven - $planned) > $planned * self::KM_TOLERANCE) {
-                $out[] = "Gefahren sind {$driven} km, geplant waren {$planned} km.";
+            foreach ($order->legs as $leg) {
+                [$first, $last] = [$leg->times->first()?->km, $leg->times->last()?->km];
+                $planned = $this->plannedKm($leg);
+                if ($planned !== null && $first !== null && $last !== null && $leg->times->count() > 1 && abs($last - $first - $planned) > $planned * self::KM_TOLERANCE) {
+                    $out[] = ($order->legs->count() > 1 ? "{$leg->title}: " : '').'Gefahren sind '.($last - $first)." km, geplant waren {$planned} km.";
+                }
             }
             foreach ($order->borders as $b) {
                 if (($b->km_in !== null && ($b->km_in < $start || $b->km_in > $end)) || ($b->km_out !== null && ($b->km_out < $start || $b->km_out > $end))) {
@@ -227,9 +263,9 @@ class TripReportService
     }
 
     /** Geplante Kilometer der Strecke (mit Leerfahrten), gerundet; null ohne Angaben. */
-    public function plannedKm(TripOrder $order): ?int
+    public function plannedKm(TripOrderLeg $leg): ?int
     {
-        $route = $order->route ?? [];
+        $route = $leg->route ?? [];
         $trip = $route['trip'] ?? null;
         $km = $trip ? ((float) ($trip['loaded_km'] ?? 0) + (float) ($trip['empty_km'] ?? 0)) : (float) ($route['own']['loaded_km'] ?? 0);
 
@@ -242,13 +278,13 @@ class TripReportService
      *
      * @return list<array<string, mixed>>
      */
-    private function prefilledTimes(TripOrder $order): array
+    private function prefilledTimes(TripOrderLeg $leg): array
     {
         $rows = [];
         // Bis zur Abfahrt am ersten Halt fährt der Bus leer vom Betriebshof an, danach mit Gästen
         $boarded = false;
         $lastDate = null;
-        foreach ($this->sheet->eventRows($order) as $r) {
+        foreach ($this->sheet->eventRows($leg) as $r) {
             $known = $r['place'] !== '' || $r['date'] !== null;
             if ($r['event'] === 'Abfahrt Betriebshof' && ! $known) {
                 continue;
@@ -294,9 +330,10 @@ class TripReportService
         $order = TripOrder::lockForUpdate()->findOrFail($order->id);
         if (! $this->editable($order)) {
             $this->fail(match (true) {
-                $order->isCancelled() => $order->journey_section_id === null ? 'Diese Fahrt ist gestrichen.' : 'Dieser Fahrtauftrag ist mit der Reise abgesagt.',
-                $order->status === TripOrderStatus::Entwurf => 'Bitte zuerst Bus und Fahrer einteilen.',
-                default => 'Dieser Fahrtauftrag ist rückerfasst. Nehmen Sie zuerst die Rückerfassung zurück.',
+                $order->isCancelled() => $order->isRegular() ? 'Diese Fahrt ist gestrichen.' : 'Dieser Fahrtauftrag ist mit der Reise abgesagt.',
+                $order->status === TripOrderStatus::Erledigt || $order->billing_status === 'abgerechnet' => 'Dieser Fahrtauftrag ist rückerfasst. Nehmen Sie zuerst die Rückerfassung zurück.',
+                ! $this->hasBegun($order) => 'Die Fahrt hat noch nicht begonnen und lässt sich noch nicht rückerfassen.',
+                default => 'Bitte zuerst Bus und Fahrer einteilen.',
             });
         }
 

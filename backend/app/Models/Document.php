@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\DocumentStatus;
 use App\Enums\DocumentType;
 use App\Models\Concerns\Auditable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -27,12 +28,12 @@ class Document extends Model
 
     /** Felder, die auch nach dem Festschreiben noch gesetzt werden dürfen. */
     private const MUTABLE_AFTER_FINALIZE = [
-        'cancelled_by_id', 'updated_at', 'archive_path', 'archive_sha256', 'archived_at',
+        'cancelled_by_id', 'replaced_by_id', 'updated_at', 'archive_path', 'archive_sha256', 'archived_at',
         'einvoice_path', 'einvoice_sha256', 'einvoice_format', 'einvoice_at',
     ];
 
     /** Archiv-Angaben: Pfad und Prüfsumme gehören nicht in die Schnittstelle. */
-    protected $hidden = ['archive_path', 'archive_sha256', 'einvoice_path', 'einvoice_sha256'];
+    protected $hidden = ['archive_path', 'archive_sha256', 'einvoice_path', 'einvoice_sha256', 'section_signatures'];
 
     protected function casts(): array
     {
@@ -43,6 +44,7 @@ class Document extends Model
             'recipient' => 'array',
             'tax_summary' => 'array',
             'tour_snapshot' => 'array',
+            'section_signatures' => 'array',
             'trip_list' => 'array',
             'deductions' => 'array',
             'cash_paid' => 'decimal:2',
@@ -90,6 +92,17 @@ class Document extends Model
         return $this->status === DocumentStatus::Entwurf;
     }
 
+    /** Storniert oder durch einen neueren Beleg ersetzt: gilt nicht mehr */
+    public function isVoid(): bool
+    {
+        return $this->cancelled_by_id !== null || $this->replaced_by_id !== null;
+    }
+
+    public function scopeValid(Builder $query): void
+    {
+        $query->whereNull($this->qualifyColumn('cancelled_by_id'))->whereNull($this->qualifyColumn('replaced_by_id'));
+    }
+
     public function lines(): HasMany
     {
         return $this->hasMany(DocumentLine::class)->orderBy('position');
@@ -114,6 +127,12 @@ class Document extends Model
     public function source(): BelongsTo
     {
         return $this->belongsTo(self::class, 'source_id');
+    }
+
+    /** Der neuere Beleg, der diesen ersetzt */
+    public function replacedBy(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'replaced_by_id');
     }
 
     /** Der Storno-Beleg zu diesem Beleg (falls storniert). */

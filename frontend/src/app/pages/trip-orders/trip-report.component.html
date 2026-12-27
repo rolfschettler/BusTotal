@@ -54,7 +54,13 @@
   }
 
   <form id="reportForm" class="form-area" [formGroup]="form" (ngSubmit)="save()" novalidate>
-    <div class="section-title">Zeiten und Kilometer</div>
+    <ng-container formArrayName="legs">
+    @for (leg of form.controls.legs.controls; track leg; let l = $index) {
+    <ng-container [formGroupName]="l">
+    @let info = d.report.legs[l];
+    <div class="section-title">
+      Zeiten und Kilometer@if (d.report.legs.length > 1) {: {{ info.title }}@if (info.date_from) {, {{ info.date_from | date: 'dd.MM.yyyy' }}@if (info.date_to && info.date_to !== info.date_from) { – {{ info.date_to | date: 'dd.MM.yyyy' }} } } }
+    </div>
     <div class="table-responsive" formArrayName="times">
       <table class="table table-sm align-top bg-white border mb-2">
         <thead>
@@ -64,17 +70,17 @@
           </tr>
         </thead>
         <tbody>
-          @for (row of list('times').controls; track row; let i = $index; let first = $first; let last = $last) {
+          @for (row of times(l).controls; track row; let i = $index; let first = $first; let last = $last) {
             <tr [formGroupName]="i">
               <td><input class="form-control form-control-sm" formControlName="event" maxlength="100" [attr.aria-label]="'Ereignis in Zeile ' + (i + 1)" /></td>
               <td><input type="date" class="form-control form-control-sm" formControlName="date" aria-label="Datum" /></td>
               <td><input class="form-control form-control-sm" formControlName="place" maxlength="150" aria-label="Ort" /></td>
               <td><input type="time" class="form-control form-control-sm" formControlName="time" aria-label="Uhrzeit" />
-                @if (planned(i); as p) {
+                @if (planned(l, i); as p) {
                   @if (readOnly()) {
                     <div class="form-text mt-1">{{ p }}</div>
                   } @else {
-                    <button type="button" class="btn btn-link btn-sm p-0 mt-1" title="Geplante Zeit übernehmen" [attr.aria-label]="p + ' Uhr übernehmen'" (click)="takePlanned(i)">{{ p }}</button>
+                    <button type="button" class="btn btn-link btn-sm p-0 mt-1" title="Geplante Zeit übernehmen" [attr.aria-label]="p + ' Uhr übernehmen'" (click)="takePlanned(l, i)">{{ p }}</button>
                   }
                 }
               </td>
@@ -93,7 +99,7 @@
               <td>
                 <!-- Anfang und Ende bleiben: nur Zwischenzeilen lassen sich entfernen -->
                 @if (!readOnly() && !first && !last) {
-                  <button type="button" class="btn-action delete" title="Zeile entfernen" [attr.aria-label]="'Zeile ' + (i + 1) + ' entfernen'" (click)="remove('times', i)"><i class="bi bi-trash"></i></button>
+                  <button type="button" class="btn-action delete" title="Zeile entfernen" [attr.aria-label]="'Zeile ' + (i + 1) + ' entfernen'" (click)="removeTime(l, i)"><i class="bi bi-trash"></i></button>
                 }
               </td>
             </tr>
@@ -102,12 +108,18 @@
       </table>
     </div>
     <div class="d-flex flex-wrap align-items-center gap-3 mb-3">
-      @if (!readOnly()) { <button type="button" class="btn btn-outline-secondary btn-sm" (click)="addTime()"><i class="bi bi-plus-lg me-1"></i>Zeile</button> }
+      @if (!readOnly()) { <button type="button" class="btn btn-outline-secondary btn-sm" (click)="addTime(l)"><i class="bi bi-plus-lg me-1"></i>Zeile</button> }
       <span class="small">
-        @if (driven() !== null) { <strong>Gefahren: {{ driven() }} km</strong> }
-        @if (d.report.planned_km) { <span class="text-body-secondary">(geplant {{ d.report.planned_km }} km)</span> }
+        @if (driven(l) !== null) { <strong>Gefahren: {{ driven(l) }} km</strong> }
+        @if (info.planned_km) { <span class="text-body-secondary">(geplant {{ info.planned_km }} km)</span> }
       </span>
     </div>
+    </ng-container>
+    }
+    </ng-container>
+    @if (d.report.legs.length > 1 && drivenAll() !== null) {
+      <p class="mb-3"><strong>Alle Strecken zusammen: {{ drivenAll() }} km</strong></p>
+    }
 
     <div class="row g-3 mb-3">
       <div class="col-12 col-lg-4">

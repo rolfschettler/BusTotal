@@ -2,12 +2,12 @@
 
 namespace App\Services;
 
-use App\Enums\DocumentStatus;
 use App\Enums\DocumentType;
+use App\Enums\Role;
 use App\Enums\SectionKind;
+use App\Enums\TripOrderStatus;
 use App\Enums\VehicleType;
 use App\Models\Document;
-use App\Models\DocumentLine;
 use App\Models\Journey;
 use App\Models\JourneySection;
 use App\Models\Trip;
@@ -82,6 +82,22 @@ class JourneyService
     }
 
     /**
+     * Die Reise zu einem Angebot oder Auftrag von Hand: eine Strecke ohne Route, ein Bus. So entsteht auch hier ein Fahrtauftrag, und
+     * die Fahrt steht auf der Plantafel. Betreff und Datum folgen dem Beleg (syncFromDraft).
+     */
+    public function startByHand(?string $subject, ?string $customerId, ?string $from, ?string $to): Journey
+    {
+        $title = mb_substr(trim((string) $subject), 0, 150) ?: self::UNTITLED;
+        $journey = Journey::create(['title' => $title, 'customer_id' => $customerId, 'date_from' => $from, 'date_to' => $to]);
+        $section = $journey->sections()->create(['position' => 1, 'kind' => SectionKind::Hinfahrt, 'title' => $title, 'start_on' => $from]);
+        $this->saveVehicles($section, [['type' => null, 'count' => 1]]);
+
+        return $journey;
+    }
+
+    private const UNTITLED = 'Busfahrt';
+
+    /**
      * Ein weiterer Abschnitt der Reise mit seinem Fahrzeugbedarf: mit der Strecke einer gespeicherten Tour, oder ohne Tour mit
      * eigenen Angaben (Bezeichnung, Kilometer, Fahrzeit, Tage), zum Beispiel für eine Fahrt vor Ort.
      *
@@ -95,7 +111,7 @@ class JourneyService
             $this->assertActive($journeyId);
             // Die Reise sperren: Zwei gleichzeitige Aufrufe bekämen sonst dieselbe Position (eindeutiger Index, Serverfehler).
             Journey::lockForUpdate()->findOrFail($journeyId);
-            $position = (int) JourneySection::where('journey_id', $journeyId)->max('position') + 1;
+            $position = (int) JourneySection::withTrashed()->where('journey_id', $journeyId)->max('position') + 1;
             // Ein Ausflug liegt vor der Rückfahrt, auch wenn sie schon geplant ist: Sie rückt eins nach hinten.
             $last = JourneySection::where('journey_id', $journeyId)->orderByDesc('position')->first();
             if ($kind === SectionKind::VorOrt && $last?->kind === SectionKind::Rueckfahrt) {
@@ -178,8 +194,8 @@ class JourneyService
     }
 
     /**
-     * Eine Strecke zum Bearbeiten in der Streckenplanung: immer der aktuelle Stand. Steht sie in einem festgeschriebenen Beleg,
-     * kommt dessen Nummer für den Hinweis mit (der Beleg behält seinen Stand).
+     * Eine Strecke zum Bearbeiten in der Streckenplanung: immer der aktuelle Stand. Gibt es schon einen festgeschriebenen
+     * Beleg, kommt dessen Nummer für den Hinweis mit (der Beleg behält seinen Stand, bis eine neue Fassung ihn ersetzt).
      *
      * @return array<string, mixed>
      */
@@ -187,7 +203,7 @@ class JourneyService
     {
         $section->load('vehicles');
         $td = $section->tour_data;
-        $detail = collect($this->detail($journey)['sections'])->firstWhere('id', $section->id);
+        $issued = app(JourneyPlanner::class)->status($journey)['issued_id'];
 
         return [
             'journey' => ['id' => $journey->id, 'title' => $journey->title],
@@ -201,7 +217,7 @@ class JourneyService
             ],
             'tour' => $td,
             'plan' => $this->plans->forClient($section->plan),
-            'frozen_by' => $detail['trip']['frozen_by'] ?? null,
+            'frozen_by' => $issued === null ? null : Document::whereKey($issued)->value('number'),
         ];
     }
 
@@ -221,6 +237,7 @@ class JourneyService
             'date_to' => $sections->map(fn (JourneySection $s) => $s->start_on->copy()->addDays(max(1, (int) ($s->tour_data['days'] ?? $s->days ?? 1)) - 1))->max(),
         ]);
     }
+
     /** @param  list<array{type: ?VehicleType, count: int}>  $vehicles */
     private function saveVehicles(JourneySection $section, array $vehicles): void
     {
@@ -230,12 +247,12 @@ class JourneyService
     }
 
     /**
-     * Ein Entwurf wurde geändert: Kunde und Fahrtdatum des Belegs gelten auch für die Reise, solange es der erste Beleg ist
-     * (ein Folgebeleg ändert die Reise nicht). Abreise und Rückkehr gehen an die Strecken weiter (siehe SectionDates).
+     * Ein Entwurf von Angebot oder Auftragsbestätigung wurde geändert: Kunde und Fahrtdatum gelten auch für die Reise. Abreise und
+     * Rückkehr gehen an die Strecken weiter (siehe SectionDates).
      */
     public function syncFromDraft(Document $document, bool $fromChanged = false, bool $toChanged = false): void
     {
-        if ($document->journey_id === null || $document->source_id !== null) {
+        if ($document->journey_id === null || ! in_array($document->type, [DocumentType::Angebot, DocumentType::Auftragsbestaetigung], true)) {
             return;
         }
 
@@ -251,9 +268,17 @@ class JourneyService
         if ($from !== null && $to !== null && $to->lt($from)) {
             $to = $from;
         }
-        $journey->update(['customer_id' => $document->customer_id, 'date_from' => $from, 'date_to' => $to]);
+        $journey->update(['customer_id' => $document->customer_id ?? $journey->customer_id, 'date_from' => $from, 'date_to' => $to]);
 
-        app(SectionDates::class)->fromDocument($journey, $document->service_date_from, $document->service_date_to, $fromChanged, $toChanged);
+        app(SectionDates::class)->fromDocument($document, $fromChanged, $toChanged);
+
+        // Bei einem Beleg von Hand heißt die Fahrt wie der Betreff
+        $sections = $journey->sections()->get();
+        if ($sections->count() === 1 && $sections[0]->isByHand() && filled($document->subject)) {
+            $title = mb_substr(trim($document->subject), 0, 150);
+            $journey->update(['title' => $title]);
+            $sections[0]->update(['title' => $title]);
+        }
     }
 
     /**
@@ -274,6 +299,8 @@ class JourneyService
         }
 
         $documents = Document::where('journey_id', $journey->id)->orderBy('created_at')->orderBy('id')->get();
+        $paid = $this->payments->paidTotals($documents->pluck('id')->all());
+        $settled = $this->payments->deductingInvoices($documents->toBase());
 
         return [
             'id' => $journey->id,
@@ -287,9 +314,13 @@ class JourneyService
             ])->all(),
             'documents' => $documents->map(fn (Document $d) => [
                 'id' => $d->id, 'type' => $d->type->value, 'number' => $d->number, 'status' => $d->status->value,
-                'cancelled' => $d->cancelled_by_id !== null,
+                'cancelled' => $d->isVoid(), 'replaced' => $d->replaced_by_id !== null,
+                'gross_total' => $d->gross_total, 'payment_state' => $this->payments->summary($d, $paid[$d->id] ?? 0, $settled)['state'] ?? null,
             ])->all(),
-            'trip_orders' => $this->tripOrderSummary($journey, $documents),
+            'trip_orders' => $this->tripOrderSummary($journey),
+            'trip_order_list' => $this->tripOrderRows($journey),
+            // Erst hier geholt: Der Planer braucht seinerseits diesen Dienst
+            'quote' => app(JourneyPlanner::class)->status($journey),
         ] + $this->stateFields($journey);
     }
 
@@ -308,7 +339,7 @@ class JourneyService
         foreach ($documents as $d) {
             $count++;
             $r = $rank[$d->type->value] ?? 0;
-            if ($r === 0 || $d->cancelled_by_id !== null) {
+            if ($r === 0 || $d->isVoid()) {
                 continue;
             }
             if ($best === null || $r > $rank[$best->type->value] || ($r === $rank[$best->type->value] && $d->created_at >= $best->created_at)) {
@@ -334,20 +365,6 @@ class JourneyService
         $journey->load(['customer', 'sections.vehicles']);
         $documents = Document::where('journey_id', $journey->id)->orderBy('created_at')->orderBy('id')->get();
 
-        // Festgehaltener Stand je Strecke: aus dem neuesten gültigen festgeschriebenen Beleg, der sie beschreibt. So zeigt die Reise
-        // dasselbe wie Beleg und PDF, auch wenn die Tour im Archiv später geändert wurde.
-        $frozen = [];
-        foreach ($documents->sortByDesc('finalized_at') as $d) {
-            if ($d->tour_snapshot === null || $d->cancelled_by_id !== null) {
-                continue;
-            }
-            foreach ($d->tour_snapshot['sections'] ?? [] as $snap) {
-                if (! isset($frozen[$snap['section_id']]) && ! empty($snap['trip'])) {
-                    $frozen[$snap['section_id']] = ['trip' => $snap['trip'], 'number' => $d->number];
-                }
-            }
-        }
-
         // Zahlstand der Rechnungen und Anzahlungen (eine Abfrage), damit „Nächster Schritt“ zum Zahlungseingang führen kann
         $paid = $this->payments->paidTotals($documents->pluck('id')->all());
         $settled = $this->payments->deductingInvoices($documents->toBase());
@@ -365,87 +382,65 @@ class JourneyService
                 'start_on' => $sec->start_on?->toDateString(), 'surcharge_percent' => (float) $sec->surcharge_percent,
                 'own' => $sec->ownFigures(),
                 'vehicles' => $sec->vehicles->map(fn ($v) => ['type' => $v->vehicle_type?->value, 'label' => $v->vehicle_type?->label(), 'count' => $v->vehicle_count])->all(),
-                'trip' => isset($frozen[$sec->id]) ? [
-                    // Stand beim Festschreiben (Beleg-Nummer in frozen_by); der Verweis auf die Tour bleibt zum Öffnen im Archiv
-                    'id' => $sec->trip_id, 'title' => $frozen[$sec->id]['trip']['title'],
-                    'loaded_km' => $frozen[$sec->id]['trip']['loaded_km'], 'empty_km' => $frozen[$sec->id]['trip']['empty_km'],
-                    'drive_s' => $frozen[$sec->id]['trip']['drive_s'], 'days' => $frozen[$sec->id]['trip']['days'],
-                    'from' => $frozen[$sec->id]['trip']['stops'][0]['label'] ?? null,
-                    'to' => collect($frozen[$sec->id]['trip']['stops'])->last()['label'] ?? null,
-                    'frozen_by' => $frozen[$sec->id]['number'],
-                ] : ($sec->tour_data ? [
-                    // Noch kein festgeschriebener Beleg: die Kopie der Strecke aus dem Angebot, nie die Tour im Archiv
+                // Die Kopie der Strecke, nie die Tour im Archiv. Weicht sie vom gültigen Beleg ab, sagt das der Zustand der Strecke (JourneyPlanner)
+                'trip' => $sec->tour_data ? [
                     'id' => $sec->trip_id, 'title' => $sec->tour_data['title'], 'loaded_km' => $sec->tour_data['loaded_km'], 'empty_km' => $sec->tour_data['empty_km'],
                     'drive_s' => $sec->tour_data['drive_s'], 'days' => $sec->tour_data['days'],
                     'from' => $sec->tour_data['stops'][0]['label'] ?? null, 'to' => collect($sec->tour_data['stops'])->last()['label'] ?? null,
-                    'frozen_by' => null,
-                ] : null),
+                ] : null,
             ])->all(),
             'documents' => $documents->map(fn (Document $d) => [
-                'id' => $d->id, 'type' => $d->type->value, 'number' => $d->number, 'status' => $d->status->value, 'cancelled' => $d->cancelled_by_id !== null,
+                'id' => $d->id, 'type' => $d->type->value, 'number' => $d->number, 'status' => $d->status->value, 'cancelled' => $d->isVoid(), 'replaced' => $d->replaced_by_id !== null,
                 'document_date' => $d->document_date?->toDateString(), 'gross_total' => $d->gross_total, 'subject' => $d->subject,
                 'payment_state' => $this->payments->summary($d, $paid[$d->id] ?? 0, $settled)['state'] ?? null,
             ])->all(),
-            'trip_orders' => $this->tripOrderSummary($journey, $documents),
+            'trip_orders' => $this->tripOrderSummary($journey),
             'trip_order_list' => $this->tripOrderRows($journey),
         ] + $this->overview($documents) + $this->stateFields($journey);
     }
 
     /**
-     * Die Fahrtaufträge für die Reise-Seite, in der Reihenfolge der Strecken und Busse.
+     * Die Fahrtaufträge der Reise, einer je Bus, mit Stand und nächstem Schritt.
      *
      * @return list<array<string, mixed>>
      */
     private function tripOrderRows(Journey $journey): array
     {
-        $positions = $journey->sections->pluck('position', 'id');
+        $attention = app(TripAttention::class);
+        $query = TripOrder::query()->select('trip_orders.*')->where('trip_orders.journey_id', $journey->id);
+        $attention->select($query);
+        $role = auth()->user()?->role ?? Role::Buchhaltung;
 
-        return TripOrder::whereIn('journey_section_id', $positions->keys())->with(['vehicle', 'driver', 'driver2'])->get()
-            ->sortBy([fn (TripOrder $a, TripOrder $b) => [$positions[$a->journey_section_id], $a->vehicle_type?->value, $a->bus_no]
-                <=> [$positions[$b->journey_section_id], $b->vehicle_type?->value, $b->bus_no]])
-            ->values()
+        return $query->with(['vehicle', 'driver', 'driver2', 'legs'])->orderBy('date_from')->orderBy('vehicle_type')->orderBy('bus_no')->get()
             ->map(fn (TripOrder $o) => [
                 'id' => $o->id, 'number' => $o->number, 'title' => $o->title, 'bus_no' => $o->bus_no,
                 'vehicle_type_label' => $o->vehicle_type?->label(),
                 'status' => $o->status->value, 'status_label' => $o->isCancelled() ? 'Abgesagt' : $o->status->label(),
-                'cancelled_at' => $o->cancelled_at?->toIso8601String(),
+                'cancelled_at' => $o->cancelled_at?->toIso8601String(), 'changed_at' => $o->changed_at?->toIso8601String(),
                 'date_from' => $o->date_from?->toDateString(), 'date_to' => $o->date_to?->toDateString(),
                 'vehicle' => $o->vehicle?->display_name, 'external_company' => $o->external_company,
                 'drivers' => array_values(array_filter([$o->driver?->display_name, $o->driver2?->display_name])),
+                'legs' => $o->legs->pluck('title')->all(),
+                'next_step' => $attention->describe($o, $o->step, $role),
             ])->all();
     }
 
     /**
-     * Die Fahrtaufträge einer Reise im Überblick (abgeleitet, nichts gespeichert). „expected“ ist die Zahl der Busse in der neuesten
-     * gültigen festgeschriebenen Auftragsbestätigung; weicht sie von den vorhandenen Fahrtaufträgen ab (Bus dazu oder weniger), steht
-     * „check“ auf true und die Oberfläche sagt „Fahrtaufträge prüfen“. Ohne Auftragsbestätigung ist nichts zu erwarten.
+     * Die Fahrtaufträge einer Reise im Überblick (abgeleitet, nichts gespeichert).
      *
-     * @param  iterable<Document>  $documents  die Belege EINER Reise
-     * @return array{count: int, to_plan: int, planned: int, issued: int, done: int, cancelled: int, expected: ?int, check: bool}
+     * @return array{count: int, to_plan: int, planned: int, issued: int, done: int, cancelled: int}
      */
-    public function tripOrderSummary(Journey $journey, iterable $documents): array
+    public function tripOrderSummary(Journey $journey): array
     {
-        $orders = fn () => TripOrder::whereIn('journey_section_id', $journey->sections()->reorder()->select('id'));
-        $byStatus = $orders()->whereNull('cancelled_at')->selectRaw('status, COUNT(*) as n')->groupBy('status')->pluck('n', 'status');
-        $cancelled = $orders()->whereNotNull('cancelled_at')->count();
-        $count = (int) $byStatus->sum() + $cancelled;
-
-        $confirmation = collect($documents)
-            ->filter(fn (Document $d) => $d->type === DocumentType::Auftragsbestaetigung && $d->status === DocumentStatus::Festgeschrieben && $d->cancelled_by_id === null)
-            ->sortByDesc('finalized_at')->first();
-        $expected = $confirmation === null ? null : (int) collect($confirmation->tour_snapshot['sections'] ?? [])
-            ->sum(fn ($s) => collect($s['vehicles'] ?? [])->sum(fn ($v) => max(1, (int) ($v['count'] ?? 1))));
+        $orders = TripOrder::where('journey_id', $journey->id)->get(['status', 'cancelled_at']);
+        [$cancelled, $active] = $orders->partition(fn (TripOrder $o) => $o->isCancelled());
+        $n = fn (TripOrderStatus $s) => $active->where('status', $s)->count();
 
         return [
-            'count' => $count,
-            'to_plan' => (int) ($byStatus['entwurf'] ?? 0),
-            'planned' => (int) ($byStatus['disponiert'] ?? 0),
-            'issued' => (int) ($byStatus['ausgegeben'] ?? 0),
-            'done' => (int) ($byStatus['erledigt'] ?? 0),
-            'cancelled' => $cancelled,
-            'expected' => $expected,
-            // Bei einer abgesagten Reise gibt es nichts zu prüfen.
-            'check' => ! $journey->isCancelled() && $expected !== null && $expected !== $count,
+            'count' => $orders->count(),
+            'to_plan' => $n(TripOrderStatus::Entwurf), 'planned' => $n(TripOrderStatus::Disponiert),
+            'issued' => $n(TripOrderStatus::Ausgegeben), 'done' => $n(TripOrderStatus::Erledigt),
+            'cancelled' => $cancelled->count(),
         ];
     }
 

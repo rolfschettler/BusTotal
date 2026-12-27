@@ -92,12 +92,16 @@ class DocumentTest extends TestCase
         $this->as(Role::Fahrer)->postJson('/api/documents', $this->payload('angebot'))->assertForbidden();
     }
 
-    public function test_disponent_darf_entwurf_anlegen_aber_nicht_festschreiben(): void
+    public function test_disponent_schreibt_angebot_und_auftrag_fest_aber_keine_rechnung(): void
     {
         $id = $this->draft('angebot', [], Role::Disponent);
+        $this->as(Role::Disponent)->postJson("/api/documents/{$id}/finalize")->assertOk();
+        $order = $this->as(Role::Disponent)->postJson("/api/documents/{$id}/convert", ['type' => 'auftragsbestaetigung'])->assertCreated()->json('id');
+        $this->as(Role::Disponent)->postJson("/api/documents/{$order}/finalize")->assertOk();
 
-        $this->as(Role::Disponent)->postJson("/api/documents/{$id}/finalize")->assertForbidden();
-        $this->as(Role::Buchhaltung)->postJson("/api/documents/{$id}/finalize")->assertOk();
+        $invoice = $this->draft('rechnung');
+        $this->as(Role::Disponent)->postJson("/api/documents/{$invoice}/finalize")->assertForbidden();
+        $this->as(Role::Buchhaltung)->postJson("/api/documents/{$invoice}/finalize")->assertOk();
     }
 
     // ---------- Entwurf und Rechnen ----------
