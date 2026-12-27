@@ -1,6 +1,7 @@
 # Plan: Bessere Ortssuche für alle Stellen
 
-Stand 2026-12-27, **freigegeben** mit Änderungen (Entscheidung 4 entfällt, vierstellige PLZ gegen Österreich und die Schweiz). Branch `ortssuche`.
+Stand 2026-12-27, **freigegeben** mit Änderungen (Entscheidung 4 entfällt, vierstellige PLZ gegen Österreich und die Schweiz). **Gebaut** auf
+dem Branch `ortssuche`, im Browser noch nicht geprüft.
 Danach folgt `PLAN-ANGEBOTSDIENST.md`.
 
 ## Ziel

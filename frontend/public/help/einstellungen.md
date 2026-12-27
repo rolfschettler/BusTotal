@@ -79,7 +79,7 @@ Belegnummern müssen nach den Grundsätzen ordnungsmäßiger Buchführung (GoBD)
 
 Der Reiter **Betriebshöfe** enthält die Standorte Ihrer Firma, von denen aus Fahrten starten und enden. Eine Firma kann mehrere haben. Nur der Administrator kann sie ändern.
 
-- **Anlegen:** Name und Adresse eintragen (Straße, Postleitzahl, Ort) und **Anlegen** wählen. Die Software sucht die Adresse einmal und speichert den Ort mit seinen Koordinaten. Darunter steht „Gespeichert: …“. Wird kein Ort gefunden, erscheint eine Meldung und nichts wird gespeichert.
+- **Anlegen:** Name und Adresse eintragen (Straße, Postleitzahl, Ort) und **Anlegen** wählen. Die Software sucht die Adresse einmal und speichert den Ort mit seinen Koordinaten. Darunter steht „Gespeichert: …“. Wird kein Ort gefunden, erscheint eine Meldung und nichts wird gespeichert. Passen mehrere Orte oder ist die Hausnummer nicht bekannt, erscheinen die Treffer unter der Adresse: Mit einem Klick auf den richtigen wird gespeichert. Ihre Adresse bleibt so stehen, wie Sie sie geschrieben haben.
 - **Standard:** Genau ein Betriebshof ist der Standard. Er ist in der [Streckenplanung](/hilfe/strecken#betriebshof) vorgewählt. Der erste angelegte Betriebshof ist automatisch der Standard. Mit **Als Standard** wechseln Sie. Wird der Standard gelöscht, übernimmt der nächste.
 - **Ändern:** Ändern Sie nur den Namen, wird nichts neu gesucht. Ändern Sie die Adresse, wird der neue Ort gesucht.
 - **Dieselbe Adresse nie zweimal:** Eine Adresse, die schon einmal gesucht wurde, wird nicht erneut beim Adressdienst angefragt, auch nicht bei einem anderen Betriebshof.

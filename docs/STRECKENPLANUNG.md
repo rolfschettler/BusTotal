@@ -30,8 +30,8 @@ Weitere Werte (optional): `ORS_BASE_URL` (eigene Instanz), `ORS_TIMEOUT`, `ROUTI
 
 - **Keine Vorschläge beim Tippen** (kein Autocomplete). Die Ortsfelder sind reiner Text; gesucht wird nur beim Berechnen, je geändertem Feld
   eine Anfrage (`RouteService.locate`, `limit=1`), wie im Projekt RATIOserver.
-- **Zwischenspeicher im Browser:** Text → gefundener Ort in `localStorage` (`bustotal.planung.orte.v2`, höchstens 500 Einträge; die Version
-  im Namen verwirft Einträge früherer Programmstände). Derselbe Text wird nie zweimal gesucht. „Nichts gefunden“ wird nicht gemerkt.
+- **Zwischenspeicher im Browser:** Text → gefundener Ort in `localStorage` (`bustotal.planung.orte.v3`, höchstens 500 Einträge, 7 Tage; die Version
+  im Namen verwirft Einträge früherer Programmstände). Gemerkt werden **nur eindeutige Orte**, weder „nichts gefunden“ noch eine Auswahl von Hand.
 - **Grundsatz: Anfragen sparen, nie doppelt ohne Notwendigkeit** (Entscheidung des Nutzers 2026-11-24):
   „Strecke berechnen“ ist gesperrt, solange das Ergebnis aktuell ist (`needsCalc`, auch Enter im Feld); die Trefferliste „Ort wählen“ fragt
   dieselbe Suche nur einmal an; **Optimieren** (Fahrzeitmatrix) läuft nie von selbst, nur auf Klick, und der Tipp dazu erscheint nur nach
@@ -48,13 +48,27 @@ Weitere Werte (optional): `ORS_BASE_URL` (eigene Instanz), `ORS_TIMEOUT`, `ROUTI
 (alle Firmen teilen sich einen Schlüssel). Reicht es nicht, einen anderen Geocoder hinter `GeocodingProvider` setzen (eigener
 Photon-/Nominatim-Server oder bezahlter Tarif).
 
+## Ortsregel: eindeutig, mehrdeutig, nicht gefunden {#ortsregel}
+
+Seit 2026-12-27, Plan und echte Beispiele in `PLAN-ORTSSUCHE.md`. **Nie den ersten Treffer der Ortssuche nehmen**, immer über `App\Services\PlaceFinder::find()`:
+
+- `PlaceFinder` sucht (eine Anfrage, alle 8 Treffer) und fragt `PlaceMatcher`. Der entscheidet nur anhand der Treffer: Schreibweisen angleichen, Name (bei Adressen
+  Straße und Hausnummer) muss passen, Ortsteile zulassen, passende PLZ entscheidet, Deutschland bevorzugen, nahe Treffer zusammenfassen. Grenzwerte sind Konstanten dort.
+- **Mehrdeutig:** Die Streckenplanung rechnet nicht, sondern öffnet am Feld die Trefferliste (`shared/place-hits.component.ts`) mit den schon geladenen Treffern.
+  Beim Betriebshof kommt 422 mit `reason: ambiguous_place` und `place_match` (`AmbiguousPlaceException`), die Wahl geht als `place_choice` zurück. Der Server
+  nimmt sie nur an, wenn seine eigene Suche den Treffer geliefert hat.
+- **Eine Auswahl von Hand gilt nur in dieser Planung** (Entscheidung des Nutzers 2026-12-27), beim Betriebshof nur für diesen Betriebshof.
+- **Postleitzahlen:** Orte haben beim Dienst keine PLZ. Ihre Lage steht in `backend/resources/geo/postal-codes.php` (DE, AT, CH), erneuern mit `build.php` daneben.
+  Quelle GeoNames, **CC BY 4.0, Nennung ist Pflicht**: Der Hinweis in der Hilfe (`strecken.md`, „Quellen“) muss bleiben.
+- **Testdaten:** `backend/tests/Fixtures/geocoding/` enthält 20 echte Antworten. Fällt im Betrieb eine falsche Entscheidung auf, den Fall in `PlaceMatcherTest` ergänzen.
+
 ## Schnittstellen der Anwendung
 
 Nur Administrator und Disponent. Fehler des Dienstes kommen mit deutscher Meldung zurück, **nie als 5xx** (das Frontend würde 502/503/504
 sonst als „Server nicht erreichbar“ deuten): `422` = am Ort liegt es (keine Straße in der Nähe, Route zu lang), `424` = der Dienst selbst
 (nicht eingerichtet, Kontingent erreicht, antwortet nicht); das Feld `reason` nennt den Grund.
 
-- `GET /api/geocode?q=Ulm&limit=5` → `{ data: [{ label, lat, lon, postal_code, city, country }] }`
+- `GET /api/geocode?q=Ulm&limit=5` → `{ data: [{ label, lat, lon, postal_code, city, country }], match: { status, place, options, reason, message } }`
 - `POST /api/routes/calculate`
 
 ```json
@@ -107,10 +121,11 @@ in einer Geo-Funktion vorkommen kann (Betriebshof, später Kundenadresse, Haltes
 - **Tabelle `places`:** Suchtext (`query`), Schlüssel `lookup_key` (sha1 des Textes in Kleinschreibung ohne doppelte Leerzeichen, eindeutig), Ortsname (`label`), `lat`, `lon`,
   PLZ, Ort, Land, `source` (welcher Dienst, aus der Klasse des `GeocodingProvider`) und `geocoded_at`. Orte werden nur angelegt, nie geändert: Neue Adresse, neuer Ort.
 - **Dienst `App\Services\PlaceResolver`:** DIE Stelle, die den Adressdienst für gespeicherte Datensätze anruft. `resolve($text)` liefert den Ort aus der Datenbank und fragt nur bei
-  einer unbekannten Adresse (auch von einem anderen Datensatz bekannt zählt). `assign($datensatz)` setzt `place_id` und fragt nur, wenn die Adresse neu oder geändert ist.
+  einer unbekannten Adresse (auch von einem anderen Datensatz bekannt zählt), dann über die [Ortsregel](#ortsregel). `assign($datensatz)` setzt `place_id` und fragt nur, wenn die Adresse neu oder geändert ist.
 - **Baustein `HasPlace`** am Modell: Beziehung `place()`, `needsPlace()`; das Modell nennt `placeFields()` (Felder der Adresse) und `placeQuery()` (Suchtext). `place_id` gehört nie in `$fillable`.
 - **Neue Tabelle anbinden:** Spalte `place_id` (uuid, leer erlaubt, Verweis auf `places`), `use HasPlace`, beim Speichern `PlaceResolver::assign()` aufrufen, `place` mitladen.
   Beispiel: `Depot` und `DepotController`. Fehler des Dienstes über `RespondsToRoutingFailure` (422 am Ort, 424 am Dienst).
+  Eine mehrdeutige Adresse beantwortet `AmbiguousPlaceException` von selbst; das Formular zeigt dann `<app-place-hits>` und schickt `place_choice` mit.
 - **Nicht gespeichert:** Die Halte der Streckenplanung (Von, Über, Nach, „Anderer Ort“) laufen weiter über `/geocode` mit den Zwischenspeichern; sie sind flüchtige Eingaben.
 - **Offen:** Bestehende Adressen (Kunden, Fahrer) sind noch nicht angebunden. Ein Befehl zum Nachtragen für alle Datensätze ohne `place_id` fehlt noch.
 

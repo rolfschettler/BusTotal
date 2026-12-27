@@ -6,7 +6,7 @@ Hier berechnen Sie eine Tour: **Strecke**, **Fahrzeit** und den **zeitlichen Abl
 
 **Aufbau der Seite:** Links stehen die Eingaben (Route und Fahrt), darunter bleibt **Strecke berechnen** immer sichtbar. Rechts steht die **Karte** und nach der Berechnung darunter das **Ergebnis** mit den Reitern **Zeitplan** und **Abschnitte**. Die Tasten **Vorlage laden**, **Als Vorlage speichern** und **Angebot erstellen** stehen oben rechts.
 
-1. **Von:** Schreiben Sie den Startort, zum Beispiel „88400 Biberach“ oder „Ulm Hbf“. Ihr Text bleibt so stehen, wie Sie ihn eingegeben haben, und er ist auch der **Name des Halts** im Tour-Archiv, im Angebot und im PDF. Drücken Sie danach <kbd>Enter</kbd> oder klicken Sie neben dem Feld auf **Ort suchen**: Sie sehen die Treffer des Ortsdienstes und wählen den richtigen. **So empfehlen wir es für jeden Ort**, denn die Suche findet nicht immer beim ersten Treffer das Gemeinte ([Ort wählen](#ort-waehlen)). Vom Ortsdienst kommt nur die Lage. Welcher Ort gilt, steht unter dem Feld („Gefundener Ort“). Wählen Sie nichts aus, nimmt die Berechnung den besten Treffer.
+1. **Von:** Schreiben Sie den Startort, zum Beispiel „88400 Biberach“ oder „Ulm Hbf“. Ihr Text bleibt so stehen, wie Sie ihn eingegeben haben, und er ist auch der **Name des Halts** im Tour-Archiv, im Angebot und im PDF. Drücken Sie danach <kbd>Enter</kbd> oder klicken Sie neben dem Feld auf **Ort suchen**: Sie sehen die Treffer des Ortsdienstes und wählen den richtigen. **So empfehlen wir es für jeden Ort**, denn die Suche findet nicht immer beim ersten Treffer das Gemeinte ([Ort wählen](#ort-waehlen)). Vom Ortsdienst kommt nur die Lage. Welcher Ort gilt, steht unter dem Feld („Gefundener Ort“). Wählen Sie nichts aus, sucht die Berechnung den Ort selbst. Passen mehrere Orte, fragt sie nach.
 2. **Nach:** Genauso das Ziel.
 3. **Über** (freiwillig): Mit **Zwischenhalt (über)** kommt ein weiteres Ortsfeld dazu, so oft Sie wollen. Mit den Pfeilen ändern Sie die Reihenfolge, mit dem Kreuz entfernen Sie einen Halt. **Tauschen** vertauscht Von und Nach. Mit **Rückfahrt zum Start (Von)** fährt die Tour am Ende zum Start zurück. Ist ein **Betriebshof** angegeben, fährt der Bus von dort anschließend weiter zum Betriebshof (Nach → Von → Betriebshof, als Leerfahrt). Ab **zwei Zwischenhalten** können Sie **Reihenfolge der Zwischenhalte optimieren** anhaken: Die Software ordnet die Über-Orte so, dass die Fahrzeit am kürzesten ist (Von und Nach bleiben stehen), und zeigt die neue Reihenfolge in den Feldern. Das Kästchen ist immer zu sehen, bei weniger als zwei Zwischenhalten ausgegraut. Haben Sie zwei oder mehr Zwischenhalte und nicht optimiert, zeigt die Seite nach **Ihrer eigenen Berechnung** (nicht bei einer geladenen Tour) unter dem Ergebnis einen **Tipp** („Sollte die Route nicht Ihren Vorstellungen entsprechen, versuchen Sie eine Optimierung der Zwischenstopps“) mit der Taste **Optimieren und neu berechnen**. Danach steht dort, ob die Reihenfolge geändert wurde oder schon die kürzeste war.
 4. **Fahrzeugtyp und Anzahl** (freiwillig): Sie planen mit „Doppeldecker“ oder „Kleinbus“ und der Zahl der Busse. Das konkrete Fahrzeug wählt der Disponent erst kurz vor der Fahrt. Der Typ bestimmt die Preise im Angebot.
@@ -14,7 +14,7 @@ Hier berechnen Sie eine Tour: **Strecke**, **Fahrzeit** und den **zeitlichen Abl
 6. **Abfahrt** (freiwillig): Mit Datum und Uhrzeit zeigt der Zeitplan echte Zeitpunkte, ohne Abfahrt den Versatz seit Beginn („+4:30“).
 7. **Strecke berechnen** (oder <kbd>Enter</kbd> in einem Ortsfeld, für das schon ein Ort gilt). Dafür genügen **Von** und **Nach**.
 
-Ein Ort, der schon einmal gesucht wurde, wird nicht erneut gesucht: Der Browser merkt sich die Orte zu Ihren Eingaben. Das schont das Tageskontingent des Routing-Dienstes. Groß- und Kleinschreibung, doppelte Leerzeichen und ein Komma oder Punkt am Ende spielen dabei keine Rolle.
+Ein eindeutiger Ort, der schon einmal gesucht wurde, wird sieben Tage lang nicht erneut gesucht: Der Browser merkt ihn sich. Das schont das Tageskontingent des Routing-Dienstes. Groß- und Kleinschreibung, doppelte Leerzeichen und ein Komma oder Punkt am Ende spielen dabei keine Rolle.
 
 Die Karte zeigt die Orte (A = Von, Zahlen = Über, Z = Nach) und die berechnete Strecke. Ändern Sie danach etwas an der Eingabe (zum Beispiel einen Halt), werden Zahlen und Zeitplan blass und mit einem Hinweis als **veraltet** gekennzeichnet. Sie berechnen mit **Strecke berechnen** neu. Klicken Sie stattdessen gleich auf **Als Vorlage speichern** oder **Angebot erstellen**, fragt ein Dialog, ob die Strecke zuerst neu berechnet werden soll. Ohne Ihr Ja wird nie neu berechnet und nie ein veraltetes Ergebnis gespeichert.
 
@@ -22,13 +22,17 @@ Die Karte zeigt die Orte (A = Von, Zahlen = Über, Z = Nach) und die berechnete 
 
 ## Den richtigen Ort wählen {#ort-waehlen}
 
-Die Ortssuche arbeitet mit dem Text, den Sie eingeben, und nimmt den besten Treffer. Bei einem Dorf ist das manchmal der Mittelpunkt der Gemeinde, der abseits im Wald liegen kann, oder eine Adresse ist dem Dienst unbekannt. Neben jedem Ortsfeld steht deshalb die Taste **Ort suchen**. Am sichersten wählen Sie jeden Ort gleich nach der Eingabe:
+Die Ortssuche arbeitet mit dem Text, den Sie eingeben. Ist der Ort **eindeutig**, wird er übernommen. **Passen mehrere Orte**, zum Beispiel bei „Neustadt“ oder „Biberach“, wird nicht gerechnet: Unter dem Feld öffnet sich die Liste mit den passenden Treffern, und Sie wählen den richtigen. Dasselbe geschieht, wenn der Dienst die **Hausnummer** oder den **Ortsteil** nicht kennt.
+
+**So vermeiden Sie Rückfragen:** Schreiben Sie die Postleitzahl dazu. „88400 Biberach“ ist eindeutig, „Biberach“ nicht. Bei Zielen im Ausland hilft das Land („Villach, Österreich“). Ohne Land werden deutsche Orte bevorzugt.
+
+Bei einem Dorf ist der gefundene Ort manchmal der Mittelpunkt der Gemeinde, der abseits im Wald liegen kann. Neben jedem Ortsfeld steht deshalb die Taste **Ort suchen**. Am sichersten wählen Sie jeden Ort gleich nach der Eingabe:
 
 1. Ort eingeben, dann <kbd>Enter</kbd> oder **Ort suchen**: Es erscheinen bis zu sechs **Treffer** des Ortsdienstes. Der Ort, der gerade gilt, hat ein Häkchen.
 2. Kennt der Dienst Ihre Adresse nicht, ändern Sie im kleinen **Suchfeld** der Auswahl den Text, zum Beispiel auf einen **Bahnhof, See oder Ortsteil in der Nähe**, und klicken **Suchen**.
 3. Wählen Sie den richtigen Treffer mit der Maus oder mit den <kbd>Pfeiltasten</kbd> und <kbd>Enter</kbd> (<kbd>Esc</kbd> schließt die Liste). Übernommen wird dessen **Lage**, der **Name** im Feld bleibt Ihr Text. Der Cursor springt ins nächste Ortsfeld; im letzten berechnet <kbd>Enter</kbd> die Strecke.
 
-Die Wahl wird für denselben Text gemerkt, die Auswahl fragt dieselbe Suche nicht noch einmal an (das schont das Kontingent des Dienstes). Unter dem Feld steht immer, welcher Ort gefunden wurde („Gefundener Ort“). Ist er gelb markiert, passt er offensichtlich nicht zu Ihrer Eingabe: Dann schreiben Sie genauer oder wählen einen anderen Treffer.
+Ihre Wahl gilt für **diese Planung** und wird mit ihr gespeichert. In einer neuen Planung wählen Sie bei demselben Text erneut. Hat die Berechnung die Liste geöffnet, stehen dort nur die passenden Orte; **Suchen** zeigt alle Treffer. Unter dem Feld steht immer, welcher Ort gefunden wurde („Gefundener Ort“). Ist er gelb markiert, passt er offensichtlich nicht zu Ihrer Eingabe: Dann schreiben Sie genauer oder wählen einen anderen Treffer.
 
 ## Betriebshof und Leerfahrten {#betriebshof}
 
@@ -129,3 +133,5 @@ Siehe [Mehrere Strecken und Fahrzeugtypen](/hilfe/belege#mehrere-strecken).
 - **„Der Routing-Dienst ist gerade ausgelastet“** oder **„Zu viele Anfragen“:** Eine Minute warten und noch einmal berechnen.
 
 > Die **Fahrzeit** stammt aus dem Lkw-Profil des Routing-Dienstes und kann von der Fahrt mit einem Reisebus abweichen. Vergleichen Sie die Werte mit echten Fahrten.
+
+**Quellen:** Ortssuche © openrouteservice by HeiGIT, Daten von OpenStreetMap, Who's On First und GeoNames. Lage der Postleitzahlen: [GeoNames](https://www.geonames.org), Lizenz [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), je Postleitzahl zusammengefasst.
