@@ -134,6 +134,10 @@ class PlaceMatcherTest extends TestCase
         $this->assertSame($m->options, array_slice($m->hits, 0, 6));
         $this->assertSame(['Baia Mare, MM, Rumänien', 'Wejherowo, PM, Polen'], array_map(fn ($h) => $h->label, array_slice($m->hits, 6)));
 
+        // Auch dahinter: deutsche Orte vor ausländischen, Landkreise ganz am Ende
+        $this->assertSame(['DEU', 'DEU', 'DEU', 'USA', 'USA', 'USA', 'DEU', 'DEU'], array_map(fn ($h) => $h->country, $this->match('89075 Ulm')->hits));
+        $this->assertSame('Stadtkreis Ulm, BW, Deutschland', $this->match('89075 Ulm')->hits[7]->label);
+
         $this->assertSame('Europa-Park, Rust, BW, Deutschland', $this->match('Europa-Park Rust')->hits[0]->label);
         $this->assertSame('Biberach an der Riß, BW, Deutschland', $this->match('88400 Biberach')->hits[0]->label);
     }
@@ -155,6 +159,36 @@ class PlaceMatcherTest extends TestCase
 
         $this->assertSame(PlaceMatch::UNIQUE, $m->status);
         $this->assertSame('2', $m->place->houseNumber);
+    }
+
+    /** Leerzeichen, Bindestrich oder zusammengeschrieben: Das ist beim Eingeben derselbe Name. */
+    public static function hyphens(): array
+    {
+        $otto = 'Otto Harzer Straße 2, 01156 Dresden-Cotta';
+        $haupt = 'Hauptstraße 5, 91522 Ansbach';
+
+        return [
+            ['Otto-Harzerstraße 2, Dresden', $otto], ['Ottoharzerstr. 2, Dresden', $otto], ['In-der-Wanne 47, Ulm', 'In der Wanne 47, 89075 Ulm'],
+            ['Haupt-Straße 5, 91522 Ansbach', $haupt], ['Haupt Str. 5, 91522 Ansbach', $haupt], ['Europapark Rust', 'Europa-Park Rust'], ['Europa Park, Rust', 'Europa-Park Rust'],
+        ];
+    }
+
+    #[DataProvider('hyphens')]
+    public function test_bindestrich_leerzeichen_und_zusammenschreibung_sind_gleich(string $query, string $recorded): void
+    {
+        $m = $this->match($query, self::real($recorded));
+
+        $this->assertSame(PlaceMatch::UNIQUE, $m->status);
+        $this->assertSame($this->match($recorded)->place->label, $m->place->label);
+    }
+
+    public function test_zusammenschreibung_verwechselt_keine_anderen_strassen(): void
+    {
+        $hits = self::real('Hauptstraße 5, 91522 Ansbach');
+
+        $this->assertSame(PlaceMatch::AMBIGUOUS, $this->match('Alte Hauptstraße 5, Ansbach', $hits)->status);
+        $this->assertSame(PlaceMatch::AMBIGUOUS, $this->match('Althauptstraße 5, Ansbach', $hits)->status);
+        $this->assertSame(PlaceMatch::AMBIGUOUS, $this->match('Hauptstraße 55, Ansbach', $hits)->status);
     }
 
     public static function neustadt(): array

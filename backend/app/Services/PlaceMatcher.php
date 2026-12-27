@@ -55,7 +55,7 @@ class PlaceMatcher
     /** @param  list<GeocodeHit>  $hits  in der Reihenfolge des Dienstes, ohne geratene Treffer */
     public function match(string $query, array $hits): PlaceMatch
     {
-        $usable = array_values(array_filter($hits, fn (GeocodeHit $h) => ! in_array($h->layer, self::AREA_LAYERS, true) && ! PeliasHits::isDistrict($this->nameOf($h))));
+        $usable = array_values(array_filter($hits, fn (GeocodeHit $h) => ! $this->isDistrictHit($h)));
         if ($usable === []) {
             return new PlaceMatch(PlaceMatch::NOT_FOUND, hits: $hits);
         }
@@ -83,7 +83,7 @@ class PlaceMatcher
     }
 
     /**
-     * Alle Treffer, die passenden zuerst. Die übrigen bleiben dahinter wählbar, in der Reihenfolge des Dienstes.
+     * Alle Treffer, die passenden zuerst. Die übrigen bleiben dahinter wählbar: deutsche, europäische, andere, zuletzt Landkreise.
      *
      * @param  list<GeocodeHit>  $fitting
      * @param  list<GeocodeHit>  $hits
@@ -91,7 +91,16 @@ class PlaceMatcher
      */
     private function first(array $fitting, array $hits): array
     {
-        return [...$fitting, ...array_values(array_filter($hits, fn (GeocodeHit $h) => ! in_array($h, $fitting, true)))];
+        $rest = array_values(array_filter($hits, fn (GeocodeHit $h) => ! in_array($h, $fitting, true)));
+        $rank = fn (GeocodeHit $h): int => match (true) {
+            $this->isDistrictHit($h) => 3,
+            $h->country === 'DEU' => 0,
+            in_array($h->country, self::EUROPE, true) => 1,
+            default => 2,
+        };
+        usort($rest, fn (GeocodeHit $a, GeocodeHit $b) => $rank($a) <=> $rank($b));
+
+        return [...$fitting, ...$rest];
     }
 
     // ---------- Eingabe zerlegen ----------
@@ -151,6 +160,18 @@ class PlaceMatcher
         return $h->name ?? trim(explode(',', $h->label)[0]);
     }
 
+    /** Ein Gebiet (Landkreis, Bundesland) statt eines Ortes */
+    private function isDistrictHit(GeocodeHit $h): bool
+    {
+        return in_array($h->layer, self::AREA_LAYERS, true) || PeliasHits::isDistrict($this->nameOf($h));
+    }
+
+    /** Suchmuster für einen Namen, bei dem Leerzeichen fehlen oder zusätzlich stehen dürfen: „haupt strasse“ und „hauptstrasse“. */
+    private function loose(string $name): string
+    {
+        return implode(' ?', array_map(fn (string $c) => preg_quote($c, '~'), str_split(str_replace(' ', '', $name))));
+    }
+
     /** @param  list<string>  $parts */
     private function nameFits(array $parts, GeocodeHit $h): bool
     {
@@ -171,13 +192,13 @@ class PlaceMatcher
         if ($h->street === null || $h->houseNumber === null) {
             return false;
         }
-        $address = ' '.$this->normalize($h->street.' '.$h->houseNumber).' ';
+        $address = '~(?<= )'.$this->loose($this->normalize($h->street)).' '.preg_quote($this->normalize($h->houseNumber), '~').'(?= )~';
 
         foreach ($parts as $i => $part) {
-            if (! str_contains(" $part ", $address)) {
+            if (! preg_match($address, " $part ")) {
                 continue;
             }
-            $rest = array_filter([...array_slice($parts, 0, $i), trim(str_replace($address, ' ', " $part ")), ...array_slice($parts, $i + 1)], fn (string $p) => $p !== '');
+            $rest = array_filter([...array_slice($parts, 0, $i), trim(preg_replace(['~ +~', $address], [' ', ''], " $part ")), ...array_slice($parts, $i + 1)], fn (string $p) => $p !== '');
 
             return collect($rest)->every(fn (string $p) => $this->isArea($p, $h, true));
         }
@@ -202,7 +223,7 @@ class PlaceMatcher
         }
 
         $name = $this->normalize($this->nameOf($h));
-        if (str_starts_with($whole, "$name ") && $this->isArea(substr($whole, strlen($name) + 1), $h)) {
+        if ($name !== '' && preg_match('~^'.$this->loose($name).' (.+)$~', $whole, $m) && $this->isArea($m[1], $h)) {
             return true;
         }
 
@@ -221,7 +242,7 @@ class PlaceMatcher
     private function sameName(string $typed, string $name, bool $town): bool
     {
         $full = $this->normalize($name);
-        if ($typed === $full) {
+        if ($typed !== '' && str_replace(' ', '', $typed) === str_replace(' ', '', $full)) {
             return true;
         }
         if (! $town || $typed === '') {
@@ -262,7 +283,7 @@ class PlaceMatcher
         $found = false;
         foreach ($hits as $h) {
             $street = $this->normalize((string) $h->street);
-            if ($street === '' || ! preg_match('~(?:^| )'.preg_quote($street, '~').' (\d\S*)~', implode(' ', $parts), $m)) {
+            if ($street === '' || ! preg_match('~(?:^| )'.$this->loose($street).' (\d\S*)~', implode(' ', $parts), $m)) {
                 continue;
             }
             if ($h->houseNumber !== null && $this->normalize($h->houseNumber) === $m[1]) {
