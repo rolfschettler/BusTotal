@@ -39,6 +39,17 @@ class OpenRouteService implements GeocodingProvider, RoutingProvider
 
     private const GEOCODE_FETCH = 8;
 
+    /**
+     * Ortssuche nur in Europa und mit Vorliebe für die Mitte Deutschlands. Ohne das sind bei „Ulm“ sieben von acht Treffern aus den USA und
+     * Kanada, und „Neustadt“ beginnt mit Baia Mare in Rumänien (Vergleich mit echten Suchen: docs/PLAN-ORTSSUCHE.md). Auslandsziele
+     * bleiben auffindbar, solange das Land in der Liste steht.
+     */
+    private const GEOCODE_AREA = [
+        'focus.point.lat' => 51.2,
+        'focus.point.lon' => 10.4,
+        'boundary.country' => 'DEU,AUT,CHE,LIE,ITA,FRA,ESP,PRT,POL,CZE,SVK,HUN,SVN,HRV,NLD,BEL,LUX,DNK,SWE,NOR,FIN,GBR,IRL,ROU,BGR,GRC,SRB,BIH,MNE,MKD,ALB,EST,LVA,LTU,MCO,SMR,AND,VAT,MLT,CYP,ISL,UKR,MDA',
+    ];
+
     // Die Zwischenspeicher-Schlüssel tragen eine Formatversion ("ors:v2:..."). Ändert sich, WAS abgelegt wird, die Version erhöhen:
     // Einträge des alten Formats (v1 waren Objekte, die sich nicht zurücklesen ließen) werden dann nie mehr gelesen.
 
@@ -135,9 +146,9 @@ class OpenRouteService implements GeocodingProvider, RoutingProvider
         }
         $limit = max(1, min(10, $limit));
 
-        $rows = $this->remember('ors:v4:geocode:'.sha1(mb_strtolower($query).'|'.self::GEOCODE_FETCH), self::GEOCODE_TTL, function () use ($query) {
+        $rows = $this->remember('ors:v5:geocode:'.sha1(mb_strtolower($query).'|'.self::GEOCODE_FETCH), self::GEOCODE_TTL, function () use ($query) {
             // Immer gleich viele holen (auch für limit=1): Die Sortierung unten braucht Auswahl, und der Zwischenspeicher gilt für alle.
-            $json = $this->send('get', '/geocode/search', ['text' => $query, 'size' => self::GEOCODE_FETCH, 'lang' => 'de']);
+            $json = $this->send('get', '/geocode/search', ['text' => $query, 'size' => self::GEOCODE_FETCH, 'lang' => 'de'] + self::GEOCODE_AREA);
 
             return PeliasHits::rows($json);
         });

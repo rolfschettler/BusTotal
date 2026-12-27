@@ -66,7 +66,7 @@ class PlaceMatcher
         $fits = array_values(array_filter($named, fn (GeocodeHit $h) => $country === null || $h->country === null || $h->country === $country));
         $fits = $this->byPostalCode($fits, $code, $country);
 
-        $options = $this->distinct($this->preferNear($fits));
+        $options = $this->townFirst($this->distinct($this->preferNear($fits)));
         if (count($options) === 1) {
             return new PlaceMatch(PlaceMatch::UNIQUE, $options[0], hits: $this->first($options, $hits));
         }
@@ -358,6 +358,21 @@ class PlaceMatcher
         $foreignFirst = $europe !== [] && $hits[0] === $europe[0] && $hits[0]->country !== 'DEU';
 
         return ($german !== [] && ! $foreignFirst ? $german : $europe) ?: $hits;
+    }
+
+    /**
+     * Passt genau eine Stadt oder Gemeinde und sonst nur gleichnamige Ortsteile anderer Gemeinden, ist die Stadt gemeint: „Ulm“ ist nicht der
+     * Ortsteil Ulm in Greifenstein. Den Ortsteil findet man mit PLZ oder Gemeinde.
+     *
+     * @param  list<GeocodeHit>  $hits
+     * @return list<GeocodeHit>
+     */
+    private function townFirst(array $hits): array
+    {
+        $towns = array_values(array_filter($hits, fn (GeocodeHit $h) => in_array($h->layer, ['locality', 'localadmin'], true)));
+        $districts = array_filter($hits, fn (GeocodeHit $h) => in_array($h->layer, ['neighbourhood', 'borough'], true));
+
+        return count($towns) === 1 && count($districts) === count($hits) - 1 ? $towns : $hits;
     }
 
     /**

@@ -1,0 +1,822 @@
+{
+    "abgefragt_am": "2026-12-27",
+    "dienst": "openrouteservice (Pelias), GET /pelias/v1/search, size=8, lang=de, focus.point 51.2/10.4, boundary.country Europa",
+    "quellen": "© openrouteservice by HeiGIT | OpenStreetMap, Who's On First, GeoNames",
+    "antworten": {
+        "Neustadt": {
+            "features": [
+                {
+                    "geometry": {
+                        "coordinates": [
+                            10.212283,
+                            50.32878
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "centroid",
+                        "confidence": 1,
+                        "country": "Deutschland",
+                        "country_a": "DEU",
+                        "county": "Landkreis Rhön-Grabfeld",
+                        "label": "Bad Neustadt a.d. Saale, BY, Deutschland",
+                        "layer": "locality",
+                        "localadmin": "Bad Neustadt a.d. Saale",
+                        "locality": "Bad Neustadt a.d. Saale",
+                        "match_type": "exact",
+                        "name": "Bad Neustadt a.d. Saale",
+                        "region": "Bayern",
+                        "source": "whosonfirst"
+                    }
+                },
+                {
+                    "geometry": {
+                        "coordinates": [
+                            9.110727,
+                            50.849771
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "centroid",
+                        "confidence": 1,
+                        "country": "Deutschland",
+                        "country_a": "DEU",
+                        "county": "Landkreis Marburg-Biedenkopf",
+                        "label": "Neustadt (Hessen), HE, Deutschland",
+                        "layer": "locality",
+                        "localadmin": "Neustadt (Hessen)",
+                        "locality": "Neustadt (Hessen)",
+                        "match_type": "exact",
+                        "name": "Neustadt (Hessen)",
+                        "region": "Hessen",
+                        "source": "whosonfirst"
+                    }
+                },
+                {
+                    "geometry": {
+                        "coordinates": [
+                            11.118235,
+                            50.327113
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "centroid",
+                        "confidence": 1,
+                        "country": "Deutschland",
+                        "country_a": "DEU",
+                        "county": "Coburg",
+                        "label": "Neustadt b. Coburg, BY, Deutschland",
+                        "layer": "locality",
+                        "localadmin": "Neustadt b. Coburg",
+                        "locality": "Neustadt b. Coburg",
+                        "match_type": "exact",
+                        "name": "Neustadt b. Coburg",
+                        "region": "Bayern",
+                        "source": "whosonfirst"
+                    }
+                },
+                {
+                    "geometry": {
+                        "coordinates": [
+                            9.454438,
+                            52.50652
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "centroid",
+                        "confidence": 1,
+                        "country": "Deutschland",
+                        "country_a": "DEU",
+                        "county": "Landkreis Hannover",
+                        "label": "Neustadt am Rübenberge, NI, Deutschland",
+                        "layer": "locality",
+                        "localadmin": "Neustadt am Rübenberge",
+                        "locality": "Neustadt am Rübenberge",
+                        "match_type": "exact",
+                        "name": "Neustadt am Rübenberge",
+                        "region": "Niedersachsen",
+                        "source": "whosonfirst"
+                    }
+                },
+                {
+                    "geometry": {
+                        "coordinates": [
+                            7.430902,
+                            50.621912
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "centroid",
+                        "confidence": 1,
+                        "country": "Deutschland",
+                        "country_a": "DEU",
+                        "county": "Neuwied",
+                        "label": "Neustadt (Wied), RP, Deutschland",
+                        "layer": "locality",
+                        "localadmin": "Asbach",
+                        "locality": "Neustadt (Wied)",
+                        "match_type": "exact",
+                        "name": "Neustadt (Wied)",
+                        "region": "Rheinland-Pfalz",
+                        "source": "whosonfirst"
+                    }
+                },
+                {
+                    "geometry": {
+                        "coordinates": [
+                            8.153556,
+                            49.34987
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "centroid",
+                        "confidence": 1,
+                        "country": "Deutschland",
+                        "country_a": "DEU",
+                        "county": "Neustadt an der Weinstraße",
+                        "label": "Neustadt an der Weinstraße, RP, Deutschland",
+                        "layer": "locality",
+                        "localadmin": "Neustadt an der Weinstraße",
+                        "locality": "Neustadt an der Weinstraße",
+                        "match_type": "exact",
+                        "name": "Neustadt an der Weinstraße",
+                        "region": "Rheinland-Pfalz",
+                        "source": "whosonfirst"
+                    }
+                },
+                {
+                    "geometry": {
+                        "coordinates": [
+                            10.820345,
+                            54.103239
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "centroid",
+                        "confidence": 1,
+                        "country": "Deutschland",
+                        "country_a": "DEU",
+                        "county": "Ostholstein",
+                        "label": "Neustadt in Holstein, SH, Deutschland",
+                        "layer": "locality",
+                        "localadmin": "Neustadt in Holstein",
+                        "locality": "Neustadt in Holstein",
+                        "match_type": "exact",
+                        "name": "Neustadt in Holstein",
+                        "region": "Schleswig-Holstein",
+                        "source": "whosonfirst"
+                    }
+                },
+                {
+                    "geometry": {
+                        "coordinates": [
+                            18.159783,
+                            54.650874
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "centroid",
+                        "confidence": 1,
+                        "country": "Polen",
+                        "country_a": "POL",
+                        "county": "Powiat Wejherowski",
+                        "label": "Wejherowo, PM, Polen",
+                        "layer": "locality",
+                        "localadmin": "Wejherowo",
+                        "locality": "Wejherowo",
+                        "match_type": "exact",
+                        "name": "Wejherowo",
+                        "region": "Woiwodschaft Pommern",
+                        "source": "whosonfirst"
+                    }
+                }
+            ]
+        },
+        "Rom": {
+            "features": [
+                {
+                    "geometry": {
+                        "coordinates": [
+                            12.528091,
+                            41.878243
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "centroid",
+                        "confidence": 1,
+                        "country": "Italien",
+                        "country_a": "ITA",
+                        "label": "Rom, RM, Italien",
+                        "layer": "locality",
+                        "localadmin": "Rome",
+                        "locality": "Rom",
+                        "match_type": "exact",
+                        "name": "Rom",
+                        "region": "Rom",
+                        "source": "whosonfirst"
+                    }
+                },
+                {
+                    "geometry": {
+                        "coordinates": [
+                            11.458709,
+                            47.295395
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "centroid",
+                        "confidence": 1,
+                        "country": "Österreich",
+                        "country_a": "AUT",
+                        "county": "Bezirk Innsbruck-Land",
+                        "label": "Rum, TR, Österreich",
+                        "layer": "locality",
+                        "localadmin": "Thaur",
+                        "locality": "Rum",
+                        "match_type": "exact",
+                        "name": "Rum",
+                        "region": "Tirol",
+                        "source": "whosonfirst"
+                    }
+                },
+                {
+                    "geometry": {
+                        "coordinates": [
+                            11.422272,
+                            47.307798
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "centroid",
+                        "confidence": 1,
+                        "country": "Österreich",
+                        "country_a": "AUT",
+                        "county": "Bezirk Innsbruck-Land",
+                        "label": "Rum, TR, Österreich",
+                        "layer": "localadmin",
+                        "localadmin": "Rum",
+                        "match_type": "exact",
+                        "name": "Rum",
+                        "region": "Tirol",
+                        "source": "whosonfirst"
+                    }
+                },
+                {
+                    "geometry": {
+                        "coordinates": [
+                            11.94866,
+                            53.44472
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "centroid",
+                        "confidence": 1,
+                        "country": "Deutschland",
+                        "country_a": "DEU",
+                        "county": "Ludwigslust-Parchim",
+                        "label": "Rom, MV, Deutschland",
+                        "layer": "locality",
+                        "localadmin": "Parchimer Umland",
+                        "locality": "Rom",
+                        "match_type": "exact",
+                        "name": "Rom",
+                        "region": "Mecklenburg-Vorpommern",
+                        "source": "whosonfirst"
+                    }
+                },
+                {
+                    "geometry": {
+                        "coordinates": [
+                            4.00512,
+                            50.81898
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "centroid",
+                        "confidence": 1,
+                        "country": "Belgien",
+                        "country_a": "BEL",
+                        "county": "Aalst",
+                        "label": "Rogen, OV, Belgien",
+                        "layer": "locality",
+                        "localadmin": "Ninove",
+                        "locality": "Rogen",
+                        "match_type": "exact",
+                        "name": "Rogen",
+                        "region": "Ostflandern",
+                        "source": "whosonfirst"
+                    }
+                },
+                {
+                    "geometry": {
+                        "coordinates": [
+                            9.64906,
+                            56.2828
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "centroid",
+                        "confidence": 1,
+                        "country": "Dänemark",
+                        "country_a": "DNK",
+                        "label": "Rogen, MJ, Dänemark",
+                        "layer": "locality",
+                        "localadmin": "Silkeborg",
+                        "locality": "Rogen",
+                        "match_type": "exact",
+                        "name": "Rogen",
+                        "region": "Midtjylland",
+                        "source": "whosonfirst"
+                    }
+                },
+                {
+                    "geometry": {
+                        "coordinates": [
+                            8.3055,
+                            56.51879
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "centroid",
+                        "confidence": 1,
+                        "country": "Dänemark",
+                        "country_a": "DNK",
+                        "label": "Rom By, MJ, Dänemark",
+                        "layer": "locality",
+                        "localadmin": "Lemvig",
+                        "locality": "Rom By",
+                        "match_type": "exact",
+                        "name": "Rom By",
+                        "region": "Midtjylland",
+                        "source": "whosonfirst"
+                    }
+                },
+                {
+                    "geometry": {
+                        "coordinates": [
+                            10.4996,
+                            45.62576
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "centroid",
+                        "confidence": 1,
+                        "country": "Italien",
+                        "country_a": "ITA",
+                        "label": "Rogen, BS, Italien",
+                        "layer": "locality",
+                        "localadmin": "Roè Volciano",
+                        "locality": "Rogen",
+                        "match_type": "exact",
+                        "name": "Rogen",
+                        "region": "Brescia",
+                        "source": "whosonfirst"
+                    }
+                }
+            ]
+        },
+        "Ulm": {
+            "features": [
+                {
+                    "geometry": {
+                        "coordinates": [
+                            9.964547,
+                            48.396637
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "centroid",
+                        "confidence": 1,
+                        "country": "Deutschland",
+                        "country_a": "DEU",
+                        "county": "Ulm",
+                        "label": "Ulm, BW, Deutschland",
+                        "layer": "locality",
+                        "localadmin": "Ulm",
+                        "locality": "Ulm",
+                        "match_type": "exact",
+                        "name": "Ulm",
+                        "region": "Baden-Württemberg",
+                        "source": "whosonfirst"
+                    }
+                },
+                {
+                    "geometry": {
+                        "coordinates": [
+                            22.75278,
+                            45.78831
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "centroid",
+                        "confidence": 1,
+                        "country": "Rumänien",
+                        "country_a": "ROU",
+                        "label": "Ulm, HD, Rumänien",
+                        "layer": "locality",
+                        "locality": "Ulm",
+                        "match_type": "exact",
+                        "name": "Ulm",
+                        "region": "Hunedoara",
+                        "source": "whosonfirst"
+                    }
+                },
+                {
+                    "geometry": {
+                        "coordinates": [
+                            0.123563,
+                            52.601103
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "centroid",
+                        "confidence": 1,
+                        "country": "Vereinigtes Königreich",
+                        "country_a": "GBR",
+                        "county": "Cambridgeshire",
+                        "label": "Ulmen, England, Vereinigtes Königreich",
+                        "layer": "localadmin",
+                        "localadmin": "Ulmen",
+                        "match_type": "exact",
+                        "name": "Ulmen",
+                        "region": "Cambridgeshire",
+                        "source": "whosonfirst"
+                    }
+                },
+                {
+                    "geometry": {
+                        "coordinates": [
+                            9.5557,
+                            50.36085
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "centroid",
+                        "confidence": 0.6,
+                        "country": "Deutschland",
+                        "country_a": "DEU",
+                        "county": "Main-Kinzig-Kreis",
+                        "label": "Ulmen, Schlüchtern, HE, Deutschland",
+                        "layer": "neighbourhood",
+                        "localadmin": "Schlüchtern",
+                        "locality": "Schlüchtern",
+                        "match_type": "fallback",
+                        "name": "Ulmen",
+                        "neighbourhood": "Ulmen",
+                        "region": "Hessen",
+                        "source": "whosonfirst"
+                    }
+                },
+                {
+                    "geometry": {
+                        "coordinates": [
+                            8.29931,
+                            50.58182
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "centroid",
+                        "confidence": 0.6,
+                        "country": "Deutschland",
+                        "country_a": "DEU",
+                        "county": "Lahn-Dill-Kreis",
+                        "label": "Ulm, Greifenstein, HE, Deutschland",
+                        "layer": "neighbourhood",
+                        "localadmin": "Greifenstein",
+                        "locality": "Greifenstein",
+                        "match_type": "fallback",
+                        "name": "Ulm",
+                        "neighbourhood": "Ulm",
+                        "region": "Hessen",
+                        "source": "whosonfirst"
+                    }
+                },
+                {
+                    "geometry": {
+                        "coordinates": [
+                            9.2059,
+                            53.51893
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "centroid",
+                        "confidence": 0.6,
+                        "country": "Deutschland",
+                        "country_a": "DEU",
+                        "county": "Stade",
+                        "label": "Ulmen, Bremervörde, NI, Deutschland",
+                        "layer": "neighbourhood",
+                        "localadmin": "Fredenbeck",
+                        "locality": "Bremervörde",
+                        "match_type": "fallback",
+                        "name": "Ulmen",
+                        "neighbourhood": "Ulmen",
+                        "region": "Niedersachsen",
+                        "source": "whosonfirst"
+                    }
+                }
+            ]
+        },
+        "Wien": {
+            "features": [
+                {
+                    "geometry": {
+                        "coordinates": [
+                            16.348388,
+                            48.198674
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "centroid",
+                        "confidence": 1,
+                        "country": "Österreich",
+                        "country_a": "AUT",
+                        "label": "Wien, Österreich",
+                        "layer": "locality",
+                        "localadmin": "Wien",
+                        "locality": "Wien",
+                        "match_type": "exact",
+                        "name": "Wien",
+                        "region": "Wien",
+                        "source": "whosonfirst"
+                    }
+                },
+                {
+                    "geometry": {
+                        "coordinates": [
+                            16.096632,
+                            48.192288
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "centroid",
+                        "confidence": 0.4,
+                        "country": "Österreich",
+                        "country_a": "AUT",
+                        "county": "Bezirk Wien-Umgebung",
+                        "label": "Bezirk Wien-Umgebung, NO, Österreich",
+                        "layer": "county",
+                        "match_type": "fallback",
+                        "name": "Bezirk Wien-Umgebung",
+                        "region": "Niederösterreich",
+                        "source": "whosonfirst"
+                    }
+                }
+            ]
+        },
+        "Villach": {
+            "features": [
+                {
+                    "geometry": {
+                        "coordinates": [
+                            13.843434,
+                            46.612607
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "centroid",
+                        "confidence": 1,
+                        "country": "Österreich",
+                        "country_a": "AUT",
+                        "county": "Villach",
+                        "label": "Villach, KA, Österreich",
+                        "layer": "locality",
+                        "localadmin": "Villach",
+                        "match_type": "exact",
+                        "name": "Villach",
+                        "region": "Kärnten",
+                        "source": "whosonfirst"
+                    }
+                }
+            ]
+        },
+        "Europa-Park Rust": {
+            "features": [
+                {
+                    "geometry": {
+                        "coordinates": [
+                            7.717536,
+                            48.267678
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "centroid",
+                        "confidence": 1,
+                        "country": "Deutschland",
+                        "country_a": "DEU",
+                        "county": "Ortenaukreis",
+                        "label": "Europa-Park-Straße, Rust, BW, Deutschland",
+                        "layer": "street",
+                        "localadmin": "Ettenheim",
+                        "locality": "Rust",
+                        "match_type": "exact",
+                        "name": "Europa-Park-Straße",
+                        "region": "Baden-Württemberg",
+                        "source": "openstreetmap",
+                        "street": "Europa-Park-Straße"
+                    }
+                },
+                {
+                    "geometry": {
+                        "coordinates": [
+                            7.721168,
+                            48.264828
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "point",
+                        "confidence": 0.8,
+                        "country": "Deutschland",
+                        "country_a": "DEU",
+                        "county": "Ortenaukreis",
+                        "housenumber": "2",
+                        "label": "Europa-Park, Rust, BW, Deutschland",
+                        "layer": "venue",
+                        "localadmin": "Ettenheim",
+                        "locality": "Rust",
+                        "match_type": "fallback",
+                        "name": "Europa-Park",
+                        "postalcode": "77977",
+                        "region": "Baden-Württemberg",
+                        "source": "openstreetmap",
+                        "street": "Europa-Park-Straße"
+                    }
+                },
+                {
+                    "geometry": {
+                        "coordinates": [
+                            7.721273,
+                            48.269538
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "point",
+                        "confidence": 0.8,
+                        "country": "Deutschland",
+                        "country_a": "DEU",
+                        "county": "Ortenaukreis",
+                        "label": "Europa-Park Reserviertes Parken, Rust, BW, Deutschland",
+                        "layer": "venue",
+                        "localadmin": "Ettenheim",
+                        "locality": "Rust",
+                        "match_type": "fallback",
+                        "name": "Europa-Park Reserviertes Parken",
+                        "postalcode": "77977",
+                        "region": "Baden-Württemberg",
+                        "source": "openstreetmap",
+                        "street": "Europa-Park-Straße"
+                    }
+                },
+                {
+                    "geometry": {
+                        "coordinates": [
+                            7.721746,
+                            48.268832
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "point",
+                        "confidence": 0.8,
+                        "country": "Deutschland",
+                        "country_a": "DEU",
+                        "county": "Ortenaukreis",
+                        "housenumber": "2",
+                        "label": "Europa-Park Haupteingang, Rust, BW, Deutschland",
+                        "layer": "venue",
+                        "localadmin": "Ettenheim",
+                        "locality": "Rust",
+                        "match_type": "fallback",
+                        "name": "Europa-Park Haupteingang",
+                        "postalcode": "77977",
+                        "region": "Baden-Württemberg",
+                        "source": "openstreetmap",
+                        "street": "Europa-Park-Straße"
+                    }
+                },
+                {
+                    "geometry": {
+                        "coordinates": [
+                            7.722154,
+                            48.268647
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "point",
+                        "confidence": 0.8,
+                        "country": "Deutschland",
+                        "country_a": "DEU",
+                        "county": "Ortenaukreis",
+                        "label": "Europa-Park Rock Café, Rust, BW, Deutschland",
+                        "layer": "venue",
+                        "localadmin": "Ettenheim",
+                        "locality": "Rust",
+                        "match_type": "fallback",
+                        "name": "Europa-Park Rock Café",
+                        "postalcode": "77977",
+                        "region": "Baden-Württemberg",
+                        "source": "openstreetmap",
+                        "street": "Europa-Park-Straße"
+                    }
+                },
+                {
+                    "geometry": {
+                        "coordinates": [
+                            17.119332,
+                            46.553387
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "centroid",
+                        "confidence": 1,
+                        "country": "Ungarn",
+                        "country_a": "HUN",
+                        "label": "Európa park, Zalakaros, ZA, Ungarn",
+                        "layer": "street",
+                        "locality": "Zalakaros",
+                        "match_type": "exact",
+                        "name": "Európa park",
+                        "region": "Zala",
+                        "source": "openstreetmap",
+                        "street": "Európa park"
+                    }
+                },
+                {
+                    "geometry": {
+                        "coordinates": [
+                            -0.10753,
+                            53.579856
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "centroid",
+                        "confidence": 1,
+                        "country": "Vereinigtes Königreich",
+                        "country_a": "GBR",
+                        "county": "North East Lincolnshire",
+                        "label": "Europa Park, Great Coates, England, Vereinigtes Königreich",
+                        "layer": "street",
+                        "localadmin": "Great Coates Civil Parish",
+                        "locality": "Great Coates",
+                        "match_type": "exact",
+                        "name": "Europa Park",
+                        "region": "Lincolnshire",
+                        "source": "openstreetmap",
+                        "street": "Europa Park"
+                    }
+                },
+                {
+                    "geometry": {
+                        "coordinates": [
+                            -0.579884,
+                            51.247993
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "centroid",
+                        "confidence": 1,
+                        "country": "Vereinigtes Königreich",
+                        "country_a": "GBR",
+                        "county": "Surrey",
+                        "label": "Europa Park Road, Guildford, England, Vereinigtes Königreich",
+                        "layer": "street",
+                        "locality": "Guildford",
+                        "match_type": "exact",
+                        "name": "Europa Park Road",
+                        "region": "Surrey",
+                        "source": "openstreetmap",
+                        "street": "Europa Park Road"
+                    }
+                }
+            ]
+        },
+        "Hauptstraße 5, 91522 Ansbach": {
+            "features": [
+                {
+                    "geometry": {
+                        "coordinates": [
+                            10.621255,
+                            49.315368
+                        ]
+                    },
+                    "properties": {
+                        "accuracy": "point",
+                        "confidence": 1,
+                        "country": "Deutschland",
+                        "country_a": "DEU",
+                        "county": "Ansbach",
+                        "housenumber": "5",
+                        "label": "Hauptstraße 5, Ansbach, BY, Deutschland",
+                        "layer": "address",
+                        "localadmin": "Ansbach",
+                        "locality": "Ansbach",
+                        "match_type": "exact",
+                        "name": "Hauptstraße 5",
+                        "postalcode": "91522",
+                        "region": "Bayern",
+                        "source": "openstreetmap",
+                        "street": "Hauptstraße"
+                    }
+                }
+            ]
+        }
+    }
+}

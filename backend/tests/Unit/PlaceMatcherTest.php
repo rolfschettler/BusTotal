@@ -142,6 +142,30 @@ class PlaceMatcherTest extends TestCase
         $this->assertSame('Biberach an der Riß, BW, Deutschland', $this->match('88400 Biberach')->hits[0]->label);
     }
 
+    // ---------- Echte Antworten mit Schwerpunkt Deutschland und nur Europa (so fragt das Programm) ----------
+
+    public function test_antworten_mit_schwerpunkt_deutschland(): void
+    {
+        $answers = json_decode(file_get_contents(__DIR__.'/../Fixtures/geocoding/pelias-europa-2026-12-27.json'), true)['antworten'];
+        $match = fn (string $q) => $this->match($q, PeliasHits::toHits(PeliasHits::rows($answers[$q])));
+
+        foreach ([
+            'Ulm' => 'Ulm, BW, Deutschland',   // geht vor dem Ortsteil Ulm in Greifenstein
+            'Wien' => 'Wien, Österreich',
+            'Villach' => 'Villach, KA, Österreich',
+            'Europa-Park Rust' => 'Europa-Park, Rust, BW, Deutschland',
+            'Hauptstraße 5, 91522 Ansbach' => 'Hauptstraße 5, Ansbach, BY, Deutschland',
+        ] as $query => $label) {
+            $this->assertSame($label, $match($query)->place?->label, $query);
+        }
+
+        $this->assertCount(7, $match('Neustadt')->options);
+        $this->assertSame(['Rom, RM, Italien', 'Rom, MV, Deutschland'], array_map(fn ($h) => $h->label, $match('Rom')->options));
+
+        // Der Ortsteil bleibt mit seiner Gemeinde erreichbar
+        $this->assertSame('Ulm, Greifenstein, HE, Deutschland', $this->match('Ulm, Greifenstein', PeliasHits::toHits(PeliasHits::rows($answers['Ulm'])))->place?->label);
+    }
+
     // ---------- Schreibweisen ----------
 
     public static function spellings(): array

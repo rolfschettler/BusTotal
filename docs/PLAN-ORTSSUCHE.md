@@ -48,6 +48,21 @@ Postleitzahlen 89075, 88400, 88487 und 89250 war darin von Hand angenommen.
    müssen als derselbe Name gelten. Mein früherer Vorschlag im Angebotsdienst hatte diesen Fehler.
 4. In der Liste stehen gleich lautende Treffer: „Biberach, BW, Deutschland“ dreimal bei „88400 Biberach“. So kann niemand wählen.
 
+### Nachtrag: Schwerpunkt Deutschland, nur Europa (2026-12-27, weitere 10 Suchen)
+Auf Rückfrage des Nutzers („Wieso werden Treffer in Deutschland nicht favorisiert?“). Die Anfrage schickt jetzt einen Schwerpunkt in der Mitte Deutschlands
+(`focus.point`) und eine Liste europäischer Länder (`boundary.country`) mit. Es bleibt bei einer Anfrage je Ortsfeld.
+
+| Eingabe | Vorher | Mit Schwerpunkt und Europa |
+|---|---|---|
+| Ulm | 1 deutscher Treffer, 7 aus USA und Kanada | Ulm, BW zuerst, dazu der Ortsteil Ulm in Greifenstein; keine USA |
+| Neustadt | Baia Mare (Rumänien) zuerst, 6 deutsche | 7 deutsche zuerst, Wejherowo zuletzt |
+| Rom | nicht abgefragt | Rom in Italien und Rom in Mecklenburg-Vorpommern: wird gefragt |
+| Villach | nicht abgefragt | Villach, Kärnten |
+| Wien, Europa-Park Rust, Hauptstraße 5 in Ansbach | richtig | unverändert richtig |
+
+Der Schwerpunkt allein genügt nicht: Bei „Ulm“ blieben USA und Kanada. Testdaten: `pelias-europa-2026-12-27.json`. Ziele außerhalb der Länderliste
+(`GEOCODE_AREA` in `OpenRouteService`), zum Beispiel in der Türkei, findet die Suche nicht mehr.
+
 ## Die Regeln (`PlaceMatcher`)
 Es sind die fünf Regeln aus deinem Auftrag. Die Reihenfolge und die Grenzwerte sind mein Vorschlag.
 1. **Aussortieren:** geraten (Sicherheit unter 0,5, wie heute), Landkreise, Stadtkreise, Bezirke, Regionen. „Kreisfreie Stadt …“ kommt dazu.
@@ -63,6 +78,8 @@ Es sind die fünf Regeln aus deinem Auftrag. Die Reihenfolge und die Grenzwerte 
    genanntes Land („AT“, „Österreich“) geht immer vor.
 7. **Nahe Treffer zusammenfassen:** gleichnamige Orte bis 3 km, Adressen und Einrichtungen bis 300 m. Es gilt der erste. Völlig gleich benannte
    Treffer im selben Kreis gelten bis 15 km als ein Ort, denn auswählen könnte sie niemand.
+8. **Stadt vor Ortsteil** (Nachtrag): Passt genau eine Stadt oder Gemeinde und sonst nur gleichnamige Ortsteile anderer Gemeinden, gilt die Stadt.
+   „Ulm“ ist also nicht der Ortsteil in Greifenstein; den findet man mit „Ulm, Greifenstein“ oder der PLZ.
 
 Bleibt genau einer: **eindeutig**. Bleiben mehrere, oder passt keiner genau: **mehrdeutig**, mit den Treffern zur Wahl. Bleibt nach Regel 1 nichts:
 **nicht gefunden**. Der `PlaceMatcher` rechnet nur mit Treffern und ruft selbst keinen Dienst auf.

@@ -24,7 +24,7 @@ Die Karte zeigt die Orte (A = Von, Zahlen = Über, Z = Nach) und die berechnete 
 
 Die Ortssuche arbeitet mit dem Text, den Sie eingeben. Ist der Ort **eindeutig**, wird er übernommen. **Passen mehrere Orte**, zum Beispiel bei „Neustadt“ oder „Biberach“, wird nicht gerechnet: Unter dem Feld öffnet sich die Liste mit den passenden Treffern, und Sie wählen den richtigen. Dasselbe geschieht, wenn der Dienst die **Hausnummer** oder den **Ortsteil** nicht kennt.
 
-**So vermeiden Sie Rückfragen:** Schreiben Sie die Postleitzahl dazu. „88400 Biberach“ ist eindeutig, „Biberach“ nicht. Bei Zielen im Ausland hilft das Land („Villach, Österreich“). Ohne Land werden deutsche Orte bevorzugt.
+**So vermeiden Sie Rückfragen:** Schreiben Sie die Postleitzahl dazu. „88400 Biberach“ ist eindeutig, „Biberach“ nicht. Bei Zielen im Ausland hilft das Land („Villach, Österreich“). Ohne Land werden deutsche Orte bevorzugt. Gesucht wird nur in Europa. Heißt ein Ortsteil wie eine Stadt, gilt die Stadt: Schreiben Sie für den Ortsteil die Gemeinde oder die Postleitzahl dazu („Ulm, Greifenstein“).
 
 Bei einem Dorf ist der gefundene Ort manchmal der Mittelpunkt der Gemeinde, der abseits im Wald liegen kann. Neben jedem Ortsfeld steht deshalb die Taste **Ort suchen**. Am sichersten wählen Sie jeden Ort gleich nach der Eingabe:
 

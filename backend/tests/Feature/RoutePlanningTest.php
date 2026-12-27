@@ -149,6 +149,19 @@ class RoutePlanningTest extends TestCase
         });
     }
 
+    public function test_gesucht_wird_nur_in_europa_mit_schwerpunkt_deutschland(): void
+    {
+        Http::fake(['*/pelias/v1/search*' => Http::response(['features' => []])]);
+
+        $this->as(Role::Admin)->getJson('/api/geocode?q=Ulm')->assertOk();
+
+        Http::assertSent(function (Request $r) {
+            $countries = explode(',', $r['boundary.country']);
+
+            return str_contains($r->url(), 'focus.point.lat=51.2') && in_array('DEU', $countries, true) && in_array('AUT', $countries, true) && ! in_array('USA', $countries, true);
+        });
+    }
+
     public function test_adresssuche_prueft_die_eingabe(): void
     {
         Http::fake();

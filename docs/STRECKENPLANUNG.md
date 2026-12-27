@@ -163,7 +163,7 @@ Seite `/streckenplanung` (Menü „Planung“, nur Admin und Disponent), Hilfeth
   fehlen die Abschnitte (`segments`), die Leerfahrten und Zeitplan brauchen. Der Linienzug wird in `OpenRouteService::thin()` auf höchstens 1500 Punkte ausgedünnt.
 - Fehlercodes des Dienstes: 2010 = Ort nicht auf einer Straße, 2009 = keine Route zwischen den Orten (mit Fahrzeugmaßen oft eine zu niedrige Unterführung
   oder Gewichtsgrenze), 2004 = Anfrage zu groß, 2007 = falscher Medientyp.
-- Ortssuche (Pelias): trifft Namen aus OpenStreetMap, „Ulm Hbf“ statt „Ulm Hauptbahnhof“; Länderfilter nicht gesetzt wegen Auslandstouren.
+- Ortssuche (Pelias): trifft Namen aus OpenStreetMap, „Ulm Hbf“ statt „Ulm Hauptbahnhof“; gesucht wird nur in Europa mit Schwerpunkt Deutschland (`GEOCODE_AREA` in `OpenRouteService`; fehlt ein Zielland, dort ergänzen).
 - Beispiel Ansbach → Ulm → München → Ansbach (Setra S 515 HD, 3,65 × 2,55 × 12 m, 18 t): 501 km, 7:02 Std. reine Fahrzeit (Ø 71 km/h).
 - **Zwischenspeicher:** Es werden nur einfache Arrays abgelegt, nie Objekte. Laravel gibt eigene Klassen beim Zurücklesen nicht frei (`__PHP_Incomplete_Class`):
   Die erste Suche ging, jede gleiche zweite gab einen Serverfehler. Die Schlüssel tragen eine Formatversion (`ors:v2:…`); ändert sich das Abgelegte, Version erhöhen.
