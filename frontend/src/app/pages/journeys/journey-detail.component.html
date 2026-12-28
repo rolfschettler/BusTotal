@@ -81,6 +81,52 @@
 
 <div class="form-cols">
 <div>
+  <!-- Abgleich: nur sichtbar, wenn etwas fehlt oder nicht zusammenpasst -->
+  @if (!cancelled() && (unplanned().length || differences().length)) {
+  <div class="form-area mb-3">
+    <div class="section-title">Abgleich <app-help-link topic="belege" anchor="abgleich" label="Abgleich" /></div>
+    @for (c of unplanned(); track c.section_id) {
+      <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+        <span>@if (unplanned().length > 1) { „{{ c.label }}“: } Die Strecke ist noch nicht geplant. Planen Sie sie vor den Uhrzeiten, dann schlägt der Fahrtauftrag Zeiten und Kilometer vor.</span>
+        @if (canChange()) {
+          <a class="btn btn-sm btn-outline-secondary" routerLink="/streckenplanung" [queryParams]="{ journey: j.id, section: c.section_id }"><i class="bi bi-signpost-split me-1" aria-hidden="true"></i>Strecke planen</a>
+        }
+      </div>
+    }
+    @if (differences().length) {
+    <div class="table-responsive">
+      <table class="table align-middle mb-0">
+        <thead><tr><th scope="col">Was</th><th scope="col">Eingetragen</th><th scope="col">Nach der Strecke</th><th scope="col">Lösung</th></tr></thead>
+        <tbody>
+          @for (c of differences(); track $index) {
+            <tr>
+              <td>
+                <i class="bi bi-exclamation-triangle text-danger me-1" aria-hidden="true"></i>
+                {{ c.label }}
+                @if (c.kind === 'zu_knapp') { <div class="small text-danger">Zu knapp, das ist nicht zu schaffen</div> }
+              </td>
+              <td>{{ c.entered }}{{ c.order_id ? ' Uhr' : '' }}</td>
+              <td>{{ c.order_id ? 'etwa ' + c.planned + ' Uhr' : c.planned }}</td>
+              <td>
+                @if (canChange()) {
+                  <div class="d-flex flex-wrap gap-2">
+                  @if (c.kind === 'rueckfahrt_fehlt') {
+                    <a class="btn btn-sm btn-outline-secondary" routerLink="/streckenplanung" [queryParams]="{ journey: j.id, section: c.section_id, return: 1 }">Rückfahrt ergänzen</a>
+                    <button type="button" class="btn btn-sm btn-outline-secondary" [disabled]="busy()" (click)="confirmOneWay(c.section_id)">Nur Hinfahrt</button>
+                  } @else {
+                    <a class="btn btn-sm btn-outline-secondary" [routerLink]="['/fahrtauftraege', c.order_id]">Zeiten anpassen</a>
+                  }
+                  </div>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    }
+  </div>
+  }
   <div class="form-area mb-3">
     <div class="section-title">Strecken</div>
     <div class="table-responsive">
@@ -110,7 +156,7 @@
                   <div class="small text-body-secondary">Von Hand eingetragen, ohne Tour</div>
                 }
                 @if (s.trip; as t) {
-                  <div class="small text-body-secondary">{{ t.from }} → {{ t.to }}</div>
+                  <div class="small text-body-secondary">{{ t.from }} → {{ t.to }}{{ t.round_trip ? ' → zurück' : '' }}</div>
                 }
               </td>
               <td>
@@ -128,6 +174,7 @@
                       ? 'Diese Strecke wurde geändert. Im Entwurf stehen noch die alten Preise. „Aktualisieren“ rechnet sie neu.'
                       : 'Diese Strecke wurde nach dem Festschreiben geändert. Der festgeschriebene Beleg behält seinen Stand, bis eine neue Fassung ihn ersetzt.'">geändert</span>
                   }
+                  @case ('von_hand') { <span class="badge text-bg-light border" title="Der Preis im Beleg ist von Hand eingetragen. Änderungen an der Strecke ändern ihn nicht.">Preis von Hand</span> }
                   @case ('aktuell') { <span class="badge text-bg-light border" title="Der Beleg passt zu dieser Strecke.">aktuell</span> }
                 }
               </td>

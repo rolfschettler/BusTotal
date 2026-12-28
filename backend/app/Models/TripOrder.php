@@ -171,6 +171,34 @@ class TripOrder extends Model
         ];
     }
 
+    /**
+     * Die fehlenden Eckdaten beim Namen, für Texte und Tasten: „Uhrzeiten“ => „Uhrzeiten (Abfahrt Betriebshof, Rückkehr Betriebshof)“.
+     * Bei mehreren Strecken steht dabei, welche gemeint ist.
+     *
+     * @return array<string, string> kurz (für die Taste) => genau
+     */
+    public function missingFacts(): array
+    {
+        $for = fn (TripOrderLeg $l) => $this->legs->count() > 1 ? " für „{$l->title}“" : '';
+        $places = $this->legs->filter(fn (TripOrderLeg $l) => $l->destinationText() === '')->map(fn (TripOrderLeg $l) => 'Ziel'.$for($l));
+        $times = [];
+        $open = 0;
+        foreach ($this->legs as $leg) {
+            $labels = $leg->labels();
+            $names = array_keys(array_filter([$labels['start'] => $leg->starts_at === null, $labels['end'] => $leg->ends_at === null]));
+            $open += count($names);
+            if ($names !== []) {
+                $times[] = (count($names) > 1 ? 'Uhrzeiten' : 'Uhrzeit').$for($leg).' ('.implode(', ', $names).')';
+            }
+        }
+
+        return array_filter([
+            'Datum' => $this->date_from === null ? 'Datum' : '',
+            'Ziel' => $places->implode(', '),
+            $open > 1 ? 'Uhrzeiten' : 'Uhrzeit' => implode(', ', $times),
+        ]);
+    }
+
     /** Mit der Reise abgesagt: wird nicht mehr disponiert, behält aber seinen Stand für den Fall, dass die Absage zurückgenommen wird. */
     public function isCancelled(): bool
     {

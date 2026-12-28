@@ -105,8 +105,8 @@ export function nextStepAction(o: ActionOrder, state: { dirty: boolean; readOnly
   switch (n.step) {
     case 'einteilen':
       return { kind: 'plan', label: n.label, icon: 'bi-arrow-down', text: (o.status === 'ausgegeben' ? 'Der Auftrag ist schon ausgegeben, muss aber neu eingeteilt werden. ' : '') + (o.missing_text || text),
-        hint: n.label === 'Angaben eintragen' ? 'Springt zum ersten leeren Feld bei Ziel und Terminen' : 'Hier im Auftrag: springt zu Bus und Fahrer. Es geht auch auf der Plantafel.',
-        ...(n.label === 'Angaben eintragen' ? {} : { board }) };
+        hint: n.label !== 'Disponieren' ? 'Springt zum ersten leeren Feld bei Ziel und Terminen' : 'Hier im Auftrag: springt zu Bus und Fahrer. Es geht auch auf der Plantafel.',
+        ...(n.label !== 'Disponieren' ? {} : { board }) };
     case 'umplanen':
       return { kind: 'plan', label: n.label, icon: 'bi-arrow-down', text, hint: 'Hier im Auftrag: springt zu Bus und Fahrer. Es geht auch auf der Plantafel.', board };
     case 'ausgeben':

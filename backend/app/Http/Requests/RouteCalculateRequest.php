@@ -23,7 +23,7 @@ class RouteCalculateRequest extends FormRequest
             'stops.*.lon' => ['required', 'numeric', 'between:-180,180'],
             'stops.*.label' => ['nullable', 'string', 'max:255'],
             // Aufenthalt am Halt in Minuten (bis 24 Stunden); driver_free: Der Fahrer hat in dieser Zeit frei (zählt als Pause/Ruhezeit).
-            'stops.*.dwell_minutes' => ['nullable', 'integer', 'min:0', 'max:1440'],
+            'stops.*.dwell_minutes' => ['nullable', 'integer', 'min:0', 'max:43200'],
             'stops.*.driver_free' => ['nullable', 'boolean'],
             // movable: Zwischenhalt, dessen Platz die Optimierung bestimmen darf (Von und Nach bleiben stehen).
             'stops.*.movable' => ['nullable', 'boolean'],

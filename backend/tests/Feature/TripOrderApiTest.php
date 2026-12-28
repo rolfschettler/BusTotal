@@ -116,8 +116,8 @@ class TripOrderApiTest extends TestCase
         $this->as(Role::Disponent);
 
         // Ohne Zeiten lässt sich einteilen, aber nicht ausgeben. Eine Seite allein genügt nicht.
-        $this->putJson($url, ['notes' => 'x'])->assertOk()->assertJsonPath('status', 'entwurf')->assertJsonPath('missing_text', 'Angaben fehlen: Uhrzeiten.');
-        $this->assertSame('Angaben fehlen: Uhrzeiten.', $this->postJson("$url/issue")->assertUnprocessable()->json('errors.assignment.0'));
+        $this->putJson($url, ['notes' => 'x'])->assertOk()->assertJsonPath('status', 'entwurf')->assertJsonPath('missing_text', 'Noch einzutragen: Uhrzeiten (Abfahrt Betriebshof, Rückkehr Betriebshof).');
+        $this->assertSame('Noch einzutragen: Uhrzeiten (Abfahrt Betriebshof, Rückkehr Betriebshof).', $this->postJson("$url/issue")->assertUnprocessable()->json('errors.assignment.0'));
         $this->putJson($url, $this->leg($order, ['starts_at' => '2027-05-20T04:00:00Z']))->assertOk()->assertJsonPath('status', 'entwurf');
 
         // Nach Mitternacht deutscher Zeit zählt der neue Tag, auch wenn es in UTC noch der alte ist
@@ -238,8 +238,8 @@ class TripOrderApiTest extends TestCase
 
         // Ohne Ziel ist nichts „Geplant“, auch wenn alles andere feststeht
         $times = ['starts_at' => '2027-05-10T04:00:00Z', 'ends_at' => '2027-05-10T18:00:00Z'];
-        $this->putJson($url, $this->leg($order, $times))->assertOk()->assertJsonPath('status', 'entwurf')->assertJsonPath('missing_text', 'Angaben fehlen: Ziel.')
-            ->assertJsonPath('next_step.label', 'Angaben eintragen');
+        $this->putJson($url, $this->leg($order, $times))->assertOk()->assertJsonPath('status', 'entwurf')->assertJsonPath('missing_text', 'Noch einzutragen: Ziel.')
+            ->assertJsonPath('next_step.label', 'Ziel eintragen');
         $this->putJson($url, $this->leg($order, ['destination' => ' Dresden, Zwinger ', 'pickup_place' => 'Schulhof']))->assertOk()->assertJsonPath('legs.0.pickup_place', 'Schulhof')->assertJsonPath('status', 'disponiert')
             ->assertJsonPath('legs.0.destination', 'Dresden, Zwinger');
 
@@ -291,6 +291,6 @@ class TripOrderApiTest extends TestCase
     {
         $order = $this->makeTripOrder(['date_from' => '2027-05-10']);
         $this->as(Role::Disponent)->putJson("/api/trip-orders/{$order->id}", $this->leg($order, ['date_from' => '2027-05-20', 'date_to' => '2027-05-22']))
-            ->assertOk()->assertJsonPath('date_from', '2027-05-20')->assertJsonPath('date_to', '2027-05-22')->assertJsonPath('missing_text', 'Angaben fehlen: Uhrzeiten. Noch zu disponieren: Bus, Fahrer.');
+            ->assertOk()->assertJsonPath('date_from', '2027-05-20')->assertJsonPath('date_to', '2027-05-22')->assertJsonPath('missing_text', 'Noch einzutragen: Uhrzeiten (Abfahrt Betriebshof, Rückkehr Betriebshof). Noch zu disponieren: Bus, Fahrer.');
     }
 }

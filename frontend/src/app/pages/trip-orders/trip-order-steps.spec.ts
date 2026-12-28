@@ -17,11 +17,11 @@ describe('Ablauf des Fahrtauftrags', () => {
   it('folgt dem Schritt, den der Server nennt, und speichert vorher', () => {
     const at = (step: string, label: string | null, over: Partial<TripOrder> = {}, dirty = false) =>
       nextStepAction(order({ next_step: { step, label, text: 'Grund', soon: false } as TripOrder['next_step'], ...over }), { dirty, readOnly: false });
-    expect(at('einteilen', 'Disponieren', { missing_text: 'Angaben fehlen: Uhrzeiten.' })).toEqual(jasmine.objectContaining({ kind: 'plan', text: 'Angaben fehlen: Uhrzeiten.' }));
+    expect(at('einteilen', 'Disponieren', { missing_text: 'Noch einzutragen: Uhrzeiten.' })).toEqual(jasmine.objectContaining({ kind: 'plan', text: 'Noch einzutragen: Uhrzeiten.' }));
     expect(at('einteilen', 'Disponieren', { status: 'ausgegeben' })?.text).toContain('neu eingeteilt');
     expect(at('einteilen', 'Disponieren', {}, true)?.kind).toBe('save');
     expect(at('einteilen', 'Disponieren')?.hint).toContain('Bus und Fahrer');
-    expect(at('einteilen', 'Angaben eintragen')?.hint).toContain('Ziel und Terminen');
+    expect(at('einteilen', 'Uhrzeiten eintragen')?.hint).toContain('Ziel und Terminen');
     expect(at('ausgeben', 'An Fahrer ausgeben')?.kind).toBe('issue');
     expect(at('abwarten', null, { status: 'ausgegeben' })?.kind).toBe('print');
     expect(at('abwarten', null, { status: 'ausgegeben', changed_at: '2027-05-01' })?.text).toContain('Drucken Sie ihn neu');

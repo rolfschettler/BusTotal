@@ -1,5 +1,5 @@
 import { DocumentTypeValue, JourneyDocument } from '../../core/document.service';
-import { JourneyState, JourneyTripOrderRow, QuoteStatus } from '../../core/journey.service';
+import { JourneyState, JourneyTripOrderRow, QuoteStatus, RouteCheck } from '../../core/journey.service';
 
 /** Die eine Taste im Kasten „Nächster Schritt“ von Reise und Beleg. */
 export interface StepAction {
@@ -30,6 +30,7 @@ export interface StepData {
   documents: JourneyDocument[];
   trip_order_list: JourneyTripOrderRow[];
   quote: QuoteStatus;
+  route_check?: RouteCheck[];
 }
 
 export interface StepRights {
@@ -60,6 +61,15 @@ export function paymentStep(d: Pick<JourneyDocument, 'id' | 'type' | 'number' | 
     };
   }
   return { text: 'Die Rechnung ist bezahlt. Es ist nichts mehr zu tun.', done: true };
+}
+
+/** Etwas passt nicht zusammen: sagen, was, und zur Lösung führen. */
+export function conflictStep(journey: string, c: RouteCheck): Step {
+  return c.kind === 'rueckfahrt_fehlt'
+    ? { text: 'Im Auftrag geht die Reise hin und zurück, geplant ist nur die Hinfahrt.',
+        action: { kind: 'link', label: 'Rückfahrt ergänzen', icon: 'bi-arrow-left-right', link: ['/streckenplanung'], queryParams: { journey, section: c.section_id, return: '1' } } }
+    : { text: `${c.label}: Eingetragen ist ${c.entered} Uhr, nach der Strecke ist es frühestens ${c.planned} Uhr.`,
+        action: { kind: 'link', label: 'Zeiten anpassen', icon: 'bi-clock', link: ['/fahrtauftraege', c.order_id!] } };
 }
 
 /**
@@ -109,6 +119,11 @@ export function journeyStep(j: StepData, rights: StepRights): Step | null {
   if (order) {
     const trips = j.trip_order_list.filter((t) => !t.cancelled_at);
     const todo = trips.filter((t) => t.next_step?.label && ['umplanen', 'einteilen', 'ausgeben', 'erfassen'].includes(t.next_step.step));
+    // Vor der Fahrt gehen Widersprüche zwischen Auftrag, Strecke und Uhrzeiten vor, danach zählt, was gefahren wurde
+    if (rights.plan && trips.length && todo[0]?.next_step?.step !== 'erfassen') {
+      const conflict = j.route_check?.find((c) => c.kind === 'rueckfahrt_fehlt') ?? j.route_check?.find((c) => c.kind === 'zu_knapp');
+      if (conflict) return conflictStep(j.id, conflict);
+    }
     if (todo.length) {
       const { step, text, label } = todo[0].next_step!;
       const which = trips.length > 1 ? `Fahrtauftrag „${todo[0].title}“ (Bus ${todo[0].bus_no}): ` : 'Fahrtauftrag: ';

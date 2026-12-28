@@ -96,7 +96,7 @@ describe('Streckenplanung: Von – Über – Nach', () => {
 
   it('Aufenthalt wird bereinigt', () => {
     const stops = buildStops(wp(1, 'A', { dwell_minutes: 99999 }), [], wp(2, 'Z', { dwell_minutes: NaN }), false);
-    expect(stops.map((s) => s.dwell_minutes)).toEqual([1440, 0]);
+    expect(stops.map((s) => s.dwell_minutes)).toEqual([43200, 0]);
   });
 
   it('ergibt zusammen mit canCalculate: Von und Nach genügen', () => {
@@ -135,7 +135,7 @@ describe('Streckenplanung: Eingabe', () => {
     expect(cleanMinutes('45')).toBe(45);
     expect(cleanMinutes(12.6)).toBe(13);
     expect(cleanMinutes(-5)).toBe(0);
-    expect(cleanMinutes(99999)).toBe(1440);
+    expect(cleanMinutes(99999)).toBe(43200);
     expect(cleanMinutes('abc')).toBe(0);
     expect(cleanMinutes(null)).toBe(0);
     expect(cleanMinutes(undefined)).toBe(0);
@@ -172,7 +172,7 @@ describe('Streckenplanung: Anfrage', () => {
   it('ungültige Abfahrt wird weggelassen, Aufenthalt wird bereinigt', () => {
     const r = toRequest({ ...base, stops: [stop(1, { dwell_minutes: 99999 }), stop(2, { dwell_minutes: NaN })], startAt: 'quatsch' });
     expect(r.start_at).toBeUndefined();
-    expect(r.stops.map((s) => s.dwell_minutes)).toEqual([1440, 0]);
+    expect(r.stops.map((s) => s.dwell_minutes)).toEqual([43200, 0]);
   });
 });
 

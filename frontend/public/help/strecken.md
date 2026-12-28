@@ -8,7 +8,7 @@ Hier berechnen Sie eine Tour: **Strecke**, **Fahrzeit** und den **zeitlichen Abl
 
 1. **Von:** Schreiben Sie den Startort, zum Beispiel „88400 Biberach“ oder „Ulm Hbf“. Ihr Text bleibt so stehen, wie Sie ihn eingegeben haben, und er ist auch der **Name des Halts** im Tour-Archiv, im Angebot und im PDF. Drücken Sie danach <kbd>Enter</kbd> oder klicken Sie neben dem Feld auf **Ort suchen**: Sie sehen die Treffer des Ortsdienstes und wählen den richtigen. **So empfehlen wir es für jeden Ort**, denn die Suche findet nicht immer beim ersten Treffer das Gemeinte ([Ort wählen](#ort-waehlen)). Vom Ortsdienst kommt nur die Lage. Welcher Ort gilt, steht unter dem Feld („Gefundener Ort“). Wählen Sie nichts aus, sucht die Berechnung den Ort selbst. Passen mehrere Orte, fragt sie nach.
 2. **Nach:** Genauso das Ziel.
-3. **Über** (freiwillig): Mit **Zwischenhalt (über)** kommt ein weiteres Ortsfeld dazu, so oft Sie wollen. Mit den Pfeilen ändern Sie die Reihenfolge, mit dem Kreuz entfernen Sie einen Halt. **Tauschen** vertauscht Von und Nach. Mit **Rückfahrt zum Start (Von)** fährt die Tour am Ende zum Start zurück. Ist ein **Betriebshof** angegeben, fährt der Bus von dort anschließend weiter zum Betriebshof (Nach → Von → Betriebshof, als Leerfahrt). Ab **zwei Zwischenhalten** können Sie **Reihenfolge der Zwischenhalte optimieren** anhaken: Die Software ordnet die Über-Orte so, dass die Fahrzeit am kürzesten ist (Von und Nach bleiben stehen), und zeigt die neue Reihenfolge in den Feldern. Das Kästchen ist immer zu sehen, bei weniger als zwei Zwischenhalten ausgegraut. Haben Sie zwei oder mehr Zwischenhalte und nicht optimiert, zeigt die Seite nach **Ihrer eigenen Berechnung** (nicht bei einer geladenen Tour) unter dem Ergebnis einen **Tipp** („Sollte die Route nicht Ihren Vorstellungen entsprechen, versuchen Sie eine Optimierung der Zwischenstopps“) mit der Taste **Optimieren und neu berechnen**. Danach steht dort, ob die Reihenfolge geändert wurde oder schon die kürzeste war.
+3. **Über** (freiwillig): Mit **Zwischenhalt (über)** kommt ein weiteres Ortsfeld dazu, so oft Sie wollen. Mit den Pfeilen ändern Sie die Reihenfolge, mit dem Kreuz entfernen Sie einen Halt. **Tauschen** vertauscht Von und Nach. Mit **Hin und zurück** fährt die Tour am Ende zum Start zurück. Ist ein **Betriebshof** angegeben, fährt der Bus von dort anschließend weiter zum Betriebshof (Nach → Von → Betriebshof, als Leerfahrt). Ab **zwei Zwischenhalten** können Sie **Reihenfolge der Zwischenhalte optimieren** anhaken: Die Software ordnet die Über-Orte so, dass die Fahrzeit am kürzesten ist (Von und Nach bleiben stehen), und zeigt die neue Reihenfolge in den Feldern. Das Kästchen ist immer zu sehen, bei weniger als zwei Zwischenhalten ausgegraut. Haben Sie zwei oder mehr Zwischenhalte und nicht optimiert, zeigt die Seite nach **Ihrer eigenen Berechnung** (nicht bei einer geladenen Tour) unter dem Ergebnis einen **Tipp** („Sollte die Route nicht Ihren Vorstellungen entsprechen, versuchen Sie eine Optimierung der Zwischenstopps“) mit der Taste **Optimieren und neu berechnen**. Danach steht dort, ob die Reihenfolge geändert wurde oder schon die kürzeste war.
 4. **Fahrzeugtyp und Anzahl** (freiwillig): Sie planen mit „Doppeldecker“ oder „Kleinbus“ und der Zahl der Busse. Das konkrete Fahrzeug wählt der Disponent erst kurz vor der Fahrt. Der Typ bestimmt die Preise im Angebot.
 5. **Bestimmtes Fahrzeug** (freiwillig): Bei der Route werden Höhe, Breite, Länge und Gewicht des Fahrzeugs beachtet (zum Beispiel niedrige Brücken). Wählen Sie eines, wird sein Typ als Fahrzeugtyp übernommen. Fehlen beim Fahrzeug Maße oder Gewicht, weist die Seite darauf hin; die Route wird dann ohne diese Grenzen berechnet. Mit Fahrzeug erscheinen außerdem die **Fahrzeugkosten** (Kilometer mal Kostensatz des Fahrzeugs).
 6. **Abfahrt** (freiwillig): Mit Datum und Uhrzeit zeigt der Zeitplan echte Zeitpunkte, ohne Abfahrt den Versatz seit Beginn („+4:30“).
@@ -36,10 +36,10 @@ Ihre Wahl gilt für **diese Planung** und wird mit ihr gespeichert. In einer neu
 
 ## Betriebshof und Leerfahrten {#betriebshof}
 
-Bei **Betriebshof** (über dem Feld **Von**) legen Sie fest, ob und von welchem Betriebshof gefahren wird. Mit **Kein Betriebshof** beginnt die Tour direkt bei „Von“. Wählen Sie einen, stehen darunter zwei Häkchen:
+Über dem Feld **Von** steht in einem Satz, wo der Bus startet und endet. Meist passt das schon. Mit **Ändern** legen Sie fest, ob und von welchem Betriebshof gefahren wird. Mit **Kein Betriebshof** beginnt die Tour direkt bei „Von“. Wählen Sie einen, stehen darunter zwei Häkchen:
 
-- **Anfahrt vom Betriebshof zu „Von“**
-- **Rückfahrt zum Betriebshof** (vom letzten Ort)
+- **Leerfahrt zum Abholort** (vom Betriebshof zu „Von“)
+- **Leerfahrt nach Hause** (vom letzten Ort zum Betriebshof)
 
 Die Zeile **Fahrtweg** zeigt das Ergebnis, zum Beispiel „Von → Nach → Betriebshof“. Fahrten vom und zum Betriebshof sind **Leerfahrten**, also ohne Fahrgäste. Sie werden getrennt ausgewiesen („davon Leerfahrt“), weil sie in der Kalkulation anders behandelt werden. Auf der Karte trägt der Betriebshof ein „H“.
 
@@ -57,10 +57,13 @@ Die Betriebshöfe Ihrer Firma pflegt der Administrator unter [Einstellungen › 
 
 ## Aufenthalt und „Fahrer frei“ {#aufenthalt}
 
-Unter **Aufenthalte und lange Tage** tragen Sie bei jedem gewählten Ort den **Aufenthalt in Minuten** ein. Beim Start ist das die Arbeit vor der Abfahrt, zum Beispiel das Einsteigen der Gäste.
+Unter **Aufenthalte und lange Tage** steht in Stunden und Minuten, wie lange der Bus an einem Ort steht:
 
-- Normalerweise zählt der Aufenthalt als **Arbeitszeit** des Fahrers.
-- Mit **Fahrer frei** hat der Fahrer in dieser Zeit frei (zum Beispiel, während die Gäste eine Stadtführung haben). Dann zählt ein Aufenthalt **ab 45 Minuten als Lenkpause** und ein Aufenthalt **ab 11 Stunden** (Übernachtung) **als Tagesruhezeit**.
+- **Zeit zum Einsteigen:** vom Eintreffen am Abholort bis zur Abfahrt. Sie zählt als **Arbeitszeit** des Fahrers. Steht die Abfahrt beim Kunden im Fahrtauftrag, rechnet {{app}} die Zeit selbst aus.
+- **Aufenthalt am Zwischenhalt:** tragen Sie selbst ein.
+- **Aufenthalt am Ziel:** Bei **Hin und zurück** ergibt er sich aus **Tag** und **Abfahrt** der Rückfahrt (höchstens 30 Tage). Ohne Abfahrtszeit der Hinfahrt tragen Sie die Dauer selbst ein.
+
+Mit **Der Fahrer hat in dieser Zeit frei** zählt ein Aufenthalt **ab 45 Minuten als Lenkpause** und **ab 11 Stunden** (Übernachtung) **als Tagesruhezeit**, zum Beispiel während die Gäste eine Stadtführung haben. Ohne Haken zählt er als Arbeitszeit.
 
 ## Pausen und Ruhezeiten {#lenkzeiten}
 
@@ -117,7 +120,7 @@ Nach der Berechnung legt **Angebot erstellen** (oben rechts) aus der berechneten
 Hat eine Reise mehrere Strecken (Hinfahrt, Fahrten vor Ort, Rückfahrt), planen Sie sie **von der Reise aus**: **Strecke hinzufügen** öffnet die Streckenplanung für eine neue Strecke, der **Stift** eine vorhandene.
 
 - Oben wählen Sie die **Art der Strecke**. Vorgeschlagen ist die passende nächste. Bei der **Fahrt vor Ort** ist kein Betriebshof vorgewählt. Bei der **Rückfahrt** sind Von und Nach mit den vertauschten Orten der Hinfahrt belegt, die Fahrzeuge kommen von der ersten Strecke.
-- Darunter geben Sie die Route ein oder holen sie mit **Vorlage laden** aus dem Tour-Archiv. Bei **Angaben zur Strecke** stehen Bezeichnung (wird aus „Von – Nach“ vorgeschlagen), Datum, Abfahrtszeit, Zuschlag und Fahrzeuge, bei **Werte für den Preis** Kilometer, Fahrzeit und Tage.
+- Darunter geben Sie die Route ein oder holen sie mit **Vorlage laden** aus dem Tour-Archiv. Bei **Angaben zur Strecke** stehen Bezeichnung (wird aus „Von – Nach“ vorgeschlagen), Zuschlag und Fahrzeuge, bei **Werte für den Preis** Kilometer, Fahrzeit und Tage.
 - **Speichern** legt die Strecke auf der Reise an und führt dorthin zurück. Ist sie noch nicht berechnet, fragt die Software, ob sie das jetzt tun soll. **Abbrechen** verwirft die Eingabe. Ins Tour-Archiv kommt nur etwas mit **Als Vorlage speichern**.
 - **Aus der freien Planung:** **Angebot erstellen** legt die Reise mit dieser Strecke an. Weitere Strecken fügen Sie dann auf der Reise hinzu. Gehört eine frei berechnete Strecke zu einer bestehenden Reise, speichern Sie sie **als Vorlage** und laden sie auf der Reise unter **Strecke hinzufügen** mit **Vorlage laden**.
 

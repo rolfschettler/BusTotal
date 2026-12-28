@@ -64,8 +64,18 @@ export interface JourneyRow {
   created_at: string;
 }
 
-/** Zustand einer Strecke gegenüber dem geltenden Beleg: neu (noch keine Positionen), geändert (Eingaben anders als bei der Berechnung), aktuell. */
-export type SectionState = 'neu' | 'geaendert' | 'aktuell';
+/** Zustand einer Strecke gegenüber dem geltenden Beleg: neu (noch keine Positionen), geändert (Eingaben anders als bei der Berechnung), aktuell, von_hand (Preis von Hand, hängt nicht an der Strecke). */
+export type SectionState = 'neu' | 'geaendert' | 'aktuell' | 'von_hand';
+
+/** Etwas, das zwischen Beleg, Strecke und Fahrtauftrag nicht zusammenpasst (RouteComparison auf dem Server). */
+export interface RouteCheck {
+  kind: 'nicht_geplant' | 'rueckfahrt_fehlt' | 'zu_knapp';
+  section_id: string;
+  order_id: string | null;
+  label: string;
+  entered: string;
+  planned: string;
+}
 
 /** Strecken gegenüber dem geltenden Beleg (Entwurf, sonst Auftragsbestätigung, sonst Angebot) und was die Taste tut. */
 export interface QuoteStatus {
@@ -97,7 +107,7 @@ export interface JourneyDetailSection {
   pickup_place?: string | null;
   destination?: string | null;
   vehicles: { type: string | null; label: string | null; count: number }[];
-  trip: { id: string | null; title: string; loaded_km: number; empty_km: number; drive_s: number; days: number; from: string | null; to: string | null } | null;
+  trip: { id: string | null; title: string; loaded_km: number; empty_km: number; drive_s: number; days: number; from: string | null; to: string | null; round_trip: boolean } | null;
 }
 
 /** Ein Fahrtauftrag in der Tabelle auf der Reise-Seite. */
@@ -136,6 +146,7 @@ export interface JourneyDetail {
   document_count: number;
   trip_orders: JourneyTripOrders;
   trip_order_list: JourneyTripOrderRow[];
+  route_check: RouteCheck[];
   quote: QuoteStatus;
   state: JourneyState;
   cancelled_on: string | null;
@@ -207,6 +218,31 @@ export interface SectionEditData {
   } | null;
   /** Nummer des festgeschriebenen Belegs, in dem die Strecke steht (er behält seinen Stand) */
   frozen_by: string | null;
+  /** Bewusst ohne Rückfahrt geplant */
+  one_way?: boolean;
+  /** Was Beleg und Fahrtauftrag schon wissen; null ohne Beleg */
+  order?: PlanningHints | null;
+}
+
+/** Angaben aus Beleg und Fahrtauftrag für die Streckenplanung (RouteComparison::planningHints). */
+export interface PlanningHints {
+  number: string | null;
+  type: DocumentTypeValue;
+  date_from: string | null;
+  date_to: string | null;
+  /** Preis von Hand: Die Strecke ändert weder Preis noch Reisetage */
+  by_hand: boolean;
+  /** Den Reisetag legt der festgeschriebene Beleg fest */
+  date_fixed: boolean;
+  /** Fahrtauftrag rückerfasst oder abgerechnet: Er ändert sich nicht mehr */
+  locked: boolean;
+  return_expected: boolean;
+  /** Abfahrt am Betriebshof und beim Kunden, „06:00“ */
+  depot_time: string | null;
+  customer_time: string | null;
+  /** Abfahrt beim Kunden (nach der Anfahrt vom Betriebshof) und Abfahrt zur Rückfahrt laut Fahrtauftrag */
+  departure_at?: string | null;
+  return_at?: string | null;
 }
 
 /** Änderung einer Strecke; `tour` nur mit neuer Route. */
@@ -221,6 +257,7 @@ export interface SectionUpdate {
   destination?: string | null;
   tour?: TourPayload;
   trip_kind?: TripKindValue;
+  one_way?: boolean;
 }
 
 /** Antwort von „Angebot erstellen / aktualisieren“: der Entwurf und die Titel der neu berechneten Strecken. */
@@ -288,7 +325,7 @@ export class JourneyService {
   }
 
   /** Eine Strecke ändern; das Angebot zieht mit „Angebot aktualisieren“ nach. */
-  updateSection(id: string, sectionId: string, body: SectionUpdate) {
+  updateSection(id: string, sectionId: string, body: Partial<SectionUpdate>) {
     return this.http.put<JourneyDetail>(`${this.base}/${id}/sections/${sectionId}`, body);
   }
 

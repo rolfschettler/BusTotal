@@ -18,12 +18,12 @@ class JourneySection extends Model
 {
     use HasUuids, SoftDeletes;
 
-    protected $fillable = ['journey_id', 'position', 'kind', 'title', 'pickup_place', 'destination', 'trip_id', 'tour_data', 'plan', 'loaded_km', 'drive_s', 'days', 'start_on', 'surcharge_percent'];
+    protected $fillable = ['journey_id', 'position', 'kind', 'title', 'pickup_place', 'destination', 'one_way', 'trip_id', 'tour_data', 'plan', 'loaded_km', 'drive_s', 'days', 'start_on', 'surcharge_percent'];
 
     protected function casts(): array
     {
         // tour_data: eigene Kopie der Tour, wie sie beim Anlegen der Strecke war (siehe TourSnapshotService::tripData)
-        return ['kind' => SectionKind::class, 'tour_data' => 'array', 'plan' => 'array', 'start_on' => 'date:Y-m-d', 'surcharge_percent' => 'float', 'loaded_km' => 'float', 'drive_s' => 'integer', 'days' => 'integer'];
+        return ['kind' => SectionKind::class, 'tour_data' => 'array', 'plan' => 'array', 'one_way' => 'boolean', 'start_on' => 'date:Y-m-d', 'surcharge_percent' => 'float', 'loaded_km' => 'float', 'drive_s' => 'integer', 'days' => 'integer'];
     }
 
     // Der Plan (mit Kartenlinie) gehört nur in den Einzelabruf der Strecke.
@@ -52,6 +52,12 @@ class JourneySection extends Model
     public function isByHand(): bool
     {
         return $this->tour_data === null && $this->loaded_km === null;
+    }
+
+    /** Art der Strecke für die Anzeige: Führt sie wieder zum Start, sind es Hin- und Rückfahrt in einem. */
+    public function kindLabel(): string
+    {
+        return $this->kind === SectionKind::Hinfahrt && ! empty($this->tour_data['round_trip']) ? 'Hin und zurück' : $this->kind->label();
     }
 
     public function journey(): BelongsTo

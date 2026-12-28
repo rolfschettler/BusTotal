@@ -28,7 +28,7 @@ import { askSplit } from './split-legs-modal.component';
 import { TripOrderStepsComponent } from './trip-order-steps.component';
 import { ISSUED_CHANGE_HINT, NextAction, issueSummary, missingAssignment, nextStepAction } from './trip-order-steps';
 import { LegForm, LegMoments, endError, legForm, legInput, legMoments, otherDay } from './leg-times';
-import { fromLocalInput } from './trip-order-time';
+import { fromLocalInput, toLocalInput } from './trip-order-time';
 
 const KEY = 'fahrtauftraege';
 const ASSIGNMENT = ['title', 'vehicle_id', 'external_company', 'external_plate', 'driver_id', 'driver2_id', 'passengers', 'depot_place'] as const;
@@ -179,6 +179,17 @@ export class TripOrderFormComponent implements OnInit {
   dayNote(i: number, key: keyof LegMoments): string {
     const l = this.legValues()[i];
     return otherDay(this.moments(i)[key], key === 'ends_at' || key === 'return_at' || key === 'return_arrival_at' ? l.to || l.from : l.from);
+  }
+
+  /** Die Zeit nach der geplanten Strecke. Sie gehört zu den gespeicherten Uhrzeiten und verschwindet, sobald man eine ändert. */
+  routeTime(i: number, key: keyof LegMoments): { text: string; short: boolean } | null {
+    const t = this.order()?.legs[i]?.route_times?.[key];
+    if (!t || this.legs.at(i).dirty) return null;
+    const at = momentParts(toLocalInput(t.at));
+    const day = at.date === momentParts(this.moments(i)[key]).date ? '' : `am ${at.date.split('-').reverse().join('.')} `;
+    return t.state === 'zu_knapp'
+      ? { short: true, text: `Zu knapp: nach der Strecke frühestens ${day}${at.time} Uhr.` }
+      : { short: false, text: `Nach der Strecke etwa ${day}${at.time} Uhr.` };
   }
 
   /** Startet oder endet dieser Auftrag am Betriebshof? */

@@ -146,13 +146,15 @@
               </div>
               <div class="col-6 col-lg-3">
                 <label class="form-label" [for]="'staging_' + i">{{ l.from_depot ? 'Bereitstellung beim Kunden' : 'Bereitstellung' }}</label>
-                <input type="time" class="form-control" [id]="'staging_' + i" [attr.data-field]="'legs.' + i + '.staging_at'" formControlName="staging" />
+                <input type="time" class="form-control" [id]="'staging_' + i" [attr.data-field]="'legs.' + i + '.staging_at'" formControlName="staging" [class.is-invalid]="routeTime(i, 'staging_at')?.short" />
+                @if (routeTime(i, 'staging_at'); as t) { <div class="form-text" [class.text-danger]="t.short">{{ t.text }}</div> }
                 @if (dayNote(i, 'staging_at'); as d) { <div class="form-text">{{ d }}</div> }
               </div>
               @if (l.from_depot) {
               <div class="col-6 col-lg-3">
                 <label class="form-label" [for]="'departure_' + i">Abfahrt beim Kunden</label>
-                <input type="time" class="form-control" [id]="'departure_' + i" [attr.data-field]="'legs.' + i + '.departure_at'" formControlName="departure" />
+                <input type="time" class="form-control" [id]="'departure_' + i" [attr.data-field]="'legs.' + i + '.departure_at'" formControlName="departure" [class.is-invalid]="routeTime(i, 'departure_at')?.short" />
+                @if (routeTime(i, 'departure_at'); as t) { <div class="form-text" [class.text-danger]="t.short">{{ t.text }}</div> }
                 @if (dayNote(i, 'departure_at'); as d) { <div class="form-text">{{ d }}</div> }
               </div>
               }
@@ -161,7 +163,8 @@
               @if (l.has_arrival) {
               <div class="col-6 col-lg-3 order-3">
                 <label class="form-label" [for]="'arrival_' + i">Ankunft am Ziel</label>
-                <input type="time" class="form-control" [id]="'arrival_' + i" [attr.data-field]="'legs.' + i + '.arrival_at'" formControlName="arrival" />
+                <input type="time" class="form-control" [id]="'arrival_' + i" [attr.data-field]="'legs.' + i + '.arrival_at'" formControlName="arrival" [class.is-invalid]="routeTime(i, 'arrival_at')?.short" />
+                @if (routeTime(i, 'arrival_at'); as t) { <div class="form-text" [class.text-danger]="t.short">{{ t.text }}</div> }
                 @if (dayNote(i, 'arrival_at'); as d) { <div class="form-text">{{ d }}</div> }
                 @else if (!readOnly()) { <div class="form-text">Geschätzt, steht als „ca.“ auf dem Blatt.</div> }
               </div>
@@ -177,7 +180,8 @@
               @if (l.has_return_arrival) {
               <div class="col-6 col-lg-3 order-3">
                 <label class="form-label" [for]="'returnArrival_' + i">Ankunft nach der Rückfahrt</label>
-                <input type="time" class="form-control" [id]="'returnArrival_' + i" [attr.data-field]="'legs.' + i + '.return_arrival_at'" formControlName="returnArrival" />
+                <input type="time" class="form-control" [id]="'returnArrival_' + i" [attr.data-field]="'legs.' + i + '.return_arrival_at'" formControlName="returnArrival" [class.is-invalid]="routeTime(i, 'return_arrival_at')?.short" />
+                @if (routeTime(i, 'return_arrival_at'); as t) { <div class="form-text" [class.text-danger]="t.short">{{ t.text }}</div> }
                 @if (dayNote(i, 'return_arrival_at'); as d) { <div class="form-text">{{ d }}</div> }
                 @else if (!readOnly()) { <div class="form-text">Geschätzt, wenn die Gäste aussteigen.</div> }
               </div>
@@ -192,8 +196,9 @@
               }
               <div class="col-6 col-lg-3 leg-fact order-3">
                 <label class="form-label" [for]="'end_' + i">{{ l.labels.end }} <span class="text-danger">*</span></label>
-                <input type="time" class="form-control" [id]="'end_' + i" [attr.data-field]="'legs.' + i + '.ends_at'" formControlName="end" [class.is-invalid]="!!fieldErrors()['legs.' + i + '.ends_at']" />
+                <input type="time" class="form-control" [id]="'end_' + i" [attr.data-field]="'legs.' + i + '.ends_at'" formControlName="end" [class.is-invalid]="!!fieldErrors()['legs.' + i + '.ends_at'] || routeTime(i, 'ends_at')?.short" />
                 <div class="invalid-feedback">{{ fieldErrors()['legs.' + i + '.ends_at'] }}</div>
+                @if (routeTime(i, 'ends_at'); as t) { <div class="form-text" [class.text-danger]="t.short">{{ t.text }}</div> }
                 @if (dayNote(i, 'ends_at'); as d) { <div class="form-text">{{ d }}</div> }
               </div>
             </div>

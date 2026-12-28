@@ -127,6 +127,138 @@ describe('Streckenplanung: Strecke einer Reise ändern', () => {
   });
 });
 
+describe('Streckenplanung: Strecke nach einem Auftrag von Hand', () => {
+  const order = {
+    number: 'AB-1', type: 'auftragsbestaetigung', date_from: '2026-12-25', date_to: '2026-12-27', by_hand: true, date_fixed: true, locked: false, return_expected: true,
+    depot_time: '06:00', customer_time: '08:00', departure_at: '2026-12-25T07:00:00Z', return_at: '2026-12-27T09:00:00Z',
+  };
+  const unplanned = {
+    journey: { id: 'j1', title: 'Villach' }, id: 's1', kind: 'hinfahrt', kind_label: 'Hinfahrt', title: 'Villach', start_on: '2026-12-25', surcharge_percent: 0,
+    vehicles: [{ type: 'reisebus', count: 1 }], figures: { loaded_km: 0, empty_km: 0, drive_s: 0, days: 1 }, tour: null, plan: null, frozen_by: 'AB-1',
+    one_way: false, order, pickup_place: 'Ehingen', destination: 'Villach',
+  } as unknown as SectionEditData;
+
+  function open(d: SectionEditData): RoutePlanningComponent {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])] });
+    const c = TestBed.createComponent(RoutePlanningComponent).componentInstance;
+    c.sectionId.set(d.id);
+    (c as unknown as { applySection(d: SectionEditData): void }).applySection(d);
+    return c;
+  }
+
+  it('Hin- und Rückfahrt sind mit Tag und Uhrzeit aus dem Fahrtauftrag vorbelegt, noch nichts ist geändert', () => {
+    const c = open(unplanned);
+
+    expect(c.roundTrip()).toBe(true);
+    expect([c.returnDate(), c.returnTime()]).toEqual(['2026-12-27', '10:00']);
+    expect(c.directions().map((d) => `${d.from} – ${d.to}`)).toEqual(['Ehingen – Villach', 'Villach – Ehingen']);
+    expect(c.section()!.time()).toBe('06:00');
+    expect(c.section()!.dirty()).toBe(false);
+
+    c.setRoundTrip(false);
+    expect(c.returnTime()).toBe('');
+  });
+
+  it('„Rückfahrt ergänzen“ trägt alles ein, rechnet erst auf Klick und trifft die Abfahrten aus dem Fahrtauftrag, ohne Von und Nach zu drehen', () => {
+    const place = (label: string, lat: number) => ({ label, lat, lon: 10, dwell_minutes: 0, driver_free: false });
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(), provideHttpClientTesting(), provideRouter([]),
+        { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: convertToParamMap({ journey: 'j1', section: 's1', return: '1' }) } } },
+      ],
+    });
+    const c = TestBed.createComponent(RoutePlanningComponent).componentInstance;
+    c.depots.set([{ id: 'd1', name: 'Hof', is_default: true, place: { lat: 48.2, lon: 9.9 } } as Depot]);
+    c.sectionId.set('s1');
+    const planned = {
+      ...unplanned,
+      tour: { title: 'Villach', trip_kind: 'gelegenheit', loaded_km: 500, empty_km: 1, drive_s: 14700, elapsed_s: 14700, days: 1, round_trip: false, stops: [], legs: [] },
+      plan: { depot_id: 'd1', depot_other: null, from_depot: true, return_to_depot: false, start_at: null, route: null, geometry: [], stops: [place('Ehingen', 48), place('Villach', 46)], calculated: { loaded_km: 500, empty_km: 1, drive_s: 14700, days: 1 } },
+    } as unknown as SectionEditData;
+    (c as unknown as { applySection(d: SectionEditData): void }).applySection(planned);
+
+    // Abfahrt 06:00, Anfahrt 5 Minuten, 4 Stunden nach Villach: beim ersten Mal noch ohne Einsteigen und Aufenthalt
+    const answer = (boarding: number) => ({
+      start_at: '2026-12-25T05:00:00Z', geometry: [], warnings: [], order: [], optimized: false, loaded_distance_m: 1000000, empty_distance_m: 2000, drive_s: 29400, elapsed_s: 1, days: 2,
+      legs: [{ from: { label: 'Hof' }, to: { label: 'Ehingen' }, empty: true }, { from: { label: 'Ehingen' }, to: { label: 'Villach' }, empty: false }, { from: { label: 'Villach' }, to: { label: 'Ehingen' }, empty: false }, { from: { label: 'Ehingen' }, to: { label: 'Hof' }, empty: true }],
+      schedule: [{ type: 'drive', leg: 0, start_s: 0, duration_s: 300, day: 1 }, { type: 'drive', leg: 1, start_s: 300 + boarding * 60, duration_s: 14400, day: 1 },
+        { type: 'drive', leg: 2, start_s: 300 + boarding * 60 + 14400 + 46 * 3600, duration_s: 14400, day: 2 }],
+    });
+    const http = TestBed.inject(HttpTestingController);
+    const calc = () => http.expectOne((r) => r.url.includes('/routes/calculate'));
+    http.expectNone((r) => r.url.includes('/routes/calculate'));
+    expect([c.returnTime(), c.needsCalc()]).toEqual(['10:00', true]);
+    c.calculate();
+    calc().flush(answer(0));
+    // 08:00 Abfahrt beim Kunden (115 Minuten nach der Ankunft dort), 12:00 am Ziel, 27.12. 10:00 zurück: 46 Stunden
+    expect([c.start().dwell_minutes, c.end().dwell_minutes]).toEqual([115, 46 * 60]);
+    const second = calc();
+    expect(second.request.body.stops.map((s: { dwell_minutes: number }) => s.dwell_minutes)).toEqual([115, 2760, 0]);
+    second.flush(answer(115));
+
+    expect(c.stops().map((s) => s.label)).toEqual(['Ehingen', 'Villach', 'Ehingen']);
+    expect(c.needsCalc()).toBe(false);
+    // Beide Richtungen stehen einzeln da
+    expect(c.directions().map((d) => [d.label, d.from, d.to])).toEqual([['Hinfahrt', 'Ehingen', 'Villach'], ['Rückfahrt', 'Villach', 'Ehingen']]);
+    expect(c.directions().map((d) => d.depart?.toISOString())).toEqual(['2026-12-25T07:00:00.000Z', '2026-12-27T09:00:00.000Z']);
+    expect(c.directions().map((d) => d.arrive?.toISOString())).toEqual(['2026-12-25T11:00:00.000Z', '2026-12-27T13:00:00.000Z']);
+    // Gespeichert und wieder geöffnet: dieselben Zeiten, nichts ist geändert
+    const plan = (c as unknown as { buildPlan(r: unknown): object }).buildPlan(c.result());
+    (c as unknown as { applySection(d: SectionEditData): void }).applySection({ ...planned, tour: { ...planned.tour!, round_trip: true }, plan: { ...plan, calculated: planned.plan!.calculated } } as unknown as SectionEditData);
+    expect([c.section()!.time(), c.returnDate(), c.returnTime(), c.section()!.dirty()]).toEqual(['06:00', '2026-12-27', '10:00', false]);
+
+    // Beides geleert: Bei einer Reise über mehrere Tage wird nicht gerechnet, sondern gefragt
+    c.setReturn('date', '');
+    c.setReturn('time', '');
+    c.calculate();
+    http.expectNone((r) => r.url.includes('/routes/calculate'));
+    expect(c.returnProblem()).toBe('Bitte Tag und Abfahrt der Rückfahrt eintragen.');
+    c.swap();
+    expect(c.textOf(c.start())).toBe('Ehingen');
+  });
+
+  it('Rückfahrt vor der Ankunft: rot am Feld, das Ergebnis gilt nicht; ohne Uhrzeit wird nichts berechnet', () => {
+    const c = open({ ...unplanned, order: { ...order, return_at: null }, plan: { stops: [{ label: 'A', lat: 1, lon: 1, dwell_minutes: 0, driver_free: false }, { label: 'B', lat: 2, lon: 2, dwell_minutes: 0, driver_free: false }] } } as unknown as SectionEditData);
+    const http = TestBed.inject(HttpTestingController);
+    c.section()!.time.set('08:00');
+    c.setRoundTrip(true);
+    c.changed();
+    // Der letzte Reisetag steht schon da, die Uhrzeit fehlt
+    expect([c.returnDate(), c.returnProblem()]).toEqual(['2026-12-27', '']);
+    c.calculate();
+    http.expectNone((r) => r.url.includes('/routes/calculate'));
+    expect(c.returnProblem()).toContain('um wie viel Uhr');
+
+    c.setReturn('date', '2026-12-25');
+    c.setReturn('time', '09:00');
+    c.calculate();
+    http.expectOne((r) => r.url.includes('/routes/calculate')).flush({
+      start_at: '2026-12-25T07:00:00Z', geometry: [], warnings: [], order: [], optimized: false, loaded_distance_m: 1, empty_distance_m: 0, drive_s: 28800, elapsed_s: 28800, days: 1,
+      legs: [{ from: { label: 'A' }, to: { label: 'B' }, empty: false }, { from: { label: 'B' }, to: { label: 'A' }, empty: false }],
+      schedule: [{ type: 'drive', leg: 0, start_s: 0, duration_s: 14400, day: 1 }, { type: 'drive', leg: 1, start_s: 14400, duration_s: 14400, day: 1 }],
+    });
+    expect(c.returnProblem()).toContain('12:00');
+    expect(c.needsCalc()).toBe(true);
+  });
+
+  it('ein von Hand geänderter Aufenthalt gilt bei der nächsten Berechnung', () => {
+    const c = open({ ...unplanned, order: null, plan: { stops: [{ label: 'A', lat: 1, lon: 1, dwell_minutes: 0, driver_free: false }, { label: 'B', lat: 2, lon: 2, dwell_minutes: 0, driver_free: false }] } } as unknown as SectionEditData);
+    expect(c.stops()[1].dwell_minutes).toBe(0);
+    c.setStay(c.end(), '1', 30);
+    expect(c.stops()[1].dwell_minutes).toBe(90);
+    expect([c.hoursOf(c.end()), c.minutesOf(c.end())]).toEqual([1, 30]);
+    // Hin und zurück mit Abfahrt: Der Aufenthalt am Ziel ist ein Ergebnis, das Einsteigen bleibt eine Eingabe
+    c.setRoundTrip(true);
+    c.section()!.time.set('08:00');
+    expect([c.staysUntilReturn(c.end()), c.staysUntilReturn(c.start())]).toEqual([true, false]);
+    expect(c.stayTitle(c.start())).toBe('Zeit zum Einsteigen');
+  });
+
+  it('wer nur die Hinfahrt will, bekommt den Haken nicht wieder', () => {
+    expect(open({ ...unplanned, one_way: true }).roundTrip()).toBe(false);
+  });
+});
+
 describe('Streckenplanung: neue Strecke einer Reise', () => {
   function adder(kind: string, sections: unknown[] = []): RoutePlanningComponent {
     TestBed.configureTestingModule({
@@ -174,6 +306,13 @@ describe('Streckenplanung: neue Strecke einer Reise', () => {
 
     c.setSectionKind('hinfahrt');
     expect(c.depotPath()).toBe('Betriebshof → Von → Nach');
+    expect(c.depotSentence()).toBe('Der Bus startet am Betriebshof Hof und bleibt am Ziel.');
+    c.setRoundTrip(true);
+    expect(c.depotSentence()).toBe('Der Bus startet und endet am Betriebshof Hof.');
+    // Ein anderer Ort ohne Angabe bleibt offen, sonst genügt der Satz
+    expect(c.depotExpanded()).toBe(false);
+    c.chooseDepot('other');
+    expect(c.depotExpanded()).toBe(true);
   });
 
   it('Speichern ohne Fahrzeugtyp: Das Feld wird markiert, nichts geht hinaus', async () => {

@@ -265,16 +265,15 @@ class TripOrderService
         }
     }
 
-    /** „Angaben fehlen: Ziel, Uhrzeiten für „Dresden – Ulm“. Noch zu disponieren: Bus, Fahrer.“ */
+    /** „Noch einzutragen: Ziel, Uhrzeiten (Abfahrt Betriebshof, Rückkehr Betriebshof). Noch zu disponieren: Bus, Fahrer.“ */
     public function missingText(TripOrder $order): string
     {
         $m = $order->load('legs')->missing();
-        $of = fn (string $what, array $legs) => $order->legs->count() === 1 ? $what : "$what für ".implode(' und ', array_map(fn (string $t) => "„{$t}“", $legs));
-        $facts = array_filter([$m['destination'] === [] ? null : $of('Ziel', $m['destination']), $m['times'] === [] ? null : $of('Uhrzeiten', $m['times'])]);
+        $facts = $order->missingFacts();
         $crew = array_keys(array_filter(['Bus' => $m['vehicle'], 'Fahrer' => $m['driver']]));
 
         return implode(' ', array_filter([
-            $facts === [] ? null : 'Angaben fehlen: '.implode(', ', $facts).'.',
+            $facts === [] ? null : 'Noch einzutragen: '.implode(', ', $facts).'.',
             $crew === [] ? null : 'Noch zu disponieren: '.implode(', ', $crew).'.',
         ]));
     }
@@ -362,6 +361,16 @@ class TripOrderService
         $add = function (string $code, string $field, string $text, array $conflict = []) use (&$out) {
             $out[] = ['code' => $code, 'field' => $field, 'text' => $text] + $conflict;
         };
+
+        $comparison = app(RouteComparison::class);
+        $clock = fn (Carbon $c) => $c->copy()->timezone('Europe/Berlin')->format('d.m., H:i');
+        foreach ($comparison->closed($order) ? [] : $order->loadMissing('legs')->legs as $leg) {
+            foreach ($comparison->legTimes($leg) as $field => $t) {
+                if ($t['state'] === 'zu_knapp') {
+                    $add('route_times', $field, "„{$t['label']}“ um {$clock($t['entered'])} Uhr ist zu knapp. Nach der geplanten Strecke ist es frühestens {$clock($t['planned'])} Uhr.");
+                }
+            }
+        }
 
         $vehicle = $order->vehicle;
         if ($vehicle !== null) {

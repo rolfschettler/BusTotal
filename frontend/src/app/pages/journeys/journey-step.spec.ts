@@ -39,6 +39,18 @@ describe('Nächster Schritt der Reise', () => {
     expect(at({ documents: [...ordered, doc('anzahlung', { payment_state: 'offen' })], trip_order_list: [away] })?.action?.link).toEqual(['/belege', 'anzahlung']);
   });
 
+  it('nennt Widersprüche vor der Fahrt, danach zählt die Rückerfassung', () => {
+    const missing = { kind: 'rueckfahrt_fehlt', section_id: 's', order_id: null, label: 'Rückfahrt', entered: '', planned: '' };
+    const short = { kind: 'zu_knapp', section_id: 's', order_id: 't', label: 'Ankunft in Villach', entered: '25.12., 12:00', planned: '25.12., 15:05' };
+    const step = (route_check: object[], trips = [trip()]) => at({ documents: ordered, trip_order_list: trips, route_check });
+    expect(step([short, missing])?.action?.queryParams).toEqual({ journey: 'j', section: 's', return: '1' });
+    expect(step([short])?.action?.link).toEqual(['/fahrtauftraege', 't']);
+    expect(step([short])?.text).toContain('frühestens 25.12., 15:05 Uhr');
+    expect(step([])?.action?.label).toBe('Disponieren');
+    const back = trip({ status: 'ausgegeben', next_step: { step: 'erfassen', label: 'Rückerfassen', text: 'Die Fahrt ist vorbei' } });
+    expect(step([missing], [back])?.action?.label).toBe('Rückerfassen');
+  });
+
   it('führt nach der Rückerfassung zur Rechnung und zur Zahlung', () => {
     const done = [trip({ status: 'erledigt', next_step: { step: 'berechnen', label: 'Rechnung erstellen', text: '' } })];
     expect(at({ documents: ordered, trip_order_list: done })?.action).toEqual(jasmine.objectContaining({ kind: 'invoice', documentId: 'auftragsbestaetigung' }));

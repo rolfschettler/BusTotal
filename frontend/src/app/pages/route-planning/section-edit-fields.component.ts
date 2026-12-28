@@ -1,4 +1,4 @@
-import { Component, input, output } from '@angular/core';
+import { Component, input } from '@angular/core';
 import { SectionFigures } from '../../core/journey.service';
 import { SectionEdit } from './section-edit';
 import { formatDuration } from './route-planning-view';
@@ -6,7 +6,7 @@ import { formatDuration } from './route-planning-view';
 /**
  * Angaben und Werte einer Strecke der Reise in der Streckenplanung, als zwei Abschnitte in der Eingabespalte. Label oben, je Abschnitt
  * ein Raster: oben Drittel, unten Hälften. Weitere Felder der Seite (Fahrzeug, Fahrtart) kommen als Inhalt in den ersten Abschnitt.
- * Datum, Zuschlag, Fahrzeuge und Werte lassen sich ändern, ohne die Route neu zu berechnen.
+ * Zuschlag, Fahrzeuge und Werte lassen sich ändern, ohne die Route neu zu berechnen.
  */
 @Component({
   selector: 'app-section-edit-fields',
@@ -20,22 +20,6 @@ import { formatDuration } from './route-planning-view';
         <input id="secTitle" type="text" class="form-control" maxlength="150" [class.is-invalid]="s.errorOf('title')" [value]="s.title()" (input)="s.title.set($any($event.target).value)" />
         <div class="invalid-feedback">{{ s.errorOf('title') }}</div>
       </div>
-      <div class="col-12 col-lg-4">
-        <label class="form-label" for="secDate">Datum der Fahrt</label>
-        <input id="secDate" type="date" class="form-control" [value]="s.date()" (input)="s.date.set($any($event.target).value)" />
-      </div>
-      <div class="col-12 col-lg-4">
-        <label class="form-label" for="secTime">Abfahrtszeit</label>
-        <input id="secTime" type="time" class="form-control" [value]="s.time()" (change)="s.time.set($any($event.target).value); timeChanged.emit()" />
-      </div>
-      <div class="col-12 col-lg-4">
-        <label class="form-label" for="secSurcharge">Zuschlag (%)</label>
-        <input id="secSurcharge" type="number" min="0" max="100" step="1" class="form-control" [class.is-invalid]="s.errorOf('surcharge')" [value]="s.surcharge() ?? ''"
-               (change)="s.surcharge.set(numberOf($any($event.target).value))" />
-        <div class="invalid-feedback">{{ s.errorOf('surcharge') }}</div>
-      </div>
-      <div class="col-12"><div class="form-text mt-0">Das Datum bestimmt Zuschläge für Wochenende und Feiertage. Eine neue Abfahrtszeit (mit Datum) berechnet die Strecke neu.</div></div>
-
       @for (v of s.vehicles(); track $index; let i = $index) {
         <div class="col-12 col-lg-8">
           <label class="form-label" [for]="'secType' + i">Fahrzeugtyp <span class="text-danger">*</span></label>
@@ -58,12 +42,18 @@ import { formatDuration } from './route-planning-view';
       <div class="col-12">
         <button type="button" class="btn btn-sm btn-outline-secondary" (click)="addVehicle()"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Weiteren Fahrzeugtyp</button>
       </div>
+      <div class="col-12 col-lg-4">
+        <label class="form-label" for="secSurcharge">Zuschlag (%)</label>
+        <input id="secSurcharge" type="number" min="0" max="100" step="1" class="form-control" [class.is-invalid]="s.errorOf('surcharge')" [value]="s.surcharge() ?? ''"
+               (change)="s.surcharge.set(numberOf($any($event.target).value))" />
+        <div class="invalid-feedback">{{ s.errorOf('surcharge') }}</div>
+      </div>
       <ng-content />
     </div>
     </section>
 
     <section class="plan-block">
-    <h2 class="section-title">Werte für den Preis</h2>
+    <h2 class="section-title">{{ s.data.order?.by_hand ? 'Kilometer und Fahrzeit' : 'Werte für den Preis' }}</h2>
     <div class="row g-3">
       <div class="col-6">
         <label class="form-label" for="valKm">{{ s.hasRoute() ? 'Kilometer mit Gästen' : 'Kilometer' }} <span class="text-danger">*</span></label>
@@ -104,7 +94,7 @@ import { formatDuration } from './route-planning-view';
     </div>
     @if (s.hasRoute() && s.hasHandValues()) {
       <div class="alert alert-warning py-2 small d-flex flex-wrap align-items-center gap-2 mt-2 mb-0" role="status">
-        <span class="me-auto"><i class="bi bi-pencil-square me-1" aria-hidden="true"></i>Von Hand geändert. Für den Preis gelten Ihre Werte.</span>
+        <span class="me-auto"><i class="bi bi-pencil-square me-1" aria-hidden="true"></i>Von Hand geändert. {{ s.data.order?.by_hand ? 'Es gelten' : 'Für den Preis gelten' }} Ihre Werte.</span>
         <button type="button" class="btn btn-sm btn-outline-secondary" (click)="s.restoreCalculated()">Berechnete Werte nehmen</button>
       </div>
     } @else {
@@ -119,9 +109,6 @@ import { formatDuration } from './route-planning-view';
 export class SectionEditFieldsComponent {
   edit = input.required<SectionEdit>();
   vehicleTypes = input<{ value: string; label: string }[]>([]);
-  /** Die Abfahrtszeit gehört zur Route: Die Seite muss neu berechnen. */
-  timeChanged = output<void>();
-
   readonly duration = formatDuration;
   readonly km = (v: number) => `${v.toLocaleString('de-DE', { maximumFractionDigits: 1 })} km`;
 

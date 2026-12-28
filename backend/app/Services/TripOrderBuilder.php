@@ -25,6 +25,8 @@ use Illuminate\Validation\ValidationException;
  */
 class TripOrderBuilder
 {
+    public function __construct(private readonly TourSnapshotService $snapshots) {}
+
     /** @return list<TripOrder> alle Aufträge der Reise, die neu sind oder geändert wurden */
     public function apply(Document $confirmation): array
     {
@@ -35,6 +37,7 @@ class TripOrderBuilder
         return DB::transaction(function () use ($confirmation) {
             $journey = Journey::lockForUpdate()->findOrFail($confirmation->journey_id);
             $slots = $this->slots($confirmation, $journey);
+            $this->adoptTypes($journey, $slots);
             $existing = $this->legsOf($journey)->groupBy(fn (TripOrderLeg $l) => $this->slot($l->vehicle_type, $l->bus_no));
             $touched = [];
 
@@ -145,11 +148,16 @@ class TripOrderBuilder
      */
     private function slots(Document $document, Journey $journey): Collection
     {
-        $sections = JourneySection::where('journey_id', $journey->id)->get()->keyBy('id');
+        $sections = JourneySection::where('journey_id', $journey->id)->with('vehicles')->get()->keyBy('id');
         $snapshot = collect($document->tour_snapshot['sections'] ?? [])->filter(fn (array $s) => $sections->has($s['section_id'] ?? null))->values();
         $slots = [];
         foreach ($snapshot as $s) {
             $section = $sections[$s['section_id']];
+            if ($section->tour_data !== null && ($document->section_signatures[$section->id] ?? null) === null) {
+                // Preis von Hand: Die Strecke wurde ohne Einfluss auf den Beleg geplant und gilt, wie sie jetzt ist
+                $s = $this->snapshots->fromArchive($section) + $s;
+                $s['vehicles'] = $section->vehicles->map(fn ($v) => ['type' => $v->vehicle_type?->value, 'label' => $v->vehicle_type?->label(), 'count' => $v->vehicle_count])->all();
+            }
             foreach ($s['vehicles'] ?? [] as $vehicle) {
                 for ($bus = 1; $bus <= max(1, (int) ($vehicle['count'] ?? 1)); $bus++) {
                     $slots[$this->slot($vehicle['type'] ?? null, $bus)][] = $s + [
@@ -164,6 +172,28 @@ class TripOrderBuilder
         }
 
         return collect($slots);
+    }
+
+    /**
+     * Ein Auftrag von Hand kennt keinen Fahrzeugtyp, erst die geplante Strecke nennt ihn. Es bleibt derselbe Bus mit demselben Fahrtauftrag.
+     *
+     * @param  Collection<string, list<array<string, mixed>>>  $slots
+     */
+    private function adoptTypes(Journey $journey, Collection $slots): void
+    {
+        $legs = $this->legsOf($journey);
+        $taken = $legs->map(fn (TripOrderLeg $l) => $this->slot($l->vehicle_type, $l->bus_no))->unique()->values()->toBase();
+        foreach ($taken->filter(fn (string $slot) => str_starts_with($slot, '|') && ! $slots->has($slot))->sort() as $old) {
+            $new = $slots->keys()->first(fn (string $slot) => ! $taken->contains($slot));
+            if ($new === null) {
+                return;
+            }
+            $taken->push($new);
+            $bus = ['vehicle_type' => $slots[$new][0]['type'], 'bus_no' => $slots[$new][0]['bus']];
+            $mine = $legs->filter(fn (TripOrderLeg $l) => $this->slot($l->vehicle_type, $l->bus_no) === $old);
+            TripOrder::whereIn('id', $mine->pluck('trip_order_id')->unique())->get()->each(fn (TripOrder $o) => $o->forceFill($bus)->save());
+            $mine->each(fn (TripOrderLeg $l) => $l->forceFill($bus)->save());
+        }
     }
 
     /**
@@ -324,7 +354,7 @@ class TripOrderBuilder
     private function fingerprint(TripOrder $order): string
     {
         return $order->legs()->get()->map(fn (TripOrderLeg $l) => [$l->journey_section_id, $l->title, $l->from_depot, $l->to_depot, $l->date_from?->toDateString(), $l->date_to?->toDateString(),
-            $l->starts_at?->timestamp, $l->ends_at?->timestamp, collect($l->route['trip']['stops'] ?? [])->pluck('label')->all()])->toJson();
+            $l->starts_at?->timestamp, $l->ends_at?->timestamp, collect($l->route['trip']['stops'] ?? [])->pluck('label')->all(), ! empty($l->route['trip']['round_trip'])])->toJson();
     }
 
     /** @return Collection<int, TripOrderLeg> */

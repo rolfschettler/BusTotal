@@ -71,6 +71,10 @@ Gebaut am 2026-12-28: Der Zeitplan wird nicht mitgespeichert, sondern aus den ge
 
 **Änderungen:** Wird die Strecke auf der Reise neu geplant, ziehen Orte und Zeiten mit „Auftrag ändern“ nach. Von Hand Geändertes bleibt.
 
+**Preis von Hand, Strecke später geplant:** Jede Angabe gilt an genau einer Stelle: Preis und Reisetage im Beleg, Weg, Kilometer und Fahrzeit in der Strecke, Uhrzeiten, Bus und
+Fahrer im Fahrtauftrag. Die Strecke geht beim Speichern direkt in den Fahrtauftrag und überschreibt nichts. Abweichungen zeigt der Abgleich (`RouteComparison`): Rückfahrt nicht
+geplant, Zeit zu knapp. Mehr Zeit als nötig ist kein Widerspruch, die berechnete Zeit steht nur am Feld. Er steht auf der Reise, am Feld im Fahrtauftrag und im nächsten Schritt. Rückerfasste und abgerechnete Aufträge bleiben unverändert.
+
 **Fahrten ohne geplante Strecke** (Angebot von Hand, eigene Kilometerangaben, regelmäßige Fahrten): Dort gibt es nichts zu übernehmen, und das Programm fragt die Orte
 nirgends ab. So entstand „Schulexkursion“ ohne Ziel, und trotzdem stand da „Alles geplant“. Künftig:
 - Abholort und Ziel werden schon im Angebot von Hand und bei der Serie abgefragt.
@@ -94,7 +98,7 @@ Umsetzung im Fahrtauftrag (gebaut):
 - **Einteilung, nie Pflichtfeld:** Bus und Fahrer 1 (oder Fremdunternehmer) stehen am Anfang oft noch nicht fest. Sie einzuteilen **ist die Aufgabe der Dispo**. Ein Auftrag ohne
   Bus und Fahrer ist kein Fehler, sondern Arbeit, die ansteht: Er ist „Zu planen“ und steht so in der Liste und auf der Plantafel. Mit Eckdaten und Einteilung ist er „Geplant“.
   Erst beim Ausgeben muss der Fahrer feststehen, denn an ihn geht das Blatt.
-- Hinweise unterscheiden beides: „Angaben fehlen“ (Eckdaten) und „Noch zu disponieren“ (Bus, Fahrer). Speichern geht immer.
+- Hinweise unterscheiden beides: „Noch einzutragen“ (Eckdaten) und „Noch zu disponieren“ (Bus, Fahrer). Speichern geht immer.
 - **Freiwillig:** Bereitstellung, Abfahrt beim Kunden, Ankunft am Ziel, Abfahrt zur Rückfahrt, Abholort, „wohin zurück“, Ansprechpartner. Sie werden aus der geplanten Strecke
   vorgeschlagen, wo es geht, und stehen auf dem Fahrerblatt, wenn sie ausgefüllt sind. Fehlen sie, sperrt nichts.
 - **Angebot und Auftragsbestätigung:** Abreise und Rückkehr mit Datum (gebaut). Keine Uhrzeiten, die gehören in den Fahrtauftrag.
@@ -102,9 +106,10 @@ Umsetzung im Fahrtauftrag (gebaut):
 
 ## 7. Stand des Umbaus
 **Schritt 1 gebaut (2026-12-27), im Browser noch nicht geprüft:** Ziel je Strecke (`trip_order_legs.destination`; leer: letzter Halt der geplanten Strecke, `TripOrderLeg::destinationText()`), Ziel und
-Termine oben auf Seite und Fahrerblatt (Anordnung nach Abschnitt 5, Umrechnung in `leg-times.ts`), „Angaben fehlen“ und „Noch zu disponieren“ getrennt, ohne Ziel kein „Geplant“, Ziel als Pflicht bei
+Termine oben auf Seite und Fahrerblatt (Anordnung nach Abschnitt 5, Umrechnung in `leg-times.ts`), „Noch einzutragen“ und „Noch zu disponieren“ getrennt, ohne Ziel kein „Geplant“, Ziel als Pflicht bei
 regelmäßigen Fahrten.
 **Dazu (2026-12-28):** Bereitstellungsort (`pickup_place`, freiwillig; leer: erster Halt der geplanten Strecke, `pickupText()`), Taste „Disponieren“ und daneben „Auf der Plantafel disponieren“.
 **Dazu (2026-12-28):** Betriebshof, Abfahrt zur Rückfahrt, Ausstieg nach der Rückfahrt, Ansprechpartner mit Telefon, alles freiwillig. Vorschläge werden nicht abgeschrieben, gespeichert wird nur, was von Hand geändert ist.
 **Dazu (2026-12-28):** Zeitplan als Vorschlag, bei neuer Planung ziehen unveränderte Zeiten mit (`TripFrame::follow()`). Bereitstellungsort und Ziel im Angebot von Hand (`journey_sections.pickup_place`, `destination`), Rückkehrdatum Pflicht in Angebot und Auftragsbestätigung, Rückfahrt bei regelmäßigen Fahrten, Ziel in Liste und Plantafel.
 **Dazu (2026-12-28):** Ankunft am Ziel (`arrival_at`, freiwillig, meist geschätzt: „ca.“ auf dem Blatt; nur wenn der Einsatz danach weitergeht, `hasArrival()`, sonst ist sie `ends_at`). Strecken ohne Route tragen Von und Nach aus der Streckenplanung (`journey_sections.pickup_place`, `destination`) in den Fahrtauftrag.
+**Dazu (2026-12-28):** Abgleich zwischen Beleg, Strecke und Fahrtauftrag, Hin- und Rückfahrt als eine Strecke mit bis zu 30 Tagen Aufenthalt, `journey_sections.one_way` für bewusst nur hin.

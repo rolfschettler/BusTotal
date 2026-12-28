@@ -69,6 +69,10 @@ class SectionDates
 
         $single = $this->sections($section->journey_id)->count() === 1;
         $end = $section->start_on->copy()->addDays($this->days($section) - 1);
+        if ($single && $draft->service_date_from && $draft->service_date_to && app(JourneyPlanner::class)->pricedByHand($section)) {
+            // Preis von Hand: Wie lange die Reise dauert, steht im Beleg. Eine kürzere Strecke verkürzt sie nicht.
+            $end = $end->max($section->start_on->copy()->addDays((int) $draft->service_date_from->diffInDays($draft->service_date_to)));
+        }
         $dates = match (true) {
             $single => ['service_date_from' => $section->start_on, 'service_date_to' => $end],
             $section->kind === SectionKind::Hinfahrt => ['service_date_from' => $section->start_on],

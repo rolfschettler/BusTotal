@@ -81,7 +81,7 @@ final class TripFrame
      *
      * @return list<array{arrive: int, leave: int}>
      */
-    private static function stops(array $trip): array
+    public static function stops(array $trip): array
     {
         $stops = array_values($trip['stops'] ?? []);
         $legs = array_values($trip['legs'] ?? []);

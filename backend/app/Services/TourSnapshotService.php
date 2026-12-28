@@ -50,7 +50,8 @@ class TourSnapshotService
                     $entry = array_merge($entry, ['pickup_place' => $section->pickup_place, 'destination' => $section->destination]);
                 }
                 $entry['vehicles'] = $section->vehicles
-                    ->filter(fn ($v) => $section->isByHand() || in_array($v->vehicle_type?->value, $types, true))
+                    // Positionen ohne Fahrzeugtyp (Preis von Hand) gelten für alle Busse der Strecke
+                    ->filter(fn ($v) => $section->isByHand() || $types === [null] || in_array($v->vehicle_type?->value, $types, true))
                     ->map(fn ($v) => ['type' => $v->vehicle_type?->value, 'label' => $v->vehicle_type?->label(), 'count' => $v->vehicle_count])
                     ->values()->all();
 
@@ -59,13 +60,13 @@ class TourSnapshotService
         ];
     }
 
-    /** @return array<string, mixed> */
-    private function fromArchive(JourneySection $section): array
+    /** Die Strecke, wie sie jetzt ist. @return array<string, mixed> */
+    public function fromArchive(JourneySection $section): array
     {
         return [
             'section_id' => $section->id,
             'kind' => $section->kind->value,
-            'kind_label' => $section->kind->label(),
+            'kind_label' => $section->kindLabel(),
             'title' => $section->title,
             // Die Kopie der Strecke (entstand mit dem Angebot); nur ältere Strecken ohne Kopie lesen noch das Archiv
             'trip' => $section->tour_data ?? ($section->trip ? $this->tripData($section->trip) : null),

@@ -9,6 +9,7 @@ use App\Enums\TripOrderStatus;
 use App\Models\Document;
 use App\Models\TripOrder;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -193,16 +194,16 @@ class TripAttention
     {
         $m = $order->missing();
         // Erst die Eckdaten, dann die Einteilung: Ein offener Bus oder Fahrer ist kein Fehler, sondern die Arbeit der Dispo
-        $facts = array_keys(array_filter(['Datum' => $order->date_from === null, 'Ziel' => $m['destination'] !== [], 'Uhrzeiten' => $m['times'] !== []]));
+        $facts = $order->missingFacts();
         $crew = array_keys(array_filter(['Bus' => $m['vehicle'], 'Fahrer' => $m['driver']]));
         $text = match (true) {
-            $facts !== [] => 'Angaben fehlen: '.implode(', ', $facts),
+            $facts !== [] => 'Noch einzutragen: '.implode(', ', $facts),
             $crew !== [] => 'Noch zu disponieren: '.implode(', ', $crew),
             default => 'Noch nicht fertig geplant',
         };
         $over = $order->date_from !== null && ($order->date_to ?? $order->date_from)->toDateString() < $this->today()->toDateString();
 
-        return [$facts !== [] ? 'Angaben eintragen' : 'Disponieren', ($over ? 'Fahrt ist vorbei: ' : '').$text];
+        return [$facts !== [] ? Arr::join(array_keys($facts), ', ', ' und ').' eintragen' : 'Disponieren', ($over ? 'Die Fahrt ist schon vorbei. ' : '').$text];
     }
 
     private function hints(TripOrder $order): string

@@ -137,10 +137,10 @@ class JourneyService
             if ($startOn === null) {
                 app(SectionDates::class)->fillNew($section);
             }
-            $this->refreshDates(Journey::findOrFail($journeyId));
             if ($startOn !== null) {
                 app(SectionDates::class)->toDraft($section);
             }
+            $this->refreshDates(Journey::findOrFail($journeyId));
 
             return $section;
         });
@@ -158,7 +158,12 @@ class JourneyService
     {
         return DB::transaction(function () use ($section, $data, $vehicles, $tour, $figures) {
             $this->assertActive($section->journey_id);
-            $section->fill(array_intersect_key($data, array_flip(['title', 'start_on', 'surcharge_percent'])));
+            $byHand = app(JourneyPlanner::class)->pricedByHand($section);
+            if ($byHand && (app(RouteComparison::class)->planningHints($section)['date_fixed'] ?? false)) {
+                // Den Reisetag legt der festgeschriebene Beleg fest
+                unset($data['start_on']);
+            }
+            $section->fill(array_intersect_key($data, array_flip(['title', 'start_on', 'surcharge_percent', 'one_way'])));
             // Orte trägt nur eine Strecke ohne Route, sonst stehen sie in der Route
             if ($section->tour_data === null && $tour === null) {
                 $section->fill(array_intersect_key($data, array_flip(['pickup_place', 'destination'])));
@@ -188,13 +193,29 @@ class JourneyService
                 $section->vehicles()->delete();
                 $this->saveVehicles($section, $vehicles);
             }
-            $this->refreshDates(Journey::findOrFail($section->journey_id));
             if ($dateChanged) {
                 app(SectionDates::class)->toDraft($section->fresh());
+            }
+            $this->refreshDates(Journey::findOrFail($section->journey_id));
+            if ($byHand) {
+                $this->passToOrders($section);
             }
 
             return $section->fresh('vehicles');
         });
+    }
+
+    /**
+     * Strecke mit Preis von Hand: Sie kommt gleich in den Fahrtauftrag, der Beleg und sein Preis ändern sich ja nicht. Eingetragene Zeiten
+     * bleiben. Ein rückerfasster oder abgerechneter Auftrag behält seinen Stand.
+     */
+    private function passToOrders(JourneySection $section): void
+    {
+        $order = app(DocumentService::class)->validOrder($section->journey_id);
+        $closed = TripOrder::where('journey_id', $section->journey_id)->get()->contains(fn (TripOrder $o) => app(RouteComparison::class)->closed($o));
+        if ($order !== null && ! $closed) {
+            app(TripOrderBuilder::class)->apply($order);
+        }
     }
 
     /**
@@ -211,7 +232,7 @@ class JourneyService
 
         return [
             'journey' => ['id' => $journey->id, 'title' => $journey->title],
-            'id' => $section->id, 'kind' => $section->kind->value, 'kind_label' => $section->kind->label(), 'title' => $section->title,
+            'id' => $section->id, 'kind' => $section->kind->value, 'kind_label' => $section->kindLabel(), 'title' => $section->title,
             'pickup_place' => $section->pickup_place, 'destination' => $section->destination,
             'start_on' => $section->start_on?->toDateString(), 'surcharge_percent' => (float) $section->surcharge_percent,
             'vehicles' => $section->vehicles->map(fn ($v) => ['type' => $v->vehicle_type?->value, 'count' => $v->vehicle_count])->all(),
@@ -223,12 +244,14 @@ class JourneyService
             'tour' => $td,
             'plan' => $this->plans->forClient($section->plan),
             'frozen_by' => $issued === null ? null : Document::whereKey($issued)->value('number'),
+            'one_way' => $section->one_way,
+            'order' => app(RouteComparison::class)->planningHints($section),
         ];
     }
 
     /**
      * Der Zeitraum der Reise aus den Daten ihrer Strecken (erster Tag bis letzter Einsatztag). Strecken ohne Datum zählen nicht;
-     * gibt es keines, bleibt der Zeitraum, wie er ist (zum Beispiel aus dem Kurzweg).
+     * gibt es keines, bleibt der Zeitraum, wie er ist (zum Beispiel aus dem Kurzweg). Bei einem Preis von Hand gelten die Tage im Beleg.
      */
     public function refreshDates(Journey $journey): void
     {
@@ -237,9 +260,13 @@ class JourneyService
             return;
         }
 
+        $planner = app(JourneyPlanner::class);
+        $document = $sections->contains(fn (JourneySection $s) => $planner->pricedByHand($s)) ? $planner->current($journey) : null;
+        $ends = $sections->map(fn (JourneySection $s) => $s->start_on->copy()->addDays(max(1, (int) ($s->tour_data['days'] ?? $s->days ?? 1)) - 1));
+
         $journey->update([
-            'date_from' => $sections->min('start_on'),
-            'date_to' => $sections->map(fn (JourneySection $s) => $s->start_on->copy()->addDays(max(1, (int) ($s->tour_data['days'] ?? $s->days ?? 1)) - 1))->max(),
+            'date_from' => $sections->toBase()->pluck('start_on')->push($document?->service_date_from)->filter()->min(),
+            'date_to' => $ends->toBase()->push($document?->service_date_to)->filter()->max(),
         ]);
     }
 
@@ -313,7 +340,7 @@ class JourneyService
             'date_from' => $journey->date_from?->toDateString(),
             'date_to' => $journey->date_to?->toDateString(),
             'sections' => $journey->sections()->with('vehicles')->get()->map(fn (JourneySection $s) => [
-                'id' => $s->id, 'kind' => $s->kind->value, 'kind_label' => $s->kind->label(), 'title' => $s->title, 'trip_id' => $s->trip_id,
+                'id' => $s->id, 'kind' => $s->kind->value, 'kind_label' => $s->kindLabel(), 'title' => $s->title, 'trip_id' => $s->trip_id,
                 'own' => $s->ownFigures(),
                 'vehicles' => $s->vehicles->map(fn ($v) => ['type' => $v->vehicle_type?->value, 'label' => $v->vehicle_type?->label(), 'count' => $v->vehicle_count])->all(),
             ])->all(),
@@ -324,6 +351,7 @@ class JourneyService
             ])->all(),
             'trip_orders' => $this->tripOrderSummary($journey),
             'trip_order_list' => $this->tripOrderRows($journey),
+            'route_check' => app(RouteComparison::class)->forJourney($journey),
             // Erst hier geholt: Der Planer braucht seinerseits diesen Dienst
             'quote' => app(JourneyPlanner::class)->status($journey),
         ] + $this->stateFields($journey);
@@ -383,7 +411,7 @@ class JourneyService
                 'id' => $journey->customer->id, 'customer_number' => $journey->customer->customer_number, 'display_name' => $journey->customer->display_name,
             ] : null,
             'sections' => $journey->sections->map(fn (JourneySection $sec) => [
-                'id' => $sec->id, 'kind' => $sec->kind->value, 'kind_label' => $sec->kind->label(), 'title' => $sec->title,
+                'id' => $sec->id, 'kind' => $sec->kind->value, 'kind_label' => $sec->kindLabel(), 'title' => $sec->title,
                 'start_on' => $sec->start_on?->toDateString(), 'surcharge_percent' => (float) $sec->surcharge_percent,
                 'own' => $sec->ownFigures(),
                 // Nur ohne Route, sonst stehen die Orte in `trip`
@@ -392,7 +420,7 @@ class JourneyService
                 // Die Kopie der Strecke, nie die Tour im Archiv. Weicht sie vom gültigen Beleg ab, sagt das der Zustand der Strecke (JourneyPlanner)
                 'trip' => $sec->tour_data ? [
                     'id' => $sec->trip_id, 'title' => $sec->tour_data['title'], 'loaded_km' => $sec->tour_data['loaded_km'], 'empty_km' => $sec->tour_data['empty_km'],
-                    'drive_s' => $sec->tour_data['drive_s'], 'days' => $sec->tour_data['days'],
+                    'drive_s' => $sec->tour_data['drive_s'], 'days' => $sec->tour_data['days'], 'round_trip' => ! empty($sec->tour_data['round_trip']),
                     'from' => $sec->tour_data['stops'][0]['label'] ?? null, 'to' => collect($sec->tour_data['stops'])->last()['label'] ?? null,
                 ] : null,
             ])->all(),
@@ -403,6 +431,7 @@ class JourneyService
             ])->all(),
             'trip_orders' => $this->tripOrderSummary($journey),
             'trip_order_list' => $this->tripOrderRows($journey),
+            'route_check' => app(RouteComparison::class)->forJourney($journey),
         ] + $this->overview($documents) + $this->stateFields($journey);
     }
 

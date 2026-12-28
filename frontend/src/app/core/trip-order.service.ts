@@ -80,6 +80,8 @@ export interface TripLeg {
   return_arrival_at: string | null;
   ends_at: string | null;
   labels: TripLabels;
+  /** Je Feld die Zeit, die sich aus der geplanten Strecke ergibt (nur im Einzelabruf) */
+  route_times?: Record<string, { at: string; state: 'passt' | 'zu_knapp' }>;
   boardings: TripOrderBoarding[];
 }
 
@@ -135,7 +137,7 @@ export interface TripOrder {
   group?: { count: number; to: string } | null;
   /** nur im Einzelabruf */
   warnings?: TripOrderWarning[];
-  /** „Angaben fehlen: Ziel, Uhrzeiten. Noch zu disponieren: Bus, Fahrer.“, leer sobald alles geplant ist */
+  /** „Noch einzutragen: Ziel, Uhrzeiten (Abfahrt Betriebshof, Rückkehr Betriebshof). Noch zu disponieren: Bus, Fahrer.“, leer sobald alles geplant ist */
   missing_text?: string;
   /** Die Rückerfassung lässt sich ausfüllen (ab dem ersten Fahrttag) */
   report_open?: boolean;
@@ -375,7 +377,7 @@ export class TripOrderService {
 /** Die Schritte in der Reihenfolge, in der sie dringend sind. Texte für Startseite und Filter. */
 export const TRIP_STEPS: { value: TripStep; label: string; planning: boolean; waiting?: boolean }[] = [
   { value: 'umplanen', label: 'Umplanen: doppelt verplant oder abwesend', planning: true },
-  { value: 'einteilen', label: 'Disponieren: Angaben, Bus oder Fahrer offen', planning: true },
+  { value: 'einteilen', label: 'Disponieren: Ziel, Termine, Bus oder Fahrer offen', planning: true },
   { value: 'ausgeben', label: 'An Fahrer ausgeben', planning: true },
   { value: 'erfassen', label: 'Rückerfassen: Fahrt ist vorbei', planning: false },
   { value: 'abrechnen', label: 'Abrechnen: regelmäßige Fahrt ist vorbei', planning: false },

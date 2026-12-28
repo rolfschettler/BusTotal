@@ -56,7 +56,16 @@
     @else { Sie ändern die Strecke <strong>{{ se.data.kind_label }}</strong> der Reise <strong>{{ se.data.journey.title }}</strong>. }
     <strong>Speichern</strong> führt zurück zur Reise.
     <app-help-link topic="belege" anchor="strecke-aendern" label="Strecken der Reise" />
-    @if (se.data.frozen_by) { <div class="small mt-1">Der festgeschriebene Beleg {{ se.data.frozen_by }} behält seinen Stand, bis Sie auf der Reise eine neue Fassung erstellen.</div> }
+    @if (returnAdded() && roundTrip()) {
+      <div class="mt-1">
+        @if (calculating()) { Die Strecke wird berechnet. }
+        @else if (stale() || !result()) { <strong>Die Rückfahrt {{ textOf(end()) }} → {{ textOf(start()) }} ist eingetragen.</strong> Prüfen Sie Tag und Abfahrt und klicken Sie auf „Strecke berechnen“. }
+        @else { <strong>Hin- und Rückfahrt sind berechnet.</strong> Stimmt alles, klicken Sie auf „Speichern“. }
+      </div>
+    }
+    @if (se.data.order?.locked) { <div class="small mt-1">Die Fahrt ist schon rückerfasst. Der Fahrtauftrag behält seinen Stand.</div> }
+    @else if (se.data.order?.by_hand) { <div class="small mt-1">Der Preis ist von Hand eingetragen und bleibt, wie er ist. Beim Speichern kommt die Strecke in den Fahrtauftrag; eingetragene Uhrzeiten bleiben.</div> }
+    @else if (se.data.frozen_by) { <div class="small mt-1">Der festgeschriebene Beleg {{ se.data.frozen_by }} behält seinen Stand, bis Sie auf der Reise eine neue Fassung erstellen.</div> }
     @if (se.data.tour && !se.data.plan) { <div class="small mt-1">Zu dieser älteren Strecke ist keine Karte gespeichert. Datum, Fahrzeuge und Werte ändern Sie ohne Berechnung. Für eine neue Route prüfen Sie Orte und Betriebshof und berechnen neu.</div> }
   </div>
 }
@@ -136,7 +145,13 @@
 
     <!-- Wo die Fahrt beginnt, steht sichtbar über „Von“: Ein vorgewählter Betriebshof darf nie unbemerkt mitrechnen. -->
     <div class="mb-3">
-      <label class="form-label" for="depotChoice">Betriebshof</label>
+      <div class="d-flex flex-wrap align-items-center gap-2">
+        <span>{{ depotSentence() }}</span>
+        <button type="button" class="btn btn-sm btn-outline-secondary" [disabled]="depotChoice() === 'other' && !depot()" [attr.aria-expanded]="depotExpanded()" (click)="depotOpen.set(!depotExpanded())">{{ depotExpanded() ? 'Schließen' : 'Ändern' }}</button>
+      </div>
+      @if (depotsError(); as de) { <div class="form-text text-danger">{{ de }}</div> }
+      @if (depotExpanded()) {
+      <label class="form-label mt-2" for="depotChoice">Betriebshof</label>
       <select id="depotChoice" class="form-select" [ngModel]="depotChoice()" (ngModelChange)="depotTouched = true; chooseDepot($event)">
         <option value="">Kein Betriebshof</option>
         @for (d of depots(); track d.id) {
@@ -144,9 +159,7 @@
         }
         <option value="other">Anderer Ort …</option>
       </select>
-      @if (depotsError(); as de) {
-        <div class="form-text text-danger">{{ de }}</div>
-      } @else if (depots().length === 0 && depotChoice() === '') {
+      @if (depots().length === 0 && depotChoice() === '') {
         <div class="form-text">Die Tour beginnt bei „Von“. Betriebshöfe legen Sie unter Einstellungen › Betriebshöfe an.</div>
       } @else {
         <div class="form-text">Fahrtweg: <strong>{{ depotPath() }}</strong></div>
@@ -160,15 +173,16 @@
       @if (depotChoice() !== '') {
         <div class="form-check mt-2">
           <input id="fromDepot" type="checkbox" class="form-check-input" [ngModel]="fromDepot()" (ngModelChange)="depotLegsTouched = true; fromDepot.set($event); changed()" />
-          <label class="form-check-label" for="fromDepot">Anfahrt vom Betriebshof zu „Von“</label>
+          <label class="form-check-label" for="fromDepot">Leerfahrt zum Abholort</label>
         </div>
         <div class="form-check">
           <input id="returnToDepot" type="checkbox" class="form-check-input" [disabled]="roundTrip()" [ngModel]="returnsToDepot()" (ngModelChange)="depotLegsTouched = true; returnToDepot.set($event); changed()" />
-          <label class="form-check-label" for="returnToDepot">Rückfahrt zum Betriebshof</label>
+          <label class="form-check-label" for="returnToDepot">Leerfahrt nach Hause</label>
           @if (roundTrip()) {
-            <div class="form-text">Mit „Rückfahrt zum Start (Von)“ fährt der Bus danach weiter zum Betriebshof.</div>
+            <div class="form-text">Bei „Hin und zurück“ fährt der Bus danach immer nach Hause.</div>
           }
         </div>
+      }
       }
     </div>
 
@@ -204,7 +218,7 @@
         <div class="rail-col"></div>
         <div class="rail-field d-flex flex-wrap gap-2">
           <button type="button" class="btn btn-sm btn-outline-secondary" (click)="addVia()"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Zwischenhalt (über)</button>
-          <button type="button" class="btn btn-sm btn-outline-secondary" [disabled]="!textOf(start()).trim() && !textOf(end()).trim()" (click)="swap()" title="Von und Nach vertauschen"><i class="bi bi-arrow-down-up me-1" aria-hidden="true"></i>Tauschen</button>
+          <button type="button" class="btn btn-sm btn-outline-secondary" [disabled]="returnIncluded() || (!textOf(start()).trim() && !textOf(end()).trim())" (click)="swap()" title="Von und Nach vertauschen"><i class="bi bi-arrow-down-up me-1" aria-hidden="true"></i>Tauschen</button>
         </div>
       </div>
 
@@ -216,11 +230,66 @@
       </div>
     </div>
 
+    <!-- Hinfahrt und Rückfahrt untereinander: je Richtung Start, Ziel, Tag und Uhrzeit -->
+    @if (section(); as se) {
+      <div class="mt-3">
+        @if (roundTrip()) { <h3 class="h6 mb-0">Hinfahrt</h3> }
+        @if (roundTrip() && directions()[0]; as d) { <div class="mb-2">{{ d.from }} → {{ d.to }}</div> }
+        <div class="row g-3">
+          <div class="col-6">
+            <label class="form-label" for="secDate">{{ roundTrip() ? 'Tag' : 'Datum der Fahrt' }}</label>
+            @if (se.data.order?.date_fixed) {
+              <input id="secDate" type="date" class="form-control" [value]="se.date()" disabled />
+            } @else {
+              <input id="secDate" type="date" class="form-control" [value]="se.date()" (input)="se.date.set($any($event.target).value); roundTrip() && changed()" />
+            }
+          </div>
+          <div class="col-6">
+            <label class="form-label" for="secTime">{{ depotChoice() !== '' && fromDepot() ? 'Abfahrt am Betriebshof' : 'Abfahrt' }}</label>
+            <input id="secTime" type="time" class="form-control" [value]="se.time()" (change)="se.time.set($any($event.target).value); changed()" />
+          </div>
+        </div>
+        @if (roundTrip() && directions()[0]; as d) {
+          @if (d.depart && d.arrive) { <div class="form-text">Mit den Gästen ab {{ d.depart | date: 'HH:mm' }} Uhr, Ankunft etwa {{ d.arrive | date: 'EEE, dd.MM., HH:mm' }} Uhr.</div> }
+        }
+        @if (se.data.order?.date_fixed) {
+          <div class="form-text">Der Reisetag steht in {{ se.data.order!.number }}. Dort ändern Sie ihn mit „{{ se.data.order!.type === 'angebot' ? 'Neues Angebot' : 'Auftrag ändern' }}“ auf der Reise.</div>
+        } @else {
+          <div class="form-text">Der Tag bestimmt die Zuschläge für Wochenende und Feiertage.</div>
+        }
+      </div>
+    }
+
     <div class="mt-3">
       <div class="form-check">
-        <input id="roundTrip" type="checkbox" class="form-check-input" [ngModel]="roundTrip()" (ngModelChange)="roundTrip.set($event); changed()" />
-        <label class="form-check-label" for="roundTrip">Rückfahrt zum Start (Von)</label>
+        <input id="roundTrip" type="checkbox" class="form-check-input" [ngModel]="roundTrip()" (ngModelChange)="setRoundTrip($event); changed()" />
+        <label class="form-check-label" for="roundTrip">Hin und zurück (mit Rückfahrt zum Start)</label>
+        @if (orderHints(); as o) {
+          @if (o.return_expected) {
+            <div class="form-text mt-0">Die Reise geht laut {{ o.type === 'angebot' ? 'Angebot' : 'Auftrag' }} vom {{ o.date_from | date: 'dd.MM.yyyy' }} bis {{ o.date_to | date: 'dd.MM.yyyy' }}. Fahren die Gäste nur hin, nehmen Sie den Haken heraus.</div>
+          }
+        }
       </div>
+      @if (roundTrip()) {
+        <div class="mt-3 mb-3">
+          <h3 class="h6 mb-0">Rückfahrt</h3>
+          @if (directions()[1]; as d) { <div class="mb-2">{{ d.from }} → {{ d.to }}</div> }
+          <div class="row g-3">
+            <div class="col-6">
+              <label class="form-label" for="returnDate">Tag@if (returnRequired()) { <span class="text-danger"> *</span> }</label>
+              <input id="returnDate" type="date" class="form-control" [class.is-invalid]="!!returnProblem() && !returnDate()" [value]="returnDate()" (change)="setReturn('date', $any($event.target).value)" />
+            </div>
+            <div class="col-6">
+              <label class="form-label" for="returnTime">Abfahrt@if (returnRequired()) { <span class="text-danger"> *</span> }</label>
+              <input id="returnTime" type="time" class="form-control" [class.is-invalid]="!!returnProblem()" [value]="returnTime()" (change)="setReturn('time', $any($event.target).value)" />
+            </div>
+          </div>
+          @if (returnProblem(); as p) { <div class="form-text text-danger" role="alert">{{ p }}</div> }
+          @else if (directions()[1]?.arrive) { <div class="form-text">Ankunft etwa {{ directions()[1].arrive | date: 'EEE, dd.MM., HH:mm' }} Uhr.</div> }
+          @else if (!returnTime() && end().dwell_minutes) { <div class="form-text">Der Bus bleibt {{ format.duration(end().dwell_minutes * 60) }} am Ziel.</div> }
+          @else if (!returnTime() && !returnRequired()) { <div class="form-text">Ohne Angabe fährt der Bus nach der Ankunft gleich wieder zurück.</div> }
+        </div>
+      }
       <!-- Optimieren (Rundreiseproblem): immer sichtbar, damit man die Funktion kennt; wählbar ab zwei Zwischenhalten -->
       <div class="form-check">
         <input id="optimize" type="checkbox" class="form-check-input" [disabled]="via().length < 2" [ngModel]="optimize()"
@@ -243,27 +312,42 @@
         <div class="form-text">Lenkzeit 10 statt 9 Stunden (je Woche höchstens zweimal).</div>
       </div>
 
-      @if (placed().length) {
-        <div class="form-label mb-1">Aufenthalt</div>
-        @for (w of placed(); track w.key) {
-          <div class="plan-stay">
-            <div class="small text-truncate" [title]="w.place!.label"><span class="badge text-bg-secondary me-1">{{ roleOf(w) }}</span>{{ w.place!.label }}</div>
-            <div class="row g-2 mt-0 align-items-end">
+      @for (w of placed(); track w.key) {
+        <div class="plan-stay">
+          @if (staysUntilReturn(w)) {
+            <!-- Hin und zurück: Wie lange der Bus am Ziel steht, ergibt sich aus Ankunft und Abfahrt der Rückfahrt -->
+            <div class="fw-semibold">Aufenthalt am Ziel</div>
+            @if (stale() || !result()) { <div class="form-text mt-0">Ergibt sich aus der Abfahrt der Rückfahrt, sobald Sie die Strecke berechnen.</div> }
+            @else if (!w.dwell_minutes) { <div>Der Bus fährt in {{ w.place!.label }} gleich wieder zurück.</div> }
+            @else { <div>Der Bus steht {{ format.duration(w.dwell_minutes * 60) }} in {{ w.place!.label }}{{ w.dwell_minutes >= 660 ? ', der Fahrer hat frei' : '' }}.</div> }
+          } @else {
+            <div class="fw-semibold">{{ stayTitle(w) }}</div>
+            <div class="small text-truncate" [title]="w.place!.label">{{ w.place!.label }}</div>
+            <div class="row g-2 mt-0">
               <div class="col-6">
-                <label class="form-label small mb-0" [for]="'dwell' + w.key">Minuten</label>
-                <input [id]="'dwell' + w.key" type="number" min="0" max="1440" step="5" class="form-control form-control-sm"
-                       [ngModel]="w.dwell_minutes" (ngModelChange)="setDwell(w, $event)" />
+                <label class="form-label small mb-0" [for]="'dwellH' + w.key">Stunden</label>
+                <input [id]="'dwellH' + w.key" type="number" min="0" max="720" step="1" class="form-control form-control-sm"
+                       [value]="hoursOf(w)" (change)="setStay(w, $any($event.target).value, minutesOf(w))" />
               </div>
               <div class="col-6">
-                <div class="form-check mb-1">
-                  <input [id]="'free' + w.key" type="checkbox" class="form-check-input" [ngModel]="w.driver_free" (ngModelChange)="setFree(w, $event)" />
-                  <label class="form-check-label small" [for]="'free' + w.key">Fahrer frei</label>
-                </div>
+                <label class="form-label small mb-0" [for]="'dwellM' + w.key">Minuten</label>
+                <input [id]="'dwellM' + w.key" type="number" min="0" max="59" step="5" class="form-control form-control-sm"
+                       [value]="minutesOf(w)" (change)="setStay(w, hoursOf(w), $any($event.target).value)" />
               </div>
             </div>
-          </div>
-        }
-        <div class="form-text">Beim Start zählt der Aufenthalt als Arbeit vor der Abfahrt (z. B. Einsteigen). „Fahrer frei“: Der Fahrer hat in dieser Zeit frei, zum Beispiel während die Gäste unterwegs sind. Ab 45 Minuten zählt das als Lenkpause, ab 11 Stunden (Übernachtung) als Tagesruhezeit. Sonst zählt der Aufenthalt als Arbeitszeit.</div>
+          }
+          @if (w.key === start().key) {
+            <div class="form-text">Vom Eintreffen des Busses bis zur Abfahrt. Zählt als Arbeitszeit des Fahrers.</div>
+          } @else if (!staysUntilReturn(w) || (w.dwell_minutes > 0 && w.dwell_minutes < 660)) {
+            <div class="form-check mt-1">
+              <input [id]="'free' + w.key" type="checkbox" class="form-check-input" [ngModel]="w.driver_free" (ngModelChange)="setFree(w, $event)" />
+              <label class="form-check-label" [for]="'free' + w.key">Der Fahrer hat in dieser Zeit frei</label>
+            </div>
+          }
+        </div>
+      }
+      @if (placed().length) {
+        <div class="form-text">Hat der Fahrer frei, zählt das ab 45 Minuten als Lenkpause und ab 11 Stunden als Tagesruhezeit. Sonst zählt es als Arbeitszeit.</div>
       }
     </details>
   </section>
@@ -307,7 +391,7 @@
 
   <!-- ============ Angaben und Werte ============ -->
   @if (section(); as se) {
-    <app-section-edit-fields [edit]="se" [vehicleTypes]="vehicleTypes()" (timeChanged)="changed()">
+    <app-section-edit-fields [edit]="se" [vehicleTypes]="vehicleTypes()">
       <ng-container *ngTemplateOutlet="carFields" />
       <ng-container *ngTemplateOutlet="kindField" />
     </app-section-edit-fields>

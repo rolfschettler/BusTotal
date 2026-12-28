@@ -157,7 +157,7 @@ Eine Reise besteht oft aus mehreren Strecken: Hinfahrt, Fahrten vor Ort, Rückfa
    - **Route berechnen:** Orte eingeben, **Strecke berechnen**. Bei der Rückfahrt sind Von und Nach schon mit den vertauschten Orten der Hinfahrt belegt.
    - **Vorlage laden:** eine gespeicherte Tour aus dem Archiv übernehmen.
    - **Ohne Route:** bei **Werte für den Preis** Kilometer, Fahrzeit und Tage selbst eintragen. Siehe [Fahrt vor Ort](#fahrt-vor-ort).
-4. Prüfen Sie bei **Angaben zur Strecke** Bezeichnung, **Datum der Fahrt** (freiwillig, dann rechnet {{app}} die Zuschläge für Wochenende und Feiertag), **Zuschlag** (freiwillig) und die **Fahrzeuge**: Typ und Anzahl, vorgeschlagen sind die der ersten Strecke. Mit **Weiteren Fahrzeugtyp** kommt eine Zeile dazu. Jeder Typ erscheint nur einmal.
+4. Tragen Sie unter der Route **Datum der Fahrt** und **Abfahrt** ein (freiwillig). Prüfen Sie bei **Angaben zur Strecke** die Bezeichnung (mit Datum rechnet {{app}} die Zuschläge für Wochenende und Feiertag), **Zuschlag** (freiwillig) und die **Fahrzeuge**: Typ und Anzahl, vorgeschlagen sind die der ersten Strecke. Mit **Weiteren Fahrzeugtyp** kommt eine Zeile dazu. Jeder Typ erscheint nur einmal.
 5. Klicken Sie **Speichern**. Sie sind wieder auf der Reise und fügen dort die nächste Strecke hinzu.
 
 Jede Strecke **merkt sich ihre Tour selbst**. Spätere Änderungen an der Tour im Archiv ändern die Strecke nicht.
@@ -166,7 +166,7 @@ Jede Strecke **merkt sich ihre Tour selbst**. Spätere Änderungen an der Tour i
 
 - Oben auf der Reise ist unter **Nächster Schritt** immer eine Taste hervorgehoben, nach dem Auftrag zum Beispiel **Disponieren**, **An Fahrer ausgeben** oder **Zahlung erfassen**.
 - **Angebot erstellen** (Karte „Nächster Schritt“ auf der Reise) legt einen Entwurf mit **allen Strecken** an: Für jeden Fahrzeugtyp entstehen Positionen aus Ihren [Preisen](/hilfe/einstellungen#preise), mit den **Preisen des Typs**, wo welche hinterlegt sind. Bei mehreren gleichen Bussen sind die Mengen entsprechend höher. Im Beleg stehen die Positionen **gruppiert** unter einer Überschrift mit Strecke und Fahrzeugen („Rückfahrt: Wien – München · 2 × Doppeldeckerbus“). Alle Positionen lassen sich danach ändern.
-- In der Tabelle der Strecken zeigt die Spalte **Im Beleg**, wie jede Strecke zum geltenden Beleg steht (zum Entwurf, sonst zum Auftrag oder Angebot): **neu** (noch keine Positionen), **geändert** (Datum, Fahrzeuge, Zuschlag oder Strecke haben sich seit der Berechnung geändert) oder **aktuell**.
+- In der Tabelle der Strecken zeigt die Spalte **Im Beleg**, wie jede Strecke zum geltenden Beleg steht (zum Entwurf, sonst zum Auftrag oder Angebot): **neu** (noch keine Positionen), **geändert** (Datum, Fahrzeuge, Zuschlag oder Strecke haben sich seit der Berechnung geändert) oder **aktuell**. **Preis von Hand** heißt: Der Preis im Beleg ist fest eingetragen und hängt nicht an der Strecke.
 - **Angebot aktualisieren** rechnet nur die Positionen der **neuen und geänderten Strecken** neu. Positionen **unveränderter Strecken bleiben mit allen Ihren Änderungen** unberührt. Bei geänderten Strecken fragt {{app}} vorher nach, weil von Hand geänderte Preise oder Texte genau dieser Positionen verloren gehen. Nach dem Festschreiben heißt die Taste **Neues Angebot** oder **Auftrag ändern**, siehe [Wenn sich etwas ändert](#aendern).
 - Mit dem **Stift** [ändern Sie eine Strecke](#strecke-aendern). **Entfernen** (Papierkorb) nimmt die Strecke und ihre Positionen aus dem Entwurf. Ein festgeschriebener Beleg nennt sie weiter, bis eine neue Fassung ihn ersetzt.
 - Fehlen Preise (Einstellungen › Preise), kommt eine Meldung und es wird nichts angelegt.
@@ -179,7 +179,8 @@ Alles, was zu einer Reise gehört, ändern Sie **von der Reise aus**. Das [Tour-
 Klicken Sie auf der Reise bei der Strecke auf den **Stift** (oder auf **Datum eintragen**). Die Streckenplanung öffnet sich mit dieser Strecke:
 
 - **Route:** Betriebshof, Von, Zwischenhalte und Nach ändern, dann **Strecke berechnen**. Mit **Vorlage laden** übernehmen Sie stattdessen eine Vorlage.
-- **Angaben zur Strecke:** Bezeichnung, Datum der Fahrt, Abfahrtszeit, Zuschlag und Fahrzeuge (auch mehrere Typen). Außer bei der Abfahrtszeit ist dafür keine neue Berechnung nötig.
+- **Tag und Abfahrt** stehen bei der Route, mit **Hin und zurück** für beide Richtungen. Eine neue Uhrzeit braucht eine neue Berechnung.
+- **Angaben zur Strecke:** Bezeichnung, Zuschlag und Fahrzeuge (auch mehrere Typen). Dafür ist keine neue Berechnung nötig.
 - **Werte für den Preis:** Kilometer mit Gästen, Leerkilometer, Fahrzeit und Tage können Sie **überschreiben**. Geänderte Felder sind markiert, darunter steht der berechnete Wert. **Berechnete Werte nehmen** stellt ihn wieder her. Berechnen Sie die Strecke später neu, fragt {{app}}, ob Ihre Werte bleiben sollen.
 - **Speichern** gilt für die Reise und führt dorthin zurück. **Abbrechen** verwirft die Änderungen. **Als Vorlage speichern** legt die Route zusätzlich im Tour-Archiv ab.
 
@@ -188,6 +189,22 @@ Danach steht die Strecke als **geändert**, bis Sie **Angebot aktualisieren** kl
 Bei Strecken, die Sie **vor dieser Funktion** angelegt haben, ist keine Karte gespeichert. Datum, Fahrzeuge und Werte ändern Sie ohne Berechnung. Wollen Sie die Route ändern, prüfen Sie Orte und Betriebshof und berechnen neu.
 
 Eine **Strecke ohne Route** (von Hand eingetragen) öffnet sich in derselben Maske, mit **Von** und **Nach**, wenn Sie beides eingetragen haben. Eine Route können Sie dort ergänzen, müssen es aber nicht.
+
+### Strecke nach dem Angebot planen {#abgleich}
+
+Der Kunde will sofort einen Preis? Dann schreiben Sie das Angebot von Hand und planen die Strecke später. Auf der Reise steht dafür **Strecke planen**. Am besten planen Sie vor den Uhrzeiten, dann schlägt der Fahrtauftrag Zeiten und Kilometer vor.
+
+- **Preis und Reisetage bleiben**, wie sie im Beleg stehen. Die Strecke kommt beim Speichern von selbst in den [Fahrtauftrag](/hilfe/fahrten#fahrtauftrag), ohne „Auftrag ändern“. Eingetragene Uhrzeiten bleiben ebenfalls. Ist der Auftrag schon beim Fahrer, drucken Sie ihn neu. Eine rückerfasste Fahrt ändert sich nicht mehr.
+- **Hin und zurück** ist vorgewählt. Unter **Nach** stehen dann **Hinfahrt** und **Rückfahrt** einzeln, mit Start, Ziel, **Tag** und **Abfahrt**. Stehen die Zeiten schon im Fahrtauftrag, sind sie eingetragen, sonst tragen Sie die Abfahrt der Rückfahrt ein. Bei mehreren Reisetagen ist sie Pflicht, bei einer Tagesfahrt fährt der Bus ohne Angabe gleich wieder zurück. Wie lange der Bus am Ziel steht, rechnet {{app}} selbst aus. Fahren die Gäste nur hin, nehmen Sie den Haken heraus.
+
+Passt danach etwas nicht zusammen, zeigt die Reise den **Abgleich**. Er ändert nichts von selbst:
+
+| Was | Was Sie tun |
+|---|---|
+| Rückfahrt nicht geplant | **Rückfahrt ergänzen**: Tag und Abfahrt sind schon eingetragen, soweit bekannt. Klicken Sie auf **Strecke berechnen**, prüfen Sie den Zeitplan und speichern Sie. **Von** und **Nach** bleiben, wie sie sind. Oder **Nur Hinfahrt**, wenn es so gewollt ist |
+| Zeit zu knapp | **Zeiten anpassen** im Fahrtauftrag. Dort steht am Feld, wann es frühestens geht. |
+
+Haben Sie **mehr Zeit** eingetragen als nötig, meldet die Reise nichts. Die berechnete Zeit steht im Fahrtauftrag unter dem Feld.
 
 ### Wenn sich etwas ändert {#aendern}
 

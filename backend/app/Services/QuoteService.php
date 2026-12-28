@@ -166,7 +166,7 @@ class QuoteService
      */
     private function tagLines(array $lines, JourneySection $section, ?VehicleType $type, int $count): array
     {
-        $note = trim($section->kind->label().': '.$section->title);
+        $note = trim($section->kindLabel().': '.$section->title);
         if ($type !== null) {
             $note .= ' · '.($count > 1 ? "$count × " : '').$type->label();
         }

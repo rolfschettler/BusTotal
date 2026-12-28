@@ -91,7 +91,7 @@ class TripController extends Controller
             'stops.*.label' => ['required', 'string', 'max:255'],
             'stops.*.lat' => ['required', 'numeric', 'between:-90,90'],
             'stops.*.lon' => ['required', 'numeric', 'between:-180,180'],
-            'stops.*.dwell_minutes' => ['nullable', 'integer', 'min:0', 'max:10080'],
+            'stops.*.dwell_minutes' => ['nullable', 'integer', 'min:0', 'max:43200'],
             'stops.*.driver_free' => ['nullable', 'boolean'],
         ];
     }

@@ -31,7 +31,7 @@ const TYPE_LABELS: Record<string, string> = {
   gutschrift: 'Stornorechnung',
 };
 
-const STATE_LABELS: Record<SectionState, string> = { neu: 'neu', geaendert: 'geändert', aktuell: 'aktuell' };
+const STATE_LABELS: Record<SectionState, string> = { neu: 'neu', geaendert: 'geändert', aktuell: 'aktuell', von_hand: 'Preis von Hand' };
 
 /**
  * Die Reise: Hier plant man sie Schritt für Schritt. Name und Kunde ändern, Strecken hinzufügen, ändern und entfernen
@@ -207,6 +207,33 @@ export class JourneyDetailComponent implements OnInit {
     return this.journey()?.quote.sections.find((s) => s.id === sectionId)?.state ?? null;
   }
   readonly stateLabels = STATE_LABELS;
+
+  // ---- Abgleich ----
+  /** Strecken aus einem Beleg von Hand, die noch niemand geplant hat */
+  unplanned = computed(() => (this.journey()?.route_check ?? []).filter((c) => c.kind === 'nicht_geplant'));
+  /** Was zwischen Auftrag, Strecke und Fahrtauftrag abweicht, das Dringende zuerst */
+  differences = computed(() => {
+    const rank = { rueckfahrt_fehlt: 0, zu_knapp: 1, nicht_geplant: 2 };
+    return (this.journey()?.route_check ?? []).filter((c) => c.kind !== 'nicht_geplant').sort((a, b) => rank[a.kind] - rank[b.kind]);
+  });
+
+  /** „Nur Hinfahrt“: Die Strecke ist so richtig, der Abgleich fragt nicht mehr nach der Rückfahrt. */
+  confirmOneWay(sectionId: string) {
+    const j = this.journey();
+    if (!j || this.busy()) return;
+    this.busy.set(true);
+    this.api.updateSection(j.id, sectionId, { one_way: true }).subscribe({
+      next: (d) => {
+        this.busy.set(false);
+        this.journey.set(d);
+        this.notify(true, 'Gespeichert: Die Gäste fahren nur hin.');
+      },
+      error: (e: HttpErrorResponse) => {
+        this.busy.set(false);
+        this.notify(false, httpErrorText(e, 'Das konnte nicht gespeichert werden.'));
+      },
+    });
+  }
 
   /** Löschen geht, solange es nur Entwürfe gibt; festgeschriebene Belege bleiben erhalten. */
   canDelete = computed(() => (this.journey()?.documents ?? []).every((d) => d.status === 'entwurf'));

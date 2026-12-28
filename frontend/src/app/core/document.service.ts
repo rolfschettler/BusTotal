@@ -1,7 +1,7 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Page } from './customer.service';
-import type { JourneyState, JourneyTripOrderRow, QuoteStatus } from './journey.service';
+import type { JourneyState, JourneyTripOrderRow, QuoteStatus, RouteCheck } from './journey.service';
 
 export type DocumentTypeValue = 'angebot' | 'auftragsbestaetigung' | 'anzahlung' | 'rechnung' | 'gutschrift';
 
@@ -373,6 +373,7 @@ export interface DocumentJourney {
   documents: JourneyDocument[];
   trip_orders: JourneyTripOrders;
   trip_order_list: JourneyTripOrderRow[];
+  route_check: RouteCheck[];
   quote: QuoteStatus;
   state: JourneyState;
   cancelled_on?: string | null;

@@ -196,7 +196,7 @@ Die Liste **Fahrtaufträge** beginnt mit der Ansicht **Laufende**. Dort steht **
 | Schritt | Wann er erscheint |
 |---|---|
 | **Umplanen** | Bus oder Fahrer ist doppelt verplant, oder der Fahrer ist abwesend |
-| **Angaben eintragen** | Der Fahrt fehlen Eckdaten: Datum, Ziel oder Uhrzeiten |
+| **Datum, Ziel** oder **Uhrzeiten eintragen** | Genau das fehlt der Fahrt noch. Daneben steht, welche Uhrzeit offen ist, zum Beispiel „Abfahrt Betriebshof“. |
 | **Disponieren** | Die Eckdaten stehen fest, die Dispo teilt Bus und Fahrer 1 ein (Fahrer 2 ist freiwillig) |
 | **An Fahrer ausgeben** | Alles ist geplant, der Fahrer hat den Auftrag noch nicht |
 | **Rückerfassen** | Die Reise ist vorbei, Zeiten und Kilometer fehlen noch |
@@ -215,7 +215,7 @@ Farbig hinterlegt ist, was in den nächsten 7 Tagen beginnt oder schon vorbei is
 
 | Stand | Was er bedeutet | Was Sie tun |
 |---|---|---|
-| **Zu planen** | „Angaben fehlen“: Ziel oder Uhrzeiten sind offen. „Noch zu disponieren“: Bus oder Fahrer sind offen. | eintragen, dann einteilen |
+| **Zu planen** | „Noch einzutragen“: Ziel oder Uhrzeiten sind offen. „Noch zu disponieren“: Bus oder Fahrer sind offen. | eintragen, dann einteilen |
 | **Geplant** | Alles ist vollständig. | **An Fahrer ausgeben** |
 | **Ausgegeben** | Der Auftrag hat eine Nummer, der Fahrer hat ihn. | nach der Fahrt **Rückerfassen** |
 | **Rückerfasst** | Zeiten und Kilometer sind eingetragen. | **Rechnung erstellen** |
@@ -235,7 +235,7 @@ Felder mit **Stern** sind Pflicht. **Gelb** heißt: Ein Eintrag ist wahrscheinli
    | Fahrt vor Ort | Abfahrt | Ende der Fahrt |
    | Rückfahrt | Abfahrt am Ziel | Rückkehr Betriebshof |
 
-   Pflicht sind **Ziel**, Beginn und Ende. **Bereitstellung** und **Abfahrt beim Kunden** sind freiwillig, ebenso die **Ankunft am Ziel** (meist geschätzt, sie steht deshalb mit „ca.“ auf dem Blatt für den Fahrer) und die Rückfahrt der Gäste: **Abfahrt zur Rückfahrt**, die geschätzte **Ankunft nach der Rückfahrt** und **Ausstieg nach der Rückfahrt** (leer: wieder am Bereitstellungsort). Sie tragen **Von** und **Bis** einmal ein, darunter nur noch Uhrzeiten. Eine Uhrzeit, die früher liegt als die Abfahrt, gilt für den **nächsten Tag**; der Tag steht dann darunter. Die Tage kommen aus der Reise. Haben Sie bei einer Strecke eine Abfahrtszeit geplant, stehen Uhrzeiten als **Vorschlag** schon da, soweit sie sich aus der Planung ergeben. Bitte prüfen Sie sie.
+   Pflicht sind **Ziel**, Beginn und Ende. **Bereitstellung** und **Abfahrt beim Kunden** sind freiwillig, ebenso die **Ankunft am Ziel** (meist geschätzt, sie steht deshalb mit „ca.“ auf dem Blatt für den Fahrer) und die Rückfahrt der Gäste: **Abfahrt zur Rückfahrt**, die geschätzte **Ankunft nach der Rückfahrt** und **Ausstieg nach der Rückfahrt** (leer: wieder am Bereitstellungsort). Sie tragen **Von** und **Bis** einmal ein, darunter nur noch Uhrzeiten. Eine Uhrzeit, die früher liegt als die Abfahrt, gilt für den **nächsten Tag**; der Tag steht dann darunter. Die Tage kommen aus der Reise. Haben Sie bei einer Strecke eine Abfahrtszeit geplant, stehen Uhrzeiten als **Vorschlag** schon da, soweit sie sich aus der Planung ergeben. Bitte prüfen Sie sie. Weichen Ihre Uhrzeiten von der geplanten Strecke ab, steht die berechnete Zeit unter dem Feld. **Rot** heißt: zu knapp, siehe [Abgleich](/hilfe/belege#abgleich).
 2. **Einteilung durch die Dispo:** Bus und Fahrer dürfen offen bleiben, bis sie feststehen. Eingeteilt wird **hier im Auftrag** oder auf der [Plantafel](/hilfe/fahrten#plantafel): Oben öffnet **Auf der Plantafel disponieren** die Tafel beim Tag dieser Fahrt. **Eigenes Fahrzeug**, **Fahrer 1** und **Personen** gelten für die ganze Reise. Die Auswahl zeigt schon **vor dem Speichern**, wer frei, belegt oder abwesend ist. **Frei** heißt: in der ganzen Zeit frei, auch an den Tagen, an denen der Bus am Ziel steht. Stellt ein anderes Unternehmen den Bus, tragen Sie es unter **Weitere Angaben** bei **Fremdunternehmer** ein, dort steht auch **Fahrer 2**. Die Personenzahl ist ein freier Text: „20“ oder „ca. 20 Pers.“ gehen beide.
 3. **Weitere Angaben und Hinweise:** Die **Bezeichnung** kommt aus der Reise, Sie können sie überschreiben. Der **Ansprechpartner beim Kunden** mit **Telefon** kommt aus dem Kundenstamm, Sie können ihn für diese Fahrt ändern. Unter „Für den Fahrer“ stehen Treffpunkt und Besonderheiten, sie kommen ins Fahrer-PDF. Die interne Notiz steht **nicht** im PDF.
 4. **Zu- und Ausstiege** (freiwillig): Steigen unterwegs an weiteren Orten Gäste zu oder aus, tragen Sie mit **Zu- oder Ausstieg hinzufügen** Strecke, Art, Ort, Uhrzeit und Personenzahl ein. Sie stehen im Fahrer-PDF bei ihrer Strecke.

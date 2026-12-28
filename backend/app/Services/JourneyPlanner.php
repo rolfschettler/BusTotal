@@ -27,6 +27,9 @@ use Illuminate\Validation\ValidationException;
  */
 class JourneyPlanner
 {
+    /** Stände, die der Beleg noch nicht kennt */
+    private const OPEN = ['neu', 'geaendert'];
+
     public function __construct(
         private readonly QuoteService $quotes,
         private readonly DocumentService $documents,
@@ -39,7 +42,24 @@ class JourneyPlanner
         return $this->latest($journey, DocumentStatus::Entwurf);
     }
 
-    /** Was gerade gilt: die Auftragsbestätigung, sonst das Angebot. */
+    /**
+     * Steht die Strecke mit einem Preis von Hand im geltenden Beleg? Dann sind ihre Positionen nicht aus der Strecke gerechnet: Eine später
+     * geplante Route ändert weder Preis noch Reisetage und kommt ohne „Auftrag ändern“ in den Fahrtauftrag.
+     */
+    public function pricedByHand(JourneySection $section): bool
+    {
+        $journey = Journey::findOrFail($section->journey_id);
+
+        return (array_column($this->states($journey, $this->current($journey)), 'state', 'id')[$section->id] ?? null) === 'von_hand';
+    }
+
+    /** Der Beleg, dessen Stand gerade gilt: ein Entwurf vor dem festgeschriebenen. */
+    public function current(Journey $journey): ?Document
+    {
+        return $this->draft($journey) ?? $this->issued($journey);
+    }
+
+    /** Was festgeschrieben gilt: die Auftragsbestätigung, sonst das Angebot. */
     private function issued(Journey $journey): ?Document
     {
         return $this->latest($journey, DocumentStatus::Festgeschrieben);
@@ -63,7 +83,7 @@ class JourneyPlanner
         $issued = $this->issued($journey);
         $base = $draft ?? $issued;
         $sections = $this->states($journey, $base);
-        $pending = count(array_filter($sections, fn (array $s) => $s['state'] !== 'aktuell'));
+        $pending = count(array_filter($sections, fn (array $s) => in_array($s['state'], self::OPEN, true)));
         if ($draft === null && $issued !== null) {
             // Entfernte Strecken, die der gültige Beleg noch nennt
             $pending += JourneySection::onlyTrashed()->where('journey_id', $journey->id)
@@ -100,7 +120,8 @@ class JourneyPlanner
                 $priced = $offer?->section_signatures[$s->id] ?? null;
                 $state = match (true) {
                     ! $withLines->has($s->id) => 'neu',
-                    $priced !== null && $priced !== $this->quotes->signature($s) => 'geaendert',
+                    $priced === null => 'von_hand',
+                    $priced !== $this->quotes->signature($s) => 'geaendert',
                     default => 'aktuell',
                 };
 
@@ -159,7 +180,7 @@ class JourneyPlanner
     {
         $states = collect($this->states($journey, $draft))->keyBy('id');
         $todo = JourneySection::where('journey_id', $journey->id)->with('vehicles')->orderBy('position')->get()
-            ->filter(fn (JourneySection $s) => $states[$s->id]['state'] !== 'aktuell')->values();
+            ->filter(fn (JourneySection $s) => in_array($states[$s->id]['state'], self::OPEN, true))->values();
 
         // Erst alles berechnen, dann ändern: scheitert die Preisfindung einer Strecke, bleibt der Entwurf, wie er war.
         $new = [];

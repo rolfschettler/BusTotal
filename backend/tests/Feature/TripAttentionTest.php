@@ -106,10 +106,10 @@ class TripAttentionTest extends TestCase
         $this->planned('Zeiten', '2027-05-19', ['status' => 'entwurf', 'starts_at' => null, 'ends_at' => null]);
 
         $rows = collect($this->getJson('/api/trip-orders?step=zu_tun')->json('data'))->keyBy('title');
-        $this->assertSame(['step' => 'einteilen', 'label' => 'Angaben eintragen', 'text' => 'Angaben fehlen: Uhrzeiten', 'soon' => true], $rows['neu']['next_step']);
+        $this->assertSame(['step' => 'einteilen', 'label' => 'Uhrzeiten eintragen', 'text' => 'Noch einzutragen: Uhrzeiten (Abfahrt Betriebshof, Rückkehr Betriebshof)', 'soon' => true], $rows['neu']['next_step']);
         $this->assertStringStartsWith('Vorher ', $rows['HU']['next_step']['text']);
         $this->assertFalse($rows['HU']['next_step']['soon']);
-        $this->assertSame('Angaben eintragen', $rows['Zeiten']['next_step']['label']);
+        $this->assertSame('Uhrzeiten eintragen', $rows['Zeiten']['next_step']['label']);
         $this->assertArrayNotHasKey('step', $rows['neu']);
     }
 
@@ -245,7 +245,7 @@ class TripAttentionTest extends TestCase
         }
 
         $list = $this->getJson('/api/worklist')->assertOk()->json();
-        $this->assertSame([['Ausflug', null, 1], ['gefahren', 'Rückerfassen', 1], ['Werk', 'Abrechnen', 2], ['ohne Datum', 'Angaben eintragen', 1]],
+        $this->assertSame([['Ausflug', null, 1], ['gefahren', 'Rückerfassen', 1], ['Werk', 'Abrechnen', 2], ['ohne Datum', 'Datum und Uhrzeiten eintragen', 1]],
             array_map(fn ($r) => [$r['title'], $r['action'], $r['count']], $list['data']));
         $this->assertSame(['FA-6', 4, 2], [$list['data'][0]['number'], $list['total'], $list['later']]);
         // Der Zeitraum gilt nur für kommende Fahrten, Liegengebliebenes bleibt immer stehen

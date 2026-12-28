@@ -107,10 +107,13 @@ export function canCalculate(stopCount: number, hasDepot: boolean, returnToDepot
   return stopCount + (hasDepot ? Number(fromDepot) + Number(returnToDepot) : 0) >= 2;
 }
 
-/** Aufenthalt in Minuten, ganzzahlig und 0 bis 1440 (der Server lehnt alles andere ab). */
+/** Längster Aufenthalt in Minuten: 30 Tage. Der Bus kann bei einer Reise länger am Ziel stehen. */
+export const MAX_STAY = 43200;
+
+/** Aufenthalt in Minuten, ganzzahlig und höchstens 30 Tage (der Server lehnt alles andere ab). */
 export function cleanMinutes(value: unknown): number {
   const n = Math.round(Number(value));
-  return Number.isFinite(n) ? Math.min(1440, Math.max(0, n)) : 0;
+  return Number.isFinite(n) ? Math.min(MAX_STAY, Math.max(0, n)) : 0;
 }
 
 export interface PlanInput {
@@ -218,7 +221,43 @@ export function storableRoute(r: RouteResult): Omit<RouteResult, 'geometry'> {
   };
 }
 
-/** Das gespeicherte Ergebnis wieder zusammensetzen (Zeitplan, Strecke und Linienzug aus dem Archiv). */
-export function restoredResult(route: Omit<RouteResult, 'geometry'>, geometry: [number, number][] | null | undefined): RouteResult {
-  return { ...route, geometry: geometry ?? [] };
+/**
+ * Das gespeicherte Ergebnis wieder zusammensetzen (Zeitplan, Strecke und Linienzug aus dem Archiv). Die Strecke einer Reise kennt ihre
+ * Abfahrt (`startAt`, Ortszeit): Dann zeigt der Zeitplan wieder Tag und Uhrzeit.
+ */
+export function restoredResult(route: Omit<RouteResult, 'geometry'>, geometry: [number, number][] | null | undefined, startAt = ''): RouteResult {
+  const start = startAt ? new Date(startAt).getTime() : NaN;
+  const back = { ...route, geometry: geometry ?? [] };
+  if (Number.isNaN(start)) return back;
+  const at = (seconds: number) => new Date(start + seconds * 1000).toISOString();
+  return {
+    ...back,
+    start_at: at(0),
+    end_at: at(route.elapsed_s),
+    schedule: route.schedule.map((e) => ({ ...e, start_at: at(e.start_s), end_at: at(e.start_s + e.duration_s) })),
+  };
+}
+
+/** Eine Richtung einer Reise hin und zurück; ohne Abfahrtszeit bleiben die Zeiten leer */
+export interface Direction {
+  label: 'Hinfahrt' | 'Rückfahrt';
+  from: string;
+  to: string;
+  depart: Date | null;
+  arrive: Date | null;
+}
+
+/** Hinfahrt und Rückfahrt einzeln, mit den Zeiten der Gäste (ohne die Leerfahrten). `places`: Zahl der Halte ohne den Start am Ende. */
+export function directions(from: string, to: string, places: number, r: Pick<RouteResult, 'start_at' | 'legs' | 'schedule'> | null): Direction[] {
+  const first = r?.legs[0]?.empty ? 1 : 0;
+  const goal = first + places - 2;
+  const at = (leg: number, end: boolean): Date | null => {
+    const drives = r?.start_at ? r.schedule.filter((e) => e.type === 'drive' && e.leg === leg) : [];
+    const e = end ? drives[drives.length - 1] : drives[0];
+    return e ? new Date(new Date(r!.start_at!).getTime() + (e.start_s + (end ? e.duration_s : 0)) * 1000) : null;
+  };
+  return [
+    { label: 'Hinfahrt', from, to, depart: at(first, false), arrive: at(goal, true) },
+    { label: 'Rückfahrt', from: to, to: from, depart: at(goal + 1, false), arrive: at(goal + 1, true) },
+  ];
 }

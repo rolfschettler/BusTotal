@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\TripOrder;
 use App\Models\TripOrderLeg;
+use App\Services\RouteComparison;
 use App\Services\TripAttention;
 use App\Services\TripAvailability;
 use App\Services\TripBoard;
@@ -305,7 +306,8 @@ class TripOrderController extends Controller
         $out['destination'] = $order->destinationText();
         $out['vehicle_type_label'] = $order->vehicle_type?->label();
         $out['legs'] = $order->legs->map(fn (TripOrderLeg $l) => $detail
-            ? ['pickup_place' => $l->pickupText(), 'destination' => $l->destinationText(), 'labels' => $l->labels(), 'has_return' => $l->hasReturn(), 'has_arrival' => $l->hasArrival(), 'has_return_arrival' => $l->hasReturnArrival()] + $l->toArray()
+            ? ['pickup_place' => $l->pickupText(), 'destination' => $l->destinationText(), 'labels' => $l->labels(), 'has_return' => $l->hasReturn(), 'has_arrival' => $l->hasArrival(), 'has_return_arrival' => $l->hasReturnArrival(),
+                'route_times' => (object) array_map(fn (array $t) => ['at' => $t['planned']->toIso8601String(), 'state' => $t['state']], app(RouteComparison::class)->legTimes($l))] + $l->toArray()
             : ['id' => $l->id, 'title' => $l->title, 'date_from' => $l->date_from?->toDateString()])->all();
         // Fahrtaufträge aus einem Auftrag tragen keinen Preis, das Feld gibt es nur bei regelmäßigen Fahrten
         if ($order->unit_price === null) {
