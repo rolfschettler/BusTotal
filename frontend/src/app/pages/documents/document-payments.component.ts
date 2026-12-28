@@ -7,6 +7,7 @@ import { DocumentService, Payment, PaymentSummary, PaymentsResponse } from '../.
 import { fieldErrors, httpErrorText } from '../../core/http-error';
 import { HelpLinkComponent } from '../../help/help-link.component';
 import { formatAmount } from './document-calc';
+import { FormErrorsDirective } from '../../shared/form-errors.directive';
 
 /**
  * Zahlungen zu einer festgeschriebenen Rechnung oder Anzahlungsrechnung: Zahlstand, Buchungsliste und Formular „Zahlung erfassen“.
@@ -18,7 +19,7 @@ import { formatAmount } from './document-calc';
  */
 @Component({
   selector: 'app-document-payments',
-  imports: [DatePipe, ReactiveFormsModule, RouterLink, HelpLinkComponent],
+  imports: [FormErrorsDirective, DatePipe, ReactiveFormsModule, RouterLink, HelpLinkComponent],
   templateUrl: './document-payments.component.html',
 })
 export class DocumentPaymentsComponent implements OnInit {

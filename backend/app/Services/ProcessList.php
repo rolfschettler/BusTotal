@@ -77,6 +77,22 @@ class ProcessList
         return $heads->chunk(100)->flatMap(fn ($chunk) => $this->rows($chunk))->values();
     }
 
+    /**
+     * Die Zeilen zu bestimmten Reisen (Liste der Reisen), damit beide Listen denselben nächsten Schritt nennen.
+     *
+     * @param  Collection<int, Journey>  $journeys
+     * @return Collection<string, array<string, mixed>> nach ID der Reise
+     */
+    public function forJourneys(Collection $journeys): Collection
+    {
+        $heads = $journeys->toBase()->map(fn (Journey $j) => (object) [
+            'id' => $j->id, 'kind' => 'journey', 'customer_id' => $j->customer_id,
+            'date_from' => $j->date_from?->toDateString(), 'date_to' => $j->date_to?->toDateString(),
+        ]);
+
+        return collect($this->rows($heads))->keyBy('id');
+    }
+
     /** Alle Vorgänge der Ansicht, die zu Suche und Zeitraum passen (Tabelle `u`, Kunde als `c`). */
     private function filtered(string $view, array $filter): Builder
     {
@@ -248,6 +264,7 @@ class ProcessList
                 'places' => $journey ? $journey->sections
                     ->flatMap(fn ($s) => [(string) $s->title, ...array_column($s->tour_data['stops'] ?? [], 'label')])
                     ->filter()->unique()->values()->all() : [],
+                'sections_count' => $journey?->sections->count() ?? 0,
                 'documents' => $docs->map(fn (Document $d) => [
                     'id' => $d->id, 'type' => $d->type->value, 'number' => $d->number, 'status' => $d->status->value,
                     'cancelled' => $d->isVoid(), 'replaced' => $d->replaced_by_id !== null, 'subject' => $d->subject,

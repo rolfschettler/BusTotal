@@ -111,7 +111,7 @@ class TripFrameTest extends TestCase
         $this->assertSame('Messering 6, Dresden', $this->getJson("/api/trip-orders/{$order->id}")->json('legs.1.labels.end_place'));
         $times = app(\App\Services\TripReportService::class)->report($order)['legs'][1]['times'];
         $this->assertSame(['Abfahrt erster Halt', 'Ankunft Ziel', 'Abfahrt Rückreise', 'Ende der Fahrt'], array_column($times, 'event'));
-        $this->assertSame(['Messering 6, Dresden', 'Am Schloßpark 19, Königsbrück', null, 'Messering 6, Dresden'], array_column($times, 'place'));
+        $this->assertSame(['Messering 6, Dresden', 'Am Schloßpark 19, Königsbrück', 'Am Schloßpark 19, Königsbrück', 'Messering 6, Dresden'], array_column($times, 'place'));
     }
 
     public function test_bezeichnung_laesst_sich_ueberschreiben(): void
@@ -121,13 +121,13 @@ class TripFrameTest extends TestCase
         $this->putJson($url, ['title' => 'Klassenfahrt 8b'])->assertOk()->assertJsonPath('title', 'Klassenfahrt 8b');
         $this->putJson($url, ['title' => ' '])->assertUnprocessable()->assertJsonValidationErrors(['title']);
 
-        // Der Fahrer hat den Auftrag schon: nur mit Begründung
+        // Auch wenn der Fahrer den Auftrag schon hat
         $order->fresh()->forceFill(['status' => TripOrderStatus::Ausgegeben, 'number' => 'FA-2027-00001'])->save();
-        $this->putJson($url, ['title' => 'Ausflug'])->assertUnprocessable();
-        $this->putJson($url, ['title' => 'Ausflug', 'reason' => 'Ziel geändert'])->assertOk();
+        $this->putJson($url, ['title' => 'Ausflug'])->assertOk();
+        $this->assertNotNull($order->fresh()->changed_at);
 
         // Regelmäßige Fahrten hängen über die Bezeichnung zusammen
         $order->fresh()->forceFill(['unit_price' => 180])->save();
-        $this->putJson($url, ['title' => 'Anders', 'reason' => 'x'])->assertUnprocessable();
+        $this->putJson($url, ['title' => 'Anders'])->assertUnprocessable();
     }
 }

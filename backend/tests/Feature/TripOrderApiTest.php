@@ -116,8 +116,8 @@ class TripOrderApiTest extends TestCase
         $this->as(Role::Disponent);
 
         // Ohne Zeiten lässt sich einteilen, aber nicht ausgeben. Eine Seite allein genügt nicht.
-        $this->putJson($url, ['notes' => 'x'])->assertOk()->assertJsonPath('status', 'entwurf')->assertJsonPath('missing_text', 'Es fehlt noch: Uhrzeiten.');
-        $this->assertSame('Es fehlt noch: Uhrzeiten.', $this->postJson("$url/issue")->assertUnprocessable()->json('errors.assignment.0'));
+        $this->putJson($url, ['notes' => 'x'])->assertOk()->assertJsonPath('status', 'entwurf')->assertJsonPath('missing_text', 'Angaben fehlen: Uhrzeiten.');
+        $this->assertSame('Angaben fehlen: Uhrzeiten.', $this->postJson("$url/issue")->assertUnprocessable()->json('errors.assignment.0'));
         $this->putJson($url, $this->leg($order, ['starts_at' => '2027-05-20T04:00:00Z']))->assertOk()->assertJsonPath('status', 'entwurf');
 
         // Nach Mitternacht deutscher Zeit zählt der neue Tag, auch wenn es in UTC noch der alte ist
@@ -136,8 +136,7 @@ class TripOrderApiTest extends TestCase
         $this->putJson($url, $this->leg($order, $times) + ['base' => ['starts_at' => null]])->assertUnprocessable()->assertJsonValidationErrors(['conflict']);
         $this->putJson($url, $this->leg($order, $times) + ['base' => ['starts_at' => '2027-05-20T04:00:00.000000Z']])->assertOk();
         $this->postJson("$url/issue")->assertOk();
-        $this->putJson($url, $this->leg($order, ['ends_at' => '2027-05-20T11:00:00Z']))->assertUnprocessable();
-        $this->putJson($url, $this->leg($order, ['ends_at' => '2027-05-20T11:00:00Z']) + ['reason' => 'Stau'])->assertOk()->assertJsonPath('status', 'ausgegeben');
+        $this->putJson($url, $this->leg($order, ['ends_at' => '2027-05-20T11:00:00Z']))->assertOk()->assertJsonPath('status', 'ausgegeben');
         $this->assertNotNull($order->fresh()->changed_at);
 
         // Eine fremde Strecke gehört nicht hierher
@@ -165,17 +164,17 @@ class TripOrderApiTest extends TestCase
         // Ohne den Schlüssel bleiben sie, mit leerer Liste entfallen sie
         $this->as(Role::Disponent)->putJson("/api/trip-orders/{$order->id}", ['driver_note' => 'x'])->assertJsonCount(2, 'legs.0.boardings');
 
-        // Nach dem Ausgeben braucht die Änderung eine Begründung, gleiche Liste nicht
+        // Nach dem Ausgeben wird eine Änderung vermerkt (neu drucken), die gleiche Liste nicht
         $this->as(Role::Disponent)->postJson("/api/trip-orders/{$order->id}/issue")->assertOk();
-        $this->as(Role::Disponent)->putJson("/api/trip-orders/{$order->id}", $this->leg($order, ['boardings' => []]))->assertUnprocessable()->assertJsonValidationErrors(['assignment']);
         $this->as(Role::Disponent)->putJson("/api/trip-orders/{$order->id}", $this->leg($order, ['boardings' => [
             ['place' => 'Ulm Hbf', 'time' => '06:30', 'passengers' => '5'], ['place' => 'Neu-Ulm, Bahnhof', 'time' => null, 'passengers' => 'ca. 8 Pers.', 'kind' => 'ausstieg'],
-        ]]))->assertOk();
-        // Nur die Art zu ändern ist eine Änderung und braucht ebenfalls eine Begründung
+        ]]))->assertOk()->assertJsonPath('changed_at', null);
+        // Nur die Art zu ändern ist auch eine Änderung
         $this->as(Role::Disponent)->putJson("/api/trip-orders/{$order->id}", $this->leg($order, ['boardings' => [
             ['place' => 'Ulm Hbf', 'time' => '06:30', 'passengers' => '5'], ['place' => 'Neu-Ulm, Bahnhof', 'time' => null, 'passengers' => 'ca. 8 Pers.', 'kind' => 'zustieg'],
-        ]]))->assertUnprocessable()->assertJsonValidationErrors(['assignment']);
-        $this->as(Role::Disponent)->putJson("/api/trip-orders/{$order->id}", $this->leg($order, ['boardings' => []]) + ['reason' => 'Gruppe sagt ab'])->assertOk()->assertJsonCount(0, 'legs.0.boardings');
+        ]]))->assertOk();
+        $this->assertNotNull($order->fresh()->changed_at);
+        $this->as(Role::Disponent)->putJson("/api/trip-orders/{$order->id}", $this->leg($order, ['boardings' => []]))->assertOk()->assertJsonCount(0, 'legs.0.boardings');
     }
 
     public function test_ausgabe_zuruecknehmen_behaelt_die_nummer(): void
@@ -183,16 +182,15 @@ class TripOrderApiTest extends TestCase
         $order = $this->order(['external_company' => 'Bus Huber GmbH', 'status' => TripOrderStatus::Disponiert]);
         $url = "/api/trip-orders/{$order->id}";
 
-        $this->as(Role::Disponent)->postJson("$url/revoke", ['reason' => 'x'])->assertUnprocessable()->assertJsonValidationErrors(['assignment']);
+        $this->as(Role::Disponent)->postJson("$url/revoke")->assertUnprocessable()->assertJsonValidationErrors(['assignment']);
         $number = $this->as(Role::Disponent)->postJson("$url/issue")->assertOk()->json('number');
-        $this->as(Role::Buchhaltung)->postJson("$url/revoke", ['reason' => 'x'])->assertForbidden();
-        $this->as(Role::Disponent)->postJson("$url/revoke", ['reason' => '  '])->assertUnprocessable()->assertJsonValidationErrors(['reason']);
+        $this->as(Role::Buchhaltung)->postJson("$url/revoke")->assertForbidden();
 
-        $this->as(Role::Disponent)->postJson("$url/revoke", ['reason' => 'zu früh ausgegeben'])->assertOk()
+        $this->as(Role::Disponent)->postJson("$url/revoke")->assertOk()
             ->assertJsonPath('status', 'disponiert')->assertJsonPath('number', $number)->assertJsonPath('issued_at', null);
         $this->assertDatabaseHas('audit_logs', ['event' => 'issue_revoked', 'auditable_id' => $order->id]);
         $this->assertStringContainsString('AUSGABE ZURÜCKGENOMMEN', app(\App\Services\TripOrderPdf::class)->html($order->fresh()));
-        // wieder frei änderbar, ohne Begründung
+        // wieder frei änderbar
         $this->as(Role::Disponent)->putJson($url, ['external_company' => 'Bus Maier'])->assertOk();
 
         // erneut ausgeben: dieselbe Nummer, der nächste Auftrag bekommt die folgende
@@ -202,7 +200,7 @@ class TripOrderApiTest extends TestCase
         $this->as(Role::Disponent)->postJson("/api/trip-orders/{$next->id}/issue")->assertOk()->assertJsonPath('number', 'FA-'.now()->format('Y').'-00002');
 
         // mit Nummer nie löschbar
-        $this->as(Role::Disponent)->postJson("$url/revoke", ['reason' => 'nochmal'])->assertOk();
+        $this->as(Role::Disponent)->postJson("$url/revoke")->assertOk();
         $this->expectException(\LogicException::class);
         $order->fresh()->delete();
     }
@@ -226,10 +224,73 @@ class TripOrderApiTest extends TestCase
         // doppelt ausgeben geht nicht
         $this->as(Role::Disponent)->postJson("/api/trip-orders/{$first->id}/issue")->assertUnprocessable();
 
-        // Änderung an der Zuweisung nur mit Begründung
+        // Die Zuweisung lässt sich weiter ändern
         $other = Driver::factory()->create();
-        $this->as(Role::Disponent)->putJson("/api/trip-orders/{$first->id}", ['driver_id' => $other->id])->assertUnprocessable()->assertJsonValidationErrors(['assignment']);
-        $this->as(Role::Disponent)->putJson("/api/trip-orders/{$first->id}", ['driver_id' => $other->id, 'reason' => 'Fahrer krank'])
+        $this->as(Role::Disponent)->putJson("/api/trip-orders/{$first->id}", ['driver_id' => $other->id])
             ->assertOk()->assertJsonPath('driver.id', $other->id)->assertJsonPath('status', 'ausgegeben');
+    }
+
+    public function test_ziel_gehoert_zu_den_eckdaten_und_folgt_der_geplanten_strecke(): void
+    {
+        $order = $this->makeTripOrder(['external_company' => 'Bus Huber', 'date_from' => '2027-05-10', 'destination' => null]);
+        $url = "/api/trip-orders/{$order->id}";
+        $this->as(Role::Disponent);
+
+        // Ohne Ziel ist nichts „Geplant“, auch wenn alles andere feststeht
+        $times = ['starts_at' => '2027-05-10T04:00:00Z', 'ends_at' => '2027-05-10T18:00:00Z'];
+        $this->putJson($url, $this->leg($order, $times))->assertOk()->assertJsonPath('status', 'entwurf')->assertJsonPath('missing_text', 'Angaben fehlen: Ziel.')
+            ->assertJsonPath('next_step.label', 'Angaben eintragen');
+        $this->putJson($url, $this->leg($order, ['destination' => ' Dresden, Zwinger ', 'pickup_place' => 'Schulhof']))->assertOk()->assertJsonPath('legs.0.pickup_place', 'Schulhof')->assertJsonPath('status', 'disponiert')
+            ->assertJsonPath('legs.0.destination', 'Dresden, Zwinger');
+
+        // Ein offener Bus ist kein Fehler, sondern Arbeit der Dispo
+        $this->putJson($url, ['external_company' => null])->assertOk()->assertJsonPath('status', 'entwurf')->assertJsonPath('missing_text', 'Noch zu disponieren: Bus, Fahrer.')
+            ->assertJsonPath('next_step.label', 'Disponieren');
+
+        // Mit geplanter Strecke ist es der letzte Halt; unverändert gespeichert, zieht es bei einer neuen Planung mit
+        $route = fn (string $to) => ['trip' => ['stops' => [['label' => 'Ulm, BW, Deutschland'], ['label' => "$to, BY, Deutschland"]]]];
+        $planned = $this->makeTripOrder(['route' => $route('München')]);
+        $this->putJson("/api/trip-orders/{$planned->id}", $this->leg($planned, ['destination' => 'München']))->assertOk()->assertJsonPath('legs.0.destination', 'München')->assertJsonPath('legs.0.pickup_place', 'Ulm');
+        $planned->legs()->first()->forceFill(['route' => $route('Passau')])->save();
+        $this->getJson("/api/trip-orders/{$planned->id}")->assertJsonPath('legs.0.destination', 'Passau');
+    }
+
+    public function test_betriebshof_rueckfahrt_und_ansprechpartner_sind_vorbelegt_und_aenderbar(): void
+    {
+        \App\Models\Depot::create(['name' => 'Hof Nord', 'address' => 'Nordstr. 1, Biberach', 'is_default' => true]);
+        \App\Models\Depot::create(['name' => 'Hof Süd', 'address' => 'Südstr. 2, Ulm', 'is_default' => false]);
+        $customer = \App\Models\Customer::factory()->create(['company_name' => 'Schule', 'phone' => '07351 1', 'mobile' => null]);
+        $customer->contacts()->make()->forceFill(['first_name' => 'Eva', 'last_name' => 'Kern', 'mobile' => '0170 5', 'is_primary' => true])->save();
+        $order = $this->makeTripOrder(['customer_id' => $customer->id, 'external_company' => 'Bus Huber', 'date_from' => '2027-05-10', 'pickup_place' => 'Schulhof',
+            'starts_at' => '2027-05-10 04:00:00', 'ends_at' => '2027-05-10 18:00:00']);
+        $url = "/api/trip-orders/{$order->id}";
+        $this->as(Role::Disponent)->getJson($url)->assertOk()->assertJsonPath('depot_place', 'Hof Nord, Nordstr. 1, Biberach')
+            ->assertJsonPath('contact_name', 'Eva Kern')->assertJsonPath('contact_phone', '0170 5')->assertJsonPath('legs.0.has_return', true);
+
+        // Unverändert gespeichert bleibt es ein Vorschlag, nichts davon ist Pflicht
+        $this->putJson($url, ['depot_place' => 'Hof Nord, Nordstr. 1, Biberach', 'contact_name' => 'Eva Kern', 'contact_phone' => '0170 5'])->assertOk()->assertJsonPath('status', 'disponiert');
+        $this->assertSame([null, null, null], array_values($order->fresh()->only(['depot_place', 'contact_name', 'contact_phone'])));
+
+        // Ein anderer Name bekommt nie die Nummer des bisherigen Ansprechpartners
+        $this->putJson($url, ['depot_place' => 'Hof Süd, Südstr. 2, Ulm', 'contact_name' => 'Max Roth', 'contact_phone' => null]
+            + $this->leg($order, ['arrival_at' => '2027-05-10T08:00:00Z', 'return_at' => '2027-05-10T14:00:00Z', 'return_arrival_at' => '2027-05-10T15:30:00Z', 'return_place' => 'Bahnhof']))->assertOk()
+            ->assertJsonPath('depot_place', 'Hof Süd, Südstr. 2, Ulm')->assertJsonPath('contact_name', 'Max Roth')->assertJsonPath('contact_phone', '')
+            ->assertJsonPath('legs.0.return_place', 'Bahnhof');
+        $this->assertSame('2027-05-10 14:00', $order->legs()->first()->return_at->format('Y-m-d H:i'));
+
+        $this->assertSame('2027-05-10 08:00', $order->legs()->first()->arrival_at->format('Y-m-d H:i'));
+        $this->assertSame('2027-05-10 15:30', $order->legs()->first()->return_arrival_at->format('Y-m-d H:i'));
+        // Die Gäste kommen nicht an, bevor sie losgefahren sind
+        $this->putJson($url, $this->leg($order, ['return_arrival_at' => '2027-05-10T13:00:00Z']))->assertUnprocessable();
+
+        $this->putJson($url, $this->leg($order, ['return_at' => '2027-05-10T19:00:00Z']))->assertUnprocessable();
+        $this->putJson($url, $this->leg($order, ['arrival_at' => '2027-05-10T15:00:00Z']))->assertUnprocessable();
+    }
+
+    public function test_die_tage_lassen_sich_ohne_uhrzeiten_speichern(): void
+    {
+        $order = $this->makeTripOrder(['date_from' => '2027-05-10']);
+        $this->as(Role::Disponent)->putJson("/api/trip-orders/{$order->id}", $this->leg($order, ['date_from' => '2027-05-20', 'date_to' => '2027-05-22']))
+            ->assertOk()->assertJsonPath('date_from', '2027-05-20')->assertJsonPath('date_to', '2027-05-22')->assertJsonPath('missing_text', 'Angaben fehlen: Uhrzeiten. Noch zu disponieren: Bus, Fahrer.');
     }
 }

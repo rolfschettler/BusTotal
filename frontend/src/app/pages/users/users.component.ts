@@ -9,6 +9,7 @@ import { httpErrorText } from '../../core/http-error';
 import { ROLE_OPTIONS, roleLabel } from '../../core/roles';
 import { ManagedUser, UserAdminService } from '../../core/user-admin.service';
 import { HelpLinkComponent } from '../../help/help-link.component';
+import { FormErrorsDirective } from '../../shared/form-errors.directive';
 import { AvatarComponent } from '../../shared/avatar.component';
 import { HighlightComponent } from '../../shared/highlight.component';
 import { ListSearchDirective, RowNavDirective } from '../../shared/row-nav.directive';
@@ -28,7 +29,7 @@ interface Draft {
  */
 @Component({
   selector: 'app-users',
-  imports: [FormsModule, DatePipe, HelpLinkComponent, HighlightComponent, RowNavDirective, ListSearchDirective, AvatarComponent],
+  imports: [FormErrorsDirective, FormsModule, DatePipe, HelpLinkComponent, HighlightComponent, RowNavDirective, ListSearchDirective, AvatarComponent],
   templateUrl: './users.component.html',
   host: { class: 'list-page' },
 })

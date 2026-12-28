@@ -16,6 +16,7 @@ use App\Services\DocumentService;
 use App\Services\JourneyCancellationService;
 use App\Services\JourneyPlanner;
 use App\Services\JourneyService;
+use App\Services\ProcessList;
 use App\Support\NameSearch;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -36,6 +37,7 @@ class JourneyController extends Controller
         private readonly JourneyPlanner $planner,
         private readonly DocumentService $documents,
         private readonly JourneyCancellationService $cancellations,
+        private readonly ProcessList $processes,
     ) {}
 
     private const VIEWS = ['laufende', 'abgeschlossen', 'abgesagt', 'alle'];
@@ -77,7 +79,10 @@ class JourneyController extends Controller
         $ids = $result->getCollection()->pluck('id');
         $docs = Document::whereIn('journey_id', $ids)->get()->groupBy('journey_id');
         $completed = Journey::query()->completed()->whereIn('journeys.id', $ids)->pluck('journeys.id')->flip();
-        $result->getCollection()->each(function (Journey $j) use ($docs, $completed) {
+        $processes = $this->processes->forJourneys($result->getCollection());
+        $result->getCollection()->each(function (Journey $j) use ($docs, $completed, $processes) {
+            // Grundlage für „Nächster Schritt“, dieselbe Zeile wie in der Vorgangsliste
+            $j->setAttribute('process', $processes[$j->id]);
             $j->setAttribute('state', $j->isCancelled() ? 'abgesagt' : ($completed->has($j->id) ? 'abgeschlossen' : 'laufend'));
             foreach ($this->journeys->overview($docs->get($j->id, [])) as $key => $value) {
                 $j->setAttribute($key, $value);
@@ -204,6 +209,9 @@ class JourneyController extends Controller
                 $journey->id, SectionKind::from($data['kind']), $trip, $this->vehicles($data['vehicles']), $own, $trip ? null : $tour,
                 $data['start_on'] ?? null, (float) ($data['surcharge_percent'] ?? 0),
             );
+            if ($own !== null) {
+                $section->update(array_intersect_key($data, array_flip(['pickup_place', 'destination'])));
+            }
             if ($own === null && ($figures = $this->figures($data))) {
                 $this->journeys->updateSection($section, [], null, null, $figures);
             }
@@ -240,6 +248,7 @@ class JourneyController extends Controller
         if (array_key_exists('start_on', $data)) {
             $changes['start_on'] = $data['start_on'];
         }
+        $changes += array_intersect_key($data, array_flip(['pickup_place', 'destination']));
         if (array_key_exists('surcharge_percent', $data)) {
             $changes['surcharge_percent'] = (float) ($data['surcharge_percent'] ?? 0);
         }
@@ -318,6 +327,9 @@ class JourneyController extends Controller
     private function sectionRules(bool $vehiclesRequired = true): array
     {
         return [
+            // Von und Nach einer Strecke ohne Route, für den Fahrtauftrag
+            'pickup_place' => ['nullable', 'string', 'max:255'],
+            'destination' => ['nullable', 'string', 'max:255'],
             'start_on' => ['nullable', 'date_format:Y-m-d'],
             'surcharge_percent' => ['nullable', 'numeric', 'min:0', 'max:100'],
             'vehicles' => [$vehiclesRequired ? 'required' : 'sometimes', 'array', 'min:1', 'max:6'],

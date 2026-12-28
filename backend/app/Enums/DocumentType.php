@@ -42,6 +42,12 @@ enum DocumentType: string
         return in_array($this, [self::Angebot, self::Auftragsbestaetigung, self::Rechnung], true);
     }
 
+    /** Angebot und Auftrag beschreiben eine Fahrt: Ohne Rückkehr kann die Dispo nicht planen. */
+    public function requiresReturnDate(): bool
+    {
+        return in_array($this, [self::Angebot, self::Auftragsbestaetigung], true);
+    }
+
     /**
      * Nummernkreis (Typ in number_ranges). Anzahlungs- und normale Rechnungen teilen sich EINEN Kreis,
      * damit die Rechnungsnummern fortlaufend bleiben (§ 14 Abs. 4 Nr. 4 UStG).

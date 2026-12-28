@@ -54,7 +54,7 @@
        (docs/ClaudeCodePatterns/EditFormPattern.md): .form-area, Labels oben, Tastenleiste ohne sticky (.form-bar-static). -->
   @if (draft(); as d) {
     <div class="list-box form-page">
-      <form id="userForm" class="form-area" #uf="ngForm" (ngSubmit)="save(uf)" novalidate [class.was-validated]="draftSubmitted()">
+      <form id="userForm" class="form-area" #uf="ngForm" (ngSubmit)="save(uf)" [(appFormErrors)]="fieldErrors" [submitted]="draftSubmitted()" novalidate>
         <div class="row g-2">
           <div class="col-12"><div class="section-title">{{ d.id === null ? 'Neuer Benutzer' : 'Benutzer bearbeiten' }}</div></div>
           @if (d.id === null) {
@@ -67,7 +67,7 @@
           </div>
           <div class="col-12 col-lg-4">
             <label class="form-label" for="u_email">E-Mail <span class="text-danger">*</span></label>
-            <input type="email" class="form-control" id="u_email" name="email" [(ngModel)]="d.email" required autocomplete="off" [class.is-invalid]="!!fieldErrors()['email']" />
+            <input type="email" class="form-control" id="u_email" name="email" [(ngModel)]="d.email" email required autocomplete="off" [class.is-invalid]="!!fieldErrors()['email']" />
             <div class="invalid-feedback">{{ fieldErrors()['email'] || 'Bitte eine gültige E-Mail-Adresse angeben.' }}</div>
           </div>
           <div class="col-12 col-lg-4">

@@ -47,7 +47,7 @@ class RegularTripTest extends TestCase
     private function series(array $over = [])
     {
         return $this->as(Role::Disponent)->postJson('/api/trip-orders/series', $over + [
-            'customer_id' => $this->customer->id, 'title' => 'Werksfahrt Frühschicht', 'unit_price' => '180', 'trip_kind' => 'gelegenheit',
+            'customer_id' => $this->customer->id, 'title' => 'Werksfahrt Frühschicht', 'destination' => 'Werk 2', 'unit_price' => '180', 'trip_kind' => 'gelegenheit',
             'dates' => ['2020-05-04', '2020-05-05', '2020-05-06'], 'depot_time' => '05:00', 'time' => '05:30', 'return_time' => '07:15',
         ]);
     }

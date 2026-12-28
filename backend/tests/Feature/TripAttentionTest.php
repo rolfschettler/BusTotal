@@ -86,7 +86,8 @@ class TripAttentionTest extends TestCase
         // „Laufende“: jede Fahrt, bis die Rechnung bezahlt oder die Fahrt abgesagt ist. Ausgeben allein lässt sie nicht verschwinden.
         $this->assertEqualsCanonicalizing(array_keys(array_filter($expected)), array_keys($this->steps('step=laufend')));
         $texts = collect($this->getJson('/api/trip-orders?step=abwarten')->json('data'))->pluck('next_step', 'title');
-        $this->assertSame(['step' => 'abwarten', 'label' => null, 'text' => 'Beim Fahrer, nach der Fahrt rückerfassen', 'soon' => false], $texts['beim Fahrer']);
+        $this->assertEquals(['step' => 'abwarten', 'label' => null, 'text' => 'Beim Fahrer, Rückerfassung ab 24.05.2027', 'soon' => false, 'report_from' => '2027-05-24', 'report_open' => false], $texts['beim Fahrer']);
+        $this->assertTrue($texts['heute']['report_open']);
         $this->assertStringStartsWith('Unterwegs', $texts['heute']['text']);
 
         // „Zu tun“ zeigt die Fahrten, bei denen jetzt etwas zu tun ist, die nächste Fahrt zuerst, vergangene am Ende
@@ -105,10 +106,10 @@ class TripAttentionTest extends TestCase
         $this->planned('Zeiten', '2027-05-19', ['status' => 'entwurf', 'starts_at' => null, 'ends_at' => null]);
 
         $rows = collect($this->getJson('/api/trip-orders?step=zu_tun')->json('data'))->keyBy('title');
-        $this->assertSame(['step' => 'einteilen', 'label' => 'Einteilen', 'text' => 'Bus, Fahrer und Uhrzeiten fehlen', 'soon' => true], $rows['neu']['next_step']);
+        $this->assertSame(['step' => 'einteilen', 'label' => 'Angaben eintragen', 'text' => 'Angaben fehlen: Uhrzeiten', 'soon' => true], $rows['neu']['next_step']);
         $this->assertStringStartsWith('Vorher ', $rows['HU']['next_step']['text']);
         $this->assertFalse($rows['HU']['next_step']['soon']);
-        $this->assertSame('Uhrzeiten eintragen', $rows['Zeiten']['next_step']['label']);
+        $this->assertSame('Angaben eintragen', $rows['Zeiten']['next_step']['label']);
         $this->assertArrayNotHasKey('step', $rows['neu']);
     }
 
@@ -244,7 +245,7 @@ class TripAttentionTest extends TestCase
         }
 
         $list = $this->getJson('/api/worklist')->assertOk()->json();
-        $this->assertSame([['Ausflug', null, 1], ['gefahren', 'Rückerfassen', 1], ['Werk', 'Abrechnen', 2], ['ohne Datum', 'Einteilen', 1]],
+        $this->assertSame([['Ausflug', null, 1], ['gefahren', 'Rückerfassen', 1], ['Werk', 'Abrechnen', 2], ['ohne Datum', 'Angaben eintragen', 1]],
             array_map(fn ($r) => [$r['title'], $r['action'], $r['count']], $list['data']));
         $this->assertSame(['FA-6', 4, 2], [$list['data'][0]['number'], $list['total'], $list['later']]);
         // Der Zeitraum gilt nur für kommende Fahrten, Liegengebliebenes bleibt immer stehen
@@ -259,6 +260,16 @@ class TripAttentionTest extends TestCase
         // Rückt der Termin näher, kommt die Fahrt von selbst dazu
         Carbon::setTestNow('2028-05-04 10:00:00');
         $this->assertSame('in 12 Monaten', $this->getJson('/api/worklist')->json('data.0.title'));
+    }
+
+    public function test_arbeitsliste_fuehrt_wartende_fahrten_ab_dem_ersten_fahrttag_zur_rueckerfassung(): void
+    {
+        $this->as(Role::Admin);
+        $this->planned('beim Fahrer', '2027-05-14', ['status' => 'ausgegeben']);
+        $row = fn () => array_intersect_key($this->getJson('/api/worklist')->assertOk()->json('data.0'), ['step' => 1, 'text' => 1, 'action' => 1, 'tone' => 1]);
+        $this->assertEquals(['step' => 'abwarten', 'text' => 'Beim Fahrer, Rückerfassung ab 14.05.2027', 'action' => 'Fahrtauftrag öffnen', 'tone' => null], $row());
+        Carbon::setTestNow('2027-05-14 10:00:00');
+        $this->assertEquals(['step' => 'erfassen', 'text' => 'Unterwegs, Rückerfassung schon möglich', 'action' => 'Rückerfassen', 'tone' => null], $row());
     }
 
     public function test_arbeitsliste_nennt_die_rechnung_einmal_und_erst_wenn_sie_dran_ist(): void
@@ -300,7 +311,7 @@ class TripAttentionTest extends TestCase
             'geplant bald' => ['Reise geplant, noch kein Angebot', 'Angebot erstellen'],
             'geplant in 12 Monaten' => ['Reise geplant, noch kein Angebot', 'Angebot erstellen'],
             'geplant ohne Datum' => ['Reise geplant, noch kein Angebot', 'Angebot erstellen'],
-            'ohne Strecke' => ['Reise angelegt, noch keine Strecke geplant', 'Reise planen'],
+            'ohne Strecke' => ['Reise angelegt, noch keine Strecke geplant', 'Strecke hinzufügen'],
             'wartet bald' => ['Abfahrt in 6 Tagen, noch keine Antwort', 'Nachfassen'],
             'vorbei' => ['Noch keine Rechnung', 'Rechnung erstellen'],
             'gestellt' => ['Rechnung offen, fällig am 24.05.2027', 'Zahlung erfassen'],
@@ -323,6 +334,7 @@ class TripAttentionTest extends TestCase
         foreach ($expected as $title => $e) {
             $this->assertSame($e, [$rows[$title]['text'], $rows[$title]['action']], $title);
         }
+        $this->assertSame('strecke', $rows['ohne Strecke']['step']);
         $this->assertSame(1, $list['later_processes']);
         // Was bald stattfindet, steht oben, auch wenn es erst ein Angebot ist
         $this->assertSame(['Dresden', 'geplant bald', 'wartet bald'], array_slice(array_column($list['data'], 'title'), 0, 3));

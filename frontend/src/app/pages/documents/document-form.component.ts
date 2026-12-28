@@ -1,8 +1,9 @@
-import { DatePipe } from '@angular/common';
+import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, ElementRef, OnInit, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { AbstractControl, FormArray, FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { FormErrorsDirective } from '../../shared/form-errors.directive';
 import { EmptyDateDirective } from '../../shared/empty-date.directive';
 import { BackNavigation } from '../../core/back-navigation.service';
 import { AuthService } from '../../core/auth.service';
@@ -41,6 +42,8 @@ interface PickedCustomer {
 }
 
 /** Belegarten mit Pflichtfeld „Abreise“ */
+/** Angebot und Auftrag brauchen auch die Rückkehr (wie auf dem Server, DocumentType::requiresReturnDate) */
+const needsReturnDate = (type: unknown): boolean => ['angebot', 'auftragsbestaetigung'].includes(String(type));
 const needsServiceDate = (type: unknown): boolean => ['angebot', 'auftragsbestaetigung', 'rechnung'].includes(String(type));
 
 /**
@@ -52,7 +55,7 @@ const needsServiceDate = (type: unknown): boolean => ['angebot', 'auftragsbestae
  */
 @Component({
   selector: 'app-document-form',
-  imports: [DatePipe, ReactiveFormsModule, RouterLink, CustomerNameComponent, HelpLinkComponent, DocumentPaymentsComponent, DocumentContactsComponent, RouteLineComponent, EmptyDateDirective, DocumentSheetComponent],
+  imports: [FormErrorsDirective, NgTemplateOutlet, DatePipe, ReactiveFormsModule, RouterLink, CustomerNameComponent, HelpLinkComponent, DocumentPaymentsComponent, DocumentContactsComponent, RouteLineComponent, EmptyDateDirective, DocumentSheetComponent],
   templateUrl: './document-form.component.html',
   host: { class: 'form-page form-page-record' },
 })
@@ -112,7 +115,12 @@ export class DocumentFormComponent implements OnInit {
     price_mode: ['fest' as PriceMode],
     // Pflicht je nach Belegart (wie auf dem Server, DocumentType::requiresServiceDate)
     service_date_from: ['', (c: AbstractControl) => (needsServiceDate(c.parent?.get('type')?.value) && !c.value ? { required: true } : null)],
-    service_date_to: [''],
+    service_date_to: ['', (c: AbstractControl) => {
+      if (!needsReturnDate(c.parent?.get('type')?.value)) return null;
+      return !c.value ? { required: true } : c.value < c.parent?.get('service_date_from')?.value ? { order: true } : null;
+    }],
+    pickup_place: [''],
+    destination: [''],
     payment_term_days: [null as number | null],
     intro_text: [''],
     footer_text: [''],
@@ -422,6 +430,13 @@ export class DocumentFormComponent implements OnInit {
       this.typeValue.set(this.form.controls.type.value);
     });
 
+    // Eine Tagesfahrt ist der Normalfall: Die Rückkehr folgt der Abreise, bis sie später liegt
+    this.form.controls.service_date_from.valueChanges.subscribe((from) => {
+      const to = this.form.controls.service_date_to;
+      if (from && this.returnRequired() && (!to.value || to.value < from)) to.setValue(from);
+      else to.updateValueAndValidity({ emitEvent: false });
+    });
+
     // Nur eine Änderung durch den Benutzer löst den Vorschlag aus (beim Laden setzt apply() ohne Ereignis)
     for (const date of [this.form.controls.service_date_from, this.form.controls.service_date_to]) {
       date.valueChanges.subscribe(() => this.datesTouched.set(true));
@@ -437,6 +452,7 @@ export class DocumentFormComponent implements OnInit {
     this.id = id;
     this.message.set(null);
     this.formSubmitted.set(false);
+    this.errors.set({});
     this.datesTouched.set(false);
     this.acceptPartial.set(false);
     this.skipTrips.set(false);
@@ -510,6 +526,8 @@ export class DocumentFormComponent implements OnInit {
         document_date: d.document_date ?? '',
         service_date_from: d.service_date_from ?? '',
         service_date_to: d.service_date_to ?? '',
+        pickup_place: d.by_hand?.pickup_place ?? '',
+        destination: d.by_hand?.destination ?? '',
         payment_term_days: d.payment_term_days,
         price_mode: d.price_mode ?? 'fest',
         intro_text: d.intro_text ?? '',
@@ -634,8 +652,21 @@ export class DocumentFormComponent implements OnInit {
     return needsServiceDate(this.doc()?.type ?? this.typeValue());
   }
 
-  invalid(name: 'customer_id' | 'service_date_from'): boolean {
-    return this.formSubmitted() && this.form.controls[name].invalid;
+  returnRequired(): boolean {
+    return needsReturnDate(this.doc()?.type ?? this.typeValue());
+  }
+
+  /** Ein Angebot oder Auftrag ohne geplante Strecke: Bereitstellungsort und Ziel stehen dann hier. */
+  byHand(): boolean {
+    const d = this.doc();
+    return d ? !!d.by_hand : this.returnRequired();
+  }
+
+  /** Fehler je Feld vom Server, am Feld rot (FormErrorsDirective) */
+  errors = signal<Record<string, string>>({});
+
+  invalid(name: 'customer_id' | 'service_date_from' | 'service_date_to'): boolean {
+    return (this.formSubmitted() && this.form.controls[name].invalid) || !!this.errors()[name];
   }
 
   // ---------- Speichern ----------
@@ -653,6 +684,7 @@ export class DocumentFormComponent implements OnInit {
       document_date: empty(v.document_date),
       service_date_from: empty(v.service_date_from),
       service_date_to: empty(v.service_date_to),
+      ...(this.byHand() ? { pickup_place: empty(v.pickup_place.trim()), destination: empty(v.destination.trim()) } : {}),
       price_mode: v.price_mode,
       payment_term_days: v.payment_term_days === null || (v.payment_term_days as unknown) === '' ? null : Number(v.payment_term_days),
       lines: (v.lines as Record<string, string | number | null>[]).map((l) => ({
@@ -678,6 +710,7 @@ export class DocumentFormComponent implements OnInit {
       this.notify(false, 'Bitte die markierten Felder korrigieren.');
       return;
     }
+    this.errors.set({});
     this.saving.set(true);
     const req = this.id ? this.api.update(this.id, this.body()) : this.api.create(this.body());
     req.subscribe({
@@ -758,6 +791,7 @@ export class DocumentFormComponent implements OnInit {
       this.form.markAsPristine();
     }
     this.formSubmitted.set(false);
+    this.errors.set({});
     this.message.set(null);
   }
 
@@ -923,6 +957,14 @@ export class DocumentFormComponent implements OnInit {
   // ---------- Meldungen ----------
 
   private fail(err: HttpErrorResponse, fallback: string) {
+    const errors = fieldErrors(err);
+    // Beschreibung, Fahrtart und Steuerhinweis stehen in den Details: aufklappen, sonst sieht niemand das rote Feld
+    for (const key of Object.keys(errors)) {
+      const [, i] = key.match(/^lines\.(\d+)\.(?:description|trip_kind|tax_note)$/) ?? [];
+      const line = i === undefined ? undefined : this.lines.at(+i);
+      if (line) this.openLines.set(line as FormGroup, true);
+    }
+    this.errors.set(errors);
     // Festschreiben und Storno melden jede fehlende Angabe einzeln (errors.document).
     let list = (err.error?.errors?.document as string[] | undefined) ?? [];
     // Was zur Anzahlung gehört, steht schon im Kasten „Anzahlung klären“ und wird hier nicht wiederholt.

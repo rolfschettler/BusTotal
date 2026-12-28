@@ -22,14 +22,15 @@ describe('Reisenliste', () => {
     });
     const f = TestBed.createComponent(JourneyListComponent);
     f.detectChanges();
-    const row = (id: string, state: string) => ({ id, title: id, state, sections_count: 2, document_count: 0, customer: null, date_from: null, date_to: null, stage: null, amount: null });
+    const row = (id: string, state: string) => ({ id, title: id, state, sections_count: 2, document_count: 0, customer: null, date_from: null, date_to: null, stage: null, amount: null,
+      process: { id, kind: 'journey', state, sections_count: 2, documents: [], trip_orders: [], attention: { todo: [], follow_up: [] } } });
     TestBed.inject(HttpTestingController).expectOne((r) => r.url === '/api/journeys').flush({ data: [row('j1', 'laufend'), row('j2', 'abgesagt')], current_page: 1, last_page: 1, total: 2, other_matches: 0 });
     f.detectChanges();
     return Array.from((f.nativeElement as HTMLElement).querySelectorAll('tbody a.btn')).map((a) => [a.textContent, a.getAttribute('href')]);
   };
 
-  it('bietet bei laufenden Reisen „Weitere Strecke“ an, der Buchhaltung nicht', () => {
-    expect(links('disponent')).toEqual([['Weitere Strecke', '/streckenplanung?journey=j1']]);
+  it('bietet bei laufenden Reisen den nächsten Schritt und „Weitere Strecke“ an, der Buchhaltung nicht', () => {
+    expect(links('disponent')).toEqual([['Angebot erstellen', '/reisen/j1'], ['Weitere Strecke', '/streckenplanung?journey=j1']]);
     expect(links('buchhaltung')).toEqual([]);
   });
 });

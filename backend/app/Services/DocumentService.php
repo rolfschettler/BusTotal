@@ -9,6 +9,7 @@ use App\Models\CompanySetting;
 use App\Models\Customer;
 use App\Models\Document;
 use App\Models\JourneySection;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -43,9 +44,11 @@ class DocumentService
     public function createDraft(DocumentType $type, array $data, array $lines = [], ?string $journeyId = null): Document
     {
         return DB::transaction(function () use ($type, $data, $lines, $journeyId) {
+            $places = Arr::only($data, self::PLACES);
+            $data = Arr::except($data, self::PLACES);
             // Jede Fahrt ist eine Reise: Zu einem Angebot oder Auftrag von Hand entsteht sie im Hintergrund.
             if ($journeyId === null && in_array($type, self::CARRIES_JOURNEY, true)) {
-                $journeyId = $this->journeys->startByHand($data['subject'] ?? null, $data['customer_id'] ?? null, $data['service_date_from'] ?? null, $data['service_date_to'] ?? null)->id;
+                $journeyId = $this->journeys->startByHand($data['subject'] ?? null, $data['customer_id'] ?? null, $data['service_date_from'] ?? null, $data['service_date_to'] ?? null, $places)->id;
             }
             $document = new Document($data);
             $document->forceFill(['type' => $type, 'status' => DocumentStatus::Entwurf, 'journey_id' => $journeyId])->save();
@@ -56,12 +59,27 @@ class DocumentService
         });
     }
 
+    /** Angaben zur Fahrt, die bei einem Beleg von Hand an der Strecke stehen */
+    private const PLACES = ['pickup_place', 'destination'];
+
+    /** Die eine Strecke eines Angebots oder Auftrags von Hand; null, wenn die Reise eine geplante Strecke oder mehrere hat. */
+    public function byHandSection(Document $document): ?JourneySection
+    {
+        if ($document->journey_id === null || ! in_array($document->type, self::CARRIES_JOURNEY, true)) {
+            return null;
+        }
+        $sections = JourneySection::where('journey_id', $document->journey_id)->get();
+
+        return $sections->count() === 1 && $sections[0]->isByHand() ? $sections[0] : null;
+    }
+
     /** Entwurf ändern (Kopfdaten und alle Positionen). Festgeschriebene Belege sind gesperrt. */
     public function updateDraft(Document $document, array $data, array $lines): Document
     {
         return DB::transaction(function () use ($document, $data, $lines) {
             $document = $this->lockDraft($document);
-            $document->fill($data);
+            $this->byHandSection($document)?->update(Arr::only($data, self::PLACES));
+            $document->fill(Arr::except($data, self::PLACES));
             $fromChanged = $document->isDirty('service_date_from');
             $toChanged = $document->isDirty('service_date_to');
             $document->save();
@@ -130,7 +148,8 @@ class DocumentService
                 $advance = array_values(array_intersect($errors, $this->advanceProblems($document, $acceptPartialAdvance)));
 
                 throw ValidationException::withMessages(['document' => $errors] + ($advance !== [] ? ['advance' => $advance] : [])
-                    + (! $withoutTripValues && $trips !== [] ? ['trips' => $trips] : []));
+                    + (! $withoutTripValues && $trips !== [] ? ['trips' => $trips] : [])
+                    + $this->missingTaxNotes($document));
             }
 
             $date = $document->document_date ?? Carbon::today();
@@ -591,6 +610,19 @@ class DocumentService
         $this->calculator->apply($document);
     }
 
+    /** Dieselben Meldungen je Feld, damit das Formular den fehlenden Steuerhinweis rot markiert. Alle anderen Felder prüft es schon beim Speichern. */
+    private function missingTaxNotes(Document $document): array
+    {
+        if (! $document->type->isInvoice()) {
+            return [];
+        }
+
+        return $document->lines->values()
+            ->filter(fn ($line) => (float) $line->tax_rate == 0.0 && blank($line->tax_note))
+            ->mapWithKeys(fn ($line, int $i) => ["lines.{$i}.tax_note" => ['Bitte den Grund für 0 % Steuer angeben.']])
+            ->all();
+    }
+
     /** Pflichtangaben nach § 14 Abs. 4 UStG (Rechnungen) bzw. Mindestangaben (Angebot, Auftragsbestätigung). */
     private function validateForFinalize(Document $document, CompanySetting $company, ?Customer $customer, bool $acceptPartialAdvance): array
     {
@@ -633,6 +665,9 @@ class DocumentService
         // Gilt auch für Entwürfe, die ohne Datum entstanden sind (Angebot aus einer Tour ohne Abfahrt) und nie gespeichert wurden.
         if ($document->type->requiresServiceDate() && $document->service_date_from === null) {
             $errors[] = 'Bitte das Abreisedatum (Leistungszeitpunkt) angeben.';
+        }
+        if ($document->type->requiresReturnDate() && $document->service_date_to === null) {
+            $errors[] = 'Bitte das Rückkehrdatum angeben. Bei einer Tagesfahrt ist es der Tag der Abreise.';
         }
 
         if ($isInvoice) {

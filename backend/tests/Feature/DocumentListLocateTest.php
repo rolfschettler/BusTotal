@@ -31,7 +31,7 @@ class DocumentListLocateTest extends TestCase
     private function angebot(Customer $c): string
     {
         return $this->postJson('/api/documents', [
-            'type' => 'angebot', 'customer_id' => $c->id, 'service_date_from' => '2027-05-10',
+            'type' => 'angebot', 'customer_id' => $c->id, 'service_date_from' => '2027-05-10', 'service_date_to' => '2027-05-10',
             'lines' => [['title' => 'Busfahrt', 'quantity' => 1, 'unit' => 'Fahrt', 'unit_price' => '1000', 'tax_rate' => 19]],
         ])->assertCreated()->json('id');
     }

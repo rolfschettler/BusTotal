@@ -41,7 +41,7 @@ class DocumentSortTest extends TestCase
     private function make(string $type, Customer $c, string $price, bool $finalize): string
     {
         $id = $this->postJson('/api/documents', [
-            'type' => $type, 'customer_id' => $c->id, 'service_date_from' => '2027-05-10',
+            'type' => $type, 'customer_id' => $c->id, 'service_date_from' => '2027-05-10', 'service_date_to' => '2027-05-10',
             'lines' => [['title' => 'Busfahrt', 'quantity' => 1, 'unit' => 'Fahrt', 'unit_price' => $price, 'tax_rate' => 19]],
         ])->assertCreated()->json('id');
         if ($finalize) {

@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { TripOrderStatus } from './trip-order.service';
+import { TripOrder, TripOrderStatus } from './trip-order.service';
 
 export interface ReportTime {
   event: string;
@@ -76,6 +76,8 @@ export interface TripReportOrder {
   external_company: string | null;
   drivers: string[];
   passengers: string | null;
+  /** Erst nach dem Abschließen: Rechnung oder Zahlung */
+  next_step?: TripOrder['next_step'];
 }
 
 export interface TripReportData {
@@ -113,7 +115,7 @@ export class TripReportService {
   }
 
   /** „Erledigt“ zurücknehmen: wieder „ausgegeben“, die Eingaben bleiben. */
-  reopen(id: string, reason: string) {
-    return this.http.post<TripReportData>(this.url(id, '/reopen'), { reason });
+  reopen(id: string) {
+    return this.http.post<TripReportData>(this.url(id, '/reopen'), {});
   }
 }

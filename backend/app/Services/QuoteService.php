@@ -57,6 +57,7 @@ class QuoteService
                 'customer_id' => $customerId,
                 'subject' => $label !== '' ? mb_substr('Busfahrt '.$label, 0, 255) : 'Busfahrt',
                 'service_date_from' => $from,
+                'service_date_to' => $to ?? $from,
             ], $lines, $journey->id);
 
             // Datum, Zuschlag und Stand der Berechnung an der Strecke festhalten: Sie gilt danach als „aktuell“ gegenüber dem Angebot.

@@ -52,7 +52,7 @@ Zwei Wege bleiben bewusst daneben, weil sie keine Reise sind:
 
 **Ein Ablaufbalken überall** (Reise, jeder Beleg, Fahrtauftrag), mit genau einer Taste „Nächster Schritt“:
 
-`Strecken → Angebot → Auftrag → Fahrtauftrag → Fahrt → Rechnung → Bezahlt`
+`Strecken → Angebot → Auftrag → Fahrtauftrag → Rückerfassung → Rechnung → Bezahlt`
 
 Unter dem Balken stehen immer alle Belege der Reise mit Nummer, Stand und Link. Die Anzahlung erscheint dort, sobald es sie gibt.
 

@@ -1,5 +1,8 @@
 import { TripOrder } from '../../core/trip-order.service';
 
+/** Hinweis beim Ändern eines ausgegebenen Auftrags, im Formular und auf der Plantafel */
+export const ISSUED_CHANGE_HINT = 'Bitte drucken Sie den Auftrag nach dem Speichern neu und informieren Sie den Fahrer über die Änderung.';
+
 /** Der Ablauf eines Fahrtauftrags, wie ihn die Leiste zeigt. */
 export const TRIP_ORDER_STEPS = [
   { value: 'entwurf', label: 'Zu planen' },
@@ -9,7 +12,7 @@ export const TRIP_ORDER_STEPS = [
 ] as const;
 
 type StepOrder = Pick<TripOrder, 'status' | 'number' | 'cancelled_at'>;
-type ActionOrder = StepOrder & Pick<TripOrder, 'next_step' | 'missing_text' | 'changed_at'>;
+type ActionOrder = StepOrder & Pick<TripOrder, 'id' | 'date_from' | 'next_step'> & Partial<Pick<TripOrder, 'missing_text' | 'changed_at'>>;
 
 /** Was als Nächstes zu tun ist, in einem Satz. `missing`: auf der Rückerfassung das, was zum Abschließen noch fehlt. */
 export function nextStepText(o: StepOrder, missing: string[] | null = null): string {
@@ -21,7 +24,7 @@ export function nextStepText(o: StepOrder, missing: string[] | null = null): str
   }
   switch (o.status) {
     case 'entwurf':
-      return 'Tragen Sie Bus, Fahrer 1 und die Uhrzeiten ein und speichern Sie.';
+      return 'Tragen Sie zuerst Ziel, Abfahrt und Rückkehr ein und speichern Sie. Danach teilt die Dispo Bus und Fahrer ein.';
     case 'disponiert':
       // Eine Nummer ohne den Stand „ausgegeben“ heißt: Die Ausgabe wurde zurückgenommen.
       return o.number
@@ -47,12 +50,13 @@ export function issueSummary(o: TripOrder): string {
   const lines = [
     'Bitte prüfen:',
     `Termin: ${period}`,
+    ...o.legs.map((l) => `Ziel${o.legs.length > 1 ? ` (${l.title})` : ''}: ${l.destination || 'noch offen'}`),
     ...o.legs.map((l) => `${o.legs.length > 1 ? l.title : 'Einsatz'}: ${at(l.starts_at)} bis ${at(l.ends_at)} Uhr`),
     o.external_company ? `Fremdunternehmer: ${o.external_company}` : `Bus: ${o.vehicle?.display_name ?? 'noch offen'}`,
     ...(drivers ? [`Fahrer: ${drivers}`] : []),
     '',
     o.number ? `• Der Auftrag behält seine Nummer ${o.number}.` : '• Der Auftrag bekommt eine Nummer.',
-    '• Änderungen brauchen dann eine Begründung.',
+    '• Ändern Sie danach etwas, braucht der Fahrer einen neuen Ausdruck.',
     '• Es wird nichts verschickt: Bitte drucken und dem Fahrer geben.',
   ];
   return lines.join('\n');
@@ -72,6 +76,12 @@ export interface NextAction {
   icon: string;
   /** Ohne Text gilt der Satz zum Stand (nextStepText) */
   text?: string;
+  /** Tooltip der Taste: was beim Klick passiert */
+  hint?: string;
+  /** Was danach kommt, aber noch nicht geht: farbige Angabe neben der Taste, mit dem Tag */
+  later?: string;
+  /** Zweiter Weg: diese Fahrt an ihrem Tag auf der Plantafel öffnen */
+  board?: { fahrt: string; tag: string | null };
 }
 
 /** Die Taste folgt derselben Regel des Servers wie Liste, Reise und Startseite (`next_step`); nur ungespeicherte Änderungen gehen vor. */
@@ -80,17 +90,27 @@ export function nextStepAction(o: ActionOrder, state: { dirty: boolean; readOnly
   const n = o.next_step;
   if (!n) return null;
   if (n.step === 'abwarten') {
-    return { kind: 'print', label: 'Drucken', icon: 'bi-printer', text: o.changed_at ? 'Der Auftrag wurde nach dem Ausgeben geändert. Drucken Sie ihn neu und informieren Sie den Fahrer.' : nextStepText(o) };
+    const changed = 'Der Auftrag wurde nach dem Ausgeben geändert. Drucken Sie ihn neu und informieren Sie den Fahrer.';
+    if (n.report_open && !o.changed_at) {
+      return { kind: 'report', label: 'Rückerfassen', icon: 'bi-clipboard-check', hint: 'Öffnet das Erfassungsblatt zum Eintragen',
+        text: 'Die Fahrt hat begonnen. Sie können die Rückerfassung schon eintragen und zwischendurch speichern. Abgeschlossen wird sie nach der Fahrt.' };
+    }
+    const waiting = n.report_from ? `Der Auftrag ist beim Fahrer. Ab dem ${day(n.report_from)} tragen Sie hier die Rückerfassung ein, danach kommt die Rechnung.` : n.text.replace(/\.?$/, '.');
+    return { kind: 'print', label: 'Drucken', icon: 'bi-printer', text: o.changed_at ? changed : waiting,
+      ...(n.report_from && !n.report_open ? { later: `Danach: Rückerfassung ab ${day(n.report_from)}` } : {}) };
   }
   if (!n.label) return null;
+  const board = { fahrt: o.id, tag: o.date_from };
   const text = n.text.replace(/\.?$/, '.');
   switch (n.step) {
     case 'einteilen':
-      return { kind: 'plan', label: n.label, icon: 'bi-arrow-down', text: (o.status === 'ausgegeben' ? 'Der Auftrag ist schon ausgegeben, muss aber neu eingeteilt werden. ' : '') + (o.missing_text || text) };
+      return { kind: 'plan', label: n.label, icon: 'bi-arrow-down', text: (o.status === 'ausgegeben' ? 'Der Auftrag ist schon ausgegeben, muss aber neu eingeteilt werden. ' : '') + (o.missing_text || text),
+        hint: n.label === 'Angaben eintragen' ? 'Springt zum ersten leeren Feld bei Ziel und Terminen' : 'Hier im Auftrag: springt zu Bus und Fahrer. Es geht auch auf der Plantafel.',
+        ...(n.label === 'Angaben eintragen' ? {} : { board }) };
     case 'umplanen':
-      return { kind: 'plan', label: n.label, icon: 'bi-arrow-down', text };
+      return { kind: 'plan', label: n.label, icon: 'bi-arrow-down', text, hint: 'Hier im Auftrag: springt zu Bus und Fahrer. Es geht auch auf der Plantafel.', board };
     case 'ausgeben':
-      return { kind: 'issue', label: `${n.label} …`, icon: 'bi-check2-circle', text: nextStepText(o) };
+      return { kind: 'issue', label: `${n.label} …`, icon: 'bi-check2-circle', text: nextStepText(o), hint: 'Vergibt die Nummer. Vorher sehen Sie alle Angaben zur Kontrolle.' };
     case 'erfassen':
       return { kind: 'report', label: n.label, icon: 'bi-clipboard-check', text };
     default:

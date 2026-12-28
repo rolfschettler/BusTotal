@@ -41,7 +41,8 @@ export interface QuoteDialogData extends QuoteOptions {
           </div>
           <div class="col-4">
             <label class="form-label" for="surcharge">Zuschlag (%)</label>
-            <input id="surcharge" name="surcharge" type="number" min="0" max="100" step="1" class="form-control" ngbAutofocus [(ngModel)]="surcharge" />
+            <input id="surcharge" name="surcharge" type="number" min="0" max="100" step="1" class="form-control" ngbAutofocus [(ngModel)]="surcharge" [class.is-invalid]="invalid" />
+            <div class="invalid-feedback">Bitte 0 bis 100 Prozent.</div>
           </div>
         </div>
         @if (data.defaultsError; as de) {
@@ -81,7 +82,15 @@ export class QuoteOptionsModalComponent {
     return this.data.states.find((s) => s.value === this.data.companyState)?.label ?? null;
   }
 
+  /** Nach dem ersten Versuch: rot, solange der Zuschlag nicht passt */
+  submitted = false;
+  get invalid(): boolean {
+    return this.submitted && ((this.surcharge ?? 0) < 0 || (this.surcharge ?? 0) > 100);
+  }
+
   submit() {
+    this.submitted = true;
+    if (this.invalid) return;
     this.modal.close({ holidayState: this.holidayState, surcharge: this.surcharge } satisfies QuoteOptions);
   }
 }

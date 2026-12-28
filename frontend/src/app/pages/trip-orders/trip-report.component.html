@@ -21,11 +21,6 @@
       @if (done()) {
         <button type="button" class="btn btn-outline-secondary" (click)="reopen()"><i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i>Rückerfassung zurücknehmen …</button>
       }
-      @if (!readOnly()) {
-        <button type="button" class="btn btn-outline-secondary" [disabled]="saving()" (click)="complete()">
-          <i class="bi bi-check2-all me-1" aria-hidden="true"></i>Rückerfassung abschließen …
-        </button>
-      }
     </div>
   }
 </div>
@@ -53,7 +48,7 @@
     </div>
   }
 
-  <form id="reportForm" class="form-area" [formGroup]="form" (ngSubmit)="save()" novalidate>
+  <form id="reportForm" class="form-area" [formGroup]="form" (ngSubmit)="save()" [(appFormErrors)]="fieldErrors" novalidate>
     <ng-container formArrayName="legs">
     @for (leg of form.controls.legs.controls; track leg; let l = $index) {
     <ng-container [formGroupName]="l">

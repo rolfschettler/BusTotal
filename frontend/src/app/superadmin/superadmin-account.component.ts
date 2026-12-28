@@ -5,6 +5,7 @@ import { Router } from '@angular/router';
 import { httpErrorText } from '../core/http-error';
 import { HelpLinkComponent } from '../help/help-link.component';
 import { SuperadminAuthService } from './superadmin-auth.service';
+import { FormErrorsDirective } from '../shared/form-errors.directive';
 
 const sameAsPassword = (c: AbstractControl): ValidationErrors | null =>
   c.get('password')?.value === c.get('password_confirmation')?.value ? null : { mismatch: true };
@@ -12,7 +13,7 @@ const sameAsPassword = (c: AbstractControl): ValidationErrors | null =>
 /** Mein Konto (Betreiber): eigenes Passwort ändern. Für Betreiber gilt eine höhere Mindestlänge (12 Zeichen). */
 @Component({
   selector: 'app-superadmin-account',
-  imports: [ReactiveFormsModule, HelpLinkComponent],
+  imports: [FormErrorsDirective, ReactiveFormsModule, HelpLinkComponent],
   templateUrl: './superadmin-account.component.html',
   host: { class: 'd-block' },
 })

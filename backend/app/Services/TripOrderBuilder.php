@@ -10,6 +10,7 @@ use App\Models\JourneySection;
 use App\Models\TripOrder;
 use App\Models\TripOrderLeg;
 use App\Support\TripFrame;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -129,7 +130,7 @@ class TripOrderBuilder
     {
         if (! $order->isIssued()) {
             $m = $order->load('legs')->missing();
-            $order->status = $m['vehicle'] || $m['driver'] || $m['times'] !== [] ? TripOrderStatus::Entwurf : TripOrderStatus::Disponiert;
+            $order->status = $m['vehicle'] || $m['driver'] || $m['destination'] !== [] || $m['times'] !== [] ? TripOrderStatus::Entwurf : TripOrderStatus::Disponiert;
         }
 
         return $order;
@@ -187,11 +188,13 @@ class TripOrderBuilder
             $leg = $legs->get($w['section_id']);
             if ($leg !== null) {
                 $this->shift($leg, $leg->route['day'] ?? null, $w['days']['date_from']);
+                $plan = [$leg->route['trip'] ?? null, $leg->route['start_at'] ?? null];
                 $leg->forceFill(['title' => $w['name'], 'route' => $this->route($w)] + ($leg->starts_at === null && $leg->ends_at === null ? $w['days'] : []));
                 if ($leg->isDirty(['title', 'route'])) {
                     // Gleicher Inhalt in anderer Reihenfolge der Schlüssel ist keine Änderung
-                    $this->assertOpenIf($orders[$leg->trip_order_id], $leg->isDirty('title') || $leg->getOriginal('route') != $leg->route);
+                    $this->assertOpenIf($orders[$leg->trip_order_id], $leg->isDirty('title') || Arr::except((array) $leg->getOriginal('route'), 'start_at') != Arr::except($leg->route, 'start_at'));
                 }
+                $this->followPlan($orders[$leg->trip_order_id], $leg, $plan, [$w['trip'] ?? null, $w['start_at']], $w['days']['date_from']);
             } else {
                 $leg = new TripOrderLeg;
                 $leg->forceFill([
@@ -253,7 +256,7 @@ class TripOrderBuilder
             if ($changed && $order->isIssued()) {
                 $m = $order->load('legs')->missing();
                 $order->changed_at = now();
-                if ($m['times'] !== []) {
+                if ($m['destination'] !== [] || $m['times'] !== []) {
                     $order->status = TripOrderStatus::Entwurf;
                 }
             }
@@ -276,6 +279,15 @@ class TripOrderBuilder
             $leg->forceFill(['from_depot' => $from] + ($from
                 ? ['departure_at' => $leg->departure_at ?? $leg->starts_at, 'starts_at' => null]
                 : ['starts_at' => $leg->departure_at, 'departure_at' => null]));
+        }
+        if (! $leg->hasReturn()) {
+            $leg->forceFill(['return_at' => null, 'return_place' => null]);
+        }
+        if (! $leg->hasArrival()) {
+            $leg->forceFill(['arrival_at' => null]);
+        }
+        if (! $leg->hasReturnArrival()) {
+            $leg->forceFill(['return_arrival_at' => null]);
         }
     }
 
@@ -329,7 +341,26 @@ class TripOrderBuilder
     /** Die Strecke ohne Preise: die Grundlage des Fahrerblatts. @return array<string, mixed> */
     private function route(array $wanted): array
     {
-        return array_diff_key($wanted, array_flip(['vehicles', 'type', 'bus', 'start_at', 'name', 'days'])) + ['day' => $wanted['days']['date_from']];
+        return array_diff_key($wanted, array_flip(['vehicles', 'type', 'bus', 'name', 'days'])) + ['day' => $wanted['days']['date_from']];
+    }
+
+    /**
+     * Neu geplant: Zeiten aus dem alten Zeitplan ziehen mit, von Hand geänderte bleiben.
+     *
+     * @param  array{?array<string, mixed>, ?string}  $old  Tour und geplante Abfahrt
+     * @param  array{?array<string, mixed>, ?string}  $new
+     */
+    private function followPlan(TripOrder $order, TripOrderLeg $leg, array $old, array $new, ?string $day): void
+    {
+        if ($old == $new || $order->status === TripOrderStatus::Erledigt || $order->billing_status === 'abgerechnet') {
+            return;
+        }
+        $times = fn (array $plan) => TripFrame::times($plan[0], $plan[1], $day, $leg->from_depot, $leg->to_depot);
+        $current = [];
+        foreach (TripOrderLeg::MOMENTS as $field) {
+            $current[$field] = $leg->{$field};
+        }
+        $leg->forceFill(TripFrame::follow($current, $times($old), $times($new)));
     }
 
     /** Die Strecke liegt jetzt an einem anderen Tag: Zeiten und Tage wandern mit, die Uhrzeit in Deutschland bleibt. */

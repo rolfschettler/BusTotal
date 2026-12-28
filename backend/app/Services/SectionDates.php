@@ -70,7 +70,7 @@ class SectionDates
         $single = $this->sections($section->journey_id)->count() === 1;
         $end = $section->start_on->copy()->addDays($this->days($section) - 1);
         $dates = match (true) {
-            $single => ['service_date_from' => $section->start_on, 'service_date_to' => $end->gt($section->start_on) ? $end : null],
+            $single => ['service_date_from' => $section->start_on, 'service_date_to' => $end],
             $section->kind === SectionKind::Hinfahrt => ['service_date_from' => $section->start_on],
             $section->kind === SectionKind::Rueckfahrt => ['service_date_to' => $end],
             default => [],

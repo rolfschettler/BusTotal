@@ -45,7 +45,7 @@ class DocumentPdfTest extends TestCase
     private function draft(string $type = 'rechnung', array $override = []): array
     {
         return $this->as(Role::Buchhaltung)->postJson('/api/documents', array_merge([
-            'type' => $type, 'customer_id' => $this->customer->id, 'service_date_from' => '2027-05-10',
+            'type' => $type, 'customer_id' => $this->customer->id, 'service_date_from' => '2027-05-10', 'service_date_to' => '2027-05-10',
             'subject' => 'Busfahrt München – Salzburg', 'intro_text' => "Guten Tag,\nwir bieten an:",
             'lines' => [['title' => 'Busfahrt <b>fett</b>', 'quantity' => 1, 'unit' => 'Fahrt', 'unit_price' => '1000', 'tax_rate' => 19]],
         ], $override))->assertCreated()->json();
@@ -198,7 +198,7 @@ class DocumentPdfTest extends TestCase
         $this->payInFull($anz['id']);
         $draft = $this->invoiceDraftFrom($ab['id']);
         $this->as(Role::Buchhaltung)->putJson("/api/documents/{$draft['id']}", [
-            'customer_id' => $draft['customer_id'], 'service_date_from' => $draft['service_date_from'],
+            'customer_id' => $draft['customer_id'], 'service_date_from' => $draft['service_date_from'], 'service_date_to' => $draft['service_date_to'],
             'lines' => [['title' => 'Busfahrt', 'quantity' => 1, 'unit' => 'Fahrt', 'unit_price' => '500', 'tax_rate' => 19]],
         ])->assertOk();
         $schluss = $this->finalize($draft['id']);

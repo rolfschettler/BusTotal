@@ -10,7 +10,9 @@ interface LineData {
   state: JourneyState;
 }
 
-const LABELS = ['Strecken', 'Angebot', 'Auftrag', 'Fahrtauftrag', 'Fahrt', 'Rechnung', 'Bezahlt'];
+const LABELS = ['Strecken', 'Angebot', 'Auftrag', 'Fahrtauftrag', 'Rückerfassung', 'Rechnung', 'Bezahlt'];
+/** Ab hier ist der Bus zurück: Bis zum Fahrtauftrag wird geplant, danach erfasst und abgerechnet. */
+const AFTER_TRIP = LABELS.indexOf('Rückerfassung');
 
 /**
  * Wo die Reise steht: je Haltestelle „erledigt“, „hier“ oder „offen“. Stornierte Belege und abgesagte Fahrten zählen nicht.
@@ -37,6 +39,7 @@ export function journeyLine(j: LineData): LineStep[] {
 
   return LABELS.map((label, i) => ({
     label,
+    phase: i < AFTER_TRIP ? 'Vor der Fahrt' : 'Nach der Fahrt',
     state: i <= done ? 'done' : i === done + 1 && j.state === 'laufend' ? 'current' : 'open',
   }));
 }

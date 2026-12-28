@@ -158,19 +158,17 @@ describe('DispatchBoardComponent', () => {
     expect(el.querySelector<HTMLSelectElement>('#board_vehicle')!.value).toBe('v1');
   });
 
-  it('verlangt nach dem Ausgeben eine Begründung', async () => {
+  it('weist nach dem Ausgeben auf den Fahrer hin und speichert dann', async () => {
     start(board([trip({ status: 'ausgegeben', number: 'FA-1', vehicle_id: 'v1', vehicle: 'B-01', driver_id: 'd1', driver: 'Bauer, Stefan' })]));
     drag('dragstart', row(0).querySelector('.board-bar')!);
     drag('drop', row(1));
     await settle();
     http.expectNone((r) => r.method === 'PUT');
-    const modal = document.querySelector('app-reason-modal')!;
-    const reason = modal.querySelector('input')!;
-    reason.value = 'Bus defekt';
-    reason.dispatchEvent(new Event('input'));
-    modal.querySelector<HTMLButtonElement>('button[type=submit]')!.click();
+    const modal = document.querySelector('app-confirm-modal')!;
+    expect(modal.querySelector('input')).toBeNull();
+    modal.querySelector<HTMLButtonElement>('.btn-primary')!.click();
+    await new Promise((r) => setTimeout(r, 500));
     const put = http.expectOne((r) => r.method === 'PUT');
-    expect(put.request.body.reason).toBe('Bus defekt');
     expect(put.request.body.vehicle_id).toBe('v2');
     put.flush({});
     await new Promise((r) => setTimeout(r, 500));
@@ -195,7 +193,9 @@ describe('DispatchBoardComponent', () => {
     type('#board_from_date', '2027-06-09');
     el.querySelector<HTMLButtonElement>('.board-panel .btn-primary')!.click();
     fixture.detectChanges();
-    expect(el.querySelector('.board-panel')!.textContent).toContain('mit Datum und Uhrzeit');
+    expect(el.querySelector('.board-panel')!.textContent).toContain('Bitte Datum und Uhrzeit angeben.');
+    // Nur was fehlt, ist rot: Das Datum der Abfahrt steht schon da
+    expect(Array.from(el.querySelectorAll('.board-panel .is-invalid'), (f) => f.id)).toEqual(['board_from_time', 'board_to_date', 'board_to_time']);
     type('#board_from_time', '08:00');
     type('#board_to_time', '10:30');   // nur die Uhrzeit: Das Datum folgt der Abfahrt
     el.querySelector<HTMLButtonElement>('.board-panel .btn-primary')!.click();

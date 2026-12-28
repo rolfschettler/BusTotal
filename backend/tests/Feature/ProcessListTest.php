@@ -42,7 +42,7 @@ class ProcessListTest extends TestCase
     private function document(array $data = []): string
     {
         return $this->as(Role::Buchhaltung)->postJson('/api/documents', $data + [
-            'type' => 'angebot', 'service_date_from' => '2027-05-10',
+            'type' => 'angebot', 'service_date_from' => '2027-05-10', 'service_date_to' => '2027-05-10',
             'lines' => [['title' => 'Busfahrt', 'quantity' => 1, 'unit' => 'Fahrt', 'unit_price' => '100', 'tax_rate' => 19]],
         ])->assertCreated()->json('id');
     }
@@ -139,7 +139,7 @@ class ProcessListTest extends TestCase
 
     public function test_eine_vergangene_kette_mit_bezahlter_rechnung_ist_abgeschlossen(): void
     {
-        $id = $this->document(['type' => 'rechnung', 'service_date_from' => '2027-02-01']);
+        $id = $this->document(['type' => 'rechnung', 'service_date_from' => '2027-02-01', 'service_date_to' => '2027-02-01']);
         $this->assertSame(1, $this->list()['total'], 'Ein Entwurf der Rechnung ist noch offen.');
 
         // Festgeschrieben und nichts mehr zu zahlen

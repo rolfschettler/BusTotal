@@ -18,13 +18,14 @@ import { TripOrder, TripOrderService } from '../../core/trip-order.service';
       <div class="modal-body">
         <p>Die gewählten Strecken werden ein eigener Fahrtauftrag. Dafür teilen Sie Bus und Fahrer neu ein.</p>
         <fieldset class="mb-3">
-          <legend class="form-label fs-6">Welche Strecken?</legend>
+          <legend class="form-label fs-6">Welche Strecken? <span class="text-danger">*</span></legend>
           @for (l of order.legs; track l.id; let i = $index) {
             <div class="form-check">
-              <input class="form-check-input" type="checkbox" [id]="'split_' + i" [name]="'split_' + i" [(ngModel)]="picked[l.id]" />
+              <input class="form-check-input" type="checkbox" [id]="'split_' + i" [name]="'split_' + i" [(ngModel)]="picked[l.id]" (ngModelChange)="legsError.set(null)" [class.is-invalid]="!!legsError()" />
               <label class="form-check-label" [for]="'split_' + i">{{ l.title }}</label>
             </div>
           }
+          @if (legsError(); as le) { <div class="invalid-feedback d-block" role="alert">{{ le }}</div> }
         </fieldset>
         <fieldset>
           <legend class="form-label fs-6">Wo ist der Bus zwischen den getrennten Strecken?</legend>
@@ -55,6 +56,8 @@ export class SplitLegsModalComponent {
   order!: TripOrder;
   picked: Record<string, boolean> = {};
   home = false;
+  /** Zu wenige oder alle Strecken gewählt: steht rot bei der Auswahl */
+  legsError = signal<string | null>(null);
   error = signal<string | null>(null);
   saving = signal(false);
 
@@ -62,7 +65,7 @@ export class SplitLegsModalComponent {
     if (this.saving()) return;
     const legs = this.order.legs.filter((l) => this.picked[l.id]).map((l) => l.id);
     if (!legs.length || legs.length === this.order.legs.length) {
-      this.error.set(legs.length ? 'Mindestens eine Strecke muss in diesem Fahrtauftrag bleiben.' : 'Bitte wählen Sie mindestens eine Strecke.');
+      this.legsError.set(legs.length ? 'Mindestens eine Strecke muss in diesem Fahrtauftrag bleiben.' : 'Bitte wählen Sie mindestens eine Strecke.');
       return;
     }
     this.error.set(null);

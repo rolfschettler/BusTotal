@@ -62,12 +62,12 @@ export function localToday(now = new Date()): string {
 
         <div class="row g-3">
           <div class="col-12 col-lg-3">
-            <label class="form-label small mb-1" for="cancelDate">Abgesagt am</label>
+            <label class="form-label small mb-1" for="cancelDate">Abgesagt am <span class="text-danger">*</span></label>
             <input type="date" class="form-control" id="cancelDate" name="date" [max]="today" [(ngModel)]="date" [class.is-invalid]="!!errors()['date']" />
             <div class="invalid-feedback">{{ errors()['date'] }}</div>
           </div>
           <div class="col-12 col-lg-9">
-            <label class="form-label small mb-1" for="cancelReason">Grund</label>
+            <label class="form-label small mb-1" for="cancelReason">Grund <span class="text-danger">*</span></label>
             <input type="text" class="form-control" id="cancelReason" name="reason" maxlength="255" autocomplete="off" ngbAutofocus
                    [(ngModel)]="reason" [class.is-invalid]="!!errors()['reason']" />
             <div class="invalid-feedback">{{ errors()['reason'] }}</div>
@@ -117,6 +117,7 @@ export class JourneyCancelModalComponent implements OnInit {
     if (this.saving() || !this.preview()) return;
     const missing: Record<string, string> = {};
     if (!this.date) missing['date'] = 'Bitte angeben, wann die Reise abgesagt wurde.';
+    else if (this.date > this.today) missing['date'] = 'Das Datum der Absage darf nicht in der Zukunft liegen.';
     if (!this.reason.trim()) missing['reason'] = 'Bitte einen Grund für die Absage angeben.';
     this.errors.set(missing);
     this.error.set(null);

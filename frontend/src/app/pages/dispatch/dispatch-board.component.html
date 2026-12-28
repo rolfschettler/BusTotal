@@ -69,6 +69,7 @@
              [attr.draggable]="canEdit()" (dragstart)="dragStart($event, t, null)" (dragend)="dragEnd()"
              (click)="selectFromList(t)" (keydown.enter)="selectFromList(t)" (keydown.space)="selectFromList(t); $event.preventDefault()">
           <strong>{{ t.title }}</strong>
+          @if (t.destination) { <span>Ziel: {{ t.destination }}</span> }
           <span>{{ period(t) }}</span>
           @if (t.legs.length > 1) { <span>Reise mit {{ t.legs.length }} Strecken</span> }
           @if (t.customer) { <span>{{ t.customer }}</span> }
@@ -84,6 +85,7 @@
           <div class="board-open" role="button" tabindex="0" [class.current]="t.id === selectedId()" [attr.aria-pressed]="t.id === selectedId()"
                (click)="selectFromList(t)" (keydown.enter)="selectFromList(t)" (keydown.space)="selectFromList(t); $event.preventDefault()">
             <strong>{{ t.title }}</strong>
+            @if (t.destination) { <span>Ziel: {{ t.destination }}</span> }
             @if (t.customer) { <span>{{ t.customer }}</span> }
             <span class="step-todo">{{ missing(t) }}</span>
           </div>
@@ -197,6 +199,7 @@
           <button type="button" class="btn-close" aria-label="Einteilung schließen" (click)="closePanel()"></button>
         </div>
         <p>
+          @if (t.destination) { <strong>Ziel: {{ t.destination }}</strong><br /> }
           {{ period(t, true) }}
           @if (t.date_from && t.times_missing) { <br /><span class="step-todo">{{ t.legs.length > 1 ? 'Bei mindestens einer Strecke fehlen' : 'Es fehlen' }} noch Uhrzeiten, sie stehen im Fahrtauftrag. Bis dahin lässt sich nicht genau sagen, wer frei ist.</span> }
           @if (t.customer) { <br />{{ t.customer }} }
@@ -219,17 +222,17 @@
           <a class="btn btn-outline-secondary" [routerLink]="['/fahrtauftraege', t.id]">Fahrtauftrag öffnen</a>
         } @else if (!t.date_from && editable()) {
           @let labels = t.legs[0].labels;
-          <form [formGroup]="form" (ngSubmit)="save()">
+          <form [formGroup]="form" (ngSubmit)="save()" [(appFormErrors)]="fieldErrors" novalidate>
             <p>Wann findet die Fahrt statt? Danach erscheint sie auf der Tafel, und Sie sehen, wer frei ist.</p>
-            <app-moment-field class="mb-3" fieldId="board_from" formControlName="starts_at" [label]="labels.start" [required]="true" [hint]="labels.start_place" />
-            <app-moment-field class="mb-3" fieldId="board_to" formControlName="ends_at" [label]="labels.end" [required]="true" [defaultDate]="startDate()" [hint]="labels.end_place" />
+            <app-moment-field class="mb-3" fieldId="board_from" formControlName="starts_at" [error]="fieldErrors()['starts_at']" [label]="labels.start" [required]="true" [hint]="labels.start_place" />
+            <app-moment-field class="mb-3" fieldId="board_to" formControlName="ends_at" [error]="fieldErrors()['ends_at']" [label]="labels.end" [required]="true" [defaultDate]="startDate()" [hint]="labels.end_place" />
             <div class="d-flex flex-wrap gap-2">
               @if (form.dirty) { <button type="submit" class="btn btn-primary" [disabled]="saving()">Zeiten speichern</button> }
               <a class="btn btn-outline-secondary" [routerLink]="['/fahrtauftraege', t.id]">Fahrtauftrag öffnen</a>
             </div>
           </form>
         } @else if (board()!.drivers) {
-          <form [formGroup]="form" (ngSubmit)="save()">
+          <form [formGroup]="form" (ngSubmit)="save()" [(appFormErrors)]="fieldErrors" novalidate>
             @if (t.legs.length > 1) { <p>Bus und Fahrer gelten für alle {{ t.legs.length }} Strecken. Fährt ein anderer Bus oder Fahrer einen Teil davon, trennen Sie ihn im Fahrtauftrag ab.</p> }
             @if (t.external_company) {
               <p>Fremdunternehmer: {{ t.external_company }}</p>

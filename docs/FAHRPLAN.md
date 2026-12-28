@@ -216,6 +216,9 @@ Fachliche Grundlagen: `docs/fachlich/belegwesen.md` (Recherche, offene Fragen an
 - Mandantentrennung explizit testen
 - DATEV-Export vom Steuerberater testweise importieren lassen
 - Routing-Ergebnisse mit realen Fahrten vergleichen
+- [ ] **Testfall für den Wechsel auf HERE (gefunden vom Nutzer, 2026-12-28): Ehingen (Donau) → Wilhelma Busparkplatz, Stuttgart und zurück.** openrouteservice fährt hin über Ulm (123,8 km, 1:59 Std.), zurück über Laichingen und Blaubeuren (102,7 km, 1:51 Std.). Mit einem Zwischenpunkt bei Laichingen ist auch die Hinfahrt kürzer und schneller (102,0 km, 1:53 Std.), der Dienst wählt sie von selbst aber nicht, auch nicht mit `preference: fastest`. Ursache ungeklärt, unsere Anfrage behandelt beide Richtungen gleich.
+  - Koordinaten (Breite, Länge): Ehingen 48.283647, 9.72259; Wilhelma 48.803581, 9.206416; Zwischenpunkt Laichingen 48.497408, 9.734837. Vergleichsanfragen ohne Fahrzeugmaße.
+  - **Bestanden**, wenn HERE ohne Zwischenpunkt keinen Weg liefert, der deutlich länger und zugleich langsamer ist als der über Laichingen. Hin- und Rückweg müssen nicht gleich sein.
 - Früh einen Test-Deploy auf Mittwald (nach Phase 1), um Hosting-Grenzen rechtzeitig zu erkennen
 
 ## Offene Klärungen mit Mittwald

@@ -52,6 +52,8 @@ export interface Process {
   date_to: string | null;
   customer: NameParts | null;
   places: string[];
+  /** Zahl der Strecken der Reise */
+  sections_count: number;
   documents: ProcessDocument[];
   trip_orders: ProcessTripOrder[];
   attention: ProcessAttention;

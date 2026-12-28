@@ -147,6 +147,11 @@ class JourneyListTest extends TestCase
         $second = $this->quote('München – Wien', $customer);
 
         $res = $this->as(Role::Disponent)->getJson('/api/journeys')->assertOk()->assertJsonCount(2, 'data');
+        // Grundlage für „Nächster Schritt“: dieselbe Zeile wie in der Vorgangsliste
+        $process = collect($this->getJson('/api/processes')->assertOk()->json('data'))->keyBy('id');
+        foreach ($res->json('data') as $row) {
+            $this->assertEquals($process[$row['id']], $row['process']);
+        }
 
         $res->assertJsonPath('data.0.title', 'München – Wien')
             ->assertJsonPath('data.0.customer.company_name', 'Reisebüro Sonnenschein')

@@ -96,8 +96,8 @@
   .form-label { font-weight: 650; }
   .form-control, .form-select { min-height: 3rem; font-size: 1.125rem; }
 }
-// Kernfeld, das für den nächsten Schritt noch fehlt
-.form-core .is-missing { border-color: var(--bs-warning); box-shadow: 0 0 0 2px var(--bs-warning); }
+// Ein Eintrag ist wahrscheinlich sinnvoll, aber keine Pflicht. Rot (.is-invalid) ist nur ein Fehler.
+.form-core .is-suggested { border-color: var(--bs-warning); box-shadow: 0 0 0 2px var(--bs-warning); }
 .missing-note { margin-top: 0.25rem; color: var(--bs-warning-text-emphasis); font-size: 0.875rem; font-weight: 650; }
 // Die Felder beginnen auf derselben Linie wie in den Abschnitten darunter
 @media (min-width: 1600px) {
@@ -107,15 +107,6 @@
 // Labels brechen NIE um, sonst rutschen Felder derselben Zeile auseinander. Labels kurz halten, Hinweise gehören in .form-text.
 .form-area .form-label { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-// Nach dem Speichern-Versuch markieren wir nur FEHLER. Das grüne "gültig" lenkt bei langen Formularen ab.
-.was-validated {
-  .form-control:valid,
-  .form-select:valid { border-color: var(--ui-field-line); background-image: none; padding-right: 0.75rem; }
-  .form-check-input:valid {
-    border-color: var(--ui-field-line);
-    ~ .form-check-label { color: inherit; }
-  }
-}
 
 // ---- Speicherleiste: dunkle Leiste unten in der Mitte, nur solange es etwas zu speichern gibt ----
 .form-bar {
@@ -199,9 +190,19 @@
   border-radius: var(--bs-border-radius-lg);
   background: var(--brand-wash);
 }
+// Zwei Bereiche („Vor der Fahrt“, „Nach der Fahrt“): eigene Fläche und Überschrift, breit nach Zahl der Haltestellen
+.route-phases { display: flex; gap: 0.75rem; margin-bottom: 1.25rem; > * { flex: 1 1 0; min-width: 0; } }
+.route-phase {
+  padding: 0.875rem 1.25rem 1rem;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--brand) 20%, #fff);
+  + .route-phase { background: var(--ui-paper); }
+  .route-line li:not(.done, .current) { color: color-mix(in srgb, var(--ui-muted) 70%, var(--ui-text)); }
+}
+.route-phase-name { margin-bottom: 0.75rem; font-size: 0.875rem; font-weight: 650; color: var(--ui-text); }
 .route-line {
   display: flex;
-  margin: 0 0 1.25rem;
+  margin: 0;
   padding: 0;
   list-style: none;
 

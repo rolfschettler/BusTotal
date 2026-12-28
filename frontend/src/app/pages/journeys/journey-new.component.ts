@@ -5,8 +5,9 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { BackNavigation } from '../../core/back-navigation.service';
 import { CustomerService } from '../../core/customer.service';
 import { useFormPage } from '../../core/form-page';
-import { httpErrorText } from '../../core/http-error';
+import { fieldErrors, httpErrorText } from '../../core/http-error';
 import { JourneyService } from '../../core/journey.service';
+import { FormErrorsDirective } from '../../shared/form-errors.directive';
 import { CustomerPickerComponent, PickedCustomer } from '../../shared/customer-picker.component';
 
 /**
@@ -15,7 +16,7 @@ import { CustomerPickerComponent, PickedCustomer } from '../../shared/customer-p
  */
 @Component({
   selector: 'app-journey-new',
-  imports: [FormsModule, CustomerPickerComponent],
+  imports: [FormErrorsDirective, FormsModule, CustomerPickerComponent],
   templateUrl: './journey-new.component.html',
   host: { class: 'form-page' },
 })
@@ -31,6 +32,7 @@ export class JourneyNewComponent implements OnInit {
   submitted = signal(false);
   saving = signal(false);
   error = signal<string | null>(null);
+  errors = signal<Record<string, string>>({});
 
   /** Von der Kundenseite aus vorgewählt: Das zählt noch nicht als Eingabe. */
   private preset: string | null = null;
@@ -74,6 +76,7 @@ export class JourneyNewComponent implements OnInit {
       },
       error: (e: HttpErrorResponse) => {
         this.saving.set(false);
+        this.errors.set(fieldErrors(e));
         this.error.set(httpErrorText(e, 'Die Reise konnte nicht angelegt werden.'));
       },
     });

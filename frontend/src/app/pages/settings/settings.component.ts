@@ -6,11 +6,12 @@ import { AuthService } from '../../core/auth.service';
 import { BrandService, textOn } from '../../core/brand.service';
 import { Depot, DepotService } from '../../core/depot.service';
 import { GeoMatch } from '../../core/route.service';
+import { FormErrorsDirective } from '../../shared/form-errors.directive';
 import { PickedPlace, PlaceChoices, PlaceHitsComponent } from '../../shared/place-hits.component';
 import { GERMAN_STATES } from '../../core/german-states';
 import { ConfirmService } from '../../core/confirm.service';
 import { useFormPage } from '../../core/form-page';
-import { httpErrorText } from '../../core/http-error';
+import { fieldErrors, httpErrorText } from '../../core/http-error';
 import { HelpLinkComponent } from '../../help/help-link.component';
 import { HelpService } from '../../help/help.service';
 import { PricingService, PricingSettings, VehicleRateField } from '../../core/pricing.service';
@@ -45,7 +46,7 @@ const LOGO_MAX_BYTES = 1024 * 1024;
 
 @Component({
   selector: 'app-settings',
-  imports: [ReactiveFormsModule, FormsModule, HelpLinkComponent, PlaceHitsComponent],
+  imports: [FormErrorsDirective, ReactiveFormsModule, FormsModule, HelpLinkComponent, PlaceHitsComponent],
   templateUrl: './settings.component.html',
   styleUrl: './settings.component.scss',
 })
@@ -281,6 +282,7 @@ export class SettingsComponent implements OnInit {
       },
       error: (e) => {
         this.serviceBusy.set(false);
+        this.fieldErrors.set(fieldErrors(e));
         this.notify(false, httpErrorText(e, 'Der Schlüssel konnte nicht gespeichert werden.'));
       },
     });
@@ -440,10 +442,24 @@ export class SettingsComponent implements OnInit {
 
   // ---------- Steuersätze ----------
 
+  /** Die abgelehnte Zeile einer Tabelle (Steuersätze, Nummernkreise): Die Eingaben bleiben stehen, das falsche Feld ist rot */
+  rowError = signal<{ row: string; errors: Record<string, string> } | null>(null);
+
+  rowText(row: string, field: string): string | undefined {
+    const e = this.rowError();
+    return e?.row === row ? e.errors[field] : undefined;
+  }
+
+  private failRow(row: string, e: HttpErrorResponse) {
+    this.rowError.set({ row, errors: fieldErrors(e) });
+    this.notify(false, httpErrorText(e, 'Speichern fehlgeschlagen.'));
+  }
+
   saveTax(t: TaxRate) {
+    this.rowError.set(null);
     this.api.saveTaxRate(t).subscribe({
       next: () => this.ok('Steuersatz gespeichert.'),
-      error: (e) => this.fail(e),
+      error: (e) => this.failRow('tax' + t.id, e),
     });
   }
 
@@ -454,7 +470,7 @@ export class SettingsComponent implements OnInit {
         this.loadTaxRates();
         this.ok('Steuersatz angelegt.');
       },
-      error: (e) => this.fail(e),
+      error: (e) => this.failRow('taxNew', e),
     });
   }
 
@@ -476,6 +492,7 @@ export class SettingsComponent implements OnInit {
       },
       error: (e) => {
         d.busy = false;
+        if (fieldErrors(e)['name']) return this.failRow('hof' + d.id, e);
         d.error = httpErrorText(e, 'Der Betriebshof konnte nicht gespeichert werden.');
         d.choices = placeChoices(e, d.address);
       },
@@ -491,7 +508,7 @@ export class SettingsComponent implements OnInit {
       },
       error: (e) => {
         d.busy = false;
-        d.error = httpErrorText(e, 'Der Standard konnte nicht geändert werden.');
+        this.notify(false, httpErrorText(e, 'Der Standard konnte nicht geändert werden.'));
       },
     });
   }
@@ -509,7 +526,7 @@ export class SettingsComponent implements OnInit {
         this.loadDepots();
         this.ok('Betriebshof gelöscht.');
       },
-      error: (e) => (d.error = httpErrorText(e, 'Der Betriebshof konnte nicht gelöscht werden.')),
+      error: (e) => this.notify(false, httpErrorText(e, 'Der Betriebshof konnte nicht gelöscht werden.')),
     });
   }
 
@@ -526,6 +543,7 @@ export class SettingsComponent implements OnInit {
       },
       error: (e) => {
         this.newDepotBusy.set(false);
+        if (fieldErrors(e)['name']) return this.failRow('hofNew', e);
         this.newDepotError.set(httpErrorText(e, 'Der Betriebshof konnte nicht angelegt werden.'));
         this.newDepotChoices.set(placeChoices(e, this.newDepot.address.trim()));
       },
@@ -535,14 +553,14 @@ export class SettingsComponent implements OnInit {
   // ---------- Nummernkreise ----------
 
   saveRange(r: NumberRange) {
+    this.rowError.set(null);
     this.api.saveNumberRange(r).subscribe({
       next: () => {
         this.loadRanges();
         this.ok(`Nummernkreis „${r.label}“ gespeichert.`);
       },
       error: (e) => {
-        this.fail(e);
-        this.loadRanges();
+        this.failRow('nr' + r.id, e);
       },
     });
   }

@@ -126,6 +126,8 @@ describe('Plantafel', () => {
     expect(missingText(trip({ vehicle_id: 'v1' }))).toBe('Fahrer fehlt');
     expect(missingText(trip({ driver_id: 'd1' }))).toBe('Bus fehlt');
     const crew = { vehicle_id: 'v1', driver_id: 'd1', times_missing: true };
+    expect(missingText(trip({ ...crew, destination_missing: true }))).toBe('Ziel und Uhrzeiten fehlen');
+    expect(missingText(trip({ ...crew, times_missing: false, destination_missing: true }))).toBe('Ziel fehlt');
     expect([trip(crew), trip({ external_company: 'Huber', times_missing: true }), trip({ ...crew, status: 'disponiert' })].map(missingText)).toEqual(['Uhrzeiten fehlen', 'Uhrzeiten fehlen', null]);
     expect(barState(trip({ status: 'disponiert' })).label).toBe('Geplant');
   });

@@ -55,7 +55,7 @@ class DocumentTest extends TestCase
     {
         return array_merge([
             'type' => $type, 'customer_id' => $this->customer->id,
-            'service_date_from' => '2027-05-10', 'lines' => [$this->line()],
+            'service_date_from' => '2027-05-10', 'service_date_to' => '2027-05-10', 'lines' => [$this->line()],
         ], $override);
     }
 
@@ -150,7 +150,7 @@ class DocumentTest extends TestCase
         $id = $this->draft('angebot');
 
         $this->as(Role::Disponent)->putJson("/api/documents/{$id}", [
-            'subject' => 'Neuer Betreff', 'service_date_from' => '2027-05-10', 'lines' => [$this->line(['unit_price' => '500'])],
+            'subject' => 'Neuer Betreff', 'service_date_from' => '2027-05-10', 'service_date_to' => '2027-05-10', 'lines' => [$this->line(['unit_price' => '500'])],
         ])->assertOk()->assertJsonPath('net_total', '500.00')->assertJsonCount(1, 'lines');
 
         $this->as(Role::Disponent)->deleteJson("/api/documents/{$id}")->assertOk();

@@ -139,7 +139,7 @@ class TripOrderAssignTest extends TestCase
         $this->assertContains('license', $this->codes($order));
     }
 
-    public function test_nach_dem_ausgeben_nur_mit_begruendung_und_im_protokoll(): void
+    public function test_nach_dem_ausgeben_wird_die_aenderung_vermerkt_und_protokolliert(): void
     {
         $vehicle = Vehicle::factory()->create();
         $driver = Driver::factory()->create();
@@ -147,22 +147,16 @@ class TripOrderAssignTest extends TestCase
         $order->forceFill(['status' => TripOrderStatus::Ausgegeben, 'number' => 'FA-2027-00001'])->save();
         $newDriver = Driver::factory()->create();
 
-        try {
-            $this->service()->assign($order, ['driver_id' => $newDriver->id]);
-            $this->fail('Ohne Begründung darf nichts geändert werden.');
-        } catch (ValidationException $e) {
-            $this->assertStringContainsString('Begründung', $e->errors()['assignment'][0]);
-        }
-        $this->assertSame($driver->id, $order->fresh()->driver_id);
+        // Hinweistexte ändern nichts an der Fahrt
+        $this->service()->assign($order, ['driver_note' => 'Treffpunkt 6 Uhr']);
+        $this->assertSame('Treffpunkt 6 Uhr', $order->fresh()->driver_note);
+        $this->assertNull($order->fresh()->changed_at);
 
-        $res = $this->service()->assign($order, ['driver_id' => $newDriver->id], 'Fahrer krank');
+        $res = $this->service()->assign($order, ['driver_id' => $newDriver->id]);
         $this->assertSame($newDriver->id, $res->driver_id);
         $this->assertSame(TripOrderStatus::Ausgegeben, $res->status);   // bleibt ausgegeben
         $this->assertTrue(AuditLog::where('event', 'reassigned')->where('auditable_id', $order->id)->exists());
-
-        // Hinweistexte für den Fahrer brauchen keine Begründung
-        $this->service()->assign($order, ['driver_note' => 'Treffpunkt 6 Uhr']);
-        $this->assertSame('Treffpunkt 6 Uhr', $order->fresh()->driver_note);
+        $this->assertNotNull($res->changed_at);
     }
 
     public function test_erledigte_und_abgerechnete_auftraege_sind_gesperrt(): void

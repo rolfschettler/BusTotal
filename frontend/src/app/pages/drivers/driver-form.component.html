@@ -39,7 +39,7 @@
 
 @switch (tab()) {
   @case ('stamm') {
-    <form id="driverForm" class="form-area" [formGroup]="form" (ngSubmit)="save()" novalidate>
+    <form id="driverForm" class="form-area" [formGroup]="form" (ngSubmit)="save()" [(appFormErrors)]="fieldErrors" [submitted]="formSubmitted()" novalidate>
       <div class="form-columns">
       <div class="form-col">
         <section class="form-section">
@@ -222,7 +222,7 @@
       </div>
     } @else {
       @if (absenceEdit(); as a) {
-        <form id="absenceForm" class="form-area" #af="ngForm" (ngSubmit)="saveAbsence(af)" novalidate [class.was-validated]="absenceSubmitted()">
+        <form id="absenceForm" class="form-area" #af="ngForm" (ngSubmit)="saveAbsence(af)" [(appFormErrors)]="fieldErrors" [submitted]="absenceSubmitted()" novalidate>
           <div class="row g-2">
             <div class="col-12"><div class="section-title">{{ a.id ? 'Abwesenheit bearbeiten' : 'Neue Abwesenheit' }}</div></div>
 
@@ -236,12 +236,12 @@
             </div>
             <div class="col-12 col-lg-4">
               <label class="form-label" for="a_start">Von <span class="text-danger">*</span></label>
-              <input type="date" class="form-control" id="a_start" name="start" required [(ngModel)]="a.start_date" [class.is-invalid]="!!fieldErrors()['start_date']" />
+              <input type="date" class="form-control" id="a_start" name="start_date" required [(ngModel)]="a.start_date" [class.is-invalid]="!!fieldErrors()['start_date']" />
               <div class="invalid-feedback">{{ fieldErrors()['start_date'] || 'Bitte den ersten Tag angeben.' }}</div>
             </div>
             <div class="col-12 col-lg-4">
               <label class="form-label" for="a_end">Bis <span class="text-danger">*</span></label>
-              <input type="date" class="form-control" id="a_end" name="end" required [(ngModel)]="a.end_date"
+              <input type="date" class="form-control" id="a_end" name="end_date" required [(ngModel)]="a.end_date"
                      [class.is-invalid]="!!fieldErrors()['end_date'] || (absenceSubmitted() && endBeforeStart(a))" />
               <div class="invalid-feedback">{{ fieldErrors()['end_date'] || (endBeforeStart(a) ? 'Das Ende liegt vor dem Beginn.' : 'Bitte den letzten Tag angeben.') }}</div>
               <div class="form-text">letzter Tag, zählt mit</div>

@@ -24,16 +24,13 @@ export function isCompleteMoment(value: string): boolean {
     <label class="form-label" [for]="fieldId() + '_date'">{{ label() }} @if (required()) { <span class="text-danger">*</span> }</label>
     <div class="row g-2">
       <div class="col-7">
-        <input #dateField type="date" class="form-control" [id]="fieldId() + '_date'" [disabled]="disabled()" [class.is-invalid]="!!error()"
-               [class.is-missing]="missing() && !parts().date" [attr.aria-describedby]="error() ? fieldId() + '_error' : null" (input)="setDate($any($event.target).value)" (blur)="touched()" />
+        <input #dateField type="date" class="form-control" [id]="fieldId() + '_date'" [disabled]="disabled()" [class.is-invalid]="wrong('date')" [attr.aria-describedby]="error() ? fieldId() + '_error' : null" (input)="setDate($any($event.target).value)" (blur)="touched()" />
       </div>
       <div class="col-5">
-        <input #timeField type="time" class="form-control" [id]="fieldId() + '_time'" [attr.aria-label]="label() + ', Uhrzeit'" [disabled]="disabled()" [class.is-invalid]="!!error()"
-               [class.is-missing]="missing() && !parts().time" (input)="setTime($any($event.target).value)" (blur)="touched()" />
+        <input #timeField type="time" class="form-control" [id]="fieldId() + '_time'" [attr.aria-label]="label() + ', Uhrzeit'" [disabled]="disabled()" [class.is-invalid]="wrong('time')" (input)="setTime($any($event.target).value)" (blur)="touched()" />
       </div>
     </div>
     @if (error()) { <div class="invalid-feedback d-block" [id]="fieldId() + '_error'">{{ error() }}</div> }
-    @else if (missing() && !complete()) { <div class="missing-note">fehlt noch</div> }
     @if (hint()) { <div class="form-text">{{ hint() }}</div> }
   `,
   // Das Fehlerzeichen von Bootstrap läge über Kalender- und Uhrsymbol; Rand und Text genügen
@@ -44,7 +41,6 @@ export class MomentFieldComponent implements ControlValueAccessor {
   fieldId = input.required<string>();
   label = input.required<string>();
   required = input(false);
-  missing = input(false);
   hint = input('');
   error = input<string | undefined>(undefined);
   /** Datum ("JJJJ-MM-TT"), wenn nur die Uhrzeit eingetragen wird */
@@ -58,6 +54,11 @@ export class MomentFieldComponent implements ControlValueAccessor {
   parts = computed(() => momentParts(this.value()));
   complete = computed(() => isCompleteMoment(this.value()));
   disabled = signal(false);
+
+  /** Fehlt nur ein Teil, wird nur dieser rot, sonst beide */
+  wrong(part: 'date' | 'time'): boolean {
+    return !!this.error() && (this.complete() || !this.parts()[part]);
+  }
 
   constructor() {
     effect(() => {

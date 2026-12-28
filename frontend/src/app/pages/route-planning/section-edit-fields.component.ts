@@ -110,7 +110,7 @@ import { formatDuration } from './route-planning-view';
     } @else {
       <div class="form-text">
         @if (s.hasRoute()) { Die Werte stammen aus der Berechnung. Sie können sie überschreiben. }
-        @else { Route berechnen, oder die Werte ohne Route selbst eintragen, zum Beispiel für einen Ausflug vor Ort. }
+        @else { Route berechnen, oder die Werte ohne Route selbst eintragen, zum Beispiel für einen Ausflug vor Ort. Tragen Sie Von und Nach trotzdem ein: Beides kommt in den Fahrtauftrag für den Fahrer. }
       </div>
     }
     </section>

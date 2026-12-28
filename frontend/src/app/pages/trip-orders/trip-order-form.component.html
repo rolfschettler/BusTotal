@@ -16,7 +16,7 @@
       }
     </p>
   }
-  <!-- Die gefüllte Taste steht im Kasten „Nächster Schritt“ darunter; diese hier sind Nebenwege. -->
+  <!-- Hier nur seltene Nebenwege. Ausgeben, Drucken und Rückerfassen stehen immer im Kasten „Nächster Schritt“ darunter. -->
   @if (order(); as o) {
     <div class="head-actions">
       @if (canEdit() && o.unit_price && !o.billing_document && o.status !== 'erledigt') {
@@ -29,17 +29,6 @@
           <i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i>Ausgabe zurücknehmen …
         </button>
       }
-      <button type="button" class="btn btn-outline-secondary" (click)="print()" title="Fahrer-Fassung ohne Preise, mit Erfassungsblatt">
-        <i class="bi bi-printer me-1" aria-hidden="true"></i>Drucken
-      </button>
-      @if (canEdit() && !issued() && !o.cancelled_at) {
-        <button type="button" class="btn btn-outline-secondary"
-                [disabled]="issuing() || o.status !== 'disponiert' || form.dirty"
-                [attr.title]="form.dirty ? 'Bitte zuerst speichern' : o.missing_text || 'Vergibt die Nummer'"
-                (click)="issue()">
-          <i class="bi bi-check2-circle me-1" aria-hidden="true"></i>An Fahrer ausgeben …
-        </button>
-      }
     </div>
   }
 </div>
@@ -48,7 +37,20 @@
   <div class="d-flex justify-content-center py-5"><div class="spinner-border text-primary"></div></div>
 } @else {
 
-  @if (order(); as o) { <app-trip-order-steps [order]="o" [action]="nextAction()" [busy]="saving() || issuing()" (act)="doNext($event)" /> }
+  @if (order(); as o) { <app-trip-order-steps [order]="o" [action]="nextAction()" [busy]="saving() || issuing()" (act)="doNext($event)">
+    <!-- Neu geplant werden muss, ausgeben geht aber trotzdem -->
+    @if (canEdit() && o.status === 'disponiert' && !o.cancelled_at && !form.dirty && nextAction()?.kind !== 'issue') {
+      <button type="button" class="btn btn-outline-secondary" [disabled]="issuing()" (click)="issue()">
+        <i class="bi bi-check2-circle me-1" aria-hidden="true"></i>An Fahrer ausgeben …
+      </button>
+    }
+    <!-- Immer ganz links, auch als nächster Schritt. Erst ab „Geplant“: Ein Blatt ohne Ziel, Zeiten oder Bus nützt dem Fahrer nichts -->
+    @if (o.status !== 'entwurf' && nextAction()?.kind !== 'print') {
+      <button type="button" class="btn btn-outline-secondary order-first" (click)="print()" title="Fahrer-Fassung ohne Preise, mit Erfassungsblatt">
+        <i class="bi bi-printer me-1" aria-hidden="true"></i>Drucken
+      </button>
+    }
+  </app-trip-order-steps> }
 
 <div class="form-cols">
 <div>
@@ -86,33 +88,10 @@
   }
 
   @if (order(); as o) {
-  <form id="tripOrderForm" class="form-area" [formGroup]="form" (ngSubmit)="save()" novalidate>
-      <!-- Kernfelder (Formular-Muster, „Kernblock“) -->
-      <section class="form-section form-core">
-        <h2 class="section-title">Einteilung</h2>
-        <div class="row g-3">
-          <div class="col-12 col-lg-4">
-            <label class="form-label" for="vehicle_id">Eigenes Fahrzeug</label>
-            <app-assignment-select [unchanged]="!form.dirty" fieldId="vehicle_id" formControlName="vehicle_id" emptyLabel="– keins –" [choices]="vehicleOptions()" [current]="current('vehicle')"
-                                   [availability]="availability()?.vehicles ?? null" [error]="fieldErrors()['vehicle_id']" [missing]="missing().vehicle" />
-            <div class="form-text">Gebucht: {{ order()?.vehicle_type_label ?? 'Fahrzeugtyp offen' }}. Fremdes Fahrzeug: unten beim Fremdunternehmer eintragen.</div>
-          </div>
-          <div class="col-12 col-lg-4">
-            <label class="form-label" for="driver_id">Fahrer 1</label>
-            <app-assignment-select [unchanged]="!form.dirty" fieldId="driver_id" formControlName="driver_id" [choices]="driverOptions()" [current]="current('driver')"
-                                   [availability]="availability()?.drivers ?? null" [error]="fieldErrors()['driver_id']" [missing]="missing().driver" />
-          </div>
-          <div class="col-12 col-lg-4">
-            <label class="form-label" for="passengers">Personen</label>
-            <input class="form-control" id="passengers" formControlName="passengers" maxlength="40" [class.is-invalid]="invalid('passengers')" />
-            <div class="invalid-feedback">{{ fieldErrors()['passengers'] }}</div>
-            <div class="form-text">z. B. 20 oder ca. 20 Pers.</div>
-          </div>
-        </div>
-      </section>
-
+  <form id="tripOrderForm" class="form-area" [formGroup]="form" (ngSubmit)="save()" [(appFormErrors)]="fieldErrors" [submitted]="formSubmitted()" novalidate>
+      <!-- Kernfelder (Formular-Muster, „Kernblock“), in der Reihenfolge des Ablaufs: erst die Eckdaten der Fahrt, dann die Einteilung -->
       <section class="form-section form-core" formArrayName="legs">
-        <h2 class="section-title">{{ o.legs.length > 1 ? 'Strecken und Uhrzeiten' : 'Uhrzeiten' }}</h2>
+        <h2 class="section-title">{{ o.legs.length > 1 ? 'Ziele und Termine' : 'Ziel und Termine' }}</h2>
         <div>
         @if (canSplit() && o.legs.length > 1) {
           <div class="mb-3">
@@ -121,28 +100,128 @@
             </button>
           </div>
         }
-        @for (l of o.legs; track l.id; let i = $index) {
+        @if (usesDepot()) {
+          <div class="row g-3 mb-3">
+            <div class="col-12">
+              <label class="form-label" for="depot_place">Betriebshof</label>
+              <input class="form-control" id="depot_place" [formControl]="form.controls.depot_place" maxlength="255" autocomplete="off" list="depotList" [class.is-invalid]="invalid('depot_place')" />
+              <datalist id="depotList">@for (d of depots(); track d.id) { <option [value]="d.name + ', ' + d.address"></option> }</datalist>
+              <div class="invalid-feedback">{{ fieldErrors()['depot_place'] }}</div>
+              @if (!readOnly()) { <div class="form-text">Wo der Bus losfährt und wohin er zurückkommt.</div> }
+            </div>
+          </div>
+        }
+        <!-- Nach dem Speichern sind es neue Formulargruppen: Die Felder müssen mit ihnen neu entstehen, sonst hängen sie an den alten -->
+        @for (g of legs.controls; track g; let i = $index) {
+          @let l = o.legs[i];
           <div [formGroupName]="i" [class.mt-4]="i > 0">
             @if (o.legs.length > 1) { <h3 class="h6">{{ i + 1 }}. {{ l.title }}</h3> }
             <div class="row g-3">
-              <div class="col-12 col-lg-3 leg-start">
-                <app-moment-field [fieldId]="'starts_at_' + i" formControlName="starts_at" [label]="l.labels.start" [hint]="l.labels.start_place" [error]="fieldErrors()['legs.' + i + '.starts_at']" [missing]="!readOnly()" />
+              <div class="col-12 col-lg-6">
+                <label class="form-label" [for]="'pickup_' + i">Bereitstellungsort</label>
+                <input class="form-control" [id]="'pickup_' + i" [attr.data-field]="'legs.' + i + '.pickup_place'" formControlName="pickup" maxlength="255" autocomplete="off" [class.is-invalid]="!!fieldErrors()['legs.' + i + '.pickup_place']" />
+                <div class="invalid-feedback">{{ fieldErrors()['legs.' + i + '.pickup_place'] }}</div>
+                @if (!readOnly()) { <div class="form-text">Wohin der Bus zum Einsteigen kommt, z. B. Schulhof, Musterstr. 5.</div> }
               </div>
-              <div class="col-12 col-lg-3" [class.order-first]="!l.from_depot">
-                <app-moment-field [fieldId]="'staging_at_' + i" formControlName="staging_at" [label]="l.from_depot ? 'Bereitstellung beim Kunden' : 'Bereitstellung'" [defaultDate]="legDate(i)"
-                                  hint="Freiwillig. Ab dann haben die Gäste Zugang zum Bus." [error]="fieldErrors()['legs.' + i + '.staging_at']" />
+              <div class="col-12 col-lg-6 leg-fact">
+                <label class="form-label" [for]="'destination_' + i">Ziel <span class="text-danger">*</span></label>
+                <input class="form-control" [id]="'destination_' + i" [attr.data-field]="'legs.' + i + '.destination'" formControlName="destination" maxlength="255" autocomplete="off" [class.is-invalid]="!!fieldErrors()['legs.' + i + '.destination']" />
+                <div class="invalid-feedback">{{ fieldErrors()['legs.' + i + '.destination'] }}</div>
+              </div>
+              <div class="col-12 col-lg-3 leg-fact">
+                <label class="form-label" [for]="'from_' + i">Von <span class="text-danger">*</span></label>
+                <input type="date" class="form-control" [id]="'from_' + i" [attr.data-field]="'legs.' + i + '.date_from'" formControlName="from" (change)="fromChanged(i)" [class.is-invalid]="!!fieldErrors()['legs.' + i + '.date_from']" />
+                <div class="invalid-feedback">{{ fieldErrors()['legs.' + i + '.date_from'] }}</div>
+              </div>
+              <div class="col-12 col-lg-3 leg-fact">
+                <label class="form-label" [for]="'to_' + i">Bis <span class="text-danger">*</span></label>
+                <input type="date" class="form-control" [id]="'to_' + i" [attr.data-field]="'legs.' + i + '.date_to'" formControlName="to" [class.is-invalid]="!!fieldErrors()['legs.' + i + '.date_to']" />
+                <div class="invalid-feedback">{{ fieldErrors()['legs.' + i + '.date_to'] }}</div>
+              </div>
+              <div class="col-12 col-lg-6 d-none d-lg-block"></div>
+              <div class="col-6 col-lg-3 leg-fact" [class.order-1]="!l.from_depot">
+                <label class="form-label" [for]="'start_' + i">{{ l.labels.start }} <span class="text-danger">*</span></label>
+                <input type="time" class="form-control" [id]="'start_' + i" [attr.data-field]="'legs.' + i + '.starts_at'" formControlName="start" />
+                @if (dayNote(i, 'starts_at'); as d) { <div class="form-text">{{ d }}</div> }
+              </div>
+              <div class="col-6 col-lg-3">
+                <label class="form-label" [for]="'staging_' + i">{{ l.from_depot ? 'Bereitstellung beim Kunden' : 'Bereitstellung' }}</label>
+                <input type="time" class="form-control" [id]="'staging_' + i" [attr.data-field]="'legs.' + i + '.staging_at'" formControlName="staging" />
+                @if (dayNote(i, 'staging_at'); as d) { <div class="form-text">{{ d }}</div> }
               </div>
               @if (l.from_depot) {
-                <div class="col-12 col-lg-3">
-                  <app-moment-field [fieldId]="'departure_at_' + i" formControlName="departure_at" label="Abfahrt beim Kunden" [defaultDate]="legDate(i)" hint="Freiwillig" [error]="fieldErrors()['legs.' + i + '.departure_at']" />
-                </div>
+              <div class="col-6 col-lg-3">
+                <label class="form-label" [for]="'departure_' + i">Abfahrt beim Kunden</label>
+                <input type="time" class="form-control" [id]="'departure_' + i" [attr.data-field]="'legs.' + i + '.departure_at'" formControlName="departure" />
+                @if (dayNote(i, 'departure_at'); as d) { <div class="form-text">{{ d }}</div> }
+              </div>
               }
-              <div class="col-12 col-lg-3 leg-end">
-                <app-moment-field [fieldId]="'ends_at_' + i" formControlName="ends_at" [label]="l.labels.end" [defaultDate]="legDate(i)" [hint]="l.labels.end_place" [error]="fieldErrors()['legs.' + i + '.ends_at']" [missing]="!readOnly()" />
+              <!-- Hinfahrt, Rückfahrt und Rückkehr zum Betriebshof stehen je in einer eigenen Zeile -->
+              @if (l.from_depot && l.has_return) { <div class="col-lg-3 order-3 d-none d-lg-block"></div> }
+              @if (l.has_arrival) {
+              <div class="col-6 col-lg-3 order-3">
+                <label class="form-label" [for]="'arrival_' + i">Ankunft am Ziel</label>
+                <input type="time" class="form-control" [id]="'arrival_' + i" [attr.data-field]="'legs.' + i + '.arrival_at'" formControlName="arrival" />
+                @if (dayNote(i, 'arrival_at'); as d) { <div class="form-text">{{ d }}</div> }
+                @else if (!readOnly()) { <div class="form-text">Geschätzt, steht als „ca.“ auf dem Blatt.</div> }
+              </div>
+              }
+              @if (l.has_return) {
+              <div class="col-6 col-lg-3 order-3">
+                <label class="form-label" [for]="'returning_' + i">Abfahrt zur Rückfahrt</label>
+                <input type="time" class="form-control" [id]="'returning_' + i" [attr.data-field]="'legs.' + i + '.return_at'" formControlName="returning" />
+                @if (dayNote(i, 'return_at'); as d) { <div class="form-text">{{ d }}</div> }
+                @else if (!readOnly()) { <div class="form-text">Wann die Gäste am Ziel zurückfahren.</div> }
+              </div>
+              <div class="w-100 mt-0 order-3"></div>
+              @if (l.has_return_arrival) {
+              <div class="col-6 col-lg-3 order-3">
+                <label class="form-label" [for]="'returnArrival_' + i">Ankunft nach der Rückfahrt</label>
+                <input type="time" class="form-control" [id]="'returnArrival_' + i" [attr.data-field]="'legs.' + i + '.return_arrival_at'" formControlName="returnArrival" />
+                @if (dayNote(i, 'return_arrival_at'); as d) { <div class="form-text">{{ d }}</div> }
+                @else if (!readOnly()) { <div class="form-text">Geschätzt, wenn die Gäste aussteigen.</div> }
+              </div>
+              }
+              <div class="col-12 col-lg-6 order-3">
+                <label class="form-label" [for]="'returnPlace_' + i">Ausstieg nach der Rückfahrt</label>
+                <input class="form-control" [id]="'returnPlace_' + i" [attr.data-field]="'legs.' + i + '.return_place'" formControlName="returnPlace" maxlength="255" autocomplete="off" [class.is-invalid]="!!fieldErrors()['legs.' + i + '.return_place']" />
+                <div class="invalid-feedback">{{ fieldErrors()['legs.' + i + '.return_place'] }}</div>
+                <div class="form-text">Leer: wieder am Bereitstellungsort.</div>
+              </div>
+              <div class="w-100 mt-0 order-3"></div>
+              }
+              <div class="col-6 col-lg-3 leg-fact order-3">
+                <label class="form-label" [for]="'end_' + i">{{ l.labels.end }} <span class="text-danger">*</span></label>
+                <input type="time" class="form-control" [id]="'end_' + i" [attr.data-field]="'legs.' + i + '.ends_at'" formControlName="end" [class.is-invalid]="!!fieldErrors()['legs.' + i + '.ends_at']" />
+                <div class="invalid-feedback">{{ fieldErrors()['legs.' + i + '.ends_at'] }}</div>
+                @if (dayNote(i, 'ends_at'); as d) { <div class="form-text">{{ d }}</div> }
               </div>
             </div>
           </div>
         }
+        </div>
+      </section>
+
+      <section class="form-section form-core">
+        <h2 class="section-title">Einteilung durch die Dispo</h2>
+        <div class="row g-3">
+          <div class="col-12 col-lg-4">
+            <label class="form-label" for="vehicle_id">Eigenes Fahrzeug</label>
+            <app-assignment-select [unchanged]="!form.dirty" fieldId="vehicle_id" formControlName="vehicle_id" emptyLabel="– keins –" [choices]="vehicleOptions()" [current]="current('vehicle')"
+                                   [availability]="availability()?.vehicles ?? null" [error]="fieldErrors()['vehicle_id']" [suggested]="missing().vehicle" />
+            <div class="form-text">Gebucht: {{ order()?.vehicle_type_label ?? 'Fahrzeugtyp offen' }}. Fremdes Fahrzeug: unten beim Fremdunternehmer eintragen.</div>
+          </div>
+          <div class="col-12 col-lg-4">
+            <label class="form-label" for="driver_id">Fahrer 1</label>
+            <app-assignment-select [unchanged]="!form.dirty" fieldId="driver_id" formControlName="driver_id" [choices]="driverOptions()" [current]="current('driver')"
+                                   [availability]="availability()?.drivers ?? null" [error]="fieldErrors()['driver_id']" [suggested]="missing().driver" />
+          </div>
+          <div class="col-12 col-lg-4">
+            <label class="form-label" for="passengers">Personen</label>
+            <input class="form-control" id="passengers" formControlName="passengers" maxlength="40" [class.is-invalid]="invalid('passengers')" />
+            <div class="invalid-feedback">{{ fieldErrors()['passengers'] }}</div>
+            <div class="form-text">z. B. 20 oder ca. 20 Pers.</div>
+          </div>
         </div>
       </section>
 
@@ -200,23 +279,23 @@
               }
               <div class="col-12 col-lg-2">
                 <label class="form-label" [for]="'boarding_kind_' + i">Art</label>
-                <select class="form-select" [id]="'boarding_kind_' + i" formControlName="kind">
+                <select class="form-select" [id]="'boarding_kind_' + i" [attr.data-field]="boardingKey(i) + 'kind'" formControlName="kind">
                   <option value="zustieg">Zustieg</option>
                   <option value="ausstieg">Ausstieg</option>
                 </select>
               </div>
               <div class="col-12 col-lg-4">
                 <label class="form-label" [for]="'boarding_place_' + i">Ort</label>
-                <input class="form-control" [id]="'boarding_place_' + i" formControlName="place" maxlength="150" />
+                <input class="form-control" [id]="'boarding_place_' + i" [attr.data-field]="boardingKey(i) + 'place'" formControlName="place" maxlength="150" />
               </div>
               <div class="col-12 col-lg-2">
                 <label class="form-label" [for]="'boarding_time_' + i">Uhrzeit</label>
-                <input type="time" class="form-control" [id]="'boarding_time_' + i" formControlName="time" />
+                <input type="time" class="form-control" [id]="'boarding_time_' + i" [attr.data-field]="boardingKey(i) + 'time'" formControlName="time" />
               </div>
               <div class="col-12 col-lg-4">
                 <label class="form-label" [for]="'boarding_passengers_' + i">Personen</label>
                 <div class="input-group">
-                  <input class="form-control" [id]="'boarding_passengers_' + i" formControlName="passengers" maxlength="40" />
+                  <input class="form-control" [id]="'boarding_passengers_' + i" [attr.data-field]="boardingKey(i) + 'passengers'" formControlName="passengers" maxlength="40" />
                   @if (!readOnly()) {
                     <button type="button" class="btn btn-outline-secondary" (click)="removeBoarding(i)" title="Zeile entfernen" [attr.aria-label]="'Zeile ' + (i + 1) + ' entfernen'">
                       <i class="bi bi-trash" aria-hidden="true"></i>
@@ -227,9 +306,6 @@
             </div>
           }
         </div>
-        @if (boardingError(); as text) {
-          <div class="text-danger small mb-2" role="alert">{{ text }}</div>
-        }
         @if (!readOnly()) {
           <button type="button" class="btn btn-outline-secondary btn-sm" (click)="addBoarding()"><i class="bi bi-plus-lg me-1"></i>Zu- oder Ausstieg hinzufügen</button>
         }
@@ -237,8 +313,19 @@
           </div>
         </section>
         <section class="form-section">
-          <h2 class="section-title">Hinweise</h2>
+          <h2 class="section-title">Ansprechpartner und Hinweise</h2>
           <div class="row g-2">
+      <div class="col-12 col-lg-6">
+        <label class="form-label" for="contact_name">Ansprechpartner beim Kunden</label>
+        <input class="form-control" id="contact_name" formControlName="contact_name" maxlength="150" autocomplete="off" [class.is-invalid]="invalid('contact_name')" />
+        <div class="invalid-feedback">{{ fieldErrors()['contact_name'] }}</div>
+        <div class="form-text">Wen der Fahrer unterwegs anruft. Steht auf dem Fahrer-PDF.</div>
+      </div>
+      <div class="col-12 col-lg-6">
+        <label class="form-label" for="contact_phone">Telefon</label>
+        <input type="tel" class="form-control" id="contact_phone" formControlName="contact_phone" maxlength="50" autocomplete="off" [class.is-invalid]="invalid('contact_phone')" />
+        <div class="invalid-feedback">{{ fieldErrors()['contact_phone'] }}</div>
+      </div>
       <div class="col-12">
         <label class="form-label" for="driver_note">Für den Fahrer</label>
         <textarea class="form-control" id="driver_note" rows="3" formControlName="driver_note"></textarea>
@@ -253,19 +340,6 @@
         </section>
       </div>
       </div>
-      @if (issued() && !readOnly()) {
-        <section class="form-section">
-          <h2 class="section-title">Änderung nach dem Ausgeben</h2>
-          <div class="row g-2">
-            <div class="col-12">
-              <label class="form-label" for="reason">Begründung</label>
-              <input class="form-control" id="reason" formControlName="reason" maxlength="255" [class.is-invalid]="invalid('reason')" />
-              <div class="invalid-feedback">{{ fieldErrors()['reason'] || 'Bitte eine Begründung angeben.' }}</div>
-              <div class="form-text">Nötig, wenn Fahrzeug, Fahrer oder Zeiten geändert werden. Sie steht im Änderungsprotokoll.</div>
-            </div>
-          </div>
-        </section>
-      }
   </form>
   }
 

@@ -21,6 +21,7 @@ import {
   CustomerType,
   DuplicateHit,
 } from '../../core/customer.service';
+import { FormErrorsDirective } from '../../shared/form-errors.directive';
 
 type Tab = 'stamm' | 'kontakte' | 'adressen';
 
@@ -34,7 +35,7 @@ const emptyAddress = (): Address => ({
 
 @Component({
   selector: 'app-customer-form',
-  imports: [ReactiveFormsModule, FormsModule, RouterLink, TitleCasePipe, HelpLinkComponent],
+  imports: [FormErrorsDirective, ReactiveFormsModule, FormsModule, RouterLink, TitleCasePipe, HelpLinkComponent],
   templateUrl: './customer-form.component.html',
   // Formular-Muster: Optik kommt global aus styles/_edit-form.scss
   host: { class: 'form-page form-page-record' },

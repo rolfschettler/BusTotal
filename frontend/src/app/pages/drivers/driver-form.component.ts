@@ -2,6 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, ElementRef, OnInit, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, NgForm, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
+import { FormErrorsDirective } from '../../shared/form-errors.directive';
 import { EmptyDateDirective } from '../../shared/empty-date.directive';
 import { BackNavigation } from '../../core/back-navigation.service';
 import { AuthService } from '../../core/auth.service';
@@ -24,7 +25,7 @@ const emptyAbsence = (): Absence => ({ type: 'urlaub', start_date: '', end_date:
  */
 @Component({
   selector: 'app-driver-form',
-  imports: [ReactiveFormsModule, FormsModule, HelpLinkComponent, EmptyDateDirective],
+  imports: [FormErrorsDirective, ReactiveFormsModule, FormsModule, HelpLinkComponent, EmptyDateDirective],
   templateUrl: './driver-form.component.html',
   host: { class: 'form-page form-page-record' },
 })

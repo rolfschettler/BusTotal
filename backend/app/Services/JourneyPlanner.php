@@ -146,7 +146,7 @@ class JourneyPlanner
             'customer_id' => $journey->customer_id,
             'subject' => mb_substr($journey->title, 0, 255),
             'service_date_from' => $journey->date_from?->toDateString(),
-            'service_date_to' => $journey->date_to?->toDateString(),
+            'service_date_to' => ($journey->date_to ?? $journey->date_from)?->toDateString(),
         ], $lines, $journey->id);
 
         $this->stamp($document, $sections);

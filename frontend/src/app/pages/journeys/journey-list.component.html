@@ -35,14 +35,15 @@
     </div>
   }
 
-  <table class="data-table" style="min-width: 1180px">
+  <table class="data-table" style="min-width: 1400px">
     <colgroup>
       <col>
-      <col style="width: 26%">
+      <col style="width: 22%">
       <col style="width: 200px">
-      <col style="width: 200px">
+      <col style="width: 170px">
       <col style="width: 140px">
-      @if (canPlan()) { <col style="width: 220px"> }
+      <col style="width: 285px">
+      @if (canPlan()) { <col style="width: 190px"> }
     </colgroup>
 
     <thead>
@@ -52,6 +53,7 @@
           <th>Zeitraum</th>
           <th>Stand</th>
           <th class="text-end">Betrag brutto</th>
+          <th>Nächster Schritt</th>
           @if (canPlan()) { <th><span class="visually-hidden">Aktionen</span></th> }
         </tr>
       </thead>
@@ -92,18 +94,31 @@
               }
             </td>
             <td class="text-end">{{ j.amount ? amount(j.amount) : '' }}</td>
+            <td>
+              @if (steps().get(j.id); as s) {
+                @for (f of s.follow; track f.text) {
+                  <div class="mb-1"><span class="flag" [class.flag-danger]="f.danger" [class.flag-warn]="!f.danger">{{ f.text }}</span></div>
+                }
+                @if (s.next; as n) {
+                  @if (n.text) { <div class="mb-1 text-body-secondary text-wrap">{{ n.text }}</div> }
+                  <a class="btn btn-sm btn-outline-primary" [routerLink]="n.link" [queryParams]="n.queryParams" [fragment]="n.fragment">{{ n.label }}</a>
+                } @else if (!s.follow.length) {
+                  <span class="text-body-secondary">–</span>
+                }
+              }
+            </td>
             @if (canPlan()) {
               <td class="text-end">
-                @if (j.state === 'laufend') {
+                @if (j.state === 'laufend' && j.sections_count) {
                   <a class="btn btn-sm btn-outline-primary" routerLink="/streckenplanung" [queryParams]="{ journey: j.id }" title="Hinfahrt, Ausflug vor Ort oder Rückfahrt planen"
-                     [attr.aria-label]="(j.sections_count ? 'Weitere Strecke: ' : 'Strecke hinzufügen: ') + j.title"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>{{ j.sections_count ? 'Weitere Strecke' : 'Strecke hinzufügen' }}</a>
+                     [attr.aria-label]="'Weitere Strecke: ' + j.title"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Weitere Strecke</a>
                 }
               </td>
             }
           </tr>
         } @empty {
           <tr>
-            <td [attr.colspan]="canPlan() ? 6 : 5" class="text-center text-body-secondary py-5">
+            <td [attr.colspan]="canPlan() ? 7 : 6" class="text-center text-body-secondary py-5">
               @if (!loaded()) {
                 Daten werden geladen …
               } @else if (shownQuery()) {

@@ -6,6 +6,7 @@ use App\Enums\TripKind;
 use App\Enums\TripOrderStatus;
 use App\Enums\VehicleType;
 use App\Models\Concerns\Auditable;
+use App\Support\PlaceName;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -24,7 +25,7 @@ class TripOrder extends Model
     /** Nur diese Felder kommen aus Formularen. Alles andere setzt der TripOrderService. */
     protected $fillable = [
         'title', 'vehicle_id', 'external_company', 'external_plate', 'driver_id', 'driver2_id',
-        'passengers', 'driver_note', 'notes', 'collective_only',
+        'passengers', 'depot_place', 'contact_name', 'contact_phone', 'driver_note', 'notes', 'collective_only',
     ];
 
     protected function casts(): array
@@ -76,6 +77,57 @@ class TripOrder extends Model
         return $this->belongsTo(Journey::class);
     }
 
+    /** Wohin die Reise geht, für Liste und Plantafel: das Ziel der ersten Strecke. Leer, solange es nicht bekannt ist. */
+    public function destinationText(): string
+    {
+        return (string) $this->legs->first()?->destinationText();
+    }
+
+    /** Betriebshof, an dem der Bus losfährt und zu dem er zurückkehrt: von Hand eingetragen, sonst der geplante, sonst der Standard der Firma. */
+    public function depotText(): string
+    {
+        return filled($this->depot_place) ? $this->depot_place : $this->plannedDepot();
+    }
+
+    public function plannedDepot(): string
+    {
+        $label = null;
+        foreach ($this->legs as $leg) {
+            $parts = array_values($leg->route['trip']['legs'] ?? []);
+            $last = $parts === [] ? [] : $parts[count($parts) - 1];
+            $label ??= $leg->from_depot && ! empty($parts[0]['empty']) ? $parts[0]['from'] ?? null : null;
+            $label ??= $leg->to_depot && ! empty($last['empty']) ? $last['to'] ?? null : null;
+        }
+        $depot = $label === null ? Depot::where('is_default', true)->first() : Depot::where('name', $label)->first();
+
+        return $depot !== null ? "{$depot->name}, {$depot->address}" : PlaceName::short((string) $label);
+    }
+
+    /**
+     * Wen der Fahrer beim Kunden anruft: von Hand eingetragen, sonst der Ansprechpartner aus dem Kundenstamm, sonst der Kunde selbst.
+     * Name und Telefon gehören zusammen: Zu einem eingetragenen Namen kommt nie die Nummer eines anderen.
+     *
+     * @return array{name: string, phone: string}
+     */
+    public function contact(): array
+    {
+        return filled($this->contact_name) || filled($this->contact_phone)
+            ? ['name' => (string) $this->contact_name, 'phone' => (string) $this->contact_phone]
+            : $this->customerContact();
+    }
+
+    /** @return array{name: string, phone: string} */
+    public function customerContact(): array
+    {
+        $customer = $this->customer;
+        $person = $customer?->contacts->first();
+        $name = $person !== null ? trim("{$person->first_name} {$person->last_name}") : (blank($customer?->company_name) ? (string) $customer?->display_name : '');
+        // Unterwegs zählt das Handy; ohne eigene Nummer gilt die des Kunden
+        $phone = $person?->mobile ?: $person?->phone ?: $customer?->mobile ?: $customer?->phone;
+
+        return ['name' => $name, 'phone' => (string) $phone];
+    }
+
     /** Regelmäßige Fahrt ohne Reise (Werksverkehr) */
     public function isRegular(): bool
     {
@@ -102,9 +154,10 @@ class TripOrder extends Model
     }
 
     /**
-     * Was für den Stand „Geplant“ noch fehlt: Bus, Fahrer (oder Fremdunternehmer) und die Uhrzeiten jeder Strecke.
+     * Was für den Stand „Geplant“ noch fehlt. Zwei verschiedene Dinge: die Eckdaten (Ziel, Uhrzeiten), ohne die niemand planen kann, und die
+     * Einteilung (Bus und Fahrer, oder Fremdunternehmer), die erst die Dispo macht. Siehe docs/fachlich/fahrtauftrag.md.
      *
-     * @return array{vehicle: bool, driver: bool, times: list<string>} times: Bezeichnungen der Strecken ohne Uhrzeiten
+     * @return array{vehicle: bool, driver: bool, destination: list<string>, times: list<string>} Bezeichnungen der Strecken ohne Ziel und ohne Uhrzeiten
      */
     public function missing(): array
     {
@@ -113,6 +166,7 @@ class TripOrder extends Model
         return [
             'vehicle' => $own && $this->vehicle_id === null,
             'driver' => $own && $this->driver_id === null,
+            'destination' => $this->legs->filter(fn (TripOrderLeg $l) => $l->destinationText() === '')->pluck('title')->values()->all(),
             'times' => $this->legs->reject(fn (TripOrderLeg $l) => $l->hasTimes())->pluck('title')->values()->all(),
         ];
     }

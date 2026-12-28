@@ -274,7 +274,7 @@ class EInvoiceTest extends TestCase
         $this->payInFull($advance);
         $draft = $this->invoiceDraftFrom($order);
         $this->as(Role::Buchhaltung)->putJson("/api/documents/{$draft['id']}", [
-            'customer_id' => $draft['customer_id'], 'service_date_from' => $draft['service_date_from'],
+            'customer_id' => $draft['customer_id'], 'service_date_from' => $draft['service_date_from'], 'service_date_to' => $draft['service_date_to'],
             'lines' => [$this->line(['quantity' => 1, 'unit_price' => '500', 'tax_rate' => 19])],
         ])->assertOk();
         $this->finalize($draft['id'])->assertOk();

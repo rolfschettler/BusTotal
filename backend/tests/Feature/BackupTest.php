@@ -70,7 +70,7 @@ class BackupTest extends TestCase
         $customer ??= Customer::factory()->create(['company_name' => 'Reisebüro', 'street' => 'Hauptstr. 1', 'postal_code' => '80331', 'city' => 'München']);
 
         return $this->postJson('/api/documents', [
-            'type' => 'rechnung', 'customer_id' => $customer->id, 'service_date_from' => '2027-05-10',
+            'type' => 'rechnung', 'customer_id' => $customer->id, 'service_date_from' => '2027-05-10', 'service_date_to' => '2027-05-10',
             'subject' => 'Busfahrt', 'lines' => [['title' => 'Fahrt', 'quantity' => 1, 'unit' => 'Fahrt', 'unit_price' => '1000', 'tax_rate' => 19]],
         ])->assertCreated()->json('id');
     }

@@ -19,7 +19,7 @@ use Illuminate\Support\Facades\DB;
  *
  * Reihenfolge, das Dringendste gewinnt:
  *  - `abrechnen`: regelmäßige Fahrt ist vorbei und steht noch auf keiner Rechnung (Rückerfassung ist dafür nicht nötig)
- *  - `einteilen`: Datum, Bus, Fahrer 1 oder eine Uhrzeit fehlt (Fahrer 2 ist freiwillig)
+ *  - `einteilen`: Datum, Ziel, eine Uhrzeit, Bus oder Fahrer 1 fehlt (Fahrer 2 ist freiwillig)
  *  - `erfassen`: Fahrt einer Reise ist vorbei, aber noch nicht rückerfasst
  *  - `umplanen`: Bus oder Fahrer doppelt verplant, oder Fahrer abwesend
  *  - `ausgeben`: alles geplant, der Fahrer hat den Auftrag noch nicht
@@ -128,14 +128,33 @@ class TripAttention
             'erfassen' => ['Rückerfassen', 'Die Fahrt ist vorbei'],
             'abrechnen' => ['Abrechnen', 'Die Fahrt ist vorbei'],
             'umplanen' => ['Umplanen', collect($this->orders->warnings($order))->first(fn (array $w) => in_array($w['state'] ?? null, ['busy', 'absent'], true))['text'] ?? 'Doppelt verplant oder abwesend'],
-            'abwarten' => [null, ($order->date_from->toDateString() <= $this->today()->toDateString() ? 'Unterwegs' : 'Beim Fahrer').', nach der Fahrt '.($order->isRegular() ? 'abrechnen' : 'rückerfassen')],
+            'abwarten' => [null, $this->waiting($order)],
             'ausgeben' => ['An Fahrer ausgeben', $this->hints($order)],
         };
 
-        return [
+        return ($step === 'abwarten' && ! $order->isRegular() ? [
+            // Ab wann die Rückerfassung geht: Jede Seite nennt den Tag, statt die Taste wegzulassen (Regel in TripReportService)
+            'report_from' => $order->date_from->toDateString(), 'report_open' => $this->hasBegun($order),
+        ] : []) + [
             'step' => $step, 'label' => $label, 'text' => $text,
             'soon' => $step !== 'abwarten' && $order->date_from !== null && $order->date_from->toDateString() <= $this->today()->addDays(self::SOON_DAYS)->toDateString(),
         ];
+    }
+
+    private function hasBegun(TripOrder $order): bool
+    {
+        return $order->date_from->toDateString() <= $this->today()->toDateString();
+    }
+
+    /** Der Auftrag ist beim Fahrer: was danach kommt und ab wann es geht */
+    private function waiting(TripOrder $order): string
+    {
+        $begun = $this->hasBegun($order);
+        if ($order->isRegular()) {
+            return ($begun ? 'Unterwegs' : 'Beim Fahrer').', abrechnen ab '.($order->date_to ?? $order->date_from)->copy()->addDay()->format('d.m.Y');
+        }
+
+        return $begun ? 'Unterwegs, Rückerfassung schon möglich' : 'Beim Fahrer, Rückerfassung ab '.$order->date_from->format('d.m.Y');
     }
 
     /** @return array{step: string, label: ?string, text: string, soon: bool, document_id: ?string} */
@@ -173,12 +192,17 @@ class TripAttention
     private function planning(TripOrder $order): array
     {
         $m = $order->missing();
-        $parts = array_keys(array_filter(['Datum' => $order->date_from === null, 'Bus' => $m['vehicle'], 'Fahrer' => $m['driver'], 'Uhrzeiten' => $m['times'] !== []]));
-        $last = array_pop($parts);
-        $text = $last === null ? 'Noch nicht fertig geplant' : ($parts === [] ? $last.($last === 'Uhrzeiten' ? ' fehlen' : ' fehlt') : implode(', ', $parts)." und $last fehlen");
+        // Erst die Eckdaten, dann die Einteilung: Ein offener Bus oder Fahrer ist kein Fehler, sondern die Arbeit der Dispo
+        $facts = array_keys(array_filter(['Datum' => $order->date_from === null, 'Ziel' => $m['destination'] !== [], 'Uhrzeiten' => $m['times'] !== []]));
+        $crew = array_keys(array_filter(['Bus' => $m['vehicle'], 'Fahrer' => $m['driver']]));
+        $text = match (true) {
+            $facts !== [] => 'Angaben fehlen: '.implode(', ', $facts),
+            $crew !== [] => 'Noch zu disponieren: '.implode(', ', $crew),
+            default => 'Noch nicht fertig geplant',
+        };
         $over = $order->date_from !== null && ($order->date_to ?? $order->date_from)->toDateString() < $this->today()->toDateString();
 
-        return [$m['vehicle'] || $m['driver'] ? 'Einteilen' : 'Uhrzeiten eintragen', ($over ? 'Fahrt ist vorbei: ' : '').$text];
+        return [$facts !== [] ? 'Angaben eintragen' : 'Disponieren', ($over ? 'Fahrt ist vorbei: ' : '').$text];
     }
 
     private function hints(TripOrder $order): string

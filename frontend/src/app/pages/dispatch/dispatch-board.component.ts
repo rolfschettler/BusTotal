@@ -2,8 +2,7 @@ import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, ElementRef, Injector, NgZone, OnInit, ViewEncapsulation, afterNextRender, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
-import { NgbModal } from '@ng-bootstrap/ng-bootstrap';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth.service';
 import { ConfirmService } from '../../core/confirm.service';
 import { useFormPage } from '../../core/form-page';
@@ -11,8 +10,9 @@ import { fieldErrors, httpErrorText } from '../../core/http-error';
 import { ListMemory } from '../../core/list-memory.service';
 import { AvailabilityResult, Board, BoardResource, BoardTrip, TripOrderService } from '../../core/trip-order.service';
 import { HelpLinkComponent } from '../../help/help-link.component';
-import { askReason } from '../../shared/reason-modal.component';
+import { ISSUED_CHANGE_HINT } from '../trip-orders/trip-order-steps';
 import { Choice } from '../trip-orders/assignment-choices';
+import { FormErrorsDirective } from '../../shared/form-errors.directive';
 import { MomentFieldComponent, isCompleteMoment, momentParts } from '../../shared/moment-field.component';
 import { fromLocalInput } from '../trip-orders/trip-order-time';
 import { AssignmentSelectComponent } from '../trip-orders/assignment-select.component';
@@ -28,7 +28,7 @@ type BoardParams = { from: string; view: BoardView; mode: BoardMode };
  */
 @Component({
   selector: 'app-dispatch-board',
-  imports: [DatePipe, ReactiveFormsModule, RouterLink, HelpLinkComponent, AssignmentSelectComponent, MomentFieldComponent],
+  imports: [FormErrorsDirective, DatePipe, ReactiveFormsModule, RouterLink, HelpLinkComponent, AssignmentSelectComponent, MomentFieldComponent],
   templateUrl: './dispatch-board.component.html',
   // Gemeinsame Gestaltung, aber nur mit dieser Seite geladen (hält das Startpaket klein)
   styleUrl: '../../../styles/_board.scss',
@@ -37,10 +37,10 @@ type BoardParams = { from: string; view: BoardView; mode: BoardMode };
 })
 export class DispatchBoardComponent implements OnInit {
   private api = inject(TripOrderService);
+  private route = inject(ActivatedRoute);
   private auth = inject(AuthService);
   private confirm = inject(ConfirmService);
   private memory = inject(ListMemory);
-  private modals = inject(NgbModal);
   private fb = inject(FormBuilder);
   private zone = inject(NgZone);
   private destroyRef = inject(DestroyRef);
@@ -55,6 +55,8 @@ export class DispatchBoardComponent implements OnInit {
   board = signal<Board | null>(null);
   loading = signal(false);
   error = signal<string | null>(null);
+  /** Fehler je Feld im Bereich rechts, am Feld rot */
+  fieldErrors = signal<Record<string, string>>({});
 
   readonly today = today();
   readonly state = barState;
@@ -129,6 +131,13 @@ export class DispatchBoardComponent implements OnInit {
       this.mode.set(saved.mode);
     }
     this.selectedId.set(this.memory.current(KEY));
+    // Aus dem Fahrtauftrag („Auf der Plantafel disponieren“): diese Fahrt an ihrem Tag
+    const { fahrt, tag } = this.route.snapshot.queryParams;
+    if (fahrt) {
+      if (tag) this.from.set(this.firstDay(tag));
+      this.selectedId.set(fahrt);
+      this.memory.select(KEY, fahrt);
+    }
     this.load();
     // Außerhalb der Zone, sonst gilt die Seite nie als fertig geladen
     const timer = this.zone.runOutsideAngular(() => setInterval(() => this.now.set(new Date()), 60_000));
@@ -329,8 +338,10 @@ export class DispatchBoardComponent implements OnInit {
     // Erst das Datum: Ohne Tag gibt es weder einen Platz auf der Tafel noch eine Aussage, wer frei ist.
     if (!t.date_from) {
       const leg = t.legs[0];
-      if (!isCompleteMoment(v.starts_at) || !isCompleteMoment(v.ends_at)) this.panelError.set(`Bitte „${leg.labels.start}“ und „${leg.labels.end}“ mit Datum und Uhrzeit angeben.`);
-      else void this.store(t, { legs: [{ id: leg.id, starts_at: fromLocalInput(v.starts_at), ends_at: fromLocalInput(v.ends_at) }] }, this.startDate());
+      const errors: Record<string, string> = {};
+      for (const key of ['starts_at', 'ends_at'] as const) if (!isCompleteMoment(v[key])) errors[key] = 'Bitte Datum und Uhrzeit angeben.';
+      this.fieldErrors.set(errors);
+      if (!Object.keys(errors).length) void this.store(t, { legs: [{ id: leg.id, starts_at: fromLocalInput(v.starts_at), ends_at: fromLocalInput(v.ends_at) }] }, this.startDate());
       return;
     }
     const change: AssignmentChange = { driver_id: v.driver_id || null, driver2_id: v.driver2_id || null };
@@ -342,21 +353,15 @@ export class DispatchBoardComponent implements OnInit {
     return momentParts(this.form.controls.starts_at.value).date;
   }
 
-  /** Ein Weg für Feld und Ziehen. `day`: der Tag, den eine Fahrt ohne Datum gerade bekommt. Ein ausgegebener Auftrag braucht eine Begründung. */
+  /** Ein Weg für Feld und Ziehen. `day`: der Tag, den eine Fahrt ohne Datum gerade bekommt. Hat der Fahrer den Auftrag schon, weist ein Fenster darauf hin. */
   private async store(t: BoardTrip, change: AssignmentChange, day?: string) {
     const base = { vehicle_id: t.vehicle_id, external_company: t.external_company, driver_id: t.driver_id, driver2_id: t.driver2_id };
     this.saved.set(false);
     this.panelError.set(null);
+    this.fieldErrors.set({});
     if (t.status === 'ausgegeben') {
-      const done = await askReason(this.modals, {
-        title: `Einteilung ändern: ${t.number ?? t.title}`,
-        message: 'Der Fahrtauftrag ist schon ausgegeben. Informieren Sie den Fahrer und geben Sie ihm einen neuen Ausdruck.',
-        confirmLabel: 'Ändern',
-        errorText: 'Die Einteilung konnte nicht gespeichert werden.',
-        save: (reason) => this.api.update(t.id, { ...change, base, reason }),
-      });
-      if (done) this.stored(day);
-      return;
+      const ok = await this.confirm.ask({ title: 'Der Fahrer hat diesen Auftrag schon', message: ISSUED_CHANGE_HINT, confirmLabel: 'Speichern', enterConfirms: true });
+      if (!ok) return;
     }
     this.saving.set(true);
     this.api.update(t.id, { ...change, base }).subscribe({
@@ -367,6 +372,8 @@ export class DispatchBoardComponent implements OnInit {
       error: (e: HttpErrorResponse) => {
         this.saving.set(false);
         this.panelError.set(httpErrorText(e, 'Die Einteilung konnte nicht gespeichert werden.'));
+        // Zeiten heißen beim Server "legs.0.starts_at"
+        this.fieldErrors.set(Object.fromEntries(Object.entries(fieldErrors(e)).map(([k, text]) => [k.replace(/^legs\.0\./, ''), text])));
         // Jemand war schneller: gleich den neuen Stand zeigen
         if (fieldErrors(e)['conflict']) {
           this.form.markAsPristine();
@@ -477,6 +484,6 @@ export class DispatchBoardComponent implements OnInit {
   barTitle(t: BoardTrip): string {
     const who = [t.vehicle ?? t.external_company, t.driver, t.driver2].filter(Boolean).join(', ');
     const legs = (t.legs.length > 1 ? t.legs : []).map((l) => `${periodText(l)}: ${l.title}`);
-    return [t.title, t.customer, periodText(t), ...legs, who, this.state(t).label, ...t.warnings].filter(Boolean).join('\n');
+    return [t.title, t.destination ? `Ziel: ${t.destination}` : '', t.customer, periodText(t), ...legs, who, this.state(t).label, ...t.warnings].filter(Boolean).join('\n');
   }
 }

@@ -34,7 +34,10 @@ class DocumentRequest extends FormRequest
             'notes' => ['nullable', 'string', 'max:10000'],
             'document_date' => ['nullable', 'date'],
             'service_date_from' => [$type?->requiresServiceDate() ? 'required' : 'nullable', 'date'],
-            'service_date_to' => ['nullable', 'date'],
+            'service_date_to' => $type?->requiresReturnDate() ? ['required', 'date', 'after_or_equal:service_date_from'] : ['nullable', 'date'],
+            // Nur bei einem Beleg von Hand, sonst kommen beide aus der Streckenplanung
+            'pickup_place' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'destination' => ['sometimes', 'nullable', 'string', 'max:255'],
             'payment_term_days' => ['nullable', 'integer', 'min:0', 'max:365'],
             // Festpreis oder Abrechnung nach den gefahrenen Kilometern
             'price_mode' => ['sometimes', Rule::in(['fest', 'km'])],
@@ -62,6 +65,8 @@ class DocumentRequest extends FormRequest
             'type.prohibited' => 'Die Belegart kann nachträglich nicht geändert werden.',
             'type.not_in' => 'Eine Anzahlungsrechnung erstellen Sie aus der Auftragsbestätigung.',
             'service_date_from.required' => 'Bitte das Abreisedatum angeben.',
+            'service_date_to.required' => 'Bitte das Rückkehrdatum angeben. Bei einer Tagesfahrt ist es der Tag der Abreise.',
+            'service_date_to.after_or_equal' => 'Die Rückkehr liegt vor der Abreise.',
             'customer_id.exists' => 'Dieser Kunde existiert nicht oder ist archiviert.',
             'lines.*.title.required' => 'Bitte jede Position bezeichnen.',
             'lines.*.quantity.required' => 'Bitte eine Menge angeben.',

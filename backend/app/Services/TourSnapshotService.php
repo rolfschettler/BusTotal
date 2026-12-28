@@ -45,6 +45,10 @@ class TourSnapshotService
                 $priced = $document->section_signatures[$section->id] ?? null;
                 $fresh = $priced !== null && $priced === app(QuoteService::class)->signature($section);
                 $entry = ($fresh ? null : $known->get($section->id)) ?? $this->fromArchive($section);
+                // Ohne Route gelten die Orte der Strecke, wie sie jetzt sind: Sie tragen keinen Preis
+                if (($entry['trip'] ?? null) === null) {
+                    $entry = array_merge($entry, ['pickup_place' => $section->pickup_place, 'destination' => $section->destination]);
+                }
                 $entry['vehicles'] = $section->vehicles
                     ->filter(fn ($v) => $section->isByHand() || in_array($v->vehicle_type?->value, $types, true))
                     ->map(fn ($v) => ['type' => $v->vehicle_type?->value, 'label' => $v->vehicle_type?->label(), 'count' => $v->vehicle_count])

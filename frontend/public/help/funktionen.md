@@ -65,7 +65,7 @@ Diese Seite zeigt, was {{app}} für Ihr Busunternehmen leistet: **von der Streck
 - **Plantafel:** Ein ganzer Monat auf einer Tafel, je Bus oder Fahrer eine Zeile, mit Abwesenheiten und einer Liste der noch offenen Fahrten. Die Tagesansicht zeigt jede Fahrt mit Uhrzeiten in echter Länge, freie Lücken fallen sofort auf. Einteilen durch Ziehen oder Anklicken; wer frei, belegt oder abwesend ist, steht schon vor dem Speichern da. Siehe [Die Plantafel](/hilfe/fahrten#plantafel).
 - **Erfassungsblatt:** Auf der letzten Seite des Fahrer-PDFs notiert der Fahrer Zusatzleistungen (Sonderfahrten vor Ort), unvorhergesehene Kosten (Maut, Parken) und die **Kilometerstände bei Grenzein- und -austritt**.
 
-- **Rückerfassung:** Das Büro tippt das Erfassungsblatt ab, die Software prüft Kilometerstände und Zeiten und weist auf Unstimmigkeiten hin. Die Rückerfassung lässt sich mit Begründung zurücknehmen. Siehe [Rückerfassung](/hilfe/fahrten#rueckerfassung).
+- **Rückerfassung:** Das Büro tippt das Erfassungsblatt ab, die Software prüft Kilometerstände und Zeiten und weist auf Unstimmigkeiten hin. Die Rückerfassung lässt sich zurücknehmen. Siehe [Rückerfassung](/hilfe/fahrten#rueckerfassung).
 
 **In Planung**
 - **Fahrer erfasst selbst am Handy** (Fahrerportal).

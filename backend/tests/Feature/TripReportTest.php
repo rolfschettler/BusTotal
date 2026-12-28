@@ -95,6 +95,19 @@ class TripReportTest extends TestCase
         $this->assertSame(['Abfahrt Betriebshof' => '09.05.2020 23:00', 'Bereitstellung beim Kunden' => '10.05.2020 00:30', 'Ende am Betriebshof' => '12.05.2020 18:30'], $report['planned_times']);
     }
 
+    public function test_mit_rueckfahrt_der_gaeste_ist_erst_der_weg_zum_betriebshof_leer(): void
+    {
+        $order = $this->order(['starts_at' => '2020-05-10 04:00:00', 'pickup_place' => 'Schulhof', 'return_at' => '2020-05-10 16:00:00', 'return_arrival_at' => '2020-05-10 18:30:00', 'ends_at' => '2020-05-10 19:00:00',
+            'route' => ['own' => ['loaded_km' => 40, 'days' => 1]]]);
+
+        $report = $this->as(Role::Disponent)->getJson($this->url($order))->assertOk()->json('report.legs.0');
+        $rows = array_slice($report['times'], -3);
+        $this->assertSame(['Abfahrt Rückreise', 'Ankunft Rückreise', 'Ende am Betriebshof'], array_column($rows, 'event'));
+        $this->assertSame(['befoerderung', 'befoerderung', 'betriebshof'], array_column($rows, 'leg'));
+        $this->assertSame(['2020-05-10', 'Schulhof'], [$rows[1]['date'], $rows[1]['place']]);
+        $this->assertSame('10.05.2020 20:30', $report['planned_times']['Ankunft Rückreise']);
+    }
+
     public function test_speichern_und_erledigen_vergibt_die_nummer_und_sperrt(): void
     {
         $order = $this->order();
@@ -114,7 +127,9 @@ class TripReportTest extends TestCase
 
         $year = now()->format('Y');
         $this->as(Role::Buchhaltung)->postJson($this->url($order, '/complete'))->assertOk()
-            ->assertJsonPath('order.status', 'erledigt')->assertJsonPath('order.number', "FA-$year-00001")->assertJsonPath('report.editable', false);
+            ->assertJsonPath('order.status', 'erledigt')->assertJsonPath('order.number', "FA-$year-00001")->assertJsonPath('report.editable', false)
+            // Keine Sackgasse: nach dem Abschließen kommt die Rechnung
+            ->assertJsonPath('order.next_step.step', 'berechnen')->assertJsonPath('order.next_step.label', 'Rechnung erstellen');
         $this->as(Role::Disponent)->putJson($this->url($order), $this->body($order))->assertUnprocessable()->assertJsonValidationErrors(['report']);
         $this->as(Role::Disponent)->putJson("/api/trip-orders/{$order->id}", ['driver_note' => 'x'])->assertUnprocessable();
     }
@@ -123,11 +138,10 @@ class TripReportTest extends TestCase
     {
         $order = $this->order();
         $this->as(Role::Disponent)->putJson($this->url($order), $this->body($order))->assertOk();
-        $this->as(Role::Disponent)->postJson($this->url($order, '/reopen'), ['reason' => 'x'])->assertUnprocessable();
+        $this->as(Role::Disponent)->postJson($this->url($order, '/reopen'))->assertUnprocessable();
         $number = $this->as(Role::Disponent)->postJson($this->url($order, '/complete'))->assertOk()->json('order.number');
 
-        $this->as(Role::Disponent)->postJson($this->url($order, '/reopen'), [])->assertUnprocessable()->assertJsonValidationErrors(['reason']);
-        $this->as(Role::Disponent)->postJson($this->url($order, '/reopen'), ['reason' => 'km falsch'])->assertOk()
+        $this->as(Role::Disponent)->postJson($this->url($order, '/reopen'))->assertOk()
             ->assertJsonPath('order.status', 'ausgegeben')->assertJsonPath('order.number', $number)->assertJsonPath('report.legs.0.times.0.km', 1000);
         $this->assertDatabaseHas('audit_logs', ['event' => 'report_reopened', 'auditable_id' => $order->id]);
         $this->as(Role::Disponent)->postJson($this->url($order, '/complete'))->assertOk()->assertJsonPath('order.number', $number);

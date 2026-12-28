@@ -14,6 +14,8 @@ export interface CellLine {
 }
 
 export interface NextStep {
+  /** Satz über der Taste, z. B. ab wann der Schritt geht */
+  text?: string;
   label: string;
   link: string[];
   queryParams?: Record<string, string>;
@@ -146,7 +148,7 @@ export function invoiceCell(p: Process): CellLine[] {
 
 /**
  * Was an diesem Vorgang als Nächstes zu tun ist, passend zu den Rechten; sonst null. Reihenfolge: offener Entwurf, offene
- * Rechnung, Fahrtaufträge nach dem Auftrag, überfällige Anzahlung, Rechnung zum Auftrag (nach der Fahrt),
+ * Rechnung, Fahrtaufträge nach dem Auftrag, überfällige Anzahlung, Rückerfassung einer laufenden oder kommenden Fahrt (mit Datum), Rechnung zum Auftrag (nach der Fahrt),
  * Auftragsbestätigung zum Angebot.
  */
 export function nextStep(p: Process, rights: Rights, today: string): NextStep | null {
@@ -161,7 +163,10 @@ export function nextStep(p: Process, rights: Rights, today: string): NextStep | 
     return { label: own ? `${type} festschreiben` : `${type} öffnen`, link: docLink(draft) };
   }
   if (!docs.length) {
-    return p.kind === 'journey' && rights.plan ? { label: 'Reise planen', link: ['/reisen', p.id] } : null;
+    if (p.kind !== 'journey' || !rights.plan) return null;
+    return p.sections_count
+      ? { text: 'Strecken geplant, Angebot fehlt noch', label: 'Angebot erstellen', link: ['/reisen', p.id] }
+      : { text: 'Noch keine Strecke geplant', label: 'Strecke hinzufügen', link: ['/streckenplanung'], queryParams: { journey: p.id } };
   }
 
   const pay = (d: ProcessDocument): NextStep => ({ label: 'Zahlung erfassen', link: docLink(d), fragment: 'zahlungen' });
@@ -177,12 +182,24 @@ export function nextStep(p: Process, rights: Rights, today: string): NextStep | 
     if (todo.length) return { label: todo.length === 1 ? 'Fahrtauftrag planen' : 'Fahrtaufträge planen', ...target(todo) };
     const planned = orders.filter((o) => o.status === 'disponiert');
     if (planned.length) return { label: planned.length === 1 ? 'Fahrtauftrag ausgeben' : 'Fahrtaufträge ausgeben', ...target(planned) };
-    const back = orders.find((o) => o.status === 'ausgegeben' && (o.date_to ?? o.date_from ?? today) < today);
-    if (back) return { label: 'Fahrt rückerfassen', link: ['/fahrtauftraege', back.id, 'rueckerfassung'] };
   }
+  // Rückerfassen darf auch die Buchhaltung
+  const away = confirmed && (rights.plan || rights.book)
+    ? orders.filter((o) => o.status === 'ausgegeben').sort((a, b) => (a.date_from ?? '').localeCompare(b.date_from ?? '')) : [];
+  const report = (o: ProcessTripOrder, text: string): NextStep => ({ text, label: 'Fahrt rückerfassen', link: ['/fahrtauftraege', o.id, 'rueckerfassung'] });
+  const back = away.find((o) => (o.date_to ?? o.date_from ?? today) < today);
+  if (back) return report(back, 'Die Fahrt ist vorbei');
 
   const overdue = docs.find((d) => d.type === 'anzahlung' && d.payment?.overdue);
   if (overdue && rights.book) return pay(overdue);
+
+  // Beim Fahrer: Möglich ist die Rückerfassung ab dem ersten Fahrttag, vorher steht der Tag da. Sind noch Busse zu planen, geht das vor.
+  const next = away.find((o) => o.date_from);
+  if (next && orders.every((o) => o.status === 'ausgegeben' || o.status === 'erledigt')) {
+    return next.date_from! <= today
+      ? report(next, 'Unterwegs, Rückerfassung schon möglich')
+      : { text: `Beim Fahrer, Rückerfassung ab ${shortDate(next.date_from)}`, label: 'Fahrtauftrag öffnen', link: ['/fahrtauftraege', next.id] };
+  }
 
   const order = docs.find((d) => d.type === 'auftragsbestaetigung');
   const travelled = (p.date_to ?? p.date_from ?? today) < today;

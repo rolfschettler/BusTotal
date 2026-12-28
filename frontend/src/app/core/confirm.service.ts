@@ -9,6 +9,8 @@ export interface ConfirmOptions {
   cancelLabel?: string;
   /** Rot hervorgehoben bei unwiderruflichen Aktionen. */
   danger?: boolean;
+  /** Reiner Hinweis: Die Eingabetaste bestätigt gleich */
+  enterConfirms?: boolean;
 }
 
 @Component({
@@ -21,7 +23,7 @@ export interface ConfirmOptions {
     <div class="modal-body" style="white-space: pre-line">{{ message }}</div>
     <div class="modal-footer">
       <button type="button" class="btn btn-outline-secondary" (click)="modal.dismiss()">{{ cancelLabel }}</button>
-      <button type="button" class="btn" [class.btn-danger]="danger" [class.btn-primary]="!danger" (click)="modal.close(true)">
+      <button type="button" class="btn" [class.btn-danger]="danger" [class.btn-primary]="!danger" [attr.ngbAutofocus]="enterConfirms ? '' : null" (click)="modal.close(true)">
         {{ confirmLabel }}
       </button>
     </div>
@@ -34,6 +36,7 @@ export class ConfirmModalComponent {
   @Input() confirmLabel = 'OK';
   @Input() cancelLabel = 'Abbrechen';
   @Input() danger = false;
+  @Input() enterConfirms = false;
 }
 
 /** Ersetzt die Browser-Abfrage confirm() durch einen Dialog im Stil der Anwendung. */
@@ -49,6 +52,7 @@ export class ConfirmService {
       confirmLabel: o.confirmLabel ?? 'OK',
       cancelLabel: o.cancelLabel ?? 'Abbrechen',
       danger: o.danger ?? false,
+      enterConfirms: o.enterConfirms ?? false,
     });
     return ref.result.then(
       () => true,

@@ -27,7 +27,7 @@ export interface TripNameOptions {
         <button type="button" class="btn-close" aria-label="Schließen" (click)="modal.dismiss()"></button>
       </div>
       <div class="modal-body">
-        <label class="form-label" for="tripName">Name der Vorlage</label>
+        <label class="form-label" for="tripName">Name der Vorlage <span class="text-danger">*</span></label>
         <input type="text" class="form-control form-control-lg" id="tripName" name="tripName" maxlength="150" autocomplete="off" ngbAutofocus
                (focus)="$any($event.target).select()" [(ngModel)]="name" [class.is-invalid]="!!error()" />
         @if (error(); as e) { <div class="invalid-feedback d-block" role="alert">{{ e }}</div> }

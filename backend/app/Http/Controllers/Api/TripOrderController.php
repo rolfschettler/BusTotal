@@ -193,7 +193,7 @@ class TripOrderController extends Controller
         ]);
     }
 
-    /** Disponieren: nur die übergebenen Felder ändern sich. Nach dem Ausgeben ist für Fahrzeug, Fahrer und Termine eine Begründung nötig. */
+    /** Disponieren: nur die übergebenen Felder ändern sich. */
     public function update(Request $request, TripOrder $tripOrder): JsonResponse
     {
         $data = $request->validate([
@@ -207,6 +207,11 @@ class TripOrderController extends Controller
             // Zeiten und Zustiege je Strecke. Fehlt eine Uhrzeit, bleibt der Auftrag „Zu planen“.
             'legs' => ['sometimes', 'array', 'max:30'],
             'legs.*.id' => ['required', 'uuid'],
+            'legs.*.pickup_place' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'legs.*.return_place' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'legs.*.destination' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'legs.*.date_from' => ['sometimes', 'nullable', 'date_format:Y-m-d'],
+            'legs.*.date_to' => ['sometimes', 'nullable', 'date_format:Y-m-d'],
             ...collect(TripOrderLeg::MOMENTS)->mapWithKeys(fn (string $m) => ["legs.*.$m" => ['sometimes', 'nullable', 'date']])->all(),
             'legs.*.boardings' => ['sometimes', 'array', 'max:30'],
             'legs.*.boardings.*.kind' => ['nullable', 'in:zustieg,ausstieg'],
@@ -215,10 +220,12 @@ class TripOrderController extends Controller
             'legs.*.boardings.*.passengers' => ['nullable', 'string', 'max:40'],
             // Personenzahl als Text: „20“ ebenso wie „ca. 20 Pers.“
             'passengers' => ['sometimes', 'nullable', 'string', 'max:40'],
+            'depot_place' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'contact_name' => ['sometimes', 'nullable', 'string', 'max:150'],
+            'contact_phone' => ['sometimes', 'nullable', 'string', 'max:50'],
             'driver_note' => ['sometimes', 'nullable', 'string', 'max:2000'],
             'notes' => ['sometimes', 'nullable', 'string', 'max:2000'],
             'collective_only' => ['sometimes', 'boolean'],
-            'reason' => ['nullable', 'string', 'max:255'],
             // Einteilung, die der Benutzer vor sich hatte: erkennt gleichzeitiges Einteilen
             'base' => ['sometimes', 'array:'.implode(',', TripOrderService::BASE)],
             'base.*' => ['nullable', 'string', 'max:150'],
@@ -229,13 +236,18 @@ class TripOrderController extends Controller
             'title.max' => 'Die Bezeichnung darf höchstens 150 Zeichen lang sein.',
             'title.prohibited' => 'Die Bezeichnung einer regelmäßigen Fahrt lässt sich hier nicht ändern.',
             'passengers.max' => 'Die Personenzahl darf höchstens 40 Zeichen lang sein.',
+            'legs.*.pickup_place.max' => 'Der Bereitstellungsort darf höchstens 255 Zeichen lang sein.',
+            'legs.*.return_place.max' => 'Der Ausstiegsort darf höchstens 255 Zeichen lang sein.',
+            'depot_place.max' => 'Der Betriebshof darf höchstens 255 Zeichen lang sein.',
+            'contact_name.max' => 'Der Ansprechpartner darf höchstens 150 Zeichen lang sein.',
+            'contact_phone.max' => 'Die Telefonnummer darf höchstens 50 Zeichen lang sein.',
+            'legs.*.destination.max' => 'Das Ziel darf höchstens 255 Zeichen lang sein.',
             'legs.*.boardings.max' => 'Es sind höchstens 30 Zu- und Ausstiege möglich.',
             'legs.*.boardings.*.time.regex' => 'Bitte die Uhrzeit des Zu- oder Ausstiegs als HH:MM angeben, zum Beispiel 06:30.',
             'legs.*.boardings.*.passengers.max' => 'Die Personenzahl eines Zu- oder Ausstiegs darf höchstens 40 Zeichen lang sein.',
         ]);
-        $reason = $data['reason'] ?? null;
         $base = $data['base'] ?? null;
-        unset($data['reason'], $data['base']);
+        unset($data['base']);
         foreach ($data['legs'] ?? [] as $i => $leg) {
             foreach (TripOrderLeg::MOMENTS as $field) {
                 if (! empty($leg[$field])) {
@@ -251,7 +263,7 @@ class TripOrderController extends Controller
             }
         }
 
-        return response()->json($this->present($this->orders->assign($tripOrder, $data, $reason, $base), true));
+        return response()->json($this->present($this->orders->assign($tripOrder, $data, $base), true));
     }
 
     /** „Strecken abtrennen“: Die gewählten Strecken werden ein eigener Fahrtauftrag. Zurück kommt der neue. */
@@ -278,15 +290,10 @@ class TripOrderController extends Controller
         return response()->json($this->present($this->orders->issue($tripOrder), true));
     }
 
-    /** Ausgabe zurücknehmen, nur mit Begründung. Admin und Disponent. */
-    public function revoke(Request $request, TripOrder $tripOrder): JsonResponse
+    /** Ausgabe zurücknehmen. Admin und Disponent. */
+    public function revoke(TripOrder $tripOrder): JsonResponse
     {
-        $data = $request->validate(['reason' => ['required', 'string', 'max:255']], [
-            'reason.required' => 'Bitte eine Begründung angeben.',
-            'reason.max' => 'Die Begründung darf höchstens 255 Zeichen lang sein.',
-        ]);
-
-        return response()->json($this->present($this->orders->revoke($tripOrder, $data['reason']), true));
+        return response()->json($this->present($this->orders->revoke($tripOrder), true));
     }
 
     /** @return array<string, mixed> */
@@ -295,9 +302,10 @@ class TripOrderController extends Controller
         $order->loadMissing(['customer', 'vehicle', 'driver', 'driver2', ...($detail ? ['legs.boardings'] : ['legs'])]);
         $out = $order->toArray();
         $out['status_label'] = $order->isCancelled() ? 'Abgesagt' : $order->status->label();
+        $out['destination'] = $order->destinationText();
         $out['vehicle_type_label'] = $order->vehicle_type?->label();
         $out['legs'] = $order->legs->map(fn (TripOrderLeg $l) => $detail
-            ? $l->toArray() + ['labels' => $l->labels()]
+            ? ['pickup_place' => $l->pickupText(), 'destination' => $l->destinationText(), 'labels' => $l->labels(), 'has_return' => $l->hasReturn(), 'has_arrival' => $l->hasArrival(), 'has_return_arrival' => $l->hasReturnArrival()] + $l->toArray()
             : ['id' => $l->id, 'title' => $l->title, 'date_from' => $l->date_from?->toDateString()])->all();
         // Fahrtaufträge aus einem Auftrag tragen keinen Preis, das Feld gibt es nur bei regelmäßigen Fahrten
         if ($order->unit_price === null) {
@@ -305,6 +313,9 @@ class TripOrderController extends Controller
         }
 
         if ($detail) {
+            $contact = $order->contact();
+            $out = ['depot_place' => $order->depotText(), 'contact_name' => $contact['name'], 'contact_phone' => $contact['phone']] + $out;
+            unset($out['customer']['contacts']);
             $out['warnings'] = $this->orders->warnings($order);
             $out['missing_text'] = $order->status === TripOrderStatus::Entwurf ? $this->orders->missingText($order) : '';
             $out['next_step'] = $this->attention->next($order, request()->user()->role);

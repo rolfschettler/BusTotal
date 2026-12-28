@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\PlaceName;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -15,9 +16,9 @@ class TripOrderLeg extends Model
 {
     use HasUuids;
 
-    public const MOMENTS = ['starts_at', 'staging_at', 'departure_at', 'ends_at'];
+    public const MOMENTS = ['starts_at', 'staging_at', 'departure_at', 'arrival_at', 'return_at', 'return_arrival_at', 'ends_at'];
 
-    protected $fillable = ['starts_at', 'staging_at', 'departure_at', 'ends_at'];
+    protected $fillable = ['pickup_place', 'destination', 'return_place', 'date_from', 'date_to', 'starts_at', 'staging_at', 'departure_at', 'arrival_at', 'return_at', 'return_arrival_at', 'ends_at'];
 
     protected $attributes = ['from_depot' => true, 'to_depot' => true, 'bus_no' => 1];
 
@@ -28,7 +29,7 @@ class TripOrderLeg extends Model
         return [
             'route' => 'array', 'from_depot' => 'boolean', 'to_depot' => 'boolean', 'position' => 'integer', 'bus_no' => 'integer',
             'date_from' => 'date:Y-m-d', 'date_to' => 'date:Y-m-d',
-            'starts_at' => 'datetime', 'staging_at' => 'datetime', 'departure_at' => 'datetime', 'ends_at' => 'datetime',
+            'starts_at' => 'datetime', 'staging_at' => 'datetime', 'departure_at' => 'datetime', 'arrival_at' => 'datetime', 'return_at' => 'datetime', 'return_arrival_at' => 'datetime', 'ends_at' => 'datetime',
         ];
     }
 
@@ -49,6 +50,72 @@ class TripOrderLeg extends Model
             // Ein Ausflug mit Rückweg endet wieder am ersten Halt
             'end_place' => $back || $stops === [] ? '' : (string) ($stops[$this->isRoundTrip() ? 0 : count($stops) - 1]['label'] ?? ''),
         ];
+    }
+
+    /**
+     * Wohin die Fahrt geht. In `destination` steht nur, was von Hand eingetragen wurde; sonst gilt das Ziel der geplanten Strecke und
+     * zieht mit, wenn sie neu geplant wird. Leer: noch nicht bekannt.
+     */
+    public function destinationText(): string
+    {
+        return filled($this->destination) ? $this->destination : $this->plannedDestination();
+    }
+
+    /** Der letzte Halt der geplanten Strecke. Ein Rückweg zum Start steht nicht unter den Halten. */
+    public function plannedDestination(): string
+    {
+        $stops = array_values($this->route['trip']['stops'] ?? []);
+
+        // Ohne Route gilt, was im Angebot von Hand oder in der Streckenplanung eingetragen wurde
+        return $stops === [] ? (string) ($this->route['destination'] ?? '') : PlaceName::short((string) ($stops[count($stops) - 1]['label'] ?? ''));
+    }
+
+    /** Bereitstellungsort: wohin der Bus zum Einsteigen kommt. Von Hand eingetragen, sonst der erste Halt der geplanten Strecke. */
+    public function pickupText(): string
+    {
+        return filled($this->pickup_place) ? $this->pickup_place : $this->plannedPickup();
+    }
+
+    /** Hat die Strecke nur einen Halt, ist er das Ziel. */
+    public function plannedPickup(): string
+    {
+        $stops = array_values($this->route['trip']['stops'] ?? []);
+
+        if ($stops === []) {
+            return (string) ($this->route['pickup_place'] ?? '');
+        }
+
+        return count($stops) < 2 ? '' : PlaceName::short((string) ($stops[0]['label'] ?? ''));
+    }
+
+    /** Kann derselbe Einsatz die Gäste auch zurückbringen? Bei einer reinen Hin- oder Rückfahrt nicht. */
+    public function hasReturn(): bool
+    {
+        return $this->isRoundTrip() || ($this->from_depot && $this->to_depot);
+    }
+
+    /** Geht der Einsatz nach der Ankunft am Ziel weiter? Sonst ist die Ankunft schon sein Ende (`ends_at`). */
+    public function hasArrival(): bool
+    {
+        return $this->to_depot || $this->isRoundTrip();
+    }
+
+    /** Fährt der Bus nach dem Ausstieg der Gäste noch zum Betriebshof? Sonst ist ihre Ankunft schon das Ende (`ends_at`). */
+    public function hasReturnArrival(): bool
+    {
+        return $this->hasReturn() && $this->to_depot;
+    }
+
+    /** Fahren die Gäste in diesem Einsatz wieder zurück? Bei Abfahrt und Rückkehr am Betriebshof allein ist das nicht sicher: Der Bus kann leer heimfahren. */
+    public function guestsReturn(): bool
+    {
+        return $this->isRoundTrip() || ($this->hasReturn() && ($this->return_at !== null || $this->return_arrival_at !== null || filled($this->return_place)));
+    }
+
+    /** Wo die Gäste bei der Rückfahrt aussteigen: von Hand eingetragen, sonst dort, wo sie eingestiegen sind */
+    public function returnText(): string
+    {
+        return filled($this->return_place) ? $this->return_place : $this->pickupText();
     }
 
     /** Führt die Strecke wieder zum ersten Halt zurück? Der Rückweg steht nicht unter den Halten. */

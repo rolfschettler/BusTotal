@@ -1,0 +1,126 @@
+import { Directive, ElementRef, afterRender, contentChildren, effect, inject, input, model, untracked } from '@angular/core';
+import { AbstractControl, NgControl } from '@angular/forms';
+
+type Field = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
+
+/** Text zu einer Prüfung im Browser. Hat das Feld einen eigenen Text in der Vorlage, gilt dieser. */
+export function controlErrorText(control: Pick<AbstractControl, 'errors'>): string {
+  const e = control.errors ?? {};
+  if (e['required']) return 'Bitte ausfüllen.';
+  if (e['email']) return 'Bitte eine gültige E-Mail-Adresse angeben.';
+  if (e['min']) return `Bitte mindestens ${number(e['min'].min)} eingeben.`;
+  if (e['max']) return `Bitte höchstens ${number(e['max'].max)} eingeben.`;
+  if (e['minlength']) return `Bitte mindestens ${e['minlength'].requiredLength} Zeichen eingeben.`;
+  if (e['maxlength']) return `Bitte höchstens ${e['maxlength'].requiredLength} Zeichen eingeben.`;
+  return 'Bitte diese Eingabe prüfen.';
+}
+
+const number = (n: number) => n.toLocaleString('de-DE');
+
+/** Feldname wie beim Server: "legs.0.times.2.km". Ohne Pfad ([formControl], einzelnes ngModel) die id des Felds. */
+export function errorKeys(path: readonly string[] | null, field: { id: string; dataset: DOMStringMap }): string[] {
+  return [field.dataset['field'], path?.length ? path.join('.') : undefined, field.id].filter((k): k is string => !!k);
+}
+
+/**
+ * Markiert in einem Formular jedes fehlerhafte Feld rot, mit dem Grund darunter, und springt zum ersten. Einmal am <form>:
+ *
+ *   <form [formGroup]="form" [(appFormErrors)]="fieldErrors" [submitted]="formSubmitted()">
+ *
+ * `fieldErrors` sind die Fehler je Feld (vom Server über `fieldErrors(err)` oder selbst geprüft). Heißt ein Feld im Browser anders
+ * als beim Server, steht der Name des Servers in `data-field`. Mit `submitted` kommen die Prüfungen im Browser dazu.
+ * Sobald jemand das Feld ändert, ist sein Fehler weg. Regel: docs/ClaudeCodePatterns/EditFormPattern.md.
+ */
+@Directive({
+  selector: 'form[appFormErrors]',
+  host: { '(input)': 'changed($event)', '(change)': 'changed($event)', '(submit)': 'jump = true' },
+})
+export class FormErrorsDirective {
+  errors = model<Record<string, string>>({}, { alias: 'appFormErrors' });
+  submitted = input(false);
+
+  private form = inject<ElementRef<HTMLFormElement>>(ElementRef).nativeElement;
+  private controls = contentChildren(NgControl, { descendants: true });
+  private hosts = contentChildren<NgControl, ElementRef<HTMLElement>>(NgControl, { descendants: true, read: ElementRef });
+  /** Von hier gesetzte Markierungen, damit nur sie wieder verschwinden */
+  private marks = new Map<Field, { text: string; box: HTMLElement | null; hidden: HTMLElement | null }>();
+  protected jump = false;
+
+  constructor() {
+    effect(() => {
+      if (Object.keys(this.errors()).length || this.submitted()) this.jump = true;
+    });
+    afterRender({ write: () => untracked(() => this.update()) });
+  }
+
+  protected changed(event: Event) {
+    const target = event.target as Node;
+    const errors = this.errors();
+    const hit = this.hosts().findIndex((h) => h.nativeElement.contains(target));
+    const keys = hit < 0 ? [] : this.keysOf(hit).filter((k) => k in errors);
+    if (keys.length) this.errors.set(Object.fromEntries(Object.entries(errors).filter(([k]) => !keys.includes(k))));
+  }
+
+  private keysOf(i: number): string[] {
+    return errorKeys(this.controls()[i].path, this.hosts()[i].nativeElement);
+  }
+
+  private update() {
+    const errors = this.errors();
+    const wanted = new Map<Field, { text: string; server: boolean }>();
+    this.controls().forEach((c, i) => {
+      const host = this.hosts()[i].nativeElement;
+      const field = host.matches('input, select, textarea') ? (host as Field) : host.querySelector<Field>('input, select, textarea');
+      if (!field) return;
+      const key = this.keysOf(i).find((k) => errors[k]);
+      // Bausteine mit eigener Anzeige (Zeitpunkt, Auswahl) zeigen ihren Fehler selbst
+      const own = field !== host && !!host.querySelector('.is-invalid') && !this.marks.has(field);
+      if (own) return;
+      if (key) wanted.set(field, { text: errors[key], server: true });
+      else if (this.submitted() && c.invalid && c.control) wanted.set(field, { text: controlErrorText(c.control), server: false });
+    });
+
+    for (const [field, mark] of [...this.marks]) {
+      if (wanted.get(field)?.text === mark.text) continue;
+      mark.box?.remove();
+      mark.hidden?.classList.remove('d-none');
+      if (!wanted.has(field)) {
+        field.classList.remove('is-invalid');
+        field.removeAttribute('aria-invalid');
+      }
+      this.marks.delete(field);
+    }
+    for (const [field, { text, server }] of wanted) {
+      field.classList.add('is-invalid');
+      if (!this.marks.has(field)) this.mark(field, text, server);
+    }
+
+    if (!this.jump) return;
+    this.jump = false;
+    const first = this.form.querySelector<HTMLElement>('.is-invalid:not(:disabled)');
+    // Nach dem Bildlauf zur Meldung oben, damit das Feld zu sehen ist
+    if (first) setTimeout(() => {
+      first.focus({ preventScroll: true });
+      first.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+  }
+
+  private mark(field: Field, text: string, server: boolean) {
+    field.setAttribute('aria-invalid', 'true');
+    const group = field.closest<HTMLElement>('.input-group') ?? field;
+    const parent = group.parentElement!;
+    const given = parent.querySelector<HTMLElement>(':scope > .invalid-feedback, .input-group > .invalid-feedback');
+    const givenText = given?.textContent?.trim();
+    // Der Text der Vorlage passt: bei Prüfungen im Browser immer, beim Server nur, wenn er dasselbe sagt
+    if (given && givenText && (!server || givenText === text)) {
+      this.marks.set(field, { text, box: null, hidden: null });
+      return;
+    }
+    given?.classList.add('d-none');
+    const box = document.createElement('div');
+    box.className = 'invalid-feedback d-block';
+    box.textContent = text;
+    group.after(box);
+    this.marks.set(field, { text, box, hidden: given ?? null });
+  }
+}

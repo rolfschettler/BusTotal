@@ -74,12 +74,15 @@ class WorkList
     {
         $next = $this->trips->describe($order, $entry->step, $role);
         $many = $entry->group_count > 1;
+        // Beim Fahrer: Der Text nennt den Tag der Rückerfassung, die Taste führt vorher zum Auftrag und ab dann ins Erfassungsblatt
+        $open = $next['report_open'] ?? null;
+        $waiting = $open === null ? null : ($open ? 'Rückerfassen' : 'Fahrtauftrag öffnen');
 
         return [
             'kind' => 'trip', 'id' => $order->id, 'title' => $order->title, 'number' => $order->number, 'customer' => $order->customer?->display_name,
             'date_from' => $order->date_from?->toDateString(),
             'date_to' => $many ? substr($entry->group_to, 0, 10) : $order->date_to?->toDateString(),
-            'count' => (int) $entry->group_count, 'step' => $entry->step, 'text' => $next['text'], 'action' => $next['label'],
+            'count' => (int) $entry->group_count, 'step' => $open ? 'erfassen' : $entry->step, 'text' => $next['text'], 'action' => $next['label'] ?? $waiting,
             'tone' => ! $next['soon'] || $next['label'] === null ? null : ($entry->step === 'umplanen' ? 'danger' : 'warn'),
         ];
     }
@@ -110,7 +113,7 @@ class WorkList
                 $out[] = ['sort' => ($soon ? '0'.$p['date_from'] : $rank.$due).$doc['id'], 'row' => [
                     'kind' => $doc['type'] === 'reise' ? 'journey' : 'document', 'id' => $doc['id'], 'title' => $p['title'] ?? $doc['subject'] ?? 'Ohne Bezeichnung', 'number' => $doc['number'],
                     'customer' => $customer instanceof Customer ? $customer->display_name : null, 'date_from' => $p['date_from'], 'date_to' => $p['date_to'],
-                    'count' => 1, 'step' => $payment ? 'zahlung' : 'beleg', 'text' => $text, 'action' => $action, 'tone' => $tone,
+                    'count' => 1, 'step' => $doc['step'] ?? ($payment ? 'zahlung' : 'beleg'), 'text' => $text, 'action' => $action, 'tone' => $tone,
                 ]];
             };
 
@@ -120,7 +123,7 @@ class WorkList
                 // Auch weit im Voraus: Der Kunde wartet auf das Angebot. Eine Belegkette nur aus Storniertem ist abgeschlossen.
                 $plans = $role !== Role::Buchhaltung;
                 $p['places'] === []
-                    ? $add($journey, 'Reise angelegt, noch keine Strecke geplant', $plans ? 'Reise planen' : 'Reise öffnen', $today, 'warn')
+                    ? $add($journey === null ? null : $journey + ($plans ? ['step' => 'strecke'] : []), 'Reise angelegt, noch keine Strecke geplant', $plans ? 'Strecke hinzufügen' : 'Reise öffnen', $today, 'warn')
                     : $add($journey, 'Reise geplant, noch kein Angebot', $plans ? 'Angebot erstellen' : 'Reise öffnen', $today, 'warn');
 
                 continue;

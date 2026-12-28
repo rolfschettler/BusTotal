@@ -11,6 +11,12 @@ describe('Linienplan der Reise', () => {
     expect(states({})).toEqual(['current', 'open', 'open', 'open', 'open', 'open', 'open']);
   });
 
+  it('trennt vor und nach der Fahrt', () => {
+    const line = journeyLine({ sections: [], documents: [], trip_order_list: [], state: 'laufend' } as unknown as Data);
+    expect(line.filter((s) => s.phase === 'Vor der Fahrt').map((s) => s.label)).toEqual(['Strecken', 'Angebot', 'Auftrag', 'Fahrtauftrag']);
+    expect(line.filter((s) => s.phase === 'Nach der Fahrt').map((s) => s.label)).toEqual(['Rückerfassung', 'Rechnung', 'Bezahlt']);
+  });
+
   it('rückt mit festgeschriebenen Belegen weiter, Entwürfe und Stornos zählen nicht', () => {
     const sections = [{}];
     expect(states({ sections, documents: [doc('angebot', { status: 'entwurf' })] })).toEqual(['done', 'current', 'open', 'open', 'open', 'open', 'open']);

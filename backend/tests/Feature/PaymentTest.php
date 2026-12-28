@@ -49,7 +49,7 @@ class PaymentTest extends TestCase
     private function invoice(string $type = 'rechnung'): string
     {
         $data = [
-            'customer_id' => $this->customer->id, 'service_date_from' => '2027-05-10',
+            'customer_id' => $this->customer->id, 'service_date_from' => '2027-05-10', 'service_date_to' => '2027-05-10',
             'lines' => [['title' => 'Busfahrt', 'quantity' => '1', 'unit' => 'Fahrt', 'unit_price' => '1000.00', 'tax_rate' => '19']],
         ];
         // Eine Anzahlungsrechnung gibt es nicht über „Neuer Beleg“; hier entsteht sie direkt im Dienst.
@@ -129,7 +129,7 @@ class PaymentTest extends TestCase
 
         // Entwurf: keine Zahlung
         $draft = $this->as(Role::Buchhaltung)->postJson('/api/documents', [
-            'type' => 'rechnung', 'customer_id' => $this->customer->id, 'service_date_from' => '2027-05-10',
+            'type' => 'rechnung', 'customer_id' => $this->customer->id, 'service_date_from' => '2027-05-10', 'service_date_to' => '2027-05-10',
             'lines' => [['title' => 'X', 'quantity' => '1', 'unit' => 'Stk', 'unit_price' => '10', 'tax_rate' => '19']],
         ])->json('id');
         $this->pay($draft)->assertUnprocessable();
@@ -238,7 +238,7 @@ class PaymentTest extends TestCase
     {
         // Fehler beim Testen: Nach dem Festschreiben fehlte `payment` in der Antwort, der Abschnitt „Zahlungen“ erschien erst nach F5.
         $id = $this->as(Role::Buchhaltung)->postJson('/api/documents', [
-            'type' => 'rechnung', 'customer_id' => $this->customer->id, 'service_date_from' => '2027-05-10',
+            'type' => 'rechnung', 'customer_id' => $this->customer->id, 'service_date_from' => '2027-05-10', 'service_date_to' => '2027-05-10',
             'lines' => [['title' => 'Busfahrt', 'quantity' => '1', 'unit' => 'Fahrt', 'unit_price' => '1000.00', 'tax_rate' => '19']],
         ])->assertCreated()->assertJsonPath('payment', null)->json('id');   // Entwurf: noch keine Zahlungen
 

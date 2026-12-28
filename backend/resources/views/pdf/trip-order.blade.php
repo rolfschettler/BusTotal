@@ -37,6 +37,9 @@
     .facts td.k { width: 40mm; color: #555; }
     .facts td.v { font-weight: bold; }
 
+    .facts td.goal { font-size: 13pt; }
+    .trip { margin-bottom: 3mm; page-break-inside: avoid; }
+
     .list { width: 100%; }
     .list th { background: {{ $brand }}; color: {{ $brandOn }}; text-align: left; padding: 1.4mm 1.5mm; font-size: 8pt; }
     .list td { padding: 1.4mm 1.5mm; border-bottom: 0.3pt solid #bbb; vertical-align: top; }
@@ -48,7 +51,7 @@
     .fill tr { page-break-inside: avoid; }
     .notes { border: 0.4pt solid #666; height: 9mm; }
     .sheet { page-break-before: always; }
-    .sheet h2 { margin-top: 3mm; }
+    .sheet h2 { margin-top: 2.4mm; margin-bottom: 1.6mm; }
     .sheet .fill td { height: 6mm; }
     /* Straße und Ort: auch zweizeilig nicht höher als die Zeile, sonst passt das Blatt nicht auf eine Seite */
     .sheet .fill td.long { font-size: 7.5pt; line-height: 1; }
@@ -83,14 +86,7 @@
     </tr>
 </table>
 
-<h2>Fahrt</h2>
-<table class="facts">
-    @if ($customer)<tr><td class="k">Auftraggeber</td><td class="v">{{ $customer->display_name }}</td></tr>@endif
-    @if ($period !== '')<tr><td class="k">Termin</td><td class="v">{{ $period }}</td></tr>@endif
-    @if (filled($order->passengers))<tr><td class="k">Personen</td><td class="v">{{ $order->passengers }}</td></tr>@endif
-    @if ($order->journey && $order->journey->title !== $order->title)<tr><td class="k">Reise</td><td>{{ $order->journey->title }}</td></tr>@endif
-</table>
-
+{{-- Zuerst, für wen das Blatt ist: Fahrzeug und Fahrer --}}
 <h2>Fahrzeug und Fahrer</h2>
 <table class="facts">
     @if ($vehicle)
@@ -104,30 +100,45 @@
     @if ($order->driver2)<tr><td class="k">Fahrer 2</td><td class="v">{{ $order->driver2->display_name }}</td></tr>@endif
 </table>
 
-@if (filled($order->driver_note))
-    <h2>Hinweise für den Fahrer</h2>
-    <div>{!! nl2br(e($order->driver_note)) !!}</div>
-@endif
+{{-- Danach die Fahrt: wohin, wann los, wann zurück --}}
+<h2>{{ $many ? 'Ihre Fahrten' : 'Ihre Fahrt' }}</h2>
+@foreach ($order->legs as $leg)
+@php
+    $labels = $leg->labels();
+    $goal = $leg->destinationText();
+    $pickup = $leg->pickupText();
+@endphp
+<div class="trip">
+@if ($many)<div><b>{{ $loop->iteration }}. {{ $leg->title }}</b></div>@endif
+<table class="facts">
+    <tr><td class="k goal">Ziel</td><td class="v goal">@if ($goal !== ''){{ $goal }}@else<span class="muted" style="font-weight: normal">noch nicht eingetragen</span>@endif</td></tr>
+    @if ($leg->date_from && ! $leg->hasTimes())<tr><td class="k">{{ $many ? 'Tag' : 'Termin' }}</td><td class="v">{{ $date($leg->date_from) }}{{ $leg->date_to && $leg->date_to != $leg->date_from ? ' – '.$date($leg->date_to) : '' }}</td></tr>@endif
+    @if ($leg->from_depot && ($leg->starts_at || $depot !== ''))<tr><td class="k">{{ $labels['start'] }}</td><td class="v">{{ implode(', ', array_filter([$leg->starts_at ? $moment($leg->starts_at).' Uhr' : '', $depot])) }}</td></tr>@endif
+    @if ($leg->staging_at || $pickup !== '')<tr><td class="k">Bereitstellung</td><td class="v">{{ $leg->staging_at ? $moment($leg->staging_at).' Uhr' : '' }}{{ $leg->staging_at && $pickup !== '' ? ', ' : '' }}{{ $pickup }}@if ($leg->staging_at) <span class="muted" style="font-weight: normal">(ab dann haben die Gäste Zugang zum Bus)</span>@endif</td></tr>@endif
+    @if ($leg->from_depot && $leg->departure_at)<tr><td class="k">Abfahrt Kunde</td><td class="v">{{ $moment($leg->departure_at) }} Uhr{{ $pickup !== '' ? ', '.$pickup : '' }}</td></tr>@endif
+    @if ($leg->starts_at && ! $leg->from_depot)<tr><td class="k">{{ $labels['start'] }}</td><td class="v">{{ $moment($leg->starts_at) }} Uhr</td></tr>@endif
+    @if ($leg->hasArrival() && $leg->arrival_at)<tr><td class="k">Ankunft am Ziel</td><td class="v">{{ str_replace(" ", " ca. ", $moment($leg->arrival_at)) }} Uhr</td></tr>@endif
+    @if ($leg->hasReturn() && ($leg->return_at || filled($leg->return_place) || ($leg->isRoundTrip() && $pickup !== '')))<tr><td class="k">Rückfahrt der Gäste</td><td class="v">{{ implode(', ', array_filter([$leg->return_at ? $moment($leg->return_at).' Uhr' : '', $leg->returnText() !== '' ? 'nach '.$leg->returnText() : ''])) }}</td></tr>@endif
+    @if ($leg->hasReturnArrival() && $leg->return_arrival_at)<tr><td class="k">Ankunft Rückfahrt</td><td class="v">{{ str_replace(' ', ' ca. ', $moment($leg->return_arrival_at)) }} Uhr{{ $leg->returnText() !== '' ? ', '.$leg->returnText() : '' }}</td></tr>@endif
+    @if ($leg->ends_at)<tr><td class="k">{{ $labels['end'] }}</td><td class="v">{{ $moment($leg->ends_at) }} Uhr{{ $leg->to_depot && $depot !== '' ? ', '.$depot : '' }} <span class="muted" style="font-weight: normal">(geplant)</span></td></tr>@endif
+</table>
+</div>
+@endforeach
 
+{{-- Gehört zur Fahrt: Zustiege, Halte und Strecke stehen vor dem Auftraggeber --}}
 @foreach ($order->legs as $leg)
 @php
     $trip = $leg->route['trip'] ?? null;
     $own = $leg->route['own'] ?? null;
     $stops = $trip['stops'] ?? [];
-    $labels = $leg->labels();
+    $boardingsOnly = ! $many && ! $trip && ! $own;
 @endphp
-<h2>{{ $many ? $loop->iteration.'. '.$leg->title : 'Strecke' }}</h2>
-<table class="facts">
-    @if ($many && $leg->date_from)<tr><td class="k">Tag</td><td class="v">{{ $date($leg->date_from) }}{{ $leg->date_to && $leg->date_to != $leg->date_from ? ' – '.$date($leg->date_to) : '' }}</td></tr>@endif
-    @if ($leg->starts_at && $leg->from_depot)<tr><td class="k">{{ $labels['start'] }}</td><td class="v">{{ $moment($leg->starts_at) }} Uhr</td></tr>@endif
-    @if ($leg->staging_at)<tr><td class="k">Bereitstellung</td><td class="v">{{ $moment($leg->staging_at) }} Uhr <span class="muted" style="font-weight: normal">(ab dann haben die Gäste Zugang zum Bus)</span></td></tr>@endif
-    @if ($leg->departure_at)<tr><td class="k">Abfahrt Kunde</td><td class="v">{{ $moment($leg->departure_at) }} Uhr</td></tr>@endif
-    @if ($leg->starts_at && ! $leg->from_depot)<tr><td class="k">{{ $labels['start'] }}</td><td class="v">{{ $moment($leg->starts_at) }} Uhr @if ($labels['start_place'])<span class="muted" style="font-weight: normal">({{ $labels['start_place'] }})</span>@endif</td></tr>@endif
-    @if ($leg->ends_at)<tr><td class="k">{{ $labels['end'] }}</td><td class="v">{{ $moment($leg->ends_at) }} Uhr <span class="muted" style="font-weight: normal">(geplant{{ $labels['end_place'] ? ', '.$labels['end_place'] : '' }})</span></td></tr>@endif
-</table>
+{{-- Ohne Halte und ohne Strecke entfällt der Abschnitt --}}
+@if ($trip || $own || $leg->boardings->isNotEmpty())
+<h2>{{ $many ? $loop->iteration.'. '.$leg->title : ($boardingsOnly ? 'Zu- und Ausstiege' : 'Strecke') }}</h2>
 @if ($leg->boardings->isNotEmpty())
-    <div style="margin-top: 3mm"><b>Zu- und Ausstiege</b></div>
-    <table class="list">
+    @if (! $boardingsOnly)<div style="margin-top: 3mm"><b>Zu- und Ausstiege</b></div>@endif
+    <table class="list"@if (! $boardingsOnly && ($trip || $own)) style="margin-bottom: 3mm"@endif>
         <thead><tr><th style="width: 22mm">Uhrzeit</th><th style="width: 20mm">Art</th><th>Ort</th><th class="right" style="width: 40mm">Personen</th></tr></thead>
         <tbody>
             @foreach ($leg->boardings as $b)
@@ -169,10 +180,23 @@
     @endif
 @elseif ($own)
     <div>{{ $km($own['loaded_km']) }} · Fahrzeit {{ $dur($own['drive_s']) }} · {{ $own['days'] }} {{ $own['days'] == 1 ? 'Tag' : 'Tage' }}</div>
-@else
-    <div class="muted">Keine Streckenangaben im Auftrag.</div>
+@endif
 @endif
 @endforeach
+
+@if (filled($order->driver_note))
+    <h2>Hinweise für den Fahrer</h2>
+    <div>{!! nl2br(e($order->driver_note)) !!}</div>
+@endif
+
+<h2>Auftrag</h2>
+<table class="facts">
+    @if ($customer)<tr><td class="k">Auftraggeber</td><td class="v">{{ $customer->display_name }}</td></tr>@endif
+    @if ($contact !== '')<tr><td class="k">Ansprechpartner</td><td class="v">{{ $contact }}</td></tr>@endif
+    @if (filled($order->passengers))<tr><td class="k">Personen</td><td class="v">{{ $order->passengers }}</td></tr>@endif
+    @if ($order->journey && $order->journey->title !== $order->title)<tr><td class="k">Reise</td><td>{{ $order->journey->title }}</td></tr>@endif
+</table>
+
 
 {{-- Erfassungsblatt: leere Felder zum Ausfüllen unterwegs, Rückerfassung im Büro (Etappe 3) --}}
 <div class="sheet">
@@ -182,7 +206,7 @@
 
     <h2>Zeiten und Kilometerstände</h2>
     <table class="fill">
-        <tr><th style="width: 46mm">Ereignis</th><th style="width: 26mm">Datum</th><th>Ort</th><th style="width: 22mm">Uhrzeit</th><th style="width: 28mm">km-Stand</th></tr>
+        <tr><th style="width: 46mm">Ereignis</th><th style="width: 20mm">Datum</th><th>Ort</th><th style="width: 20mm">Uhrzeit</th><th style="width: 25mm">km-Stand</th></tr>
         @foreach ($order->legs as $leg)
         @if ($many)<tr><td colspan="5" style="background: #f4f4f4"><b>{{ $loop->iteration }}. {{ $leg->title }}</b></td></tr>@endif
         @foreach ($events[$leg->id] as $e)
@@ -215,7 +239,7 @@
     <h2>Notizen und Besonderheiten</h2>
     <div class="notes"></div>
 
-    <table class="fill" style="margin-top: 5mm">
+    <table class="fill" style="margin-top: 3mm">
         <tr><td style="height: 12mm">Unterschrift Fahrer</td><td style="height: 12mm">Datum</td></tr>
     </table>
 </div>

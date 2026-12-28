@@ -23,6 +23,9 @@ export type TripStep = 'umplanen' | 'einteilen' | 'ausgeben' | 'erfassen' | 'abr
 
 /** Was an einem Fahrtauftrag als Nächstes zu tun ist (Regel im Server: TripAttention) */
 export interface TripNextStep {
+  /** Nur beim Warten auf eine Fahrt der Reise: erster Tag, an dem die Rückerfassung geht, und ob er schon da ist */
+  report_from?: string;
+  report_open?: boolean;
   step: TripStep;
   /** Taste; null: gerade nichts zu tun, die Fahrt wird aber weiter verfolgt */
   label: string | null;
@@ -49,6 +52,17 @@ export interface TripLabels {
 export interface TripLeg {
   id: string;
   title: string;
+  /** Bereitstellungsort: von Hand eingetragen, sonst der erste Halt der geplanten Strecke */
+  pickup_place: string | null;
+  /** Wohin: von Hand eingetragen, sonst der letzte Halt der geplanten Strecke; leer: noch nicht bekannt */
+  destination: string | null;
+  /** Rückfahrt der Gäste im selben Einsatz: Ausstieg, leer wenn wie Bereitstellungsort */
+  return_place: string | null;
+  has_return: boolean;
+  /** Geht der Einsatz nach der Ankunft am Ziel weiter? Sonst ist die Ankunft sein Ende. */
+  has_arrival: boolean;
+  /** Fährt der Bus nach dem Ausstieg der Gäste noch zum Betriebshof? */
+  has_return_arrival: boolean;
   date_from: string | null;
   date_to: string | null;
   /** Beginnt und endet sie am Betriebshof? Sonst steht der Bus am Ziel der Reise. */
@@ -58,6 +72,12 @@ export interface TripLeg {
   staging_at: string | null;
   /** Abfahrt beim Kunden */
   departure_at: string | null;
+  /** Ankunft am Ziel, meist nur geschätzt */
+  arrival_at: string | null;
+  /** Abfahrt am Ziel zur Rückfahrt der Gäste */
+  return_at: string | null;
+  /** Ankunft der Gäste nach der Rückfahrt, meist nur geschätzt */
+  return_arrival_at: string | null;
   ends_at: string | null;
   labels: TripLabels;
   boardings: TripOrderBoarding[];
@@ -78,6 +98,8 @@ export interface TripOrder {
   date_from: string | null;
   date_to: string | null;
   /** Alle Strecken dieses Busses, in Fahrtreihenfolge */
+  /** Ziel der ersten Strecke; leer: noch nicht bekannt */
+  destination?: string;
   legs: TripLeg[];
   /** Beginn der ersten und Ende der letzten Strecke (UTC) */
   starts_at: string | null;
@@ -92,6 +114,10 @@ export interface TripOrder {
   driver_id: string | null;
   driver2: { id: string; display_name: string } | null;
   driver2_id: string | null;
+  /** nur im Einzelabruf: von Hand eingetragen, sonst aus Streckenplanung, Standard-Betriebshof und Kundenstamm */
+  depot_place?: string | null;
+  contact_name?: string | null;
+  contact_phone?: string | null;
   driver_note: string | null;
   notes: string | null;
   collective_only: boolean;
@@ -109,7 +135,7 @@ export interface TripOrder {
   group?: { count: number; to: string } | null;
   /** nur im Einzelabruf */
   warnings?: TripOrderWarning[];
-  /** „Es fehlt noch: Fahrer, Uhrzeiten für …“, leer sobald alles geplant ist */
+  /** „Angaben fehlen: Ziel, Uhrzeiten. Noch zu disponieren: Bus, Fahrer.“, leer sobald alles geplant ist */
   missing_text?: string;
   /** Die Rückerfassung lässt sich ausfüllen (ab dem ersten Fahrttag) */
   report_open?: boolean;
@@ -160,6 +186,10 @@ export interface BoardTrip {
   ends_at: string | null;
   /** Ende des Einsatzes als Uhrzeit "HH:MM" */
   time_to: string | null;
+  /** Ziel der ersten Strecke */
+  destination?: string;
+  /** Mindestens einer Strecke fehlt das Ziel */
+  destination_missing?: boolean;
   /** Mindestens einer Strecke fehlen Uhrzeiten */
   times_missing: boolean;
   passengers: string | null;
@@ -221,12 +251,13 @@ export interface TripOrderInput {
   driver_id: string | null;
   driver2_id: string | null;
   /** Zeiten (UTC) und Zustiege je Strecke; die Tage leitet der Server daraus ab */
-  legs: ({ id: string } & Partial<Pick<TripLeg, 'starts_at' | 'staging_at' | 'departure_at' | 'ends_at' | 'boardings'>>)[];
+  legs: ({ id: string } & Partial<Pick<TripLeg, 'pickup_place' | 'destination' | 'date_from' | 'date_to' | 'starts_at' | 'staging_at' | 'departure_at' | 'arrival_at' | 'return_place' | 'return_at' | 'return_arrival_at' | 'ends_at' | 'boardings'>>)[];
   passengers: string | null;
+  depot_place: string | null;
+  contact_name: string | null;
+  contact_phone: string | null;
   driver_note: string | null;
   notes: string | null;
-  /** Begründung, nötig bei Änderungen nach dem Ausgeben */
-  reason?: string | null;
   base?: AssignmentBase;
 }
 
@@ -234,12 +265,20 @@ export interface TripOrderInput {
 export interface SeriesInput {
   customer_id: string;
   title: string;
+  pickup_place: string | null;
+  destination: string;
   unit_price: number;
   trip_kind: string;
   dates: string[];
   /** Uhrzeiten "HH:MM"; früher als die Abfahrt am Betriebshof heißt: am nächsten Tag */
   depot_time: string;
   staging_time: string | null;
+  arrival_time: string | null;
+  /** Abfahrt am Ziel zur Rückfahrt der Gäste und wo sie aussteigen (null: am Bereitstellungsort) */
+  back_time: string | null;
+  /** Ankunft nach der Rückfahrt, geschätzt */
+  back_arrival_time: string | null;
+  return_place: string | null;
   time: string | null;
   return_time: string;
   vehicle_id: string | null;
@@ -302,8 +341,8 @@ export class TripOrderService {
   }
 
   /** Ausgabe zurücknehmen: wieder frei änderbar, die Nummer bleibt. */
-  revoke(id: string, reason: string) {
-    return this.http.post<TripOrder>(`${this.base}/${id}/revoke`, { reason });
+  revoke(id: string) {
+    return this.http.post<TripOrder>(`${this.base}/${id}/revoke`, {});
   }
 
   issue(id: string) {
@@ -336,7 +375,7 @@ export class TripOrderService {
 /** Die Schritte in der Reihenfolge, in der sie dringend sind. Texte für Startseite und Filter. */
 export const TRIP_STEPS: { value: TripStep; label: string; planning: boolean; waiting?: boolean }[] = [
   { value: 'umplanen', label: 'Umplanen: doppelt verplant oder abwesend', planning: true },
-  { value: 'einteilen', label: 'Einteilen: Bus, Fahrer oder Uhrzeit fehlt', planning: true },
+  { value: 'einteilen', label: 'Disponieren: Angaben, Bus oder Fahrer offen', planning: true },
   { value: 'ausgeben', label: 'An Fahrer ausgeben', planning: true },
   { value: 'erfassen', label: 'Rückerfassen: Fahrt ist vorbei', planning: false },
   { value: 'abrechnen', label: 'Abrechnen: regelmäßige Fahrt ist vorbei', planning: false },
@@ -346,7 +385,7 @@ export const TRIP_STEPS: { value: TripStep; label: string; planning: boolean; wa
 ];
 
 /** Wohin der nächste Schritt führt */
-export function tripStepLink(o: TripOrder): string[] {
+export function tripStepLink(o: Pick<TripOrder, 'id' | 'next_step'>): string[] {
   if (o.next_step?.step === 'abrechnen') return ['/fahrtauftraege/monatsrechnung'];
   if (o.next_step?.document_id) return ['/belege', o.next_step.document_id];
   return o.next_step?.step === 'erfassen' ? ['/fahrtauftraege', o.id, 'rueckerfassung'] : ['/fahrtauftraege', o.id];

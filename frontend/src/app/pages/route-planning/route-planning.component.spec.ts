@@ -192,12 +192,17 @@ describe('Streckenplanung: neue Strecke einer Reise', () => {
     edit.title.set('Ausflug');
     edit.setValue('loaded_km', 60);
     edit.setValue('drive_s', 9000);
+    c.setText(c.start().key, 'Hotel Post');
+    c.setText(c.end().key, 'Ossiacher See');
 
     await c.saveSection();
 
     const req = TestBed.inject(HttpTestingController).expectOne((r) => r.method === 'POST' && r.url === '/api/journeys/j1/sections');
     expect(req.request.body.own).toEqual({ title: 'Ausflug', loaded_km: 60, drive_minutes: 150, days: 1 });
     expect(req.request.body.kind).toBe('vor_ort');
+    // Die Orte brauchen keine Berechnung, sie kommen als Text in den Fahrtauftrag
+    expect(req.request.body.pickup_place).toBe('Hotel Post');
+    expect(req.request.body.destination).toBe('Ossiacher See');
   });
 });
 

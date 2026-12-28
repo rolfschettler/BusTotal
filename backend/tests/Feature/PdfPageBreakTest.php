@@ -95,7 +95,7 @@ class PdfPageBreakTest extends TestCase
             ] + ($i <= $taxNotes ? ['tax_note' => 'nicht steuerbar, Leistungsort Ausland'] : []);
         }
         $id = $this->as(Role::Buchhaltung)->postJson('/api/documents', array_merge([
-            'type' => $type, 'customer_id' => $this->customer->id, 'service_date_from' => '2027-05-10', 'subject' => 'Busfahrt', 'lines' => $body,
+            'type' => $type, 'customer_id' => $this->customer->id, 'service_date_from' => '2027-05-10', 'service_date_to' => '2027-05-10', 'subject' => 'Busfahrt', 'lines' => $body,
         ], $over))->assertCreated()->json('id');
         $this->as(Role::Buchhaltung)->postJson("/api/documents/$id/finalize")->assertOk();
 
@@ -135,7 +135,7 @@ class PdfPageBreakTest extends TestCase
             $this->postJson("/api/journeys/{$q['journey_id']}/quote")->assertOk();
             $lines = $this->getJson("/api/documents/{$q['id']}")->assertOk()->json('lines');
         }
-        $this->putJson("/api/documents/{$q['id']}", ['customer_id' => $this->customer->id, 'service_date_from' => '2027-05-10', 'lines' => $lines])->assertOk();
+        $this->putJson("/api/documents/{$q['id']}", ['customer_id' => $this->customer->id, 'service_date_from' => '2027-05-10', 'service_date_to' => '2027-05-10', 'lines' => $lines])->assertOk();
         $this->as(Role::Buchhaltung)->postJson("/api/documents/{$q['id']}/finalize")->assertOk();
 
         return Document::findOrFail($q['id']);

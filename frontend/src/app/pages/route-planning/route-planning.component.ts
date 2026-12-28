@@ -336,8 +336,9 @@ export class RoutePlanningComponent implements OnInit {
           this.vehicleCount.set(vehicles[0].count);
         }
         // Rückfahrt: die vertauschten Orte der Hinfahrt, nur als Text; gesucht wird beim Berechnen.
-        if (kind === 'rueckfahrt' && first?.trip?.from && first.trip.to && !Object.keys(this.texts()).length) {
-          this.texts.set({ [this.start().key]: first.trip.to, [this.end().key]: first.trip.from });
+        const [from, to] = first?.trip ? [first.trip.from, first.trip.to] : [first?.pickup_place, first?.destination];
+        if (kind === 'rueckfahrt' && from && to && !Object.keys(this.texts()).length) {
+          this.texts.set({ [this.start().key]: to, [this.end().key]: from });
         }
         this.tripDirty.set(false);
         this.section.set(
@@ -397,6 +398,9 @@ export class RoutePlanningComponent implements OnInit {
       this.end.set(list.length > 1 ? list[list.length - 1] : this.blank());
       this.via.set(list.slice(1, -1));
       this.texts.set(Object.fromEntries(list.map((w, i) => [w.key, stops[i].label])));
+    } else if (data.pickup_place || data.destination) {
+      // Strecke ohne Route: Von und Nach stehen nur als Text da
+      this.texts.set({ [this.start().key]: data.pickup_place ?? '', [this.end().key]: data.destination ?? '' });
     }
     this.roundTrip.set(tour?.round_trip ?? false);
 
@@ -466,8 +470,8 @@ export class RoutePlanningComponent implements OnInit {
       this.showFieldErrors(edit);
       return;
     }
-    // Eine neue Strecke ohne eingetragene Werte braucht die Berechnung, sobald Orte dastehen.
-    const needsRoute = edit.routeChanged() || (edit.isNew && edit.figures().loaded_km <= 0);
+    // Ohne Route genügen eingetragene Kilometer: Von und Nach kommen dann als Text in den Fahrtauftrag. Zwischenhalte brauchen die Berechnung.
+    const needsRoute = edit.hasRoute() ? edit.routeChanged() : edit.figures().loaded_km <= 0 || this.via().some((w) => this.textOf(w).trim() !== '');
     if (needsRoute && hasInput && (this.stale() || !this.result())) {
       if (!this.canCalc()) {
         this.routeMissing.set(true);
@@ -494,6 +498,7 @@ export class RoutePlanningComponent implements OnInit {
     const body = edit.body();
     if (edit.newRoute() && r) body.tour = { ...this.buildTourPayload(r), title: body.title };
     if (edit.hasRoute()) body.trip_kind = this.tripKind();
+    else Object.assign(body, { pickup_place: this.textOf(this.start()).trim().slice(0, 255) || null, destination: this.textOf(this.end()).trim().slice(0, 255) || null });
     this.savingSection.set(true);
     const journey = edit.data.journey.id;
     const call = edit.isNew ? this.journeyApi.addSection(journey, this.newSectionBody(edit, body)) : this.journeyApi.updateSection(journey, edit.data.id, body);
@@ -516,7 +521,7 @@ export class RoutePlanningComponent implements OnInit {
     const common = { kind: edit.kind(), start_on: b.start_on, surcharge_percent: b.surcharge_percent, vehicles: b.vehicles };
     return b.tour
       ? { ...common, tour: { ...b.tour, trip_kind: this.tripKind() }, figures: b.figures }
-      : { ...common, own: { title: b.title, loaded_km: b.figures.loaded_km, drive_minutes: Math.max(1, Math.round(b.figures.drive_s / 60)), days: b.figures.days } };
+      : { ...common, pickup_place: b.pickup_place, destination: b.destination, own: { title: b.title, loaded_km: b.figures.loaded_km, drive_minutes: Math.max(1, Math.round(b.figures.drive_s / 60)), days: b.figures.days } };
   }
 
   /** Fehlerhafte Felder der Strecke rot markieren und zum ersten springen; die Meldung steht zusätzlich bei den Tasten. */

@@ -92,7 +92,7 @@
     }
 
     @if (formOpen()) {
-      <form id="paymentForm" [formGroup]="form" (ngSubmit)="save()" novalidate>
+      <form id="paymentForm" [formGroup]="form" (ngSubmit)="save()" [(appFormErrors)]="fieldError" [submitted]="submitted()" novalidate>
         <div class="row g-2">
           <div class="col-12"><div class="section-title fs-4">Zahlung erfassen</div></div>
 

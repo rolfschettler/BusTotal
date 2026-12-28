@@ -15,7 +15,7 @@ use Illuminate\Validation\ValidationException;
  *
  * Erfasst wird ab dem ersten Fahrttag, je Strecke ein Abschnitt. Pflicht für „erledigt“ sind nur die Kilometerstände am Anfang und Ende jeder Strecke
  * (bei Fremdunternehmern auch die nicht) und vollständige Grenzzeilen. Alles andere sind Hinweise, nie eine Sperre; abgelehnt
- * wird nur Unmögliches. Solange nicht abgerechnet ist, lässt sich „erledigt“ mit Begründung zurücknehmen.
+ * wird nur Unmögliches. Solange nicht abgerechnet ist, lässt sich „erledigt“ zurücknehmen.
  */
 class TripReportService
 {
@@ -133,9 +133,9 @@ class TripReportService
     }
 
     /** „Erledigt“ zurücknehmen: wieder „ausgegeben“, die Eingaben bleiben. Nur solange nicht abgerechnet. */
-    public function reopen(TripOrder $order, string $reason): TripOrder
+    public function reopen(TripOrder $order): TripOrder
     {
-        return DB::transaction(function () use ($order, $reason) {
+        return DB::transaction(function () use ($order) {
             $order = TripOrder::lockForUpdate()->findOrFail($order->id);
             if ($order->status !== TripOrderStatus::Erledigt || $order->billing_status === 'abgerechnet') {
                 $this->fail('Zurücknehmen lässt sich nur ein rückerfasster, noch nicht abgerechneter Fahrtauftrag.');
@@ -143,7 +143,7 @@ class TripReportService
 
             $completedAt = $order->completed_at?->toIso8601String();
             $order->forceFill(['status' => TripOrderStatus::Ausgegeben, 'completed_at' => null, 'completed_by' => null])->save();
-            AuditLog::record('report_reopened', $order, null, ['reason' => trim($reason), 'completed_at' => $completedAt]);
+            AuditLog::record('report_reopened', $order, null, ['completed_at' => $completedAt]);
 
             return $order->fresh();
         });

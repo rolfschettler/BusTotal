@@ -2,6 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, ElementRef, OnInit, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
+import { FormErrorsDirective } from '../../shared/form-errors.directive';
 import { EmptyDateDirective } from '../../shared/empty-date.directive';
 import { BackNavigation } from '../../core/back-navigation.service';
 import { AuthService } from '../../core/auth.service';
@@ -19,7 +20,7 @@ import { daysUntil, deadlineState, deadlineText, germanDate } from '../../shared
  */
 @Component({
   selector: 'app-vehicle-form',
-  imports: [ReactiveFormsModule, HelpLinkComponent, EmptyDateDirective],
+  imports: [FormErrorsDirective, ReactiveFormsModule, HelpLinkComponent, EmptyDateDirective],
   templateUrl: './vehicle-form.component.html',
   host: { class: 'form-page form-page-record' },
 })

@@ -79,6 +79,35 @@ class TripOrderPdfTest extends TestCase
         }
     }
 
+    public function test_reihenfolge_fahrzeug_und_fahrer_dann_fahrt_strecke_und_auftrag(): void
+    {
+        $order = $this->order(['starts_at' => '2027-05-10 03:15:00', 'departure_at' => '2027-05-10 04:00:00', 'ends_at' => '2027-05-12 17:45:00']);
+        $text = preg_replace('/\s+/', ' ', strip_tags(str_replace('<', ' <', app(TripOrderPdf::class)->html($order))));
+
+        $last = -1;
+        foreach (['Fahrer 1', 'Ziel Haltestelle 3, Musterstadt', 'Abfahrt Betriebshof 10.05.2027 05:15 Uhr', 'Bereitstellung Haltestelle 1, Musterstadt', 'Abfahrt Kunde 10.05.2027 06:00 Uhr',
+            'Rückfahrt der Gäste nach Haltestelle 1, Musterstadt', 'Rückkehr Betriebshof 12.05.2027 19:45 Uhr', 'Aufenthalt', 'Teilstrecken', 'Hinweise für den Fahrer', 'Auftraggeber'] as $part) {
+            $at = strpos($text, $part);
+            $this->assertNotFalse($at, $part);
+            $this->assertGreaterThan($last, $at, $part);
+            $last = $at;
+        }
+
+        // Betriebshof, Rückfahrt mit Uhrzeit und Ort, Ansprechpartner
+        $order->forceFill(['depot_place' => 'Hof Süd', 'contact_name' => 'Max Roth', 'contact_phone' => '0170 5'])->save();
+        $order->legs[0]->update(['arrival_at' => '2027-05-10 10:30:00', 'return_at' => '2027-05-12 14:00:00', 'return_arrival_at' => '2027-05-12 17:00:00', 'return_place' => 'Bahnhof']);
+        $text = preg_replace('/\s+/', ' ', strip_tags(str_replace('<', ' <', app(TripOrderPdf::class)->html($order->fresh()))));
+        foreach (['Abfahrt Betriebshof 10.05.2027 05:15 Uhr, Hof Süd', 'Ankunft am Ziel 10.05.2027 ca. 12:30 Uhr', 'Rückfahrt der Gäste 12.05.2027 16:00 Uhr, nach Bahnhof', 'Ankunft Rückfahrt 12.05.2027 ca. 19:00 Uhr, Bahnhof', 'Rückkehr Betriebshof 12.05.2027 19:45 Uhr, Hof Süd', 'Ansprechpartner Max Roth · Tel. 0170 5'] as $part) {
+            $this->assertStringContainsString($part, $text);
+        }
+        $row = collect(app(TripOrderPdf::class)->eventRows($order->fresh()->legs[0]))->firstWhere('event', 'Abfahrt Rückreise');
+        $this->assertSame(['Haltestelle 3, Musterstadt', '12.05.2027 16:00'], [$row['place'], $row['planned']]);
+
+        // Fehlt das Ziel, sagt es das Blatt
+        $open = $this->makeTripOrder(['destination' => null, 'date_from' => '2027-05-10']);
+        $this->assertStringContainsString('noch nicht eingetragen', app(TripOrderPdf::class)->html($open));
+    }
+
     public function test_das_erfassungsblatt_nennt_datum_und_ort_aber_keine_zeiten(): void
     {
         $route = $this->route(3);
@@ -144,10 +173,11 @@ class TripOrderPdfTest extends TestCase
         $this->assertStringContainsString('Bereitstellung beim Kunden', $sheet);
         $this->assertStringNotContainsString('19:45', $sheet);
 
-        // Ohne Zustiegsstellen und Bereitstellung erscheinen die Abschnitte nicht
+        // Ohne Zustiegsstellen kein Abschnitt; ohne Uhrzeit steht vorn nur der Bereitstellungsort, hinten keine Zeile dafür
         $plain = app(TripOrderPdf::class)->html($this->order());
         $this->assertStringNotContainsString('Zu- und Ausstiege', $plain);
-        $this->assertStringNotContainsString('Bereitstellung', $plain);
+        $this->assertStringNotContainsString('Bereitstellung beim Kunden', $plain);
+        $this->assertStringNotContainsString('Zugang zum Bus', $plain);
     }
 
     public function test_ausgegeben_zeigt_die_nummer_ohne_entwurfshinweis_und_fremdunternehmer_steht_im_pdf(): void
@@ -221,7 +251,9 @@ class TripOrderPdfTest extends TestCase
             $route = $this->route($stops);
             $route['trip']['stops'][0]['label'] = 'Ritter-Heinrich-Straße 13, 89584 Ehingen (Donau)';
             $route['trip']['stops'][$stops - 1]['label'] = 'Alexander-von-Humboldt-Straße 113, 01936 Königsbrück';
-            $pages = $this->pages($this->order(['route' => $route, 'number' => 'FA-2027-0000'.$stops, 'departure_at' => '2027-05-10 04:00:00', 'staging_at' => '2027-05-10 03:45:00'], $stops));
+            $pages = $this->pages($this->order(['route' => $route, 'number' => 'FA-2027-0000'.$stops, 'departure_at' => '2027-05-10 04:00:00', 'staging_at' => '2027-05-10 03:45:00',
+                // alle Zeilen und eine lange Adresse: So voll wird das Erfassungsblatt höchstens bei einer Strecke
+                'return_at' => '2027-05-12 14:00:00', 'return_arrival_at' => '2027-05-12 17:00:00', 'depot_place' => 'Bottenschein Ehingen, Ulmer Str. 34, 89584 Ehingen (Donau)'], $stops));
             $total = count($pages);
 
             $this->assertGreaterThanOrEqual(2, $total, "$stops Halte");

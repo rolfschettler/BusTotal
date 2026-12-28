@@ -141,11 +141,31 @@ class JourneyTest extends TestCase
 
     public function test_angebot_von_hand_bekommt_eine_reise_eine_rechnung_von_hand_nicht(): void
     {
-        $make = fn (string $type) => $this->as(Role::Buchhaltung)->postJson('/api/documents', ['type' => $type, 'subject' => 'Ausflug Prag', 'service_date_from' => '2027-05-10', 'lines' => $this->lines()])->assertCreated();
+        $make = fn (string $type) => $this->as(Role::Buchhaltung)->postJson('/api/documents', ['type' => $type, 'subject' => 'Ausflug Prag', 'service_date_from' => '2027-05-10', 'service_date_to' => '2027-05-10', 'lines' => $this->lines()])->assertCreated();
 
         $make('angebot')->assertJsonPath('journey.title', 'Ausflug Prag')->assertJsonPath('journey.date_from', '2027-05-10')->assertJsonCount(1, 'journey.sections');
         $make('rechnung')->assertJsonPath('journey', null);
         $this->assertDatabaseCount('journeys', 1);
+    }
+
+    public function test_angebot_von_hand_nennt_ziel_und_bereitstellung_bis_in_den_fahrtauftrag(): void
+    {
+        $customer = $this->customer();
+        $data = ['customer_id' => $customer->id, 'subject' => 'Ausflug Prag', 'service_date_from' => '2027-05-10', 'service_date_to' => '2027-05-11', 'lines' => $this->lines()];
+        $offer = $this->as(Role::Admin)->postJson('/api/documents', ['type' => 'angebot', 'pickup_place' => 'Schulhof', 'destination' => 'Pragg'] + $data)
+            ->assertCreated()->assertJsonPath('by_hand.destination', 'Pragg')->json();
+        $this->putJson("/api/documents/{$offer['id']}", ['destination' => 'Prag'] + $data)->assertOk()->assertJsonPath('by_hand', ['pickup_place' => 'Schulhof', 'destination' => 'Prag']);
+
+        // Ohne Rückkehr oder mit einer Rückkehr vor der Abreise geht es nicht
+        $this->putJson("/api/documents/{$offer['id']}", ['service_date_to' => null] + $data)->assertUnprocessable()->assertJsonValidationErrors(['service_date_to']);
+        $this->putJson("/api/documents/{$offer['id']}", ['service_date_to' => '2027-05-09'] + $data)->assertUnprocessable()->assertJsonValidationErrors(['service_date_to']);
+
+        $documents = app(\App\Services\DocumentService::class);
+        $order = $documents->convert($documents->finalize(\App\Models\Document::findOrFail($offer['id'])), \App\Enums\DocumentType::Auftragsbestaetigung);
+        $documents->finalize($order);
+        $trip = \App\Models\TripOrder::firstOrFail();
+        $this->getJson("/api/trip-orders/{$trip->id}")->assertOk()->assertJsonPath('destination', 'Prag')->assertJsonPath('legs.0.pickup_place', 'Schulhof');
+        $this->getJson('/api/trip-orders')->assertOk()->assertJsonPath('data.0.destination', 'Prag');
     }
 
     public function test_der_kunde_im_entwurf_gilt_auch_fuer_die_reise_und_der_zeitraum_bleibt(): void
@@ -154,13 +174,13 @@ class JourneyTest extends TestCase
         $customer = $this->customer();
 
         $this->as(Role::Disponent)->putJson("/api/documents/{$quote['id']}", [
-            'customer_id' => $customer->id, 'service_date_from' => '2027-05-11', 'lines' => $this->lines(),
+            'customer_id' => $customer->id, 'service_date_from' => '2027-05-11', 'service_date_to' => $quote['service_date_to'], 'lines' => $this->lines(),
         ])->assertOk();
 
         $journey = Journey::firstOrFail();
         $this->assertSame($customer->id, $journey->customer_id);
         $this->assertSame('2027-05-11', $journey->date_from->toDateString());
-        $this->assertSame('2027-05-12', $journey->date_to->toDateString(), 'Das Ende der Tour geht nicht verloren, wenn der Beleg keins hat.');
+        $this->assertSame('2027-05-12', $journey->date_to->toDateString(), 'Das Ende der Tour steht als Rückkehr im Angebot.');
     }
 
     public function test_folgebelege_und_storno_bleiben_in_derselben_reise(): void
@@ -195,7 +215,7 @@ class JourneyTest extends TestCase
         $order = $this->as(Role::Buchhaltung)->postJson("/api/documents/{$quote['id']}/convert", ['type' => 'auftragsbestaetigung'])->assertCreated()->json();
 
         $this->as(Role::Buchhaltung)->putJson("/api/documents/{$order['id']}", [
-            'customer_id' => null, 'service_date_from' => '2030-01-01', 'lines' => $this->lines(),
+            'customer_id' => null, 'service_date_from' => '2030-01-01', 'service_date_to' => '2030-01-01', 'lines' => $this->lines(),
         ])->assertOk();
 
         $journey = Journey::firstOrFail();

@@ -17,9 +17,11 @@ describe('Ablauf des Fahrtauftrags', () => {
   it('folgt dem Schritt, den der Server nennt, und speichert vorher', () => {
     const at = (step: string, label: string | null, over: Partial<TripOrder> = {}, dirty = false) =>
       nextStepAction(order({ next_step: { step, label, text: 'Grund', soon: false } as TripOrder['next_step'], ...over }), { dirty, readOnly: false });
-    expect(at('einteilen', 'Einteilen', { missing_text: 'Es fehlt noch: Uhrzeiten.' })).toEqual(jasmine.objectContaining({ kind: 'plan', text: 'Es fehlt noch: Uhrzeiten.' }));
-    expect(at('einteilen', 'Einteilen', { status: 'ausgegeben' })?.text).toContain('neu eingeteilt');
-    expect(at('einteilen', 'Einteilen', {}, true)?.kind).toBe('save');
+    expect(at('einteilen', 'Disponieren', { missing_text: 'Angaben fehlen: Uhrzeiten.' })).toEqual(jasmine.objectContaining({ kind: 'plan', text: 'Angaben fehlen: Uhrzeiten.' }));
+    expect(at('einteilen', 'Disponieren', { status: 'ausgegeben' })?.text).toContain('neu eingeteilt');
+    expect(at('einteilen', 'Disponieren', {}, true)?.kind).toBe('save');
+    expect(at('einteilen', 'Disponieren')?.hint).toContain('Bus und Fahrer');
+    expect(at('einteilen', 'Angaben eintragen')?.hint).toContain('Ziel und Terminen');
     expect(at('ausgeben', 'An Fahrer ausgeben')?.kind).toBe('issue');
     expect(at('abwarten', null, { status: 'ausgegeben' })?.kind).toBe('print');
     expect(at('abwarten', null, { status: 'ausgegeben', changed_at: '2027-05-01' })?.text).toContain('Drucken Sie ihn neu');
@@ -27,6 +29,16 @@ describe('Ablauf des Fahrtauftrags', () => {
     expect(at('berechnen', 'Rechnung erstellen')?.kind).toBe('open');
     expect(at('einteilen', null)).toBeNull();
     expect(nextStepAction(order({}), { dirty: false, readOnly: true })).toBeNull();
+  });
+
+  it('sagt, ab wann die Rückerfassung geht, und öffnet sie ab dem ersten Fahrttag', () => {
+    const wait = (report_open: boolean, over: Partial<TripOrder> = {}) => nextStepAction(
+      order({ status: 'ausgegeben', next_step: { step: 'abwarten', label: null, text: 'x', soon: false, report_from: '2027-01-01', report_open }, ...over }), { dirty: false, readOnly: false })!;
+    expect(wait(false).kind).toBe('print');
+    expect(wait(false).text).toContain('Ab dem 01.01.2027');
+    expect(wait(false).later).toBe('Danach: Rückerfassung ab 01.01.2027');
+    expect(wait(true).kind).toBe('report');
+    expect(wait(true, { changed_at: '2027-01-01' }).kind).toBe('print');
   });
 
   it('weiß schon beim Tippen, was fehlt', () => {

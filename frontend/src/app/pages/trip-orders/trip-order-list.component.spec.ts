@@ -38,7 +38,7 @@ describe('Fahrtaufträge: was ist zu tun', () => {
     const req = list();
     expect(req.request.params.get('step')).toBe('laufend');
     req.flush(page([
-      row('a', 'entwurf', { step: 'einteilen', label: 'Einteilen', text: 'Bus und Fahrer fehlen', soon: true }),
+      row('a', 'entwurf', { step: 'einteilen', label: 'Disponieren', text: 'Bus und Fahrer fehlen', soon: true }),
       row('b', 'ausgegeben', { step: 'erfassen', label: 'Rückerfassen', text: 'Die Fahrt ist vorbei', soon: true }),
       row('c', 'disponiert', { step: 'abrechnen', label: 'Abrechnen', text: 'Die Fahrt ist vorbei', soon: true }),
       row('d', 'ausgegeben', { step: 'abwarten', label: null, text: 'Beim Fahrer, nach der Fahrt rückerfassen', soon: false }),
@@ -48,7 +48,7 @@ describe('Fahrtaufträge: was ist zu tun', () => {
     const el: HTMLElement = f.nativeElement;
     expect(el.textContent).toContain('Bus und Fahrer fehlen');
     expect(Array.from(el.querySelectorAll('tbody a.btn')).map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
-      ['Einteilen', '/fahrtauftraege/a'], ['Rückerfassen', '/fahrtauftraege/b/rueckerfassung'], ['Abrechnen', '/fahrtauftraege/monatsrechnung'], ['Zahlung erfassen', '/belege/r1#zahlungen'],
+      ['Disponieren', '/fahrtauftraege/a'], ['Rückerfassen', '/fahrtauftraege/b/rueckerfassung'], ['Abrechnen', '/fahrtauftraege/monatsrechnung'], ['Zahlung erfassen', '/belege/r1#zahlungen'],
     ]);
 
     // Ausgegeben, aber noch nicht gefahren: bleibt sichtbar, nur ohne Taste
@@ -89,7 +89,7 @@ describe('Fahrtaufträge: was ist zu tun', () => {
 
   it('zeigt auf der Startseite eine einzige Liste mit Grund und Taste je Zeile', () => {
     const f = create(WorkListTileComponent);
-    const item = (over: object) => ({ kind: 'trip', id: 't', title: 'T', number: null, customer: 'Schule', date_from: '2027-01-06', date_to: '2027-01-06', count: 1, step: 'einteilen', text: 'x', action: 'Einteilen', tone: null, ...over });
+    const item = (over: object) => ({ kind: 'trip', id: 't', title: 'T', number: null, customer: 'Schule', date_from: '2027-01-06', date_to: '2027-01-06', count: 1, step: 'einteilen', text: 'x', action: 'Disponieren', tone: null, ...over });
     http.expectOne((r) => r.url === '/api/worklist').flush({ current_page: 1, last_page: 2, total: 18, later: 3, later_processes: 2, until: '2027-01-26', data: [
       item({ id: 't1', title: 'Ausflug 10 Klasse', number: 'FA-6', step: 'abwarten', text: 'Beim Fahrer', action: null }),
       item({ id: 't2', step: 'erfassen', action: 'Rückerfassen' }),

@@ -4,6 +4,7 @@ import { Component, OnInit, inject, input, output, signal } from '@angular/core'
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ContactNote, ContactsResponse, DocumentService } from '../../core/document.service';
 import { fieldErrors, httpErrorText } from '../../core/http-error';
+import { FormErrorsDirective } from '../../shared/form-errors.directive';
 
 /**
  * Kontakte zu einem festgeschriebenen Angebot: Hat der Kunde reagiert, wann wird nachgefasst. Das Angebot bleibt unverändert (GoBD),
@@ -12,7 +13,7 @@ import { fieldErrors, httpErrorText } from '../../core/http-error';
  */
 @Component({
   selector: 'app-document-contacts',
-  imports: [DatePipe, ReactiveFormsModule],
+  imports: [FormErrorsDirective, DatePipe, ReactiveFormsModule],
   template: `
     <div class="form-area mb-3">
       <div class="section-title fs-4">Kunde und Nachfassen</div>
@@ -62,7 +63,7 @@ import { fieldErrors, httpErrorText } from '../../core/http-error';
         @if (!formOpen()) {
           <button type="button" class="btn btn-outline-primary" (click)="openForm()">Kontakt eintragen</button>
         } @else {
-          <form [formGroup]="form" (ngSubmit)="save()" novalidate>
+          <form [formGroup]="form" (ngSubmit)="save()" [(appFormErrors)]="fieldError" [submitted]="submitted()" novalidate>
             <div class="row g-2">
               <div class="col-12"><div class="section-title fs-4">Kontakt eintragen</div></div>
               <div class="col-12 col-lg-4">

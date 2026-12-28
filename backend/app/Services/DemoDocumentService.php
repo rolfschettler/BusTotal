@@ -97,7 +97,10 @@ class DemoDocumentService
         $offer = $this->documents->createDraft(DocumentType::Angebot, [
             'customer_id' => $customer->id,
             'subject' => ['Busfahrt Ulm – Salzburg', 'Klassenfahrt Berlin', 'Vereinsausflug Bodensee', 'Tagesfahrt Europa-Park', 'Busfahrt Hamburg – Sylt'][$n % 5],
-            'service_date_from' => $start->copy()->addDays(in_array($kind, ['angebot_entwurf', 'angebot', 'bestaetigt'], true) ? 40 : 4)->toDateString(),
+            'pickup_place' => 'Busbahnhof',
+            'destination' => ['Salzburg', 'Berlin', 'Bodensee', 'Europa-Park, Rust', 'Sylt'][$n % 5],
+            'service_date_from' => $day = $start->copy()->addDays(in_array($kind, ['angebot_entwurf', 'angebot', 'bestaetigt'], true) ? 40 : 4)->toDateString(),
+            'service_date_to' => $day,
             'document_date' => $start->toDateString(),
         ], [['title' => 'Busfahrt, 1 Reisebus', 'quantity' => 1, 'unit' => 'Fahrt', 'unit_price' => $price, 'tax_rate' => 19]]);
 

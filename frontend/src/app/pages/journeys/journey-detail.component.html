@@ -22,7 +22,7 @@
   </div>
   @if (editing()) {
       <div class="mb-2" style="max-width: 40rem">
-        <label class="form-label small mb-1" for="journeyTitle">Name der Reise</label>
+        <label class="form-label small mb-1" for="journeyTitle">Name der Reise <span class="text-danger">*</span></label>
         <div class="input-group">
           <input #titleInput id="journeyTitle" type="text" class="form-control" maxlength="150" autocomplete="off"
                  [class.is-invalid]="!!renameError()" [ngModel]="draftTitle()" (ngModelChange)="draftTitle.set($event)"
@@ -103,6 +103,9 @@
                 @else if (canChange()) {
                   <a class="d-block small" routerLink="/streckenplanung" [queryParams]="{ journey: j.id, section: s.id, focus: 'date' }">Datum eintragen</a>
                 } @else { <div class="small text-body-secondary">Kein Datum</div> }
+                @if (!s.trip && (s.pickup_place || s.destination)) {
+                  <div class="small text-body-secondary">{{ s.pickup_place || '?' }} → {{ s.destination || '?' }}</div>
+                }
                 @if (s.own) {
                   <div class="small text-body-secondary">Von Hand eingetragen, ohne Tour</div>
                 }

@@ -1,4 +1,4 @@
-<!-- Rahmen: Seitenleiste links (nach dem Arbeitsablauf), daneben die Arbeitsfläche. Start erreicht man über den Firmennamen. -->
+<!-- Rahmen: Seitenleiste links (nach dem Arbeitsablauf), daneben die Arbeitsfläche. Die Startseite steht als „Was steht an?“ oben im Menü, der Firmenname führt auch dorthin. -->
 <div class="app-shell">
   <aside class="app-side">
     <a routerLink="/" class="app-brand" title="Start" [attr.aria-label]="brand.name() + ', zur Startseite'">
@@ -12,6 +12,7 @@
 
       <nav aria-label="Hauptmenü">
         <div class="app-menu">
+          <a class="app-link" routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }" title="Was steht an? Alles, was in nächster Zeit zu tun ist"><i class="bi bi-list-check" aria-hidden="true"></i><span class="app-label">Was steht an?</span></a>
           <a class="app-link" routerLink="/reisen" routerLinkActive="active" title="Reisen"><i class="bi bi-suitcase2" aria-hidden="true"></i><span class="app-label">Reisen</span></a>
           <a class="app-link" routerLink="/belege" routerLinkActive="active" title="Belege"><i class="bi bi-file-earmark-text" aria-hidden="true"></i><span class="app-label">Belege</span></a>
           <a class="app-link" routerLink="/fahrtauftraege" routerLinkActive="active" title="Fahrtaufträge"><i class="bi bi-clipboard-check" aria-hidden="true"></i><span class="app-label">Fahrtaufträge</span></a>

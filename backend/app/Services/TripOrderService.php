@@ -32,20 +32,20 @@ class TripOrderService
      * Fahrzeug (eigenes oder Fremdunternehmer), Fahrer 1 und 2 und die Eckdaten zuweisen. Prüfungen sind **Warnungen** (siehe
      * warnings()), nie eine Sperre: Der Disponent entscheidet. Hart abgelehnt werden nur unmögliche Angaben.
      *
-     * Nach dem Ausgeben (Nummer vergeben) ist jede Änderung an Fahrzeug, Fahrern und Terminen nur mit Begründung möglich und wird
-     * protokolliert. Erledigte und abgerechnete Aufträge sind gesperrt.
+     * Nach dem Ausgeben (Nummer vergeben) wird jede Änderung an Fahrzeug, Fahrern und Terminen mit `changed_at` vermerkt und
+     * protokolliert: Die Oberfläche erinnert daran, neu zu drucken und den Fahrer zu informieren. Erledigte und abgerechnete Aufträge sind gesperrt.
      *
-     * @param  array<string, mixed>  $data  Schlüssel aus TripOrder::$fillable, dazu `legs`: je Strecke `id` und Zeiten (TripOrderLeg::MOMENTS)
+     * @param  array<string, mixed>  $data  Schlüssel aus TripOrder::$fillable, dazu `legs`: je Strecke `id`, Ziel, Tage und Zeiten (TripOrderLeg::MOMENTS)
      *                                      oder `boardings`; fehlende Schlüssel bleiben unverändert
      * @param  array<string, ?string>|null  $base  Einteilung, die der Benutzer beim Ändern vor sich hatte (Schlüssel aus self::BASE). Hat
      *                                             inzwischen jemand anders eingeteilt, wird nichts überschrieben.
      */
-    public function assign(TripOrder $order, array $data, ?string $reason = null, ?array $base = null): TripOrder
+    public function assign(TripOrder $order, array $data, ?array $base = null): TripOrder
     {
         $legs = (array) ($data['legs'] ?? []);
         unset($data['legs']);
 
-        return DB::transaction(function () use ($order, $data, $legs, $reason, $base) {
+        return DB::transaction(function () use ($order, $data, $legs, $base) {
             $order = TripOrder::lockForUpdate()->findOrFail($order->id);
 
             $this->assertNotCancelled($order);
@@ -55,17 +55,14 @@ class TripOrderService
 
             $this->assertUnchangedSince($order, $base ?? []);
 
-            $order->fill($data);
+            $order->fill($this->onlyManual($order, $data));
             $this->validateAssignment($order);
             $legsChanged = $this->saveLegs($order, $legs);
 
             $issued = $order->isIssued();
-            $changes = array_diff_key($order->getDirty(), array_flip(['driver_note', 'notes', 'collective_only']));
+            $changes = array_diff_key($order->getDirty(), array_flip(['contact_name', 'contact_phone', 'driver_note', 'notes', 'collective_only']));
             if ($legsChanged) {
                 $changes['legs'] = true;
-            }
-            if ($issued && $changes !== [] && blank($reason)) {
-                $this->fail('Der Fahrtauftrag ist schon ausgegeben. Bitte eine Begründung für die Änderung angeben.');
             }
 
             if ($issued && $changes !== []) {
@@ -74,11 +71,30 @@ class TripOrderService
             $this->builder->refreshStatus($order->syncSpan())->save();
 
             if ($issued && $changes !== []) {
-                AuditLog::record('reassigned', $order, null, ['reason' => $reason, 'fields' => array_keys($changes)]);
+                AuditLog::record('reassigned', $order, null, ['fields' => array_keys($changes)]);
             }
 
             return $order->fresh(['vehicle', 'driver', 'driver2', 'legs.boardings']);
         });
+    }
+
+    /** Vorschläge aus Planung und Kundenstamm werden nicht abgeschrieben: So ziehen sie mit, wenn sie sich dort ändern. */
+    private function onlyManual(TripOrder $order, array $data): array
+    {
+        if (array_key_exists('depot_place', $data)) {
+            $text = trim((string) $data['depot_place']);
+            $data['depot_place'] = $text === '' || $text === $order->plannedDepot() ? null : $text;
+        }
+        if (array_key_exists('contact_name', $data) || array_key_exists('contact_phone', $data)) {
+            $now = $order->contact();
+            $name = trim((string) (array_key_exists('contact_name', $data) ? $data['contact_name'] : $now['name']));
+            $phone = trim((string) (array_key_exists('contact_phone', $data) ? $data['contact_phone'] : $now['phone']));
+            $same = ['name' => $name, 'phone' => $phone] === $order->customerContact();
+            $data['contact_name'] = $same || $name === '' ? null : $name;
+            $data['contact_phone'] = $same || $phone === '' ? null : $phone;
+        }
+
+        return $data;
     }
 
     /** Zwei Benutzer teilen zur selben Zeit ein: Der zweite erfährt, was der erste gespeichert hat, statt es zu überschreiben. */
@@ -140,9 +156,19 @@ class TripOrderService
         $changed = false;
         foreach ($rows as $row) {
             $leg = $legs->get($row['id'] ?? null) ?? $this->fail('Diese Strecke gehört nicht mehr zu diesem Fahrtauftrag. Bitte die Seite neu laden.');
+            // Orte der geplanten Strecke werden nicht abgeschrieben: So ziehen sie mit, wenn sie sich ändert
+            foreach (['pickup_place' => $leg->plannedPickup(), 'destination' => $leg->plannedDestination()] as $field => $planned) {
+                if (array_key_exists($field, $row)) {
+                    $text = trim((string) $row[$field]);
+                    $row[$field] = $text === '' || $text === $planned ? null : $text;
+                }
+            }
             $leg->fill($row);
+            if (blank($leg->return_place) || trim($leg->return_place) === $leg->pickupText()) {
+                $leg->return_place = null;
+            }
             foreach (['date_from' => 'starts_at', 'date_to' => 'ends_at'] as $day => $moment) {
-                if ($leg->isDirty($moment) && $leg->{$moment} !== null) {
+                if ($leg->isDirty([$day, $moment]) && $leg->{$moment} !== null) {
                     $leg->{$day} = $leg->{$moment}->copy()->setTimezone(TripAvailability::TIMEZONE)->toDateString();
                 }
             }
@@ -189,8 +215,9 @@ class TripOrderService
             if ($order->isIssued()) {
                 $this->fail('Dieser Fahrtauftrag ist schon ausgegeben.');
             }
-            if ($order->status !== TripOrderStatus::Disponiert) {
-                $this->fail($this->missingText($order));
+            $missing = $this->missingText($order);
+            if ($missing !== '' || $order->status !== TripOrderStatus::Disponiert) {
+                $this->fail($missing ?: 'Dieser Fahrtauftrag ist noch nicht geplant. Bitte öffnen und speichern Sie ihn.');
             }
 
             // Nach einem Zurücknehmen gilt die alte Nummer weiter: keine Lücke und keine zweite Nummer für denselben Auftrag.
@@ -205,12 +232,12 @@ class TripOrderService
     }
 
     /**
-     * Ausgabe zurücknehmen (zu früh ausgegeben): Der Auftrag ist wieder frei änderbar und behält seine Nummer. Die Begründung steht
-     * mit dem Zeitpunkt der bisherigen Ausgabe im Änderungsprotokoll.
+     * Ausgabe zurücknehmen (zu früh ausgegeben): Der Auftrag ist wieder frei änderbar und behält seine Nummer. Der
+     * Zeitpunkt der bisherigen Ausgabe steht im Änderungsprotokoll.
      */
-    public function revoke(TripOrder $order, string $reason): TripOrder
+    public function revoke(TripOrder $order): TripOrder
     {
-        return DB::transaction(function () use ($order, $reason) {
+        return DB::transaction(function () use ($order) {
             $order = TripOrder::lockForUpdate()->findOrFail($order->id);
 
             $this->assertNotCancelled($order);
@@ -223,7 +250,7 @@ class TripOrderService
                 'status' => TripOrderStatus::Entwurf, 'issued_at' => null, 'issued_by' => null, 'changed_at' => null,
             ]);
             $this->builder->refreshStatus($order)->save();
-            AuditLog::record('issue_revoked', $order, null, ['number' => $order->number, 'reason' => trim($reason), 'issued_at' => $issuedAt]);
+            AuditLog::record('issue_revoked', $order, null, ['number' => $order->number, 'issued_at' => $issuedAt]);
 
             return $order->fresh(['vehicle', 'driver', 'driver2']);
         });
@@ -238,16 +265,18 @@ class TripOrderService
         }
     }
 
-    /** „Es fehlt noch: Fahrer, Uhrzeiten für Dresden – Ulm.“ */
+    /** „Angaben fehlen: Ziel, Uhrzeiten für „Dresden – Ulm“. Noch zu disponieren: Bus, Fahrer.“ */
     public function missingText(TripOrder $order): string
     {
         $m = $order->load('legs')->missing();
-        $parts = array_keys(array_filter(['Bus' => $m['vehicle'], 'Fahrer' => $m['driver']]));
-        if ($m['times'] !== []) {
-            $parts[] = $order->legs->count() === 1 ? 'Uhrzeiten' : 'Uhrzeiten für '.implode(' und ', array_map(fn (string $t) => "„{$t}“", $m['times']));
-        }
+        $of = fn (string $what, array $legs) => $order->legs->count() === 1 ? $what : "$what für ".implode(' und ', array_map(fn (string $t) => "„{$t}“", $legs));
+        $facts = array_filter([$m['destination'] === [] ? null : $of('Ziel', $m['destination']), $m['times'] === [] ? null : $of('Uhrzeiten', $m['times'])]);
+        $crew = array_keys(array_filter(['Bus' => $m['vehicle'], 'Fahrer' => $m['driver']]));
 
-        return $parts === [] ? '' : 'Es fehlt noch: '.implode(', ', $parts).'.';
+        return implode(' ', array_filter([
+            $facts === [] ? null : 'Angaben fehlen: '.implode(', ', $facts).'.',
+            $crew === [] ? null : 'Noch zu disponieren: '.implode(', ', $crew).'.',
+        ]));
     }
 
     /** @param Collection<int, TripOrderLeg> $legs in ihrer Reihenfolge */
@@ -261,6 +290,9 @@ class TripOrderService
                 $labels['start'] => $leg->starts_at,
                 'Bereitstellung' => $leg->staging_at,
                 'Abfahrt beim Kunden' => $leg->departure_at,
+                'Ankunft am Ziel (geschätzt)' => $leg->hasArrival() ? $leg->arrival_at : null,
+                'Abfahrt zur Rückfahrt' => $leg->return_at,
+                'Ankunft nach der Rückfahrt (geschätzt)' => $leg->hasReturnArrival() ? $leg->return_arrival_at : null,
                 $labels['end'] => $leg->ends_at,
             ]);
             // Steht der Bus schon am Ziel, steigen die Gäste vor der Abfahrt ein

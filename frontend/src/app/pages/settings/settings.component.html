@@ -25,7 +25,7 @@
   @case ('firma') {
     <!-- Formular-Muster (docs/ClaudeCodePatterns/EditFormPattern.md): .form-page begrenzt die Breite und hält die Tastenleiste -->
     <div class="form-page form-page-record">
-      <form id="companyForm" class="form-area" [formGroup]="company" (ngSubmit)="saveCompany()" novalidate>
+      <form id="companyForm" class="form-area" [formGroup]="company" (ngSubmit)="saveCompany()" [(appFormErrors)]="fieldErrors" [submitted]="formSubmitted()" novalidate>
       <div class="form-columns">
       <div class="form-col">
         <section class="form-section">
@@ -237,16 +237,16 @@
         <tbody>
           @for (t of taxRates(); track t.id) {
             <tr>
-              <td><input class="form-control form-control-sm" [(ngModel)]="t.name" [disabled]="!canEdit()" [attr.aria-label]="'Bezeichnung ' + t.name" /></td>
-              <td><input type="number" step="0.01" class="form-control form-control-sm" [(ngModel)]="t.rate" [disabled]="!canEdit()" aria-label="Satz in Prozent" /></td>
+              <td><input class="form-control form-control-sm" [class.is-invalid]="!!rowText('tax' + t.id, 'name')" [(ngModel)]="t.name" (ngModelChange)="rowError.set(null)" [disabled]="!canEdit()" [attr.aria-label]="'Bezeichnung ' + t.name" /><div class="invalid-feedback">{{ rowText('tax' + t.id, 'name') }}</div></td>
+              <td><input type="number" step="0.01" class="form-control form-control-sm" [class.is-invalid]="!!rowText('tax' + t.id, 'rate')" [(ngModel)]="t.rate" (ngModelChange)="rowError.set(null)" [disabled]="!canEdit()" aria-label="Satz in Prozent" /><div class="invalid-feedback">{{ rowText('tax' + t.id, 'rate') }}</div></td>
               <td><input type="checkbox" class="form-check-input" [(ngModel)]="t.active" [disabled]="!canEdit()" aria-label="Aktiv" /></td>
               <td>@if (canEdit()) { <button class="btn btn-sm btn-outline-primary" (click)="saveTax(t)">Speichern</button> }</td>
             </tr>
           }
           @if (canEdit()) {
             <tr class="table-light">
-              <td><input class="form-control form-control-sm" [(ngModel)]="newTax.name" placeholder="Neue Bezeichnung" aria-label="Neue Bezeichnung" /></td>
-              <td><input type="number" step="0.01" class="form-control form-control-sm" [(ngModel)]="newTax.rate" aria-label="Neuer Satz" /></td>
+              <td><input class="form-control form-control-sm" [class.is-invalid]="!!rowText('taxNew', 'name')" [(ngModel)]="newTax.name" (ngModelChange)="rowError.set(null)" placeholder="Neue Bezeichnung" aria-label="Neue Bezeichnung" /><div class="invalid-feedback">{{ rowText('taxNew', 'name') }}</div></td>
+              <td><input type="number" step="0.01" class="form-control form-control-sm" [class.is-invalid]="!!rowText('taxNew', 'rate')" [(ngModel)]="newTax.rate" (ngModelChange)="rowError.set(null)" aria-label="Neuer Satz" /><div class="invalid-feedback">{{ rowText('taxNew', 'rate') }}</div></td>
               <td></td>
               <td><button class="btn btn-sm btn-primary" (click)="addTax()" [disabled]="!newTax.name">Anlegen</button></td>
             </tr>
@@ -268,11 +268,11 @@
           @for (r of ranges(); track r.id) {
             <tr>
               <td>{{ r.label }}</td>
-              <td><input class="form-control form-control-sm" style="width: 80px" [(ngModel)]="r.prefix" [disabled]="!canEdit()" aria-label="Präfix" /></td>
+              <td><input class="form-control form-control-sm" style="width: 80px" [class.is-invalid]="!!rowText('nr' + r.id, 'prefix')" [(ngModel)]="r.prefix" (ngModelChange)="rowError.set(null)" [disabled]="!canEdit()" aria-label="Präfix" /><div class="invalid-feedback">{{ rowText('nr' + r.id, 'prefix') }}</div></td>
               <td><input type="checkbox" class="form-check-input" [(ngModel)]="r.include_year" [disabled]="!canEdit()" aria-label="Jahr in Nummer" /></td>
-              <td><input type="number" min="1" max="10" class="form-control form-control-sm" style="width: 80px" [(ngModel)]="r.padding" [disabled]="!canEdit()" aria-label="Stellen" /></td>
+              <td><input type="number" min="1" max="10" class="form-control form-control-sm" style="width: 80px" [class.is-invalid]="!!rowText('nr' + r.id, 'padding')" [(ngModel)]="r.padding" (ngModelChange)="rowError.set(null)" [disabled]="!canEdit()" aria-label="Stellen" /><div class="invalid-feedback">{{ rowText('nr' + r.id, 'padding') }}</div></td>
               <td><input type="checkbox" class="form-check-input" [(ngModel)]="r.reset_yearly" [disabled]="!canEdit()" aria-label="Jährlich neu beginnen" /></td>
-              <td><input type="number" min="1" class="form-control form-control-sm" style="width: 110px" [(ngModel)]="r.next_number" [disabled]="!canEdit()" aria-label="Nächste Nummer" /></td>
+              <td><input type="number" min="1" class="form-control form-control-sm" style="width: 110px" [class.is-invalid]="!!rowText('nr' + r.id, 'next_number')" [(ngModel)]="r.next_number" (ngModelChange)="rowError.set(null)" [disabled]="!canEdit()" aria-label="Nächste Nummer" /><div class="invalid-feedback">{{ rowText('nr' + r.id, 'next_number') }}</div></td>
               <td><code>{{ r.preview }}</code></td>
               <td>@if (canEdit()) { <button class="btn btn-sm btn-outline-primary" (click)="saveRange(r)">Speichern</button> }</td>
             </tr>
@@ -293,9 +293,9 @@
         <tbody>
           @for (d of depots(); track d.id) {
             <tr>
-              <td><input class="form-control form-control-sm" [(ngModel)]="d.name" [disabled]="!canEdit() || d.busy" [attr.aria-label]="'Name ' + d.savedName" /></td>
+              <td><input class="form-control form-control-sm" [(ngModel)]="d.name" (ngModelChange)="rowError.set(null)" [class.is-invalid]="!!rowText('hof' + d.id, 'name')" [disabled]="!canEdit() || d.busy" [attr.aria-label]="'Name ' + d.savedName" /><div class="invalid-feedback">{{ rowText('hof' + d.id, 'name') }}</div></td>
               <td>
-                <input class="form-control form-control-sm" [(ngModel)]="d.address" (ngModelChange)="d.choices = null; d.error = null" [disabled]="!canEdit() || d.busy" [attr.aria-label]="'Adresse ' + d.savedName" />
+                <input class="form-control form-control-sm" [(ngModel)]="d.address" [class.is-invalid]="!!d.error" (ngModelChange)="d.choices = null; d.error = null" [disabled]="!canEdit() || d.busy" [attr.aria-label]="'Adresse ' + d.savedName" />
                 @if (d.error) {
                   <div class="text-danger small mt-1">{{ d.error }}</div>
                 } @else if (d.place) {
@@ -322,9 +322,9 @@
           }
           @if (canEdit()) {
             <tr class="table-light">
-              <td><input class="form-control form-control-sm" [(ngModel)]="newDepot.name" placeholder="Neuer Betriebshof" aria-label="Name des neuen Betriebshofs" /></td>
+              <td><input class="form-control form-control-sm" [(ngModel)]="newDepot.name" [class.is-invalid]="!!rowText('hofNew', 'name')" (ngModelChange)="rowError.set(null)" placeholder="Neuer Betriebshof" aria-label="Name des neuen Betriebshofs" /><div class="invalid-feedback">{{ rowText('hofNew', 'name') }}</div></td>
               <td>
-                <input class="form-control form-control-sm" [(ngModel)]="newDepot.address" (ngModelChange)="newDepotChoices.set(null); newDepotError.set(null)" placeholder="Straße, Postleitzahl, Ort" aria-label="Adresse des neuen Betriebshofs" />
+                <input class="form-control form-control-sm" [(ngModel)]="newDepot.address" [class.is-invalid]="!!newDepotError()" (ngModelChange)="newDepotChoices.set(null); newDepotError.set(null)" placeholder="Straße, Postleitzahl, Ort" aria-label="Adresse des neuen Betriebshofs" />
                 @if (newDepotError(); as ne) { <div class="text-danger small mt-1">{{ ne }}</div> }
                 <app-place-hits label="den neuen Betriebshof" [open]="!!newDepotChoices()" [choices]="newDepotChoices()" (pick)="addDepot($event)" (keydown.escape)="newDepotChoices.set(null)" />
               </td>
@@ -344,7 +344,7 @@
   @case ('dienste') {
     <!-- Formular-Muster (docs/ClaudeCodePatterns/EditFormPattern.md), Drittelraster -->
     <div class="form-page">
-      <form id="servicesForm" class="form-area" (ngSubmit)="saveServiceKey()" novalidate>
+      <form id="servicesForm" class="form-area" (ngSubmit)="saveServiceKey()" [(appFormErrors)]="fieldErrors" novalidate>
         <div class="row g-3">
 
           <div class="col-12"><div class="section-title">Routing und Adresssuche <app-help-link topic="einstellungen" anchor="dienste" label="Dienste" /></div></div>
@@ -375,7 +375,7 @@
 
           <div class="col-12 col-lg-8">
             <label class="form-label" for="s_ors_key">Eigener Schlüssel</label>
-            <input class="form-control" id="s_ors_key" name="serviceKey" type="password" autocomplete="new-password" [(ngModel)]="serviceKey" [disabled]="!canEdit() || serviceBusy()" />
+            <input class="form-control" id="s_ors_key" name="serviceKey" data-field="api_key" type="password" autocomplete="new-password" [(ngModel)]="serviceKey" [disabled]="!canEdit() || serviceBusy()" />
             <div class="form-text">
               Kostenlos beantragen bei openrouteservice.org (Konto, Dashboard, Token). Der Schlüssel wird verschlüsselt gespeichert und nie wieder angezeigt.
               Ein neuer Schlüssel ersetzt den bisherigen.
@@ -413,7 +413,7 @@
   @case ('preise') {
     <!-- Formular-Muster, siehe docs/ClaudeCodePatterns/EditFormPattern.md -->
     <div class="form-page">
-      <form id="pricingForm" class="form-area" [formGroup]="pricing" (ngSubmit)="savePricing()" novalidate>
+      <form id="pricingForm" class="form-area" [formGroup]="pricing" (ngSubmit)="savePricing()" [(appFormErrors)]="fieldErrors" [submitted]="pricingSubmitted()" novalidate>
         <div class="row g-3">
 
           <div class="col-12">

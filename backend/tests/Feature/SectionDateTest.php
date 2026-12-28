@@ -47,7 +47,7 @@ class SectionDateTest extends TestCase
     private function save(string $documentId, string $from, ?string $to = null): void
     {
         $lines = $this->as()->getJson("/api/documents/{$documentId}")->json('lines');
-        $this->as()->putJson("/api/documents/{$documentId}", ['service_date_from' => $from, 'service_date_to' => $to, 'lines' => $lines])->assertOk();
+        $this->as()->putJson("/api/documents/{$documentId}", ['service_date_from' => $from, 'service_date_to' => $to ?? $from, 'lines' => $lines])->assertOk();
     }
 
     private function addSection(Journey $journey, string $kind, array $over = []): string

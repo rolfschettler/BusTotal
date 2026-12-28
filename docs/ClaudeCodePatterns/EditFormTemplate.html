@@ -29,7 +29,7 @@
   }
 
   <!-- Die Tasten stehen NICHT im Formular, sondern in .form-bar -->
-  <form id="mainForm" class="form-area" [formGroup]="form" (ngSubmit)="save()" novalidate>
+  <form id="mainForm" class="form-area" [formGroup]="form" (ngSubmit)="save()" [(appFormErrors)]="fieldErrors" [submitted]="formSubmitted()" novalidate>
     <!-- Optional: Kernblock mit den wichtigsten Feldern (nur wenn der Nutzer Kernfelder benannt hat)
     <section class="form-section form-core">
       <h2 class="section-title">…</h2>

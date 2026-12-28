@@ -3,18 +3,17 @@ import { DatePipe } from '@angular/common';
 import { Component, ElementRef, OnInit, computed, inject, signal } from '@angular/core';
 import { FormArray, FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { FormErrorsDirective } from '../../shared/form-errors.directive';
 import { EmptyDateDirective } from '../../shared/empty-date.directive';
-import { NgbModal } from '@ng-bootstrap/ng-bootstrap';
 import { BackNavigation } from '../../core/back-navigation.service';
 import { ConfirmService } from '../../core/confirm.service';
 import { useFormPage } from '../../core/form-page';
-import { httpErrorText } from '../../core/http-error';
+import { fieldErrors, httpErrorText } from '../../core/http-error';
 import { ReportBorder, ReportCost, ReportExtra, ReportInput, ReportTime, TripReportData, TripReportService } from '../../core/trip-report.service';
-import { statusBadge } from '../../core/trip-order.service';
+import { statusBadge, tripStepLink } from '../../core/trip-order.service';
 import { HelpLinkComponent } from '../../help/help-link.component';
-import { askReason } from '../../shared/reason-modal.component';
 import { TripOrderStepsComponent } from './trip-order-steps.component';
-import { NextAction, reportAction } from './trip-order-steps';
+import { NextAction, nextStepAction, reportAction } from './trip-order-steps';
 import { completeSummary, drivenKm, drivenTotal, kmBetween, plannedText, plannedValue } from './trip-report';
 
 /**
@@ -23,7 +22,7 @@ import { completeSummary, drivenKm, drivenTotal, kmBetween, plannedText, planned
  */
 @Component({
   selector: 'app-trip-report',
-  imports: [DatePipe, ReactiveFormsModule, RouterLink, HelpLinkComponent, TripOrderStepsComponent, EmptyDateDirective],
+  imports: [FormErrorsDirective, DatePipe, ReactiveFormsModule, RouterLink, HelpLinkComponent, TripOrderStepsComponent, EmptyDateDirective],
   templateUrl: './trip-report.component.html',
   host: { class: 'form-page form-page-record' },
 })
@@ -35,13 +34,13 @@ export class TripReportComponent implements OnInit {
   private router = inject(Router);
   private backNav = inject(BackNavigation);
   private confirm = inject(ConfirmService);
-  private modals = inject(NgbModal);
 
   id = '';
   data = signal<TripReportData | null>(null);
   loading = signal(true);
   saving = signal(false);
   message = signal<{ ok: boolean; text: string } | null>(null);
+  fieldErrors = signal<Record<string, string>>({});
 
   readonly badge = statusBadge;
   readOnly = computed(() => !this.data()?.report.editable);
@@ -162,6 +161,7 @@ export class TripReportComponent implements OnInit {
 
   private apply(d: TripReportData) {
     this.data.set(d);
+    this.fieldErrors.set({});
     const fill = (name: 'legs' | 'borders' | 'extras' | 'costs', rows: FormGroup[]) => {
       const list: FormArray<FormGroup> = this.form.controls[name];
       list.clear({ emitEvent: false });
@@ -186,10 +186,30 @@ export class TripReportComponent implements OnInit {
       actual_passengers: v.actual_passengers?.trim() || null,
       report_notes: v.report_notes?.trim() || null,
       legs: (v.legs as { id: string; times: object[] }[]).map((l) => ({ id: l.id, times: l.times.map((r) => clean<ReportTime>(r)) })),
-      borders: v.borders.map((r) => clean<ReportBorder>(r as object)).filter((r) => r.country || r.km_in !== null || r.km_out !== null),
-      extras: v.extras.map((r) => clean<ReportExtra>(r as object)).filter((r) => r.title || r.amount !== null || r.quantity),
-      costs: v.costs.map((r) => clean<ReportCost>(r as object)).filter((r) => r.amount !== null || r.receipt_no),
+      borders: v.borders.map((r) => clean<ReportBorder>(r as object)).filter(this.filled.borders),
+      extras: v.extras.map((r) => clean<ReportExtra>(r as object)).filter(this.filled.extras),
+      costs: v.costs.map((r) => clean<ReportCost>(r as object)).filter(this.filled.costs),
     };
+  }
+
+  /** Welche Zusatzzeilen etwas enthalten und gespeichert werden */
+  private readonly filled = {
+    borders: (r: ReportBorder) => !!r.country || r.km_in !== null || r.km_out !== null,
+    extras: (r: ReportExtra) => !!r.title || r.amount !== null || !!r.quantity,
+    costs: (r: ReportCost) => r.amount !== null || !!r.receipt_no,
+  };
+
+  /** Der Server zählt die Zeilen ohne die leeren: zurück auf die Zeile im Formular */
+  private rowErrors(errors: Record<string, string>): Record<string, string> {
+    const v = this.form.getRawValue();
+    const kept = (name: 'borders' | 'extras' | 'costs') =>
+      v[name].map((r, i) => ({ r: Object.fromEntries(Object.entries(r as object).map(([k, x]) => [k, typeof x === 'string' ? x.trim() || null : x])), i }))
+        .filter(({ r }) => (this.filled[name] as (row: unknown) => boolean)(r)).map(({ i }) => i);
+    return Object.fromEntries(Object.entries(errors).map(([key, text]) => {
+      const [name, i, ...rest] = key.split('.');
+      if (name !== 'borders' && name !== 'extras' && name !== 'costs') return [key, text];
+      return [[name, kept(name)[+i] ?? i, ...rest].join('.'), text];
+    }));
   }
 
   save() {
@@ -214,6 +234,12 @@ export class TripReportComponent implements OnInit {
         this.saving.set(false);
         this.apply(d);
         if (d.report.missing.length) {
+          // Anfang und Ende jeder Strecke (nicht beim Fremdunternehmer) und jede Grenze brauchen den km-Stand
+          const missing = [
+            ...(d.order.external_company ? [] : d.report.legs.flatMap((l, i) => [...new Set([0, l.times.length - 1])].filter((t) => l.times[t]?.km == null).map((t) => `legs.${i}.times.${t}.km`))),
+            ...d.report.borders.flatMap((b, i) => (['km_in', 'km_out'] as const).filter((k) => b[k] == null).map((k) => `borders.${i}.${k}`)),
+          ];
+          this.fieldErrors.set(Object.fromEntries(missing.map((k) => [k, 'Bitte angeben.'])));
           this.notify(false, `Gespeichert. Für die Rückerfassung fehlt noch: ${d.report.missing.join(', ')}.`);
           return;
         }
@@ -240,17 +266,20 @@ export class TripReportComponent implements OnInit {
   }
 
   async reopen() {
-    const d = await askReason(this.modals, {
+    const ok = await this.confirm.ask({
       title: 'Rückerfassung zurücknehmen',
       message: 'Der Fahrtauftrag steht danach wieder auf „Ausgegeben“. Ihre Eingaben bleiben erhalten und lassen sich ändern.',
       confirmLabel: 'Zurücknehmen',
-      errorText: 'Die Rückerfassung konnte nicht zurückgenommen werden.',
-      save: (reason) => this.api.reopen(this.id, reason),
+      enterConfirms: true,
     });
-    if (d) {
-      this.apply(d);
-      this.notify(true, 'Rückerfassung zurückgenommen.');
-    }
+    if (!ok) return;
+    this.api.reopen(this.id).subscribe({
+      next: (d) => {
+        this.apply(d);
+        this.notify(true, 'Rückerfassung zurückgenommen.');
+      },
+      error: (e: HttpErrorResponse) => this.notify(false, httpErrorText(e, 'Die Rückerfassung konnte nicht zurückgenommen werden.')),
+    });
   }
 
   /** „Zurück“ oben. Nach ungespeicherten Änderungen fragt `canLeave`. */
@@ -268,12 +297,18 @@ export class TripReportComponent implements OnInit {
   /** Die eine Taste im Kasten „Nächster Schritt“ */
   nextAction(): NextAction | null {
     const d = this.data();
+    // Abgeschlossen: weiter zur Rechnung oder Zahlung, wie im Fahrtauftrag
+    if (d?.order.next_step) return nextStepAction(d.order, { dirty: false, readOnly: true });
     return d ? reportAction({ readOnly: this.readOnly(), dirty: this.form.dirty, missing: d.report.missing.length }) : null;
   }
 
   doNext(kind: NextAction['kind']) {
     if (kind === 'save') this.save();
     else if (kind === 'complete') this.complete();
+    else if (kind === 'open') {
+      const o = this.data()!.order;
+      void this.router.navigate(tripStepLink(o), { fragment: o.next_step?.step === 'zahlung' ? 'zahlungen' : undefined });
+    }
     else {
       // Das erste leere Feld, zuerst in der Tabelle „Zeiten und Kilometer“
       const empty = (selector: string) => Array.from(this.host.nativeElement.querySelectorAll<HTMLInputElement>(selector)).find((f) => !f.value && !f.disabled);
@@ -291,6 +326,7 @@ export class TripReportComponent implements OnInit {
 
   private fail(e: HttpErrorResponse, fallback: string) {
     this.saving.set(false);
+    this.fieldErrors.set(this.rowErrors(fieldErrors(e)));
     this.notify(false, httpErrorText(e, fallback));
   }
 

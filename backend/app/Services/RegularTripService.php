@@ -34,7 +34,7 @@ class RegularTripService
      * Je Termin ein Fahrtauftrag. Einen Termin, den es für diesen Kunden mit gleicher Bezeichnung und Abfahrt schon gibt, legt
      * ein zweiter Klick nicht noch einmal an.
      *
-     * @param  array{customer_id: string, title: string, unit_price: string, trip_kind: string, dates: list<string>, depot_time: string, staging_time: ?string, time: ?string, return_time: string, vehicle_id: ?string, driver_id: ?string}  $data
+     * @param  array{customer_id: string, title: string, pickup_place?: ?string, destination: string, unit_price: string, trip_kind: string, dates: list<string>, depot_time: string, staging_time: ?string, time: ?string, return_time: string, vehicle_id: ?string, driver_id: ?string}  $data
      * @return array{created: int, skipped: int}
      */
     public function createSeries(array $data): array
@@ -55,9 +55,12 @@ class RegularTripService
 
                     return ($m->lt($start) ? $m->addDay() : $m)->utc();
                 };
-                [$staging, $departure, $return] = [$moment($data['staging_time'] ?? null), $moment($data['time'] ?? null), $moment($data['return_time'])];
-                if (($staging?->gt($return)) || ($departure?->gt($return)) || ($staging !== null && $departure !== null && $staging->gt($departure))) {
-                    $this->fail('Die Uhrzeiten passen nicht zusammen. Reihenfolge: Abfahrt Betriebshof, Bereitstellung, Abfahrt beim Kunden, Rückkehr zum Betriebshof.');
+                [$staging, $departure, $arrival, $back, $backArrival, $return] = [$moment($data['staging_time'] ?? null), $moment($data['time'] ?? null), $moment($data['arrival_time'] ?? null), $moment($data['back_time'] ?? null), $moment($data['back_arrival_time'] ?? null), $moment($data['return_time'])];
+                $times = array_map(fn (Carbon $m) => $m->timestamp, array_values(array_filter([$staging, $departure, $arrival, $back, $backArrival, $return])));
+                $sorted = $times;
+                sort($sorted);
+                if ($times !== $sorted) {
+                    $this->fail('Die Uhrzeiten passen nicht zusammen. Reihenfolge: Abfahrt Betriebshof, Bereitstellung, Abfahrt beim Kunden, Ankunft am Ziel, Abfahrt zur Rückfahrt, Ankunft nach der Rückfahrt, Rückkehr zum Betriebshof.');
                 }
                 $depot = $start->copy()->utc();
                 $exists = TripOrder::where('customer_id', $data['customer_id'])->whereNotNull('unit_price')
@@ -76,9 +79,9 @@ class RegularTripService
                     'created_by' => auth()->id(),
                 ])->save();
                 $order->legs()->make()->forceFill([
-                    'position' => 1, 'title' => $data['title'], 'vehicle_type' => $vehicle?->type?->value,
+                    'position' => 1, 'title' => $data['title'], 'pickup_place' => trim($data['pickup_place'] ?? '') ?: null, 'destination' => trim($data['destination']), 'vehicle_type' => $vehicle?->type?->value,
                     'date_from' => $date, 'date_to' => $return->copy()->setTimezone(self::TIMEZONE)->toDateString(),
-                    'starts_at' => $depot, 'staging_at' => $staging, 'departure_at' => $departure, 'ends_at' => $return,
+                    'starts_at' => $depot, 'staging_at' => $staging, 'departure_at' => $departure, 'arrival_at' => $arrival, 'return_at' => $back, 'return_arrival_at' => $backArrival, 'return_place' => trim($data['return_place'] ?? '') ?: null, 'ends_at' => $return,
                 ])->save();
                 $this->builder->refreshStatus($order->syncSpan())->save();
                 $created++;

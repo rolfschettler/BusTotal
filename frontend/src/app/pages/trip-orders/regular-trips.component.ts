@@ -7,11 +7,12 @@ import { BackNavigation } from '../../core/back-navigation.service';
 import { TripKindValue } from '../../core/document.service';
 import { DriverChoice, DriverService } from '../../core/driver.service';
 import { useFormPage } from '../../core/form-page';
-import { httpErrorText } from '../../core/http-error';
+import { fieldErrors, httpErrorText } from '../../core/http-error';
 import { PricingService, PricingSettings } from '../../core/pricing.service';
 import { TripOrderService } from '../../core/trip-order.service';
 import { VehicleChoice, VehicleService } from '../../core/vehicle.service';
 import { HelpLinkComponent } from '../../help/help-link.component';
+import { FormErrorsDirective } from '../../shared/form-errors.directive';
 import { CustomerPickerComponent, PickedCustomer } from '../../shared/customer-picker.component';
 import { EmptyDateDirective } from '../../shared/empty-date.directive';
 import { seriesDates } from './series-dates';
@@ -19,7 +20,7 @@ import { seriesDates } from './series-dates';
 /** „Regelmäßige Fahrten anlegen“ (Werksverkehr): je gewähltem Termin entsteht ein Fahrtauftrag ohne Reise. */
 @Component({
   selector: 'app-regular-trips',
-  imports: [DatePipe, FormsModule, CustomerPickerComponent, HelpLinkComponent, EmptyDateDirective],
+  imports: [FormErrorsDirective, DatePipe, FormsModule, CustomerPickerComponent, HelpLinkComponent, EmptyDateDirective],
   templateUrl: './regular-trips.component.html',
   host: { class: 'form-page' },
 })
@@ -38,11 +39,17 @@ export class RegularTripsComponent implements OnInit {
 
   customer = signal<PickedCustomer | null>(null);
   title = '';
+  pickup = '';
+  destination = '';
   price: number | null = null;
   tripKind: TripKindValue = 'gelegenheit';
   depotTime = '';
   stagingTime = '';
   time = '';
+  arrivalTime = '';
+  backTime = '';
+  backArrivalTime = '';
+  returnPlace = '';
   returnTime = '';
   vehicleId = '';
   driverId = '';
@@ -56,7 +63,8 @@ export class RegularTripsComponent implements OnInit {
   tripKinds = signal<PricingSettings['trip_kinds']>([]);
   vehicles = signal<VehicleChoice[]>([]);
   drivers = signal<DriverChoice[]>([]);
-  submitted = signal(false);
+  /** Fehler je Feld, am Feld rot */
+  errors = signal<Record<string, string>>({});
   saving = signal(false);
   error = signal<string | null>(null);
 
@@ -68,11 +76,22 @@ export class RegularTripsComponent implements OnInit {
     this.driverApi.choices().subscribe((d) => this.drivers.set(d));
   }
 
+  pickCustomer(c: PickedCustomer) {
+    this.customer.set(c);
+    this.clearError('customer_id');
+  }
+
+  private clearError(key: string) {
+    this.errors.update(({ [key]: _gone, ...rest }) => rest);
+  }
+
   toggleDay(day: number) {
+    this.clearError('dates');
     this.weekdays.update((d) => (d.includes(day) ? d.filter((x) => x !== day) : [...d, day]));
   }
 
   toggleDate(date: string) {
+    this.clearError('dates');
     this.skipped.update((s) => {
       const next = new Set(s);
       if (!next.delete(date)) next.add(date);
@@ -81,27 +100,31 @@ export class RegularTripsComponent implements OnInit {
   }
 
   save() {
-    this.submitted.set(true);
     this.error.set(null);
     const customer = this.customer();
-    if (!customer || !this.title.trim() || !(this.price! > 0)) {
-      this.error.set('Bitte Kunde, Bezeichnung und Preis je Fahrt angeben.');
-      return;
-    }
-    if (!this.depotTime || !this.returnTime) {
-      this.error.set('Bitte Abfahrt und Rückkehr am Betriebshof angeben.');
-      return;
-    }
-    if (!this.chosen().length) {
-      this.error.set('Bitte Zeitraum und Wochentage wählen, sodass mindestens ein Termin entsteht.');
+    const errors: Record<string, string> = {
+      ...(customer ? {} : { customer_id: 'Bitte einen Kunden wählen.' }),
+      ...(this.title.trim() ? {} : { title: 'Bitte eine Bezeichnung angeben.' }),
+      ...(this.destination.trim() ? {} : { destination: 'Bitte das Ziel angeben.' }),
+      ...(this.price! > 0 ? {} : { unit_price: 'Bitte den Preis je Fahrt angeben.' }),
+      ...(this.from() ? {} : { from: 'Bitte den ersten Tag angeben.' }),
+      ...(this.to() ? {} : { to: 'Bitte den letzten Tag angeben.' }),
+      ...(this.from() && this.to() && this.to() < this.from() ? { to: 'Der letzte Tag liegt vor dem ersten.' } : {}),
+      ...(this.depotTime ? {} : { depot_time: 'Bitte die Uhrzeit angeben.' }),
+      ...(this.returnTime ? {} : { return_time: 'Bitte die Uhrzeit angeben.' }),
+    };
+    if (!errors['from'] && !errors['to'] && !this.chosen().length) errors['dates'] = 'So entsteht keine Fahrt. Bitte mindestens einen Wochentag im Zeitraum wählen.';
+    this.errors.set(errors);
+    if (!customer || Object.keys(errors).length) {
+      this.error.set('Bitte die markierten Felder korrigieren.');
       return;
     }
     this.saving.set(true);
     this.api
       .createSeries({
-        customer_id: customer.id, title: this.title.trim(), unit_price: this.price!, trip_kind: this.tripKind,
+        customer_id: customer.id, title: this.title.trim(), pickup_place: this.pickup.trim() || null, destination: this.destination.trim(), unit_price: this.price!, trip_kind: this.tripKind,
         dates: this.chosen(),
-        depot_time: this.depotTime, staging_time: this.stagingTime || null, time: this.time || null, return_time: this.returnTime, vehicle_id: this.vehicleId || null, driver_id: this.driverId || null,
+        depot_time: this.depotTime, staging_time: this.stagingTime || null, time: this.time || null, arrival_time: this.arrivalTime || null, back_time: this.backTime || null, back_arrival_time: this.backArrivalTime || null, return_place: this.returnPlace.trim() || null, return_time: this.returnTime, vehicle_id: this.vehicleId || null, driver_id: this.driverId || null,
       })
       .subscribe({
         next: () => {
@@ -110,13 +133,14 @@ export class RegularTripsComponent implements OnInit {
         },
         error: (e: HttpErrorResponse) => {
           this.saving.set(false);
+          this.errors.set(fieldErrors(e));
           this.error.set(httpErrorText(e, 'Die Fahrten konnten nicht angelegt werden.'));
         },
       });
   }
 
   canLeave = useFormPage({
-    unsaved: () => !this.done && (!!this.customer() || this.title.trim() !== '' || this.price !== null || this.from() !== ''),
+    unsaved: () => !this.done && (!!this.customer() || this.title.trim() !== '' || this.destination.trim() !== '' || this.pickup.trim() !== '' || this.price !== null || this.from() !== ''),
     save: () => {
       if (!this.saving()) this.save();
     },

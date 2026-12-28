@@ -85,11 +85,11 @@ class JourneyService
      * Die Reise zu einem Angebot oder Auftrag von Hand: eine Strecke ohne Route, ein Bus. So entsteht auch hier ein Fahrtauftrag, und
      * die Fahrt steht auf der Plantafel. Betreff und Datum folgen dem Beleg (syncFromDraft).
      */
-    public function startByHand(?string $subject, ?string $customerId, ?string $from, ?string $to): Journey
+    public function startByHand(?string $subject, ?string $customerId, ?string $from, ?string $to, array $places = []): Journey
     {
         $title = mb_substr(trim((string) $subject), 0, 150) ?: self::UNTITLED;
         $journey = Journey::create(['title' => $title, 'customer_id' => $customerId, 'date_from' => $from, 'date_to' => $to]);
-        $section = $journey->sections()->create(['position' => 1, 'kind' => SectionKind::Hinfahrt, 'title' => $title, 'start_on' => $from]);
+        $section = $journey->sections()->create(['position' => 1, 'kind' => SectionKind::Hinfahrt, 'title' => $title, 'start_on' => $from] + $places);
         $this->saveVehicles($section, [['type' => null, 'count' => 1]]);
 
         return $journey;
@@ -159,6 +159,10 @@ class JourneyService
         return DB::transaction(function () use ($section, $data, $vehicles, $tour, $figures) {
             $this->assertActive($section->journey_id);
             $section->fill(array_intersect_key($data, array_flip(['title', 'start_on', 'surcharge_percent'])));
+            // Orte trägt nur eine Strecke ohne Route, sonst stehen sie in der Route
+            if ($section->tour_data === null && $tour === null) {
+                $section->fill(array_intersect_key($data, array_flip(['pickup_place', 'destination'])));
+            }
             if ($tour !== null) {
                 $section->fill([
                     'tour_data' => $this->snapshots->fromRequest($tour, $section->title),
@@ -208,6 +212,7 @@ class JourneyService
         return [
             'journey' => ['id' => $journey->id, 'title' => $journey->title],
             'id' => $section->id, 'kind' => $section->kind->value, 'kind_label' => $section->kind->label(), 'title' => $section->title,
+            'pickup_place' => $section->pickup_place, 'destination' => $section->destination,
             'start_on' => $section->start_on?->toDateString(), 'surcharge_percent' => (float) $section->surcharge_percent,
             'vehicles' => $section->vehicles->map(fn ($v) => ['type' => $v->vehicle_type?->value, 'count' => $v->vehicle_count])->all(),
             'figures' => $td ? [
@@ -381,6 +386,8 @@ class JourneyService
                 'id' => $sec->id, 'kind' => $sec->kind->value, 'kind_label' => $sec->kind->label(), 'title' => $sec->title,
                 'start_on' => $sec->start_on?->toDateString(), 'surcharge_percent' => (float) $sec->surcharge_percent,
                 'own' => $sec->ownFigures(),
+                // Nur ohne Route, sonst stehen die Orte in `trip`
+                'pickup_place' => $sec->tour_data ? null : $sec->pickup_place, 'destination' => $sec->tour_data ? null : $sec->destination,
                 'vehicles' => $sec->vehicles->map(fn ($v) => ['type' => $v->vehicle_type?->value, 'label' => $v->vehicle_type?->label(), 'count' => $v->vehicle_count])->all(),
                 // Die Kopie der Strecke, nie die Tour im Archiv. Weicht sie vom gültigen Beleg ab, sagt das der Zustand der Strecke (JourneyPlanner)
                 'trip' => $sec->tour_data ? [

@@ -12,6 +12,7 @@ import { HighlightComponent } from '../../shared/highlight.component';
 import { RevealCurrentDirective } from '../../shared/reveal-current.directive';
 import { ListSearchDirective, RowNavDirective } from '../../shared/row-nav.directive';
 import { formatAmount } from '../documents/document-calc';
+import { nextStep } from '../documents/process-row';
 
 const KEY = 'reisen';
 type JourneyListParams = { q: string; view?: JourneyView; page: number };
@@ -61,6 +62,15 @@ export class JourneyListComponent implements OnInit {
   lastPage = signal(1);
   total = signal(0);
   rows = signal<JourneyRow[]>([]);
+  /** Je Reise: nächster Schritt nach den Rechten und Hinweise zum Nachfassen, wie in der Vorgangsliste */
+  steps = computed(() => {
+    const rights = { plan: this.canPlan(), book: ['admin', 'buchhaltung'].includes(this.auth.user()?.role ?? '') };
+    const today = new Date().toLocaleDateString('sv-SE');
+    return new Map(this.rows().map((j) => [j.id, {
+      next: nextStep(j.process, rights, today),
+      follow: j.process.attention.follow_up.map((f) => ({ text: f.text, danger: f.kind === 'zahlung' })),
+    }]));
+  });
   currentId = signal<string | null>(this.memory.current(KEY));
   loaded = signal(false);
   loading = signal(false);

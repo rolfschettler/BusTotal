@@ -3,9 +3,11 @@
 namespace App\Http\Controllers\Api;
 
 use App\Enums\CostCategory;
+use App\Enums\TripOrderStatus;
 use App\Http\Controllers\Controller;
 use App\Models\PricingSetting;
 use App\Models\TripOrder;
+use App\Services\TripAttention;
 use App\Services\TripReportService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -14,7 +16,7 @@ use Illuminate\Validation\Rule;
 /** Rückerfassung eines Fahrtauftrags: anzeigen, speichern, erledigen und „erledigt“ zurücknehmen. */
 class TripReportController extends Controller
 {
-    public function __construct(private readonly TripReportService $reports) {}
+    public function __construct(private readonly TripReportService $reports, private readonly TripAttention $attention) {}
 
     public function show(TripOrder $tripOrder): JsonResponse
     {
@@ -83,14 +85,9 @@ class TripReportController extends Controller
         return response()->json($this->payload($this->reports->complete($tripOrder)));
     }
 
-    public function reopen(Request $request, TripOrder $tripOrder): JsonResponse
+    public function reopen(TripOrder $tripOrder): JsonResponse
     {
-        $data = $request->validate(['reason' => ['required', 'string', 'max:255']], [
-            'reason.required' => 'Bitte eine Begründung angeben.',
-            'reason.max' => 'Die Begründung darf höchstens 255 Zeichen lang sein.',
-        ]);
-
-        return response()->json($this->payload($this->reports->reopen($tripOrder, $data['reason'])));
+        return response()->json($this->payload($this->reports->reopen($tripOrder)));
     }
 
     /** Der Fahrtauftrag in der Kurzform, seine Rückerfassung und die Auswahllisten. */
@@ -110,6 +107,8 @@ class TripReportController extends Controller
                 'vehicle' => $order->vehicle?->display_name, 'external_company' => $order->external_company,
                 'drivers' => array_values(array_filter([$order->driver?->display_name, $order->driver2?->display_name])),
                 'passengers' => $order->passengers,
+                // Nach dem Abschließen: derselbe Schritt wie im Fahrtauftrag und in den Listen (Rechnung, Zahlung)
+                'next_step' => $order->status === TripOrderStatus::Erledigt && ! $order->isCancelled() ? $this->attention->next($order, request()->user()->role) : null,
             ],
             'report' => $this->reports->report($order),
             'choices' => [

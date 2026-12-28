@@ -62,7 +62,7 @@ class TripBillingTest extends TestCase
     {
         $documents = app(DocumentService::class);
         $offer = $documents->createDraft(DocumentType::Angebot, [
-            'customer_id' => $this->customer->id, 'service_date_from' => '2020-05-10', 'price_mode' => $mode,
+            'customer_id' => $this->customer->id, 'service_date_from' => '2020-05-10', 'service_date_to' => '2020-05-10', 'price_mode' => $mode,
         ], [[
             'title' => 'Fahrstrecke', 'quantity' => '530', 'unit' => 'km', 'unit_price' => '2.00', 'tax_rate' => 19,
             'journey_section_id' => $this->section->id, 'vehicle_type' => 'reisebus',
@@ -138,10 +138,10 @@ class TripBillingTest extends TestCase
         $this->assertSame('km', $invoice['price_mode']);
         $this->assertStringNotContainsString('Abrechnung nach gefahrenen Kilometern', $this->html($invoice['id']));
 
-        $other = $this->as(Role::Buchhaltung)->postJson('/api/documents', ['type' => 'angebot', 'service_date_from' => '2027-05-10', 'lines' => []])
+        $other = $this->as(Role::Buchhaltung)->postJson('/api/documents', ['type' => 'angebot', 'service_date_from' => '2027-05-10', 'service_date_to' => '2027-05-10', 'lines' => []])
             ->assertCreated()->json('id');
         $this->assertStringContainsString('Festpreis', $this->html($other));
-        $this->as(Role::Buchhaltung)->putJson("/api/documents/{$other}", ['price_mode' => 'egal', 'service_date_from' => '2027-05-10', 'lines' => []])
+        $this->as(Role::Buchhaltung)->putJson("/api/documents/{$other}", ['price_mode' => 'egal', 'service_date_from' => '2027-05-10', 'service_date_to' => '2027-05-10', 'lines' => []])
             ->assertUnprocessable()->assertJsonValidationErrors(['price_mode']);
     }
 
@@ -165,7 +165,7 @@ class TripBillingTest extends TestCase
         // Speichern behält die Herkunft; eine entfernte Position wird wieder vorgeschlagen.
         $lines = array_slice($after['lines'], 0, 2);
         $saved = $this->as(Role::Buchhaltung)->putJson("/api/documents/{$invoice['id']}", [
-            'customer_id' => $this->customer->id, 'service_date_from' => '2020-05-10', 'lines' => $lines,
+            'customer_id' => $this->customer->id, 'service_date_from' => '2020-05-10', 'service_date_to' => '2020-05-10', 'lines' => $lines,
         ])->assertOk()->json();
         $this->assertSame(['cost'], array_column($saved['trip_check']['suggestions'], 'kind'));
     }
@@ -212,7 +212,7 @@ class TripBillingTest extends TestCase
         $order->refresh();
         $this->assertSame('abgerechnet', $order->billing_status);
         $this->assertSame($invoice['id'], $order->billing_document_id);
-        $this->as(Role::Disponent)->postJson("/api/trip-orders/{$order->id}/report/reopen", ['reason' => 'x'])->assertUnprocessable();
+        $this->as(Role::Disponent)->postJson("/api/trip-orders/{$order->id}/report/reopen")->assertUnprocessable();
 
         // Der Storno gibt alles wieder frei, die neue Rechnung bietet es erneut an.
         $this->as(Role::Buchhaltung)->postJson("/api/documents/{$invoice['id']}/cancel")->assertCreated();

@@ -53,9 +53,12 @@ Die Felder, auf die es bei einem Vorgang ankommt, stehen **ganz oben** in einem 
 
 Hat ein Vorgang einen Ablauf (Kasten mit Linienplan), muss der Benutzer von dort aus weiterkommen: Unter dem Satz „Nächster Schritt“
 steht **genau eine gefüllte Taste**, die ihn ausführt (zum fehlenden Feld springen, speichern, ausgeben, drucken). Die Tasten im
-`.head-actions` sind dann alle ungefüllt. Fehlende Kernfelder bekommen `.is-missing` und darunter `.missing-note` („fehlt noch“).
+`.head-actions` sind dann alle ungefüllt. **Jede Taste hat einen festen Platz und steht nie doppelt da:** Tasten des Ablaufs (ausgeben, drucken, abschließen, festschreiben) stehen immer im Kasten, gefüllt, wenn sie dran sind, sonst ungefüllt daneben. „Drucken“ steht dort immer ganz links. Was noch nicht geht, fehlt. In `.head-actions` stehen dort nur seltene Nebenwege (zurücknehmen, entfallen). Leere Pflichtfelder werden nicht vorsorglich markiert, die Taste springt zum ersten.
 Umgesetzt im Fahrtauftrag (`nextStepAction`), im Beleg (`documentNextAction`, ohne Reise `chainStep`), in der Reise (Tastenreihe im Kasten) und in der
 Rückerfassung (`reportAction`).
+
+**Geht der nächste Schritt erst später** (Rückerfassung vor dem Fahrttag), fehlt die Taste nie stillschweigend: Der Satz nennt den Tag und was
+danach kommt, die Taste steht gesperrt mit dem Datum daneben („Rückerfassen ab 01.01.2027“, `NextAction.later`).
 
 ## Feld, Taste, Anzeige
 
@@ -80,8 +83,10 @@ Der Benutzer muss auf einen Blick sehen, was er ändern, was er anklicken und wa
 - **Feldbreiten nur über das Bootstrap-Raster** (`col-12 col-lg-N`), nie eigene Breiten. Je Abschnittsspalte ergibt eine Zeile höchstens 12.
 - **Ein Raster je Formular:** Drittel (4, 8, 12) oder Viertel (3, 6, 9, 12), damit die Kanten fluchten. Bei Adressen: PLZ 3, Ort 6, Land 3.
   Zeilen müssen nicht voll sein.
-- Pflichtfeld: rotes `*` im Label. Fehler erst nach dem ersten Speichern-Versuch (`formSubmitted`), als `invalid-feedback` am Feld.
-  Gültige Felder werden nie grün. Teil-Formulare mit `ngModel`: `required` und `[class.was-validated]`.
+- **Zeitpunkte (`<app-moment-field>`, Datum und Uhrzeit nebeneinander) brauchen eine halbe Zeile** (`col-12 col-lg-6`), sonst werden Datum und Uhrzeit abgeschnitten.
+- **Drei Zeichen, nie vermischt (gilt für alle Formulare):** Pflichtfeld = rotes `*` im Label, sonst nichts. Fehler = Feld **rot** mit dem Grund darunter, erst wenn er wirklich auftritt (Speichern oder Aktion scheitert). Gelb (`.is-suggested`) = freiwilliges Feld, bei dem ein Eintrag wahrscheinlich sinnvoll ist (Bus und Fahrer im Fahrtauftrag), nie ein Pflichtfeld und nie ein Fehler.
+- Rot macht der Baustein `shared/form-errors.directive.ts`, einmal am `<form>`: `[(appFormErrors)]="fieldErrors" [submitted]="formSubmitted()"`. Er ordnet jeden Fehler des Servers und jede Prüfung im Browser seinem Feld zu, springt zum ersten und nimmt das Rot weg, sobald das Feld geändert wird. Heißt ein Feld im Browser anders als beim Server: `data-field="name_beim_server"`. Eigene Texte am Feld (`invalid-feedback`) sind weiter möglich.
+  Gültige Felder werden nie grün. Teil-Formulare mit `ngModel`: `required`, Feldname = Name beim Server, kein `was-validated` (es überdeckt das Rot bei Fehlern des Servers).
 - Archivierte oder festgeschriebene Datensätze: `form.disable()`.
 
 ## Speicherleiste (`.form-bar`)
@@ -102,6 +107,10 @@ Dunkle Leiste unten in der Mitte. **Sichtbar nur, wenn es etwas zu speichern gib
 setzt vorher `form.markAsPristine()`.
 
 ## Meldungen
+
+**Folgen vor dem Speichern** (z. B. „Der Fahrer hat diesen Auftrag schon“) erklärt ein Fenster mit `ConfirmService.ask()`, ohne etwas abzufragen.
+Einen Grund nur abfragen, wenn er danach auch angezeigt wird (z. B. Absage einer Reise). Fehlt eine wirklich nötige Angabe, fragt das Fenster
+direkt danach. Nie nur melden, dass etwas fehlt, während das Feld weit unten auf der Seite steht.
 
 Ein `message`-Signal, `alert` über dem Blatt. `notify()` setzt die Meldung und scrollt den eigenen Host nach oben.
 Meldungen, die zur Leiste gehören (lange Seiten), stehen in `.form-bar-messages`.

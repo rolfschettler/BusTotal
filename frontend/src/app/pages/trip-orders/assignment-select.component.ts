@@ -10,7 +10,7 @@ import { Choice, choiceGroups, choiceNote } from './assignment-choices';
 @Component({
   selector: 'app-assignment-select',
   template: `
-    <select class="form-select" [id]="fieldId()" [disabled]="disabled()" [class.is-invalid]="!!error()" [class.is-missing]="missing()"
+    <select class="form-select" [id]="fieldId()" [disabled]="disabled()" [class.is-invalid]="!!error()" [class.is-suggested]="suggested() && !error()"
             [attr.aria-describedby]="note() ? fieldId() + '_note' : null" (change)="pick($any($event.target).value)" (blur)="touched()">
       <option value="" [selected]="value() === ''">{{ emptyLabel() }}</option>
       @for (g of groups(); track g.label) {
@@ -24,7 +24,6 @@ import { Choice, choiceGroups, choiceNote } from './assignment-choices';
       }
     </select>
     @if (error()) { <div class="invalid-feedback">{{ error() }}</div> }
-    @if (missing()) { <div class="missing-note">fehlt noch</div> }
     @if (note(); as n) { <div class="missing-note" [id]="fieldId() + '_note'">{{ n }}</div> }
   `,
   styles: ':host { display: block; }',
@@ -37,7 +36,8 @@ export class AssignmentSelectComponent implements ControlValueAccessor {
   availability = input<Record<string, Availability> | null>(null);
   current = input<Choice | null>(null);
   emptyLabel = input('– offen –');
-  missing = input(false);
+  /** Ein Eintrag ist wahrscheinlich sinnvoll, aber keine Pflicht: gelb. Rot ist nur ein Fehler. */
+  suggested = input(false);
   /** Noch nichts geändert: Dann stehen die Hinweise schon im gelben Kasten, nicht doppelt zeigen */
   unchanged = input(false);
   error = input<string | undefined>(undefined);

@@ -44,7 +44,7 @@
 
 @switch (tab()) {
   @case ('stamm') {
-    <form id="stammForm" class="form-area" [formGroup]="form" (ngSubmit)="save()" novalidate>
+    <form id="stammForm" class="form-area" [formGroup]="form" (ngSubmit)="save()" [(appFormErrors)]="fieldErrors" [submitted]="formSubmitted()" novalidate>
       <div class="form-columns">
       <div class="form-col">
       <section class="form-section">
@@ -219,39 +219,39 @@
       </div>
     } @else {
       @if (contactEdit(); as c) {
-        <form id="contactForm" class="form-area" #cf="ngForm" (ngSubmit)="saveContact(cf)" novalidate [class.was-validated]="contactSubmitted()">
+        <form id="contactForm" class="form-area" #cf="ngForm" (ngSubmit)="saveContact(cf)" [(appFormErrors)]="fieldErrors" [submitted]="contactSubmitted()" novalidate>
           <div class="row g-2">
             <div class="col-12"><h2 class="section-title">{{ c.id ? 'Ansprechpartner bearbeiten' : 'Neuer Ansprechpartner' }}</h2></div>
 
             <div class="col-12 col-lg-4">
               <label class="form-label" for="c_sal">Anrede</label>
-              <input class="form-control" id="c_sal" name="sal" [(ngModel)]="c.salutation" />
+              <input class="form-control" id="c_sal" name="salutation" [(ngModel)]="c.salutation" />
             </div>
             <div class="col-12 col-lg-4">
               <label class="form-label" for="c_fn">Vorname</label>
-              <input class="form-control" id="c_fn" name="fn" [(ngModel)]="c.first_name" />
+              <input class="form-control" id="c_fn" name="first_name" [(ngModel)]="c.first_name" />
             </div>
             <div class="col-12 col-lg-4">
               <label class="form-label" for="c_ln">Nachname <span class="text-danger">*</span></label>
-              <input class="form-control" id="c_ln" name="ln" required [(ngModel)]="c.last_name" [class.is-invalid]="!!fieldErrors()['last_name']" />
+              <input class="form-control" id="c_ln" name="last_name" required [(ngModel)]="c.last_name" [class.is-invalid]="!!fieldErrors()['last_name']" />
               <div class="invalid-feedback">{{ fieldErrors()['last_name'] || 'Bitte einen Nachnamen angeben.' }}</div>
             </div>
             <div class="col-12 col-lg-6">
               <label class="form-label" for="c_pos">Position</label>
-              <input class="form-control" id="c_pos" name="pos" [(ngModel)]="c.position" />
+              <input class="form-control" id="c_pos" name="position" [(ngModel)]="c.position" />
             </div>
             <div class="col-12 col-lg-6">
               <label class="form-label" for="c_em">E-Mail</label>
-              <input type="email" class="form-control" id="c_em" name="em" [(ngModel)]="c.email" [class.is-invalid]="!!fieldErrors()['email']" />
+              <input type="email" class="form-control" id="c_em" name="email" [(ngModel)]="c.email" email [class.is-invalid]="!!fieldErrors()['email']" />
               <div class="invalid-feedback">{{ fieldErrors()['email'] || 'Ungültige E-Mail-Adresse.' }}</div>
             </div>
             <div class="col-12 col-lg-6">
               <label class="form-label" for="c_ph">Telefon</label>
-              <input class="form-control" id="c_ph" name="ph" [(ngModel)]="c.phone" />
+              <input class="form-control" id="c_ph" name="phone" [(ngModel)]="c.phone" />
             </div>
             <div class="col-12 col-lg-6">
               <label class="form-label" for="c_mo">Mobil</label>
-              <input class="form-control" id="c_mo" name="mo" [(ngModel)]="c.mobile" />
+              <input class="form-control" id="c_mo" name="mobile" [(ngModel)]="c.mobile" />
             </div>
             <div class="col-12">
               <div class="form-check mb-0">
@@ -300,13 +300,13 @@
       </div>
     } @else {
       @if (addressEdit(); as a) {
-        <form id="addressForm" class="form-area" #af="ngForm" (ngSubmit)="saveAddress(af)" novalidate [class.was-validated]="addressSubmitted()">
+        <form id="addressForm" class="form-area" #af="ngForm" (ngSubmit)="saveAddress(af)" [(appFormErrors)]="fieldErrors" [submitted]="addressSubmitted()" novalidate>
           <div class="row g-2">
             <div class="col-12"><h2 class="section-title">{{ a.id ? 'Adresse bearbeiten' : 'Neue Adresse' }}</h2></div>
 
             <div class="col-12 col-lg-6">
               <label class="form-label" for="a_t">Art</label>
-              <select class="form-select" id="a_t" name="t" [(ngModel)]="a.type">
+              <select class="form-select" id="a_t" name="type" [(ngModel)]="a.type">
                 <option value="abholung">Abholung</option>
                 <option value="lieferung">Lieferung</option>
                 <option value="sonstige">Sonstige</option>
@@ -314,27 +314,27 @@
             </div>
             <div class="col-12 col-lg-6">
               <label class="form-label" for="a_lb">Bezeichnung</label>
-              <input class="form-control" id="a_lb" name="lb" [(ngModel)]="a.label" />
+              <input class="form-control" id="a_lb" name="label" [(ngModel)]="a.label" />
               <div class="form-text">z. B. Schulhof</div>
             </div>
             <div class="col-12">
               <label class="form-label" for="a_st">Straße, Nr. <span class="text-danger">*</span></label>
-              <input class="form-control" id="a_st" name="st" required [(ngModel)]="a.street" [class.is-invalid]="!!fieldErrors()['street']" />
+              <input class="form-control" id="a_st" name="street" required [(ngModel)]="a.street" [class.is-invalid]="!!fieldErrors()['street']" />
               <div class="invalid-feedback">{{ fieldErrors()['street'] || 'Bitte Straße und Hausnummer angeben.' }}</div>
             </div>
             <div class="col-12 col-lg-3">
               <label class="form-label" for="a_pz">PLZ <span class="text-danger">*</span></label>
-              <input class="form-control" id="a_pz" name="pz" required [(ngModel)]="a.postal_code" [class.is-invalid]="!!fieldErrors()['postal_code']" />
+              <input class="form-control" id="a_pz" name="postal_code" required [(ngModel)]="a.postal_code" [class.is-invalid]="!!fieldErrors()['postal_code']" />
               <div class="invalid-feedback">{{ fieldErrors()['postal_code'] || 'Bitte die PLZ angeben.' }}</div>
             </div>
             <div class="col-12 col-lg-6">
               <label class="form-label" for="a_ci">Ort <span class="text-danger">*</span></label>
-              <input class="form-control" id="a_ci" name="ci" required [(ngModel)]="a.city" [class.is-invalid]="!!fieldErrors()['city']" />
+              <input class="form-control" id="a_ci" name="city" required [(ngModel)]="a.city" [class.is-invalid]="!!fieldErrors()['city']" />
               <div class="invalid-feedback">{{ fieldErrors()['city'] || 'Bitte den Ort angeben.' }}</div>
             </div>
             <div class="col-12 col-lg-3">
               <label class="form-label" for="a_co">Land</label>
-              <input class="form-control" id="a_co" name="co" maxlength="2" [(ngModel)]="a.country" />
+              <input class="form-control" id="a_co" name="country" maxlength="2" [(ngModel)]="a.country" />
               <div class="form-text">2 Buchstaben, z. B. DE</div>
             </div>
           </div>

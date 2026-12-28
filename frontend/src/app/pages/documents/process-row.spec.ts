@@ -20,7 +20,7 @@ function order(over: Partial<ProcessTripOrder> = {}): ProcessTripOrder {
 }
 function process(over: Partial<Process> = {}): Process {
   return {
-    id: 'p1', kind: 'journey', title: 'Dresden', state: 'laufend', date_from: null, date_to: null, customer: null, places: [],
+    id: 'p1', kind: 'journey', title: 'Dresden', state: 'laufend', date_from: null, date_to: null, customer: null, places: [], sections_count: 0,
     documents: [], trip_orders: [], attention: { todo: [], follow_up: []}, ...over,
   };
 }
@@ -59,6 +59,12 @@ describe('Vorgangszeile', () => {
     expect(plain(lines[2].text)).toBe('offen 100,00 €');
   });
 
+  it('führt vor dem ersten Beleg zur Strecke und zum Angebot', () => {
+    expect(nextStep(process(), all, today)).toEqual({ text: 'Noch keine Strecke geplant', label: 'Strecke hinzufügen', link: ['/streckenplanung'], queryParams: { journey: 'p1' } });
+    expect(nextStep(process({ sections_count: 2 }), all, today)).toEqual({ text: 'Strecken geplant, Angebot fehlt noch', label: 'Angebot erstellen', link: ['/reisen', 'p1'] });
+    expect(nextStep(process({ sections_count: 2 }), { plan: false, book: true }, today)).toBeNull();
+  });
+
   it('führt vom Entwurf über die Disposition zur Rückerfassung', () => {
     expect(nextStep(process({ documents: [doc({ status: 'entwurf' })] }), all, today)?.label).toBe('Angebot festschreiben');
     expect(nextStep(process({ documents: [doc()] }), all, today)?.label).toBe('Auftrag bestätigen');
@@ -70,6 +76,16 @@ describe('Vorgangszeile', () => {
       .toEqual({ journey_id: 'p1' });
     expect(nextStep(process({ documents: confirmed, trip_orders: [order({ status: 'ausgegeben', date_to: '2027-03-01' })] }), all, today)?.label)
       .toBe('Fahrt rückerfassen');
+  });
+
+  it('nennt vor der Fahrt den Tag der Rückerfassung und öffnet sie ab dem ersten Fahrttag', () => {
+    const documents = [doc({ id: 'ab', type: 'auftragsbestaetigung' })];
+    const at = (over: Partial<ProcessTripOrder>, rights = all) => nextStep(process({ documents, trip_orders: [order({ status: 'ausgegeben', ...over })] }), rights, today);
+    expect(at({})).toEqual({ text: 'Beim Fahrer, Rückerfassung ab 01.05.2027', label: 'Fahrtauftrag öffnen', link: ['/fahrtauftraege', 't1'] });
+    const running = { date_from: today, date_to: '2027-03-17' };
+    expect(at(running)?.link).toEqual(['/fahrtauftraege', 't1', 'rueckerfassung']);
+    expect(at(running, { plan: false, book: true })?.label).toBe('Fahrt rückerfassen');
+    expect(at(running, { plan: false, book: false })).toBeNull();
   });
 
   it('bietet nichts an, was das Konto nicht darf, und nichts bei beendeten Vorgängen', () => {

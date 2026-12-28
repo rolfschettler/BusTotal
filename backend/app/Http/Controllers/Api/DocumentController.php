@@ -66,6 +66,8 @@ class DocumentController extends Controller
             // Monatsrechnung: Zahl der Fahrten in der Anlage
             $document->setAttribute('regular_trips', app(RegularTripService::class)->count($document));
         }
+        // Beleg von Hand: Bereitstellungsort und Ziel werden hier eingetragen, sonst null
+        $document->setAttribute('by_hand', $this->documents->byHandSection($document)?->only(['pickup_place', 'destination']));
         $document->setAttribute('payment', $this->payments->summary($document));
         $document->setAttribute('journey', app(JourneyService::class)->summary($document));
         $document->setAttribute('existing_followups', $this->documents->existingFollowUps($document));

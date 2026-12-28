@@ -176,6 +176,8 @@ export interface BusDocument {
   document_date: string | null;
   service_date_from: string | null;
   service_date_to: string | null;
+  /** Angebot oder Auftrag von Hand (ohne geplante Strecke): wo der Bus bereitsteht und wohin es geht; sonst null */
+  by_hand?: { pickup_place: string | null; destination: string | null } | null;
   payment_term_days: number | null;
   due_date: string | null;
   currency: string;
@@ -241,6 +243,9 @@ export interface DocumentInput {
   document_date: string | null;
   service_date_from: string | null;
   service_date_to: string | null;
+  /** nur bei einem Beleg von Hand */
+  pickup_place?: string | null;
+  destination?: string | null;
   payment_term_days: number | null;
   lines: DocumentLine[];
 }

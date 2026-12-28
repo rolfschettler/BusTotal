@@ -58,7 +58,7 @@ class TripOrderCreateTest extends TestCase
         ])->assertCreated()->json();
 
         $this->as(Role::Disponent)->postJson("/api/journeys/{$quote['journey_id']}/sections", [
-            'kind' => 'vor_ort',
+            'kind' => 'vor_ort', 'pickup_place' => 'Hotel Post', 'destination' => 'Ossiacher See',
             'own' => ['title' => 'Ausflug Ossiacher See', 'loaded_km' => 60, 'drive_minutes' => 150, 'days' => 1],
             'vehicles' => [['type' => 'doppeldecker', 'count' => 1], ['type' => 'minibus', 'count' => 2]],
         ])->assertCreated();
@@ -105,11 +105,11 @@ class TripOrderCreateTest extends TestCase
         return $this->as(Role::Disponent)->putJson("/api/trip-orders/{$order->id}", $data);
     }
 
-    /** Bus, Fahrer und alle Uhrzeiten eintragen */
+    /** Ziel, Uhrzeiten, Bus und Fahrer eintragen */
     private function plan(TripOrder $order): TripOrder
     {
         $times = [['2027-05-10T05:00:00Z', '2027-05-10T15:00:00Z'], ['2027-05-11T08:00:00Z', '2027-05-11T14:00:00Z'], ['2027-05-12T08:00:00Z', '2027-05-12T18:00:00Z']];
-        $legs = $order->legs()->get()->map(fn ($l, $i) => ['id' => $l->id, 'starts_at' => $times[$i][0], 'ends_at' => $times[$i][1]])->all();
+        $legs = $order->legs()->get()->map(fn ($l, $i) => ['id' => $l->id, 'destination' => 'Wien', 'starts_at' => $times[$i][0], 'ends_at' => $times[$i][1]])->all();
         $this->change($order, ['vehicle_id' => Vehicle::factory()->create()->id, 'driver_id' => Driver::factory()->create()->id, 'legs' => $legs])
             ->assertOk()->assertJsonPath('status', 'disponiert');
 
@@ -139,6 +139,11 @@ class TripOrderCreateTest extends TestCase
         // Die Strecke steht ohne Preise und ohne Fahrzeugliste im Auftrag
         $this->assertSame(60, $order->legs[1]->route['own']['loaded_km']);
         $this->assertArrayNotHasKey('vehicles', $order->legs[1]->route);
+        // Orte einer Strecke ohne Route kommen aus der Streckenplanung
+        $this->assertSame(['Hotel Post', 'Ossiacher See'], [$order->legs[1]->pickupText(), $order->legs[1]->destinationText()]);
+        $section = $this->as(Role::Disponent)->getJson("/api/journeys/{$order->journey_id}/sections/{$order->legs[1]->journey_section_id}")->assertOk()->assertJsonPath('pickup_place', 'Hotel Post')->json();
+        $this->putJson("/api/journeys/{$order->journey_id}/sections/{$section['id']}", ['title' => $section['title'], 'destination' => 'Faaker See'])->assertOk()
+            ->assertJsonPath('sections.1.destination', 'Faaker See')->assertJsonPath('sections.1.pickup_place', 'Hotel Post');
     }
 
     public function test_erneutes_erzeugen_aendert_nichts(): void
@@ -271,7 +276,7 @@ class TripOrderCreateTest extends TestCase
 
         $invoice = $this->invoiceDraftFrom($quote['id']);
         $lines = array_map(fn (array $l) => array_intersect_key($l, array_flip(['title', 'description', 'quantity', 'unit', 'trip_kind', 'unit_price', 'tax_rate', 'tax_note', 'journey_section_id', 'vehicle_type'])), $invoice['lines']);
-        $this->as(Role::Buchhaltung)->putJson("/api/documents/{$invoice['id']}", ['service_date_from' => '2027-05-10', 'lines' => $lines])->assertOk();
+        $this->as(Role::Buchhaltung)->putJson("/api/documents/{$invoice['id']}", ['service_date_from' => '2027-05-10', 'service_date_to' => '2027-05-10', 'lines' => $lines])->assertOk();
         $this->as(Role::Buchhaltung)->postJson("/api/documents/{$invoice['id']}/finalize")->assertOk();
 
         $this->assertSame(0, TripOrder::count());

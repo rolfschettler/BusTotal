@@ -38,8 +38,10 @@ class TripOrderPdf
      * Vorbelegung der Tabelle „Zeiten und Kilometerstände“ im Erfassungsblatt, für eine Strecke: nur **Datum und Ort**, keine Uhrzeiten und keine
      * Kilometerstände (die trägt der Fahrer ein). Der Ort ist der Name vor dem ersten Komma („Mietingen, Landkreis Biberach …“ → „Mietingen“).
      * - Abfahrt erster Halt: Beginn der Fahrt (bei gesetzter Abfahrt deren Tag in deutscher Zeit), Ort = erster Halt.
-     * - Ankunft Ziel: Ende der Fahrt, sonst Beginn plus die Tage der Tour; Ort = letzter Halt.
-     * - Betriebshof: Tag aus den geplanten Zeiten, Ort nur wenn die Tour eine Leerfahrt dorthin enthält. Ohne Angaben bleibt die Zeile leer.
+     * - Ankunft Ziel: Ende der Fahrt, sonst Beginn plus die Tage der Tour; Ort = Ziel.
+     * - Betriebshof: Tag aus den geplanten Zeiten, Ort von Hand, aus der Leerfahrt der Tour oder der Standard der Firma.
+     * - Abfahrt Rückreise: Ort = Ziel, Tag nur wenn die Rückfahrt geplant ist.
+     * - Ankunft Rückreise: nur wenn die Gäste mit zurückfahren. Bis dahin sind sie an Bord, erst danach ist der Bus leer.
      * - Bereitstellung beim Kunden: nur wenn sie geplant ist.
      * `planned` ist die geplante Zeit für die Rückerfassung; auf dem Blatt steht sie nicht.
      *
@@ -64,8 +66,12 @@ class TripOrderPdf
         $depotOut = $first !== null && ! empty($first['empty']) ? $place($first['from'] ?? null) : '';
         $depotBack = $last !== null && ! empty($last['empty']) ? $place($last['to'] ?? null) : '';
 
-        $firstStop = $place($stops[0]['label'] ?? null);
-        $lastStop = $place($stops !== [] ? $stops[count($stops) - 1]['label'] ?? null : null);
+        $manual = $leg->order?->depot_place;
+        $depotOut = $manual ?: $depotOut ?: (string) $leg->order?->depotText();
+        $depotBack = $manual ?: $depotBack ?: (string) $leg->order?->depotText();
+
+        $firstStop = $leg->pickupText() ?: $place($stops[0]['label'] ?? null);
+        $lastStop = $leg->destinationText();
         $fmt = fn ($d) => $d?->format('d.m.Y');
 
         $row = fn (string $event, ?string $date, string $place, ?Carbon $planned = null) => [
@@ -82,8 +88,9 @@ class TripOrderPdf
             ! $out ? null : $row('Abfahrt Betriebshof', $fmt($local($leg->starts_at)), $depotOut, $leg->starts_at),
             $out && $leg->staging_at ? $row(TripOrderTime::STAGING, $fmt($local($leg->staging_at)), $firstStop, $leg->staging_at) : null,
             $row('Abfahrt erster Halt', $fmt($from), $firstStop, $out ? $leg->departure_at : $leg->starts_at),
-            ! $out && ! $back && ! $excursion ? null : $row('Ankunft Ziel', $fmt($to), $lastStop, $back || $excursion ? null : $leg->ends_at),
-            ($out && $back) || $excursion ? $row('Abfahrt Rückreise', null, '') : null,
+            ! $out && ! $back && ! $excursion ? null : $row('Ankunft Ziel', $fmt($local($leg->hasArrival() ? $leg->arrival_at : null) ?? $to), $lastStop, $leg->hasArrival() ? $leg->arrival_at : $leg->ends_at),
+            ($out && $back) || $excursion ? $row('Abfahrt Rückreise', $fmt($local($leg->return_at)), $lastStop, $leg->return_at) : null,
+            $out && $back && $leg->guestsReturn() ? $row('Ankunft Rückreise', $fmt($local($leg->return_arrival_at)), $leg->returnText() ?: $firstStop, $leg->return_arrival_at) : null,
             ! $out && ! $back ? $row('Ende der Fahrt', $fmt($to), $excursion ? $firstStop : $lastStop, $leg->ends_at) : null,
             ! $back ? null : $row('Ende am Betriebshof', $fmt($local($leg->ends_at)), $depotBack, $leg->ends_at),
         ]));
@@ -93,10 +100,13 @@ class TripOrderPdf
     {
         $order->load(['customer', 'vehicle', 'driver', 'driver2', 'journey', 'legs.boardings']);
         $company = CompanySetting::current();
+        $contact = $order->contact();
         $brand = preg_match('/^#[0-9a-fA-F]{6}$/', (string) $company->brand_color) ? $company->brand_color : '#1d4e89';
 
         return view('pdf.trip-order', [
             'order' => $order,
+            'depot' => $order->depotText(),
+            'contact' => implode(' · ', array_filter([$contact['name'], $contact['phone'] === '' ? '' : 'Tel. '.$contact['phone']])),
             'events' => $order->legs->mapWithKeys(fn (TripOrderLeg $l) => [$l->id => $this->eventRows($l)])->all(),
             'company' => $company,
             'brand' => $brand,

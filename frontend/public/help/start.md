@@ -4,6 +4,8 @@ Willkommen bei {{app}}, der Verwaltung für Ihr Busunternehmen. Diese Hilfe erkl
 
 ## Die Startseite {#startseite}
 
+Sie öffnet sich nach dem Anmelden. Zurück kommen Sie jederzeit mit **Was steht an?**, dem ersten Punkt im Menü links.
+
 Die Startseite begrüßt Sie und zeigt Kacheln, die zu Ihrer [Rolle](/hilfe/anmeldung#rollen) passen. Jeder Benutzer mit derselben Rolle sieht dieselbe Anordnung. Mit jedem neuen Bereich der Software kommen weitere Kacheln dazu.
 
 | Kachel | Wer sieht sie | Inhalt |
@@ -33,7 +35,7 @@ Offene Punkte sind Verweise: Ein Klick führt Sie an die richtige Stelle, das Fr
 
 Arbeiten Sie die Liste von oben nach unten ab. Ist ein Punkt erledigt, verschwindet er, oder der nächste Schritt steht da.
 
-- **Oben:** alles zu Reisen und Fahrten des gewählten Zeitraums, der nächste Termin zuerst. Rechts oben wählen Sie **1 Woche**, **1 Monat** oder **3 Monate**. Die Liste beginnt immer mit einer Woche. Ist alles geplant, steht dort „Beim Fahrer“ ohne Taste.
+- **Oben:** alles zu Reisen und Fahrten des gewählten Zeitraums, der nächste Termin zuerst. Rechts oben wählen Sie **1 Woche**, **1 Monat** oder **3 Monate**. Die Liste beginnt immer mit einer Woche. Ist alles geplant, steht dort „Beim Fahrer“ und ab wann Sie die Fahrt rückerfassen können. Ab dem ersten Fahrttag führt die Taste **Rückerfassen** direkt dorthin.
 - **Darunter:** was liegen geblieben ist, unabhängig vom Zeitraum, das Älteste zuerst. Zum Beispiel geplante Reisen ohne Angebot (auch wenn sie erst in vielen Monaten stattfinden), Fahrten ohne Rückerfassung, fehlende Rechnungen, Entwürfe, Angebote ohne Antwort und überfällige Zahlungen. Fahrten ohne Datum stehen am Ende.
 - **Spätere Fahrten** stehen nicht in der Liste, unten steht nur ihre Anzahl. Sie erscheinen von selbst, wenn ihr Termin näher rückt.
 - **Ganz unten:** gestellte Rechnungen, die noch nicht fällig sind. 3 Tage vor der Fälligkeit rücken sie nach oben.
@@ -55,7 +57,9 @@ Drei Sätze genügen: **Jede Fahrt ist eine Reise. Jeder Bus der Reise hat einen
 
 **Wo stehe ich?** Auf der Reise und oben in jedem Beleg steht derselbe Ablauf, darunter genau **ein nächster Schritt** mit seiner Taste und alle Belege der Reise:
 
-`Strecken → Angebot → Auftrag → Fahrtauftrag → Fahrt → Rechnung → Bezahlt`
+`Strecken → Angebot → Auftrag → Fahrtauftrag → Rückerfassung → Rechnung → Bezahlt`
+
+Der Balken hat zwei farbige Bereiche: **Vor der Fahrt** (bis zum Fahrtauftrag) und **Nach der Fahrt** (ab der Rückerfassung).
 
 **Ändert sich etwas?** Ändern Sie die Strecke auf der Reise. Danach heißt die Taste **Angebot aktualisieren**, **Neues Angebot** oder **Auftrag ändern**, je nachdem, wie weit Sie sind. Siehe [Wenn sich etwas ändert](/hilfe/belege#aendern).
 
@@ -63,7 +67,7 @@ Drei Sätze genügen: **Jede Fahrt ist eine Reise. Jeder Bus der Reise hat einen
 
 ## Aufbau der Oberfläche {#aufbau}
 
-- **Seitenleiste (links):** Oben steht der Firmenname (ein Klick darauf führt zur Startseite), darunter **Alles durchsuchen** und das Menü, unten die Hilfe und Ihr Benutzermenü mit **Handbuch** und **Abmelden**.
+- **Seitenleiste (links):** Oben steht der Firmenname (ein Klick darauf führt wie der Menüpunkt **Was steht an?** zur Startseite), darunter **Alles durchsuchen** und das Menü, unten die Hilfe und Ihr Benutzermenü mit **Handbuch** und **Abmelden**.
 - **Menü:** Es ist nach dem Arbeitsablauf geordnet: **Reisen**, **Belege**, **Fahrtaufträge**, **Streckenplanung** und **Tour-Archiv** (wie alles zusammenhängt: [So ist die Software aufgebaut](/hilfe/fahrten#konzept)), darunter **Kunden**, **Fahrzeuge**, **Fahrer**, darunter **Benutzer**, **Datensicherung** und **Einstellungen**. Der aktuelle Bereich ist hervorgehoben. Welche Einträge Sie sehen, hängt von Ihrer [Rolle](/hilfe/anmeldung#rollen) ab.
 - **Arbeitsbereich (rechts daneben):** Hier erscheint die gewählte Seite. Nur dieser Bereich scrollt.
 
@@ -82,7 +86,7 @@ Die Farbe der Oberfläche und das Logo stellt der Administrator unter [Einstellu
 
 - **Zurück** steht oben links.
 - Sobald Sie etwas ändern, erscheint unten eine dunkle Leiste mit **Speichern** (oder <kbd>Strg</kbd>+<kbd>S</kbd>) und **Verwerfen**.
-- Aktionen wie Drucken, Archivieren oder der nächste Schritt stehen **oben rechts**. Die farbig gefüllte Taste zeigt, was jetzt dran ist.
+- Bei Fahrtaufträgen und Belegen stehen **Drucken** und der nächste Schritt immer im Kasten **Nächster Schritt**, seltene Aktionen wie Archivieren oder Zurücknehmen **oben rechts**. Die farbig gefüllte Taste zeigt, was jetzt dran ist.
 - Verlassen Sie die Seite mit ungespeicherten Eingaben, fragt die Software vorher nach.
 - Weitere Angaben und seltene Aktionen stehen, wo es sie gibt, in der **rechten Spalte**.
 

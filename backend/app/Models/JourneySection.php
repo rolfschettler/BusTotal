@@ -18,7 +18,7 @@ class JourneySection extends Model
 {
     use HasUuids, SoftDeletes;
 
-    protected $fillable = ['journey_id', 'position', 'kind', 'title', 'trip_id', 'tour_data', 'plan', 'loaded_km', 'drive_s', 'days', 'start_on', 'surcharge_percent'];
+    protected $fillable = ['journey_id', 'position', 'kind', 'title', 'pickup_place', 'destination', 'trip_id', 'tour_data', 'plan', 'loaded_km', 'drive_s', 'days', 'start_on', 'surcharge_percent'];
 
     protected function casts(): array
     {

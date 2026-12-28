@@ -46,7 +46,7 @@ class DocumentAdvanceTest extends TestCase
     private function angebot(?array $lines = null): array
     {
         $id = $this->as(Role::Buchhaltung)->postJson('/api/documents', [
-            'type' => 'angebot', 'customer_id' => $this->customer->id, 'service_date_from' => '2027-05-10',
+            'type' => 'angebot', 'customer_id' => $this->customer->id, 'service_date_from' => '2027-05-10', 'service_date_to' => '2027-05-10',
             'lines' => $lines ?? [['title' => 'Busfahrt', 'quantity' => 1, 'unit' => 'Fahrt', 'unit_price' => '1000', 'tax_rate' => 19]],
         ])->assertCreated()->json('id');
         $this->as(Role::Buchhaltung)->postJson("/api/documents/{$id}/finalize")->assertOk();
@@ -241,7 +241,7 @@ class DocumentAdvanceTest extends TestCase
 
         // Die Leistung ändert sich: nur noch Nahverkehr zu 7 %, kein 19-%-Anteil mehr
         $this->as(Role::Buchhaltung)->putJson("/api/documents/{$schluss['id']}", [
-            'customer_id' => $this->customer->id, 'service_date_from' => '2027-05-10',
+            'customer_id' => $this->customer->id, 'service_date_from' => '2027-05-10', 'service_date_to' => '2027-05-10',
             'lines' => [['title' => 'Transfer', 'quantity' => 1, 'unit' => 'Fahrt', 'unit_price' => '1000', 'tax_rate' => 7]],
         ])->assertOk();
         $fest = $this->finalize($schluss['id']);
@@ -307,7 +307,7 @@ class DocumentAdvanceTest extends TestCase
 
         // Die Leistung wird nachträglich gekürzt: Die Anzahlung (1190 €) übersteigt jetzt den Rechnungsbetrag.
         $this->as(Role::Buchhaltung)->putJson("/api/documents/{$schluss['id']}", [
-            'customer_id' => $this->customer->id, 'service_date_from' => '2027-05-10',
+            'customer_id' => $this->customer->id, 'service_date_from' => '2027-05-10', 'service_date_to' => '2027-05-10',
             'lines' => [['title' => 'Busfahrt', 'quantity' => 1, 'unit' => 'Fahrt', 'unit_price' => '500', 'tax_rate' => 19]],
         ])->assertOk();
 
@@ -337,7 +337,7 @@ class DocumentAdvanceTest extends TestCase
         $this->anzahlung($ab['id'], 100);
         $schluss = $this->convert($ab['id'], 'rechnung');
         $this->as(Role::Buchhaltung)->putJson("/api/documents/{$schluss['id']}", [
-            'customer_id' => $this->customer->id, 'service_date_from' => '2027-05-10',
+            'customer_id' => $this->customer->id, 'service_date_from' => '2027-05-10', 'service_date_to' => '2027-05-10',
             'lines' => [['title' => 'Busfahrt', 'quantity' => 1, 'unit' => 'Fahrt', 'unit_price' => '500', 'tax_rate' => 19]],
         ])->assertOk();
         $this->finalize($schluss['id']);

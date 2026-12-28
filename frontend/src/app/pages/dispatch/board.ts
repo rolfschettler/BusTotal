@@ -228,7 +228,7 @@ export function legsOfDay(t: BoardTrip, day: string): string[] {
 
 // ---------- Was fehlt noch ----------
 
-/** „Bus und Fahrer fehlen“, dann „Uhrzeiten fehlen“; null, wenn alles geplant ist. Ohne Datum fehlt zuerst das Datum. Auch einem
+/** „Bus und Fahrer fehlen“, dann „Ziel fehlt“ oder „Uhrzeiten fehlen“; null, wenn alles geplant ist. Ohne Datum fehlt zuerst das Datum. Auch einem
  * ausgegebenen Auftrag kann der Bus oder Fahrer wieder entzogen sein. */
 export function missingText(t: BoardTrip): string | null {
   if (!t.date_from) return 'Datum fehlt';
@@ -237,6 +237,7 @@ export function missingText(t: BoardTrip): string | null {
     if (!t.vehicle_id && !t.driver_id) return 'Bus und Fahrer fehlen';
     return t.vehicle_id ? 'Fahrer fehlt' : 'Bus fehlt';
   }
+  if (t.destination_missing) return t.times_missing ? 'Ziel und Uhrzeiten fehlen' : 'Ziel fehlt';
   return t.times_missing ? 'Uhrzeiten fehlen' : null;
 }
 

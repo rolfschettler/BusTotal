@@ -56,7 +56,8 @@ type Phase = 'ask' | 'running' | 'ok' | 'failed';
             </ul>
             @if (task.ask.word; as word) {
               <label class="form-label mt-3" for="backup_word">Zur Bestätigung {{ word }} eintippen <span class="text-danger">*</span></label>
-              <input id="backup_word" class="form-control" autocomplete="off" autocapitalize="characters" [value]="typed()" (input)="typed.set($any($event.target).value)" />
+              <input id="backup_word" class="form-control" [class.is-invalid]="mistyped()" autocomplete="off" autocapitalize="characters" [value]="typed()" (input)="typed.set($any($event.target).value)" />
+              <div class="invalid-feedback">Das stimmt nicht überein. Bitte {{ word }} eintippen.</div>
             }
             <input #picker type="file" hidden [accept]="task.ask.file ?? ''" (change)="picked(picker)" />
           </div>
@@ -137,6 +138,12 @@ export class BackupDialogComponent {
   confirmed(): boolean {
     const word = this.task.ask.word;
     return !word || this.typed().trim().toLocaleUpperCase('de-DE') === word;
+  }
+
+  /** Schon beim Tippen: passt der Anfang nicht, ist das Feld sofort rot. */
+  mistyped(): boolean {
+    const word = this.task.ask.word;
+    return !!word && !word.startsWith(this.typed().trim().toLocaleUpperCase('de-DE'));
   }
 
   async choose(picker: HTMLInputElement): Promise<void> {

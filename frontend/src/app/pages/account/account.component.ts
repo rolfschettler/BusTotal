@@ -7,6 +7,7 @@ import { useFormPage } from '../../core/form-page';
 import { httpErrorText } from '../../core/http-error';
 import { roleLabel } from '../../core/roles';
 import { HelpLinkComponent } from '../../help/help-link.component';
+import { FormErrorsDirective } from '../../shared/form-errors.directive';
 
 /** Beide neuen Passwörter müssen gleich sein. */
 const sameAsPassword = (c: AbstractControl): ValidationErrors | null =>
@@ -15,7 +16,7 @@ const sameAsPassword = (c: AbstractControl): ValidationErrors | null =>
 /** Mein Konto: eigenes Passwort ändern. Auch die Pflichtseite nach einem vorläufigen Passwort. */
 @Component({
   selector: 'app-account',
-  imports: [ReactiveFormsModule, HelpLinkComponent],
+  imports: [FormErrorsDirective, ReactiveFormsModule, HelpLinkComponent],
   templateUrl: './account.component.html',
   host: { class: 'd-block' },
 })

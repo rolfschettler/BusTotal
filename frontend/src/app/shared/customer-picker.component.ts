@@ -28,8 +28,9 @@ export interface PickedCustomer extends NameParts {
         }
       </div>
     } @else {
-      <input class="form-control" [id]="inputId()" autocomplete="off" [disabled]="disabled()" [value]="query()"
+      <input class="form-control" [class.is-invalid]="!!error()" [id]="inputId()" autocomplete="off" [disabled]="disabled()" [value]="query()"
              (input)="onSearch($any($event.target).value)" />
+      @if (error()) { <div class="invalid-feedback">{{ error() }}</div> }
       <div class="form-text">{{ hint() }}</div>
       @if (hits().length) {
         <div class="list-group mt-1">
@@ -50,6 +51,8 @@ export class CustomerPickerComponent {
   customer = input<PickedCustomer | null>(null);
   inputId = input('customerPicker');
   disabled = input(false);
+  /** Fehlertext, das Suchfeld ist dann rot */
+  error = input<string | undefined>(undefined);
   hint = input('Nachname, Kundennummer oder Ort eingeben, mindestens zwei Zeichen. Mit Komma nach Nachname und Vorname: Mustermann,Max');
   picked = output<PickedCustomer>();
   cleared = output<void>();

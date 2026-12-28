@@ -1,3 +1,4 @@
+import { Process } from './process.service';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Page } from './customer.service';
@@ -58,6 +59,8 @@ export interface JourneyRow {
   stage_document_id: string | null;
   /** Brutto dieses Belegs */
   amount: string | null;
+  /** Dieselbe Zeile wie in der Vorgangsliste: Grundlage für „Nächster Schritt“ */
+  process: Process;
   created_at: string;
 }
 
@@ -90,6 +93,9 @@ export interface JourneyDetailSection {
   surcharge_percent: number;
   /** Eigene Angaben einer Strecke ohne Tour (etwa einer Fahrt vor Ort), sonst null */
   own?: OwnFigures | null;
+  /** Von und Nach einer Strecke ohne Route; mit Route stehen sie in `trip` */
+  pickup_place?: string | null;
+  destination?: string | null;
   vehicles: { type: string | null; label: string | null; count: number }[];
   trip: { id: string | null; title: string; loaded_km: number; empty_km: number; drive_s: number; days: number; from: string | null; to: string | null } | null;
 }
@@ -148,6 +154,9 @@ export interface SectionBody {
   start_on?: string | null;
   surcharge_percent?: number;
   vehicles: { type: string; count: number }[];
+  /** Von und Nach, nur ohne Route */
+  pickup_place?: string | null;
+  destination?: string | null;
   /** von Hand geänderte Werte einer berechneten Route */
   figures?: SectionFigures;
 }
@@ -174,6 +183,9 @@ export interface SectionEditData {
   kind: SectionKindValue;
   kind_label: string;
   title: string;
+  /** Von und Nach einer Strecke ohne Route */
+  pickup_place?: string | null;
+  destination?: string | null;
   start_on: string | null;
   surcharge_percent: number;
   vehicles: { type: string | null; count: number }[];
@@ -204,6 +216,9 @@ export interface SectionUpdate {
   surcharge_percent: number;
   vehicles: { type: string; count: number }[];
   figures: SectionFigures;
+  /** Von und Nach, nur ohne Route */
+  pickup_place?: string | null;
+  destination?: string | null;
   tour?: TourPayload;
   trip_kind?: TripKindValue;
 }

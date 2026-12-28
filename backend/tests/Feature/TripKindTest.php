@@ -55,7 +55,7 @@ class TripKindTest extends TestCase
     private function draft(array $lines, string $type = 'rechnung'): string
     {
         return $this->as(Role::Buchhaltung)->postJson('/api/documents', [
-            'type' => $type, 'customer_id' => $this->customer->id, 'service_date_from' => '2027-05-10', 'lines' => $lines,
+            'type' => $type, 'customer_id' => $this->customer->id, 'service_date_from' => '2027-05-10', 'service_date_to' => '2027-05-10', 'lines' => $lines,
         ])->assertCreated()->json('id');
     }
 
@@ -108,7 +108,7 @@ class TripKindTest extends TestCase
     {
         $id = $this->draft([$this->line()]);
         $this->as(Role::Buchhaltung)->putJson("/api/documents/{$id}", [
-            'customer_id' => $this->customer->id, 'service_date_from' => '2027-05-10', 'lines' => [$this->line(['trip_kind' => 'schule'])],
+            'customer_id' => $this->customer->id, 'service_date_from' => '2027-05-10', 'service_date_to' => '2027-05-10', 'lines' => [$this->line(['trip_kind' => 'schule'])],
         ])->assertOk()->assertJsonPath('lines.0.trip_kind', 'schule');
     }
 

@@ -117,6 +117,16 @@ export function journeyStep(j: StepData, rights: StepRights): Step | null {
     }
     const advance = last('anzahlung');
     if (advance && isOpen(advance)) return paymentStep(advance, rights.book);
+    // Beim Fahrer: sagen, ab wann es weitergeht, und dorthin führen
+    const waiting = trips.filter((t) => t.next_step?.report_from).sort((a, b) => a.next_step!.report_from!.localeCompare(b.next_step!.report_from!))[0];
+    if (waiting && trips.every((t) => t.status === 'ausgegeben' || t.status === 'erledigt')) {
+      const { report_from, report_open } = waiting.next_step!;
+      return report_open
+        ? { text: 'Die Fahrt hat begonnen. Sie können die Rückerfassung schon eintragen, danach kommt die Rechnung.',
+            action: { kind: 'link', label: 'Rückerfassen', icon: 'bi-clipboard-check', link: ['/fahrtauftraege', waiting.id, 'rueckerfassung'] } }
+        : { text: `Der Auftrag ist beim Fahrer. Ab dem ${report_from!.split('-').reverse().join('.')} tragen Sie im Fahrtauftrag die Rückerfassung ein, danach kommt die Rechnung.`,
+            action: { kind: 'link', label: 'Fahrtauftrag öffnen', icon: 'bi-bus-front', link: ['/fahrtauftraege', waiting.id] } };
+    }
     if (trips.some((t) => t.status !== 'erledigt')) {
       return { text: trips.every((t) => t.status === 'ausgegeben' || t.status === 'erledigt')
         ? 'Der Fahrer hat seinen Auftrag. Nach der Fahrt tragen Sie die Rückerfassung ein.'

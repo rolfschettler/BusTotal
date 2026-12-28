@@ -5,6 +5,7 @@ import { FormsModule, NgForm } from '@angular/forms';
 import { ConfirmService } from '../core/confirm.service';
 import { httpErrorText } from '../core/http-error';
 import { HelpLinkComponent } from '../help/help-link.component';
+import { FormErrorsDirective } from '../shared/form-errors.directive';
 import { HighlightComponent } from '../shared/highlight.component';
 import { ListSearchDirective, RowNavDirective } from '../shared/row-nav.directive';
 import { ManagedTenant, TenantAdminService, TenantAdminUser } from './tenant-admin.service';
@@ -38,7 +39,7 @@ interface AdminDraft {
  */
 @Component({
   selector: 'app-tenants',
-  imports: [FormsModule, DatePipe, HelpLinkComponent, HighlightComponent, RowNavDirective, ListSearchDirective],
+  imports: [FormErrorsDirective, FormsModule, DatePipe, HelpLinkComponent, HighlightComponent, RowNavDirective, ListSearchDirective],
   templateUrl: './tenants.component.html',
   host: { class: 'list-page' },
 })

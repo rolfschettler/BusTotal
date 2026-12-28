@@ -43,7 +43,7 @@ import { WORK_RANGES, WorkItem, WorkListService, WorkPage, WorkRange, workLink, 
                   <td [title]="w.text"><span [class.flag]="w.tone" [class.flag-danger]="w.tone === 'danger'" [class.flag-warn]="w.tone === 'warn'">{{ w.text }}</span></td>
                   <td class="text-end">
                     @if (w.action) {
-                      <a class="btn btn-sm btn-outline-primary" [routerLink]="link(w)" [fragment]="w.step === 'zahlung' ? 'zahlungen' : undefined" [attr.aria-label]="w.action + ': ' + w.title">{{ w.action }}</a>
+                      <a class="btn btn-sm btn-outline-primary" [routerLink]="link(w)" [queryParams]="w.step === 'strecke' ? { journey: w.id } : undefined" [fragment]="w.step === 'zahlung' ? 'zahlungen' : undefined" [attr.aria-label]="w.action + ': ' + w.title">{{ w.action }}</a>
                     }
                   </td>
                 </tr>

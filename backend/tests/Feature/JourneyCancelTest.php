@@ -92,7 +92,7 @@ class JourneyCancelTest extends TestCase
     {
         $ids = $this->confirmed();
         [$first, $second] = TripOrder::orderBy('bus_no')->get();
-        $this->as(Role::Disponent)->putJson("/api/trip-orders/{$first->id}", ['external_company' => 'Bus Huber GmbH', 'legs' => [['id' => $first->legs()->value('id'), 'starts_at' => '2027-05-10T04:00:00Z', 'ends_at' => '2027-05-10T18:00:00Z']]])->assertOk();
+        $this->as(Role::Disponent)->putJson("/api/trip-orders/{$first->id}", ['external_company' => 'Bus Huber GmbH', 'legs' => [['id' => $first->legs()->value('id'), 'destination' => 'Wien', 'starts_at' => '2027-05-10T04:00:00Z', 'ends_at' => '2027-05-10T18:00:00Z']]])->assertOk();
         $number = $this->as(Role::Disponent)->postJson("/api/trip-orders/{$first->id}/issue")->assertOk()->json('number');
 
         $this->as(Role::Disponent)->getJson("/api/journeys/{$ids['journey']}/cancellation")->assertOk()
