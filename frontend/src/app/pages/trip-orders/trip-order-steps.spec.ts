@@ -30,6 +30,10 @@ describe('Ablauf des Fahrtauftrags', () => {
     expect(at('berechnen', 'Rechnung erstellen')?.kind).toBe('open');
     expect(at('einteilen', null)).toBeNull();
     expect(nextStepAction(order({}), { dirty: false, readOnly: true })).toBeNull();
+    // Ohne Rückerfassung abgerechnet und bezahlt: sagen, dass sie freiwillig ist
+    const paid = { status: 'ausgegeben', date_from: '2020-01-01', date_to: '2020-01-02', next_step: null } as Partial<TripOrder>;
+    expect(nextStepAction(order(paid), { dirty: false, readOnly: false })?.text).toContain('freiwillig nachtragen');
+    expect(nextStepAction(order({ ...paid, cancelled_at: '2020-01-01' }), { dirty: false, readOnly: true })).toBeNull();
   });
 
   it('sagt, ab wann die Rückerfassung geht, und öffnet sie ab dem ersten Fahrttag', () => {

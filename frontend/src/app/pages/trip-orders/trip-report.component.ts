@@ -312,6 +312,11 @@ export class TripReportComponent implements OnInit {
     const d = this.data();
     // Abgeschlossen: weiter zur Rechnung oder Zahlung, wie im Fahrtauftrag
     if (d?.order.next_step) return nextStepAction(d.order, { dirty: false, readOnly: true });
+    // Zu früh geöffnet: sagen, ab wann es geht, sonst wirkt das gesperrte Blatt wie ein Fehler
+    const from = d?.order.date_from;
+    if (d && from && !d.report.editable && !d.order.cancelled_at && d.order.status !== 'erledigt' && from > new Date().toLocaleDateString('sv-SE')) {
+      return { kind: 'wait', text: `Die Fahrt ist erst am ${from.split('-').reverse().join('.')}. Ab diesem Tag können Sie hier eintragen, was der Fahrer aufgeschrieben hat.` };
+    }
     return d ? reportAction({ readOnly: this.readOnly(), dirty: this.form.dirty, missing: d.report.missing.length }) : null;
   }
 

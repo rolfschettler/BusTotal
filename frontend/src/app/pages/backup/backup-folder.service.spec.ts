@@ -11,7 +11,7 @@ import {
   versionDir,
 } from './backup-versions';
 import { BackupService } from './backup.service';
-import { FolderAccess, sha256 } from './folder-access';
+import { FolderAccess, sha256 } from '../../core/folder-access';
 
 /** Ordner im Speicher mit dem Teil der File System Access API, den die Sicherung benutzt. */
 class FakeDir {

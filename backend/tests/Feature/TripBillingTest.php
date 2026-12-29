@@ -257,6 +257,12 @@ class TripBillingTest extends TestCase
     {
         $invoice = $this->invoice($this->order());
         $this->assertCount(1, $invoice['trip_check']['open_orders']);
+        $this->assertNull($invoice['trip_check']['open_orders'][0]['report_from']);
+
+        // Kommt die Fahrt erst noch, nennt die Rechnung den Tag, ab dem sie sich erfassen lässt
+        TripOrder::query()->update(['date_from' => '2099-01-30', 'date_to' => '2099-01-30']);
+        $this->as(Role::Buchhaltung)->getJson("/api/documents/{$invoice['id']}")->assertJsonPath('trip_check.open_orders.0.report_from', '2099-01-30');
+        TripOrder::query()->update(['date_from' => '2020-05-10', 'date_to' => '2020-05-12']);
 
         $this->finalize($invoice['id'])->assertUnprocessable()->assertJsonValidationErrors(['trips']);
         $this->finalize($invoice['id'], ['without_trip_values' => true])->assertOk();

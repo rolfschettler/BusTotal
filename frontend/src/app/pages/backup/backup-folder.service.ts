@@ -22,7 +22,7 @@ import {
   readFile,
   sha256,
   writeFile,
-} from './folder-access';
+} from '../../core/folder-access';
 
 const MARKER = 'sicherung.json';
 const VERSIONS = 'versionen';

@@ -38,6 +38,9 @@ Preise stehen nie auf dem Fahrerblatt.
 Fremdunternehmern), Land und beide km-Stände je Grenze, Betrag bei Barzahlung und bei Kosten. Fehlt etwas davon ab dem letzten Fahrttag, ist das ein deutlicher
 Fehler (Feld rot, Liste oben). Alles andere ist höchstens ein Hinweis. Einzige Stelle der Regel: `TripReportService::missingFields()`.
 
+**Freiwillig nach der Zahlung (Entscheidung des Nutzers, 2026-12-29):** Wurde „Ohne Fahrtwerte abgerechnet“ und ist die Rechnung ganz bezahlt, wird die
+Rückerfassung nicht mehr verlangt, bleibt aber möglich.
+
 | Angabe | Wofür | Im Programm |
 |---|---|---|
 | Zeiten und km-Stand je Station: Betriebshof, Abholung, Ziel, Rückfahrt, Betriebshof | gefahrene Kilometer, Vergleich mit der Planung | vorhanden, Zeilen „Abfahrt Rückreise“ und „Ankunft Rückreise“ (nur wenn die Gäste zurückfahren, `guestsReturn()`) mit Ort und, wenn eingetragen, geplanter Zeit |

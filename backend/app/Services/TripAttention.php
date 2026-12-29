@@ -21,7 +21,8 @@ use Illuminate\Support\Facades\DB;
  * Reihenfolge, das Dringendste gewinnt:
  *  - `abrechnen`: regelmäßige Fahrt ist vorbei und steht noch auf keiner Rechnung (Rückerfassung ist dafür nicht nötig)
  *  - `einteilen`: Datum, Ziel, eine Uhrzeit, Bus oder Fahrer 1 fehlt (Fahrer 2 ist freiwillig)
- *  - `erfassen`: Fahrt einer Reise ist vorbei, aber noch nicht rückerfasst
+ *  - `erfassen`: Fahrt einer Reise ist vorbei, aber noch nicht rückerfasst. Ist ihre Rechnung schon ganz bezahlt („Ohne Fahrtwerte
+ *    abrechnen“), ist die Rückerfassung freiwillig (Entscheidung des Nutzers, 2026-12-29)
  *  - `umplanen`: Bus oder Fahrer doppelt verplant, oder Fahrer abwesend
  *  - `ausgeben`: alles geplant, der Fahrer hat den Auftrag noch nicht
  *  - `abwarten`: Der Auftrag ist beim Fahrer, die Fahrt steht bevor oder läuft
@@ -84,6 +85,13 @@ class TripAttention
     {
         [$sql, $bindings] = $this->expression();
         $this->candidates($query)->whereRaw("$sql in (".implode(',', array_fill(0, count($steps), '?')).')', [...$bindings, ...$steps]);
+    }
+
+    /** Lässt Fahrten weg, deren Rechnung ganz bezahlt ist: Dort ist die Rückerfassung freiwillig. */
+    public function withoutPaid(Builder $query): void
+    {
+        $query->where(fn ($w) => $w->whereNull('trip_orders.billing_document_id')
+            ->orWhereIn('trip_orders.billing_document_id', [...$this->invoices()['drafts'], ...$this->invoices()['unpaid']]));
     }
 
     /**
@@ -230,11 +238,13 @@ class TripAttention
         $clashes = $this->clashes();
         $isClash = $this->in('trip_orders.id', $clashes);
         [$billed, $billedBindings] = $this->invoiceExpression();
+        $open = [...$this->invoices()['drafts'], ...$this->invoices()['unpaid']];
 
         return ["(case
             when trip_orders.cancelled_at is not null then null
             when trip_orders.status = 'erledigt' or trip_orders.billing_status = 'abgerechnet'
                 or (trip_orders.unit_price is not null and (trip_orders.billing_document_id is not null or $past)) then $billed
+            when trip_orders.billing_document_id is not null and $past and not {$this->in('trip_orders.billing_document_id', $open)} then null
             when trip_orders.date_from is null
                 or (coalesce(trip_orders.external_company, '') = '' and (trip_orders.vehicle_id is null or trip_orders.driver_id is null)) then 'einteilen'
             when $past then 'erfassen'
@@ -242,7 +252,7 @@ class TripAttention
             when trip_orders.status = 'entwurf' then 'einteilen'
             when trip_orders.status = 'disponiert' then 'ausgeben'
             else 'abwarten'
-            end)", [$today, ...$billedBindings, $today, ...$clashes]];
+            end)", [$today, ...$billedBindings, $today, ...$open, $today, ...$clashes]];
     }
 
     /**
@@ -291,7 +301,7 @@ class TripAttention
     /** @param list<string> $values */
     private function in(string $column, array $values): string
     {
-        return $values === [] ? '1 = 0' : "$column in (".implode(',', array_fill(0, count($values), '?')).')';
+        return $values === [] ? '(1 = 0)' : "($column in (".implode(',', array_fill(0, count($values), '?')).'))';
     }
 
     /**

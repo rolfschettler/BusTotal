@@ -12,7 +12,7 @@ import { HighlightComponent } from '../../shared/highlight.component';
 import { RevealCurrentDirective } from '../../shared/reveal-current.directive';
 import { ListSearchDirective, RowNavDirective } from '../../shared/row-nav.directive';
 import { formatAmount } from '../documents/document-calc';
-import { nextStep } from '../documents/process-row';
+import { doneText, nextStep, waitText } from '../documents/process-row';
 
 const KEY = 'reisen';
 type JourneyListParams = { q: string; view?: JourneyView; page: number };
@@ -75,6 +75,8 @@ export class JourneyListComponent implements OnInit {
     const today = new Date().toLocaleDateString('sv-SE');
     return new Map(this.rows().map((j) => [j.id, {
       next: nextStep(j.process, rights, today),
+      done: doneText(j.process, today),
+      wait: waitText(j.process),
       follow: j.process.attention.follow_up.map((f) => ({ text: f.text, danger: f.kind === 'zahlung' })),
     }]));
   });

@@ -12,6 +12,7 @@ import { ListMemory } from '../../core/list-memory.service';
 import { CustomerService } from '../../core/customer.service';
 import { BusDocument, DocumentInput, DocumentService, DocumentTypeInfo, DocumentTypeValue, OpenOrder, PriceMode, TripSuggestion, TripKindValue, documentState } from '../../core/document.service';
 import { useFormPage } from '../../core/form-page';
+import { InvoiceFolderService } from '../../core/invoice-folder.service';
 import { fieldErrors, httpErrorText } from '../../core/http-error';
 import { JourneyService } from '../../core/journey.service';
 import { PricingService, PricingSettings } from '../../core/pricing.service';
@@ -167,6 +168,11 @@ export class DocumentFormComponent implements OnInit {
     return t && (t.open_orders.length || t.suggestions.length || t.hints.length) ? t : null;
   });
   tripBlocks = computed(() => !this.readonly() && !!this.tripCheck()?.open_orders.length && !this.skipTrips());
+  /** Alle offenen Fahrten kommen erst noch: der Tag, ab dem die erste sich erfassen lässt */
+  tripsFrom = computed(() => {
+    const days = (this.tripCheck()?.open_orders ?? []).map((o) => o.report_from ?? '');
+    return days.length && days.every(Boolean) ? days.sort()[0] : null;
+  });
   finalizeBlocked = computed(() => this.advanceBlocks() || this.tripBlocks());
   /** Fahrt ins Ausland noch nicht aufgeteilt (nur ein Hinweis, keine Sperre) */
   abroadOpen = computed(() => !this.readonly() && !!this.tripCheck()?.suggestions.some((s) => s.kind === 'abroad'));
@@ -277,6 +283,8 @@ export class DocumentFormComponent implements OnInit {
       const hasCustomer = !!this.form.getRawValue().customer_id;
       if (hasCustomer && !dirty) {
         if (this.advanceBlocks()) return { text: 'Klären Sie zuerst die Anzahlung (Kasten „Anzahlung klären“ darunter).' };
+        const from = this.tripsFrom();
+        if (this.tripBlocks() && from) return { text: `Die Fahrt ist erst am ${from.split('-').reverse().join('.')}. Erfassen Sie sie danach, dann schreiben Sie die Rechnung fest.` };
         if (this.tripBlocks()) return { text: 'Erfassen Sie zuerst die Fahrt (Kasten „Aus der Fahrt“ darunter).' };
         if (this.abroadOpen()) return { text: 'Fahrt ins Ausland: Teilen Sie zuerst im Kasten „Aus der Fahrt“ auf, sonst wird die ganze Fahrt versteuert.' };
       }
@@ -839,6 +847,11 @@ export class DocumentFormComponent implements OnInit {
 
   async finalize() {
     if (!this.id) return;
+    // Fehlt eine Pflichtangabe: gleich rot am Feld, nicht erst nach der Rückfrage
+    if (this.form.invalid) {
+      this.save();
+      return;
+    }
     const type = this.doc()?.type;
     const ok = await this.confirm.ask({
       title: `${this.typeInfo()?.label ?? 'Beleg'} festschreiben`,
@@ -956,23 +969,30 @@ export class DocumentFormComponent implements OnInit {
     this.downloadEInvoiceFile('zugferd');
   }
 
-  private downloadEInvoiceFile(kind: 'xml' | 'zugferd') {
+  private folder = inject(InvoiceFolderService);
+  /** Welche E-Rechnung gerade entsteht (die Taste zeigt es) und wo die letzte Datei liegt */
+  preparing = signal<'xml' | 'zugferd' | null>(null);
+  downloaded = signal<string | null>(null);
+
+  private async downloadEInvoiceFile(kind: 'xml' | 'zugferd') {
     const d = this.doc();
     if (!this.id || !d) return;
     this.working.set(true);
+    this.preparing.set(kind);
+    this.downloaded.set(null);
+    this.message.set(null);
+    await this.folder.prepare();
     (kind === 'xml' ? this.api.einvoice(this.id) : this.api.zugferd(this.id)).subscribe({
-      next: (blob) => {
+      next: async (blob) => {
+        const name = `${d.number ?? 'e-rechnung'}${kind === 'xml' ? '.xml' : '-zugferd.pdf'}`;
+        this.downloaded.set(await this.folder.save(blob, name));
         this.working.set(false);
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `${d.number ?? 'e-rechnung'}${kind === 'xml' ? '.xml' : '-zugferd.pdf'}`;
-        a.click();
-        URL.revokeObjectURL(url);
+        this.preparing.set(null);
         this.refreshPayment();   // holt auch das Kennzeichen „E-Rechnung“ des Belegs
       },
       error: async (e: HttpErrorResponse) => {
         this.working.set(false);
+        this.preparing.set(null);
         this.fail(await this.readBlobError(e), 'Die E-Rechnung konnte nicht erzeugt werden.');
       },
     });

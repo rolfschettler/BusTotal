@@ -229,6 +229,17 @@ class DocumentTest extends TestCase
         $this->assertStringContainsString('Abreisedatum', implode(' | ', $res->json('errors.document')));
     }
 
+    public function test_festschreiben_nennt_jede_fehlende_angabe_am_feld(): void
+    {
+        $id = $this->draft('auftragsbestaetigung');
+        $doc = Document::find($id);
+        $doc->update(['service_date_from' => null, 'service_date_to' => null]);
+        $doc->lines()->update(['unit_price' => 0, 'quantity' => 0]);
+
+        $this->as(Role::Buchhaltung)->postJson("/api/documents/{$id}/finalize")->assertUnprocessable()
+            ->assertJsonValidationErrors(['document', 'service_date_from', 'service_date_to', 'lines.0.unit_price', 'lines.0.quantity']);
+    }
+
     public function test_beleg_ohne_positionen_laesst_sich_nicht_festschreiben(): void
     {
         $id = $this->draft('angebot', ['lines' => []]);

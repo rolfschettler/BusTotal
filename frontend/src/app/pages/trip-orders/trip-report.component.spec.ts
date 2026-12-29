@@ -45,6 +45,11 @@ describe('Rückerfassung bedienen', () => {
     expect(p.jumps()).toEqual([]);
   });
 
+  it('Fahrt kommt erst noch: Das Blatt sagt, ab wann man eintragen kann', async () => {
+    const p = await open(data({ saved: false, editable: false }, { status: 'ausgegeben', date_from: '2099-01-30', date_to: '2099-01-30' }));
+    expect(p.text()).toContain('Die Fahrt ist erst am 30.01.2099. Ab diesem Tag können Sie hier eintragen');
+  });
+
   it('beim Tippen verschwindet das Rot an diesem Feld, die Seite bleibt stehen', async () => {
     const p = await open();
     p.jumps();

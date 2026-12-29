@@ -315,13 +315,10 @@
 .doc-chain {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.35rem;
+  gap: 0.35rem 1.75rem;
   margin: 0.5rem 0;
   padding: 0;
   list-style: none;
-
-  a { display: block; padding: 0.2rem 0.8rem; border-radius: 2rem; background: var(--ui-paper); color: var(--ui-text); text-decoration: none; }
-  a.active { box-shadow: 0 0 0 2px var(--brand-ink); font-weight: 650; }
 }
 
 // ── Planung: Eingaben links, Karte und Ergebnis rechts ───────────────

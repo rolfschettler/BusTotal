@@ -195,6 +195,16 @@ class ProcessAttentionTest extends TestCase
         $this->assertSame([], $text($this->row($id)));
     }
 
+    public function test_rechnung_als_entwurf_ist_erst_nach_der_rueckerfassung_zu_tun(): void
+    {
+        $todo = fn (string $status) => ProcessAttention::of(['state' => 'laufend', 'date_from' => '2027-05-10', 'date_to' => '2027-05-10', 'documents' => [
+            ['type' => 'auftragsbestaetigung', 'status' => 'festgeschrieben', 'cancelled' => false], ['type' => 'rechnung', 'status' => 'entwurf', 'cancelled' => false],
+        ], 'trip_orders' => [['status' => $status, 'cancelled' => false, 'date_from' => '2027-05-10', 'date_to' => '2027-05-10']]], '2027-05-11')['todo'];
+
+        $this->assertSame(['Fahrt erfassen'], $todo('ausgegeben'));
+        $this->assertSame(['Rechnung ist noch Entwurf: festschreiben'], $todo('erledigt'));
+    }
+
     public function test_entwurf_und_fahrt_sind_zu_tun(): void
     {
         $draft = $this->as(Role::Buchhaltung)->postJson('/api/documents', [

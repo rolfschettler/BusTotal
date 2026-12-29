@@ -103,8 +103,10 @@
                 @if (s.next; as n) {
                   @if (n.text) { <div class="mb-1 text-body-secondary text-wrap">{{ n.text }}</div> }
                   <a class="btn btn-sm btn-outline-primary" [routerLink]="n.link" [queryParams]="n.queryParams" [fragment]="n.fragment">{{ n.label }}</a>
+                } @else if (s.done) {
+                  <span class="text-body-secondary text-wrap"><i class="bi bi-check-lg me-1" aria-hidden="true"></i>{{ s.done }}</span>
                 } @else if (!s.follow.length) {
-                  <span class="text-body-secondary">–</span>
+                  <span class="text-body-secondary text-wrap">{{ s.wait ?? '–' }}</span>
                 }
               }
             </td>

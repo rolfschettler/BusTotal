@@ -21,7 +21,9 @@ interface PickerWindow {
 
 const DB = 'datensicherung';
 const STORE = 'ordner';
-const KEY = 'aktuell';
+/** Wofür der Ordner gewählt wird: Jeder Zweck hat seinen eigenen gemerkten Ordner */
+const KEYS = { datensicherung: 'aktuell', 'e-rechnungen': 'e-rechnungen' } as const;
+type Purpose = keyof typeof KEYS;
 
 /** Fehler mit einer Meldung, die dem Benutzer so gezeigt wird. */
 export class FolderError extends Error {}
@@ -32,10 +34,10 @@ export class FolderAccess {
   readonly supported = typeof (window as PickerWindow).showDirectoryPicker === 'function';
 
   /** Öffnet die Ordnerauswahl; null: abgebrochen. Muss direkt auf einen Klick folgen. */
-  async pick(): Promise<FileSystemDirectoryHandle | null> {
+  async pick(purpose: Purpose = 'datensicherung'): Promise<FileSystemDirectoryHandle | null> {
     try {
       return await (window as PickerWindow).showDirectoryPicker!({
-        id: 'datensicherung',
+        id: purpose,
         mode: 'readwrite',
       });
     } catch (err) {
@@ -65,21 +67,25 @@ export class FolderAccess {
     return ask && (await handle.requestPermission(options)) === 'granted';
   }
 
-  async remembered(): Promise<FileSystemDirectoryHandle | null> {
+  async remembered(purpose: Purpose = 'datensicherung'): Promise<FileSystemDirectoryHandle | null> {
     try {
-      const found = await this.store('readonly', (s) => s.get(KEY));
+      const found = await this.store('readonly', (s) => s.get(KEYS[purpose]));
       return (found as FileSystemDirectoryHandle | undefined) ?? null;
     } catch {
       return null; // Speicher nicht verfügbar: Ordner beim nächsten Mal neu wählen
     }
   }
 
-  async remember(folder: FileSystemDirectoryHandle): Promise<void> {
+  async remember(folder: FileSystemDirectoryHandle, purpose: Purpose = 'datensicherung'): Promise<void> {
     try {
-      await this.store('readwrite', (s) => s.put(folder, KEY));
+      await this.store('readwrite', (s) => s.put(folder, KEYS[purpose]));
     } catch {
       // siehe remembered()
     }
+  }
+
+  async forget(purpose: Purpose): Promise<void> {
+    await this.store('readwrite', (s) => s.delete(KEYS[purpose]));
   }
 
   private store(

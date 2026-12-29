@@ -147,7 +147,8 @@ export function invoiceCell(p: Process): CellLine[] {
 }
 
 /**
- * Was an diesem Vorgang als Nächstes zu tun ist, passend zu den Rechten; sonst null. Reihenfolge: offener Entwurf, offene
+ * Was an diesem Vorgang als Nächstes zu tun ist, passend zu den Rechten; sonst null. Eine Rechnung lässt sich erst festschreiben, wenn
+ * alle Fahrten erfasst sind: Bis dahin geht die Fahrt ihrem Entwurf vor. Reihenfolge: offener Entwurf, offene
  * Rechnung, Fahrtaufträge nach dem Auftrag, überfällige Anzahlung, Rückerfassung einer laufenden oder kommenden Fahrt (mit Datum), Rechnung zum Auftrag (nach der Fahrt),
  * Auftragsbestätigung zum Angebot.
  */
@@ -156,7 +157,9 @@ export function nextStep(p: Process, rights: Rights, today: string): NextStep | 
   const docs = p.documents.filter((d) => !d.cancelled && d.type !== 'gutschrift');
   const orders = p.trip_orders.filter((o) => !o.cancelled);
 
-  const draft = [...docs].reverse().find((d) => d.status === 'entwurf');
+  const tripsOpen = orders.some((o) => o.status !== 'erledigt');
+  const held = tripsOpen ? docs.find((d) => d.type === 'rechnung' && d.status === 'entwurf') : undefined;
+  const draft = [...docs].reverse().find((d) => d.status === 'entwurf' && !(tripsOpen && d.type === 'rechnung'));
   if (draft) {
     const type = TYPE_LABELS[draft.type];
     const own = rights.book || (rights.plan && ['angebot', 'auftragsbestaetigung'].includes(draft.type));
@@ -210,7 +213,33 @@ export function nextStep(p: Process, rights: Rights, today: string): NextStep | 
   const offer = [...docs].reverse().find((d) => d.type === 'angebot');
   if (offer && !confirmed && !docs.some((d) => d.type === 'rechnung')) return { label: 'Auftrag bestätigen', link: docLink(offer) };
 
+  if (held) return { text: 'Die Rechnung wartet auf die Rückerfassung', label: 'Rechnung öffnen', link: docLink(held) };
+
   return null;
+}
+
+/**
+ * Alles erledigt: sagt es und nennt, wann der Vorgang von selbst zu „Abgeschlossen“ wandert (der Tag nach dem letzten Reisetag, Regel
+ * im Server: Journey::billedRule). Null: Es fehlt noch etwas, auch wenn dieser Benutzer dafür keinen Schritt hat.
+ */
+export function doneText(p: Process, today: string): string | null {
+  if (p.state === 'abgeschlossen') return 'Alles erledigt';
+  const invoices = valid(p, 'rechnung');
+  const end = p.date_to ?? p.date_from;
+  if (p.state !== 'laufend' || !end || end < today || !invoices.length) return null;
+  if (invoices.some((d) => d.status === 'entwurf' || d.payment?.state !== 'bezahlt')) return null;
+  if (p.trip_orders.some((o) => !o.cancelled && o.status !== 'erledigt')) return null;
+  const next = new Date(`${end}T12:00:00`);
+  next.setDate(next.getDate() + 1);
+  return `Alles erledigt. Ab ${end === today ? 'morgen' : `dem ${shortDate(next.toLocaleDateString('sv-SE'))}`} unter „Abgeschlossen“.`;
+}
+
+/** Der Kunde ist dran: Die Rechnung ist gestellt und noch offen. Überfällig oder bald fällig meldet schon das Nachfassen. */
+export function waitText(p: Process): string | null {
+  if (p.state !== 'laufend') return null;
+  const open = valid(p, 'rechnung').find((d) => d.payment?.state === 'offen' || d.payment?.state === 'teilweise');
+  if (!open) return null;
+  return `Wartet auf Zahlung${open.due_date ? `, fällig am ${shortDate(open.due_date)}` : ''}`;
 }
 
 /** Ziel beim Klick auf die Zeile: die Reise, ohne Reise der neueste gültige Beleg. */

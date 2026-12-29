@@ -100,7 +100,9 @@ export interface TripSuggestion {
 
 /** Was vor dem Festschreiben aus der Fahrt noch zu klären ist. */
 export interface TripCheck {
-  open_orders: { id: string; number: string | null; title: string; bus_no: number; status: string; date_from: string | null }[];
+  open_orders: { id: string; number: string | null; title: string; bus_no: number; status: string; date_from: string | null;
+    /** Die Fahrt kommt erst noch: ab diesem Tag lässt sie sich erfassen, sonst null */
+    report_from?: string | null }[];
   suggestions: TripSuggestion[];
   hints: string[];
 }

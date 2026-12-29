@@ -13,7 +13,7 @@ import { HighlightComponent } from '../../shared/highlight.component';
 import { RevealCurrentDirective } from '../../shared/reveal-current.directive';
 import { ListSearchDirective, RowNavDirective } from '../../shared/row-nav.directive';
 import { DocumentsViewSwitchComponent } from './documents-view-switch.component';
-import { CellLine, NextStep, invoiceCell, nextStep, offerCell, orderCell, processLink, shortDate, tripCell } from './process-row';
+import { CellLine, NextStep, invoiceCell, doneText, waitText, nextStep, offerCell, orderCell, processLink, shortDate, tripCell } from './process-row';
 
 const KEY = 'vorgaenge';
 
@@ -25,6 +25,10 @@ interface Row {
   dates: string;
   cells: CellLine[][];
   next: NextStep | null;
+  /** Statt einer Taste: alles erledigt */
+  done: string | null;
+  /** Statt einer Taste: Der Kunde ist dran */
+  wait: string | null;
   /** Was nachzufassen ist (Angebot ohne Antwort, Zahlung überfällig oder bald fällig) */
   follow: { text: string; tone: 'danger' | 'warn' }[];
   /** Ort, den die Suche trifft, obwohl er in der Zeile nicht steht */
@@ -87,6 +91,8 @@ export class ProcessListComponent implements OnInit {
         : 'Noch ohne Datum',
       cells: [offerCell(p), orderCell(p), tripCell(p), invoiceCell(p)],
       next: nextStep(p, rights, today),
+      done: doneText(p, today),
+      wait: waitText(p),
       follow: p.attention.follow_up.map((f) => ({ text: f.text, tone: f.kind === 'zahlung' ? 'danger' as const : 'warn' as const })),
       hiddenPlace: this.hiddenPlace(p),
     }));

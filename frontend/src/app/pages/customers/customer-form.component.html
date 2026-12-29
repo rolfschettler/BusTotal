@@ -386,7 +386,9 @@
     <div class="side-panel">
       <h2>Datenschutz <app-help-link topic="datenschutz" anchor="anonymisieren" label="Auskunft und Löschung (DSGVO)" /></h2>
       <div class="side-stack">
-        <button type="button" class="btn btn-sm btn-outline-secondary" (click)="export()">Daten exportieren (Auskunft)</button>
+        <button type="button" class="btn btn-sm btn-outline-secondary" [disabled]="exporting()" (click)="export()">
+          @if (exporting()) { <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Wird erstellt … } @else { Daten exportieren (Auskunft) }
+        </button>
         @if (canAnonymize()) { <button type="button" class="btn btn-sm btn-outline-danger" (click)="anonymize()">Anonymisieren (Löschung)</button> }
       </div>
     </div>

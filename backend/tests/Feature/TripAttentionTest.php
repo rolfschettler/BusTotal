@@ -198,6 +198,33 @@ class TripAttentionTest extends TestCase
         $this->assertSame('Rechnung erstellen', $this->next($trip)['label']);
     }
 
+    /** „Ohne Fahrtwerte abrechnen“: Bis zur Zahlung wird die Rückerfassung verlangt, danach ist sie freiwillig, geht aber noch. */
+    public function test_rueckerfassung_ist_freiwillig_sobald_die_rechnung_bezahlt_ist(): void
+    {
+        $this->as(Role::Admin);
+        $doc = $this->invoice('500.00');
+        $trip = $this->planned('Berlin', '2027-05-08', ['status' => 'ausgegeben', 'billing_document_id' => $doc->id]);
+        $soon = $this->planned('Bonn', '2027-05-20', ['billing_document_id' => $this->paidInvoice()->id]);
+        $this->assertSame('erfassen', $this->next($trip)['step']);
+        $this->assertSame(['Berlin' => 'erfassen'], $this->steps('status=zu_erfassen'));
+
+        $this->pay($doc, '500.00');
+        $this->assertNull($this->next($trip));
+        $this->assertSame([], $this->steps('status=zu_erfassen'));
+        $this->assertSame(['Berlin'], array_column(collect($this->getJson('/api/trip-orders')->json('data'))->where('report_open', true)->all(), 'title'));
+        // Vor der Fahrt bleibt alles wie immer, auch wenn schon bezahlt ist
+        $this->assertSame(['Bonn' => 'ausgeben'], $this->steps('step=zu_tun'));
+        $this->assertSame($soon->id, $this->getJson('/api/trip-orders?step=laufend')->json('data.0.id'));
+    }
+
+    private function paidInvoice(): Document
+    {
+        $doc = $this->invoice('20.00');
+        $this->pay($doc, '20.00');
+
+        return $doc;
+    }
+
     public function test_fahrten_derselben_rechnung_sind_eine_zeile_und_verdecken_keine_einzelne_fahrt(): void
     {
         $this->as(Role::Admin);

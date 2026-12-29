@@ -10,7 +10,7 @@ Ein Vorgang ist eine [Reise](#reise) mit allen ihren Belegen und Fahrtaufträgen
 
 - **So lesen Sie die Spalten:** Ein Haken heißt erledigt, fett steht, was noch zu tun ist, überfällige Beträge sind rot. Unter *Auftrag* stehen auch die Anzahlungen. Bei mehreren Bussen steht unter *Fahrtauftrag* zum Beispiel „1 von 2 geplant“. Stornierte und ersetzte Belege erscheinen nur als kleiner Hinweis.
 - **Nächster Schritt:** Die Taste führt dorthin, wo es weitergeht, zum Beispiel zum Festschreiben, zum Fahrtauftrag oder zum Zahlungseingang. Ist der Auftrag beim Fahrer, steht darüber, ab wann Sie die Fahrt rückerfassen können. Sie sehen nur Schritte, die Ihr Benutzerkonto ausführen darf. Eine von Hand angelegte Rechnung steht als eigener Vorgang in der Liste, siehe [Folgebelege und Rechnung](#rechnung-nach-ab).
-- **Öffnen:** Ein Klick auf eine Nummer öffnet den Beleg oder Fahrtauftrag. Ein Klick auf die Zeile öffnet die Reise, ohne Reise den neuesten Beleg.
+- **Öffnen:** Ein Klick auf eine unterstrichene Nummer oder auf „Entwurf“ öffnet den Beleg oder Fahrtauftrag. Ein Klick auf die Zeile öffnet die Reise, ohne Reise den neuesten Beleg.
 - **Suche:** Kunde, Fahrtziel (Name der Reise und alle Orte ihrer Strecken, auch Zwischenhalte), Betreff sowie Nummern von Belegen und Fahrtaufträgen, jeweils am Wortanfang. Trifft die Suche einen Ort, der nicht in der Zeile steht, nennt die Zeile ihn („Treffer im Ort“).
 - **Abfahrt von … bis:** zeigt nur Fahrten, die in diesem Zeitraum beginnen.
 - **Laufende, Zu tun, Nachfassen …:** Diese Tasten bestimmen, welche Vorgänge Sie sehen. Was sie zeigen und wer jeweils dran ist, steht unter [Ansichten](#ansichten).
@@ -23,12 +23,12 @@ Ein Vorgang ist eine [Reise](#reise) mit allen ihren Belegen und Fahrtaufträgen
 | **Laufende** | Alle Vorgänge, die noch nicht abgeschlossen oder abgesagt sind. So öffnet sich die Liste. | Sie oder der Kunde |
 | **Zu tun** | Vorgänge, bei denen Arbeit auf Sie wartet: Entwurf festschreiben, nach einer Zusage den Auftrag bestätigen, Fahrt einteilen, Rechnung erstellen, Guthaben zurückzahlen. | Sie |
 | **Nachfassen** | Vorgänge, bei denen eine Antwort oder Zahlung fehlt: ein Angebot ohne Antwort (nach 7 Tagen, bei naher Abfahrt sofort) oder eine Zahlung, die überfällig oder in höchstens 3 Tagen fällig ist. | Der Kunde, Sie fragen nach |
-| **Abgeschlossen** | Die Fahrt ist vorbei und die Rechnung bezahlt. Oder der Kunde hat das Angebot abgelehnt. Beides geschieht von selbst. | Niemand |
+| **Abgeschlossen** | Die Fahrt ist vorbei und die Rechnung bezahlt. Ist schon vorher alles bezahlt, steht in der Zeile „Alles erledigt“ und ab wann der Vorgang hierher wandert. Oder der Kunde hat das Angebot abgelehnt. Beides geschieht von selbst. | Niemand |
 | **Abgesagt** | [Reisen, die Sie abgesagt haben](#reise-absagen). | Niemand |
 | **Alle** | Der ganze Bestand. | |
 
 - *Zu tun* und *Nachfassen* sind Ausschnitte aus *Laufende*. Ein Vorgang kann in beiden stehen, zum Beispiel wenn die Anzahlung überfällig ist und der Bus noch fehlt.
-- Steht ein Vorgang nur unter *Laufende*, ist gerade nichts zu tun: Sie warten zum Beispiel seit gestern auf die Antwort zu einem Angebot.
+- Steht ein Vorgang nur unter *Laufende*, ist gerade nichts zu tun: Sie warten zum Beispiel seit gestern auf die Antwort zu einem Angebot. Bei einer offenen Rechnung steht in der Zeile „Wartet auf Zahlung“ mit dem Fälligkeitstag (Administrator und Buchhaltung sehen dort die Taste **Zahlung erfassen**).
 - Liegen Suchtreffer in einer anderen Ansicht, sagt die Liste das.
 - Halten Sie die Maus auf eine der Tasten, erscheint eine kurze Erklärung.
 
@@ -114,7 +114,7 @@ Ein festgeschriebener Beleg lässt sich nicht mehr ändern oder löschen, weder 
 
 Eine **Reise** fasst Kunde, Strecken und alle Belege einer Fahrt zusammen. Sie legen sie unter **Reisen › Neue Reise planen** an (Name und Kunde) und planen dort **Strecke für Strecke**, siehe [Mehrere Strecken](#mehrere-strecken). Das Angebot erstellen Sie danach auf der Reise. Eine Reise entsteht auch von selbst, wenn Sie in der Streckenplanung die Taste **Angebot erstellen** nehmen oder ein Angebot von Hand anlegen. Im Beleg steht oben der **Linienplan** der Reise (Strecken, Angebot, Auftrag, Fahrtauftrag, Fahrt, Rechnung, Bezahlt):
 
-- Darunter stehen alle Belege der Reise in der Reihenfolge ihrer Anlage: Angebot, Auftragsbestätigung, Anzahlung, Rechnung. Neben jedem steht sein Stand. Der aktuelle Beleg ist hervorgehoben, ein stornierter oder ersetzter durchgestrichen. Ein Klick öffnet den Beleg. Ein Klick auf den **Namen der Reise** führt zur Reise, dort ändern Sie die Strecken. Haben Sie ungespeicherte Eingaben, fragt die Software vorher nach.
+- Darunter stehen alle Belege der Reise in der Reihenfolge ihrer Anlage: Angebot, Auftragsbestätigung, Anzahlung, Rechnung. Neben jedem steht sein Stand. Der Beleg, den Sie gerade sehen, steht fett da, ein stornierter oder ersetzter ist durchgestrichen. Ein Klick auf einen der unterstrichenen Belege öffnet ihn. Ein Klick auf den **Namen der Reise** führt zur Reise, dort ändern Sie die Strecken. Haben Sie ungespeicherte Eingaben, fragt die Software vorher nach.
 - Darunter steht der **nächste Schritt** mit einer Taste. Er ist auf der Reise und in allen ihren Belegen derselbe. Nur ein Entwurf sagt, was an ihm selbst noch zu tun ist.
 - Wählen Sie im ersten Beleg den **Kunden** oder ändern das Fahrtdatum, gilt das auch für die Reise. Folgebelege und der Storno bleiben in derselben Reise.
 - **Abreise im Angebot und Datum der Strecke sind dasselbe**, egal wo Sie es eintragen. Bei einer Reise mit **einer** Strecke gilt die Abreise für sie. Bei **mehreren** Strecken bekommt die Hinfahrt die Abreise und die Rückfahrt die Rückkehr; das Datum einer **Fahrt vor Ort** tragen Sie an der Strecke ein. Preise werden dabei nie von selbst neu gerechnet. Ändert das neue Datum den Preis (Wochenend- oder Feiertagszuschlag), steht die Strecke auf der Reise als „geändert“ und Sie entscheiden mit **Angebot aktualisieren**. Das gilt nur, solange das Angebot ein Entwurf ist; festgeschriebene Belege bleiben unverändert.
@@ -299,7 +299,7 @@ Zu jeder **festgeschriebenen Rechnung** und **Anzahlungsrechnung** gehört der Z
 
 Für Kunden mit dem Kennzeichen **E-Rechnung statt PDF** ([Kunde](/hilfe/kunden#e-rechnung)) entsteht beim **Festschreiben** einer Rechnung, Anzahlungsrechnung oder Stornorechnung zusätzlich die **XRechnung**: eine XML-Datei nach der europäischen Norm EN 16931 (Format XRechnung 3.0).
 
-- **Download:** In der festgeschriebenen Rechnung steht in der rechten Spalte **E-Rechnung (XML)**. Neben dem Status zeigt die Marke **E-Rechnung**, dass es eine Datei gibt. Sie schicken die XML selbst an den Kunden (E-Mail oder Rechnungsportal). Das PDF bleibt daneben als Archiv-PDF und Ansicht bestehen.
+- **Download:** In der festgeschriebenen Rechnung steht in der rechten Spalte **E-Rechnung (XML)**. Beim ersten Mal kann das Erstellen einige Sekunden dauern; die Taste zeigt so lange **Wird erstellt …**, danach steht darunter, wo die Datei liegt. Einen festen Ordner wählen Sie einmal in den [Einstellungen](/hilfe/einstellungen#dieser-pc). Neben dem Status zeigt die Marke **E-Rechnung**, dass es eine Datei gibt. Sie schicken die XML selbst an den Kunden (E-Mail oder Rechnungsportal). Das PDF bleibt daneben als Archiv-PDF und Ansicht bestehen.
 - **Einmal erzeugt, nie geändert:** Die XML wird beim Festschreiben erzeugt, mit einer Prüfsumme abgelegt und nie neu erzeugt. Spätere Änderungen an Kunde oder Firmendaten ändern sie nicht. Stimmt die Prüfsumme nicht mehr, meldet das Programm es, statt still eine neue zu erzeugen.
 - **Prüfung vor dem Festschreiben:** Fehlt etwas, das die XRechnung verlangt, wird **nicht festgeschrieben** und keine Nummer verbraucht. Die Meldung nennt jede fehlende Angabe, zum Beispiel „Beim Kunden fehlt die E-Mail-Adresse oder eine Leitweg-ID“ oder „In den Firmendaten fehlt die IBAN“. Tragen Sie sie nach und schreiben Sie erneut fest.
 - **Ältere Rechnungen:** Klicken Sie bei einer festgeschriebenen Rechnung ohne XML auf **E-Rechnung (XML)**, entsteht sie jetzt einmal aus den Daten, die beim Festschreiben gespeichert wurden. Eine Leitweg-ID, die erst später beim Kunden eingetragen wurde, wird dafür übernommen.
@@ -368,6 +368,7 @@ Eine Rechnung zu einem Auftrag mit [Reise](/hilfe/fahrten#fahrtauftrag) zeigt im
 | Zusatzleistung „bar bezahlt“ | Eine Position und in der Summe die Zeile **abzüglich bereits bar bezahlt**. |
 | Kosten „dem Kunden berechnen“ | Eine Position. Der Kunde zahlt brutto den Betrag des Belegs. |
 
+- **Rechnung schon vor der Fahrt angelegt:** Erfassen geht erst ab dem ersten Fahrttag, der Kasten nennt den Tag. Soll der Kunde die Rechnung vorher bekommen, klicken Administrator oder Buchhaltung auf **Ohne Fahrtwerte abrechnen**. Zusatzkosten der Fahrt lassen sich dann nicht mehr nachberechnen.
 - Übernommene Positionen können Sie frei ändern oder löschen. Eine gelöschte Zusatzleistung oder Kostenposition wird nach dem Speichern wieder vorgeschlagen. Übernommene Kilometer werden nicht erneut angeboten; ändern Sie dort die Menge selbst.
 - Bei mehreren Bussen zählen die Kilometer je Strecke und Fahrzeugtyp zusammen. Leerfahrten zählen mit dem Prozentsatz aus den Preisen.
 - Fehlen Angaben (zum Beispiel Kilometerstände), steht statt des Vorschlags ein Hinweis.
@@ -401,7 +402,7 @@ Die Rechenweise ist nicht steuerlich geprüft. Klären Sie sie vor der Nutzung m
 Den Entwurf können Sie jederzeit anlegen. **Festschreiben** geht erst, wenn alle Fahrtaufträge des Auftrags rückerfasst sind. Zwei Wege, jeweils als Taste:
 
 - **Fahrt erfassen** (empfohlen, wenn die Fahrt vorbei ist).
-- **Ohne Fahrtwerte abrechnen**, zum Beispiel für eine Rechnung vor der Fahrt. Die Fahrtaufträge können Sie trotzdem später erfassen.
+- **Ohne Fahrtwerte abrechnen**, zum Beispiel für eine Rechnung vor der Fahrt. Die Fahrtaufträge können Sie trotzdem später erfassen; ist die Rechnung ganz bezahlt, ist das freiwillig. **Ging die Fahrt ins Ausland**, erfassen Sie sie bitte vorher: Sonst berechnet die Rechnung auch die Kilometer im Ausland mit deutscher Umsatzsteuer.
 
 ### Abgerechnet {#abgerechnet}
 

@@ -101,7 +101,9 @@ export function journeyStep(j: StepData, rights: StepRights): Step | null {
   }
 
   // Ein Entwurf wird leicht vergessen: Er geht allem anderen vor
-  const draft = [...docs].reverse().find((d) => d.status === 'entwurf');
+  // (außer der Rechnung, solange eine Fahrt nicht erfasst ist: Vorher lässt sie sich nicht festschreiben)
+  const tripsOpen = !!last('auftragsbestaetigung') && j.trip_order_list.some((t) => !t.cancelled_at && t.status !== 'erledigt');
+  const draft = [...docs].reverse().find((d) => d.status === 'entwurf' && !(tripsOpen && d.type === 'rechnung'));
   if (draft) {
     if (draft.id === q.draft_id && q.pending > 0 && rights.plan) {
       const name = draft.type === 'angebot' ? 'Angebot' : 'Auftrag';

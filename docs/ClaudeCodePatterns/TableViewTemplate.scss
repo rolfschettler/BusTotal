@@ -121,6 +121,8 @@
   // Zeilen einer Spalte (Station des Vorgangs): erledigt, offen, überfällig, Zusatz
   .step-line { overflow: hidden; text-overflow: ellipsis; line-height: 1.45; }
   .step-line:not(.step-head) { font-size: 0.8125rem; }
+  // Unterstrichen: Man muss sehen, dass sich Beleg und Fahrtauftrag hier direkt öffnen lassen
+  tbody .step-line a { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.2em; }
   tbody .step-done a, .step-done { color: var(--bs-success-text-emphasis); }
   tbody .step-todo a, .step-todo { color: var(--bs-warning-text-emphasis); font-weight: 600; }
   tbody .step-danger a, .step-danger { color: var(--bs-danger-text-emphasis); font-weight: 600; }

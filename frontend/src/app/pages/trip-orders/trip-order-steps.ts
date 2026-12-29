@@ -12,7 +12,7 @@ export const TRIP_ORDER_STEPS = [
 ] as const;
 
 type StepOrder = Pick<TripOrder, 'status' | 'number' | 'cancelled_at'>;
-type ActionOrder = StepOrder & Pick<TripOrder, 'id' | 'date_from' | 'next_step'> & Partial<Pick<TripOrder, 'missing_text' | 'changed_at'>>;
+type ActionOrder = StepOrder & Pick<TripOrder, 'id' | 'date_from' | 'next_step'> & Partial<Pick<TripOrder, 'missing_text' | 'changed_at' | 'date_to'>>;
 
 /** Was als Nächstes zu tun ist, in einem Satz. `missing`: auf der Rückerfassung das, was zum Abschließen noch fehlt. */
 export function nextStepText(o: StepOrder, missing: string[] | null = null): string {
@@ -89,7 +89,13 @@ export interface NextAction {
 export function nextStepAction(o: ActionOrder, state: { dirty: boolean; readOnly: boolean }): NextAction | null {
   if (state.dirty && !state.readOnly) return { kind: 'save', label: 'Speichern', icon: 'bi-check-lg', text: 'Speichern Sie Ihre Änderungen.' };
   const n = o.next_step;
-  if (!n) return null;
+  if (!n) {
+    // Ohne Rückerfassung abgerechnet und bezahlt: Sie ist dann freiwillig (Regel im Server: TripAttention)
+    const past = (o.date_to ?? o.date_from ?? '9') < new Date().toLocaleDateString('sv-SE');
+    return past && !o.cancelled_at && o.status !== 'erledigt'
+      ? { kind: 'wait', text: 'Die Fahrt ist vorbei und die Rechnung bezahlt. Es ist nichts mehr zu tun. Die Rückerfassung können Sie freiwillig nachtragen.' }
+      : null;
+  }
   if (n.step === 'abwarten') {
     const changed = 'Der Auftrag wurde nach dem Ausgeben geändert. Drucken Sie ihn oben rechts neu und informieren Sie den Fahrer.';
     if (n.report_open && !o.changed_at) {

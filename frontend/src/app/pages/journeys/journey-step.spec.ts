@@ -41,6 +41,13 @@ describe('Nächster Schritt der Reise', () => {
     expect(at({ documents: [...ordered, doc('anzahlung', { payment_state: 'offen' })], trip_order_list: [away] })?.action?.link).toEqual(['/belege', 'anzahlung']);
   });
 
+  it('Rechnung schon als Entwurf: Erst wird die Fahrt erfasst, dann festgeschrieben', () => {
+    const documents = [...ordered, doc('rechnung', { status: 'entwurf' })];
+    const away = trip({ status: 'ausgegeben', next_step: { step: 'abwarten', label: null, text: 'Beim Fahrer', report_from: '2027-01-30', report_open: false } });
+    expect(at({ documents, trip_order_list: [away] })?.text).toContain('Ab dem 30.01.2027');
+    expect(at({ documents, trip_order_list: [trip({ status: 'erledigt', next_step: null })] })?.action?.label).toBe('Rechnung öffnen');
+  });
+
   it('nennt Widersprüche vor der Fahrt, danach zählt die Rückerfassung', () => {
     const missing = { kind: 'rueckfahrt_fehlt', section_id: 's', order_id: null, label: 'Rückfahrt', entered: '', planned: '' };
     const short = { kind: 'zu_knapp', section_id: 's', order_id: 't', label: 'Ankunft in Villach', entered: '25.12., 12:00', planned: '25.12., 15:05' };

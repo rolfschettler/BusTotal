@@ -10,7 +10,7 @@ import { BackupFolderService, Cancelled, FolderVersion, SaveResult } from './bac
 import { documentsText, fileSize, namesText, whenText } from './backup-text';
 import { replacedVersions } from './backup-versions';
 import { BackupService, CONFIRM_WORD, SystemStatus } from './backup.service';
-import { FolderError, folderErrorText } from './folder-access';
+import { FolderError, folderErrorText } from '../../core/folder-access';
 import { RestoreTasks } from './restore-task.service';
 
 /**

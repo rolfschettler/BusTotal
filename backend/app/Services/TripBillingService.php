@@ -88,6 +88,8 @@ class TripBillingService
             'open_orders' => $orders->where('status', '!=', TripOrderStatus::Erledigt)->map(fn (TripOrder $o) => [
                 'id' => $o->id, 'number' => $o->number, 'title' => $o->title, 'bus_no' => $o->bus_no,
                 'status' => $o->status->value, 'date_from' => $o->date_from?->toDateString(),
+                // Vor dem ersten Fahrttag geht die Rückerfassung nicht: Die Oberfläche nennt dann den Tag statt einer Taste
+                'report_from' => $o->date_from?->toDateString() > Carbon::today('Europe/Berlin')->toDateString() ? $o->date_from->toDateString() : null,
             ])->values()->all(),
             'suggestions' => array_values(array_filter($items, fn (array $i) => ! $taken->has($i['ref']))),
             'hints' => array_values(array_unique($hints)),

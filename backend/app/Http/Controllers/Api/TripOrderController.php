@@ -62,8 +62,9 @@ class TripOrderController extends Controller
                 // Ohne Bus und Fahrer gibt es nichts zu erfassen (TripReportService::editable)
                 ->where(fn ($w) => $w->where('trip_orders.external_company', '!=', '')
                     ->orWhere(fn ($c) => $c->whereNotNull('trip_orders.vehicle_id')->whereNotNull('trip_orders.driver_id')))
-                // Abgerechnete regelmäßige Fahrten brauchen keine Rückerfassung mehr
+                // Abgerechnete regelmäßige Fahrten brauchen keine Rückerfassung mehr, die einer Reise nicht, sobald ihre Rechnung bezahlt ist
                 ->where('trip_orders.billing_status', '!=', 'abgerechnet')
+                ->tap(fn ($w) => $attention->withoutPaid($w))
                 ->where(fn ($w) => $w->where(fn ($a) => $a->whereNotNull('trip_orders.date_to')->where('trip_orders.date_to', '<', $today))
                     ->orWhere(fn ($b) => $b->whereNull('trip_orders.date_to')->whereNotNull('trip_orders.date_from')->where('trip_orders.date_from', '<', $today)));
         } elseif (! empty($filters['status'])) {
@@ -132,6 +133,7 @@ class TripOrderController extends Controller
                 ($o->date_to ?? $o->date_from)->toDateString() < $today => 'past',
                 default => 'upcoming',
             },
+            'report_open' => ! $o->isRegular() && app(TripReportService::class)->editable($o),
             'group' => $o->group_count > 1 ? ['count' => (int) $o->group_count, 'to' => $o->group_to] : null,
         ] + collect($this->present($o, false))->except(['step', 'group_count', 'group_to'])->all());
 

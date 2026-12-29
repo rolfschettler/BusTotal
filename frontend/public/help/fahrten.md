@@ -344,6 +344,8 @@ Der Fahrer bringt das ausgefüllte **Erfassungsblatt** zurück, Sie tippen es vo
 
 **Speichern** geht beliebig oft. **Rückerfassung abschließen** speichert, zeigt eine Kurzfassung zur Kontrolle und schließt den Auftrag ab. Hatte der Auftrag noch keine Nummer, bekommt er sie jetzt. Ein km-Stand am Ende darf nicht kleiner sein als am Anfang.
 
+Wurde die Fahrt schon **ohne Fahrtwerte abgerechnet** und ist die Rechnung **ganz bezahlt**, ist die Rückerfassung **freiwillig**: {{app}} verlangt sie dann nicht mehr. Nachtragen können Sie sie weiterhin, an der Rechnung ändert das nichts.
+
 **Pflichtfelder** haben einen Stern:
 
 - **km-Stand am Anfang und am Ende** jeder Strecke (bei Fremdunternehmern nicht),

@@ -8,10 +8,13 @@ use App\Models\Document;
 use horstoeko\zugferd\ZugferdDocumentBuilder;
 use horstoeko\zugferd\ZugferdDocumentPdfMerger;
 use horstoeko\zugferd\ZugferdProfiles;
+use horstoeko\zugferd\ZugferdSettings;
 use horstoeko\zugferd\ZugferdXsdValidator;
 use Dompdf\Dompdf;
 use Dompdf\Options;
+use Composer\InstalledVersions;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
 use RuntimeException;
 
@@ -110,6 +113,7 @@ class EInvoiceService
         $recipient = $recipientOverride ?? (array) $document->recipient;
         $credit = $document->type === DocumentType::Gutschrift;
 
+        $this->useFormatCache();
         $b = ZugferdDocumentBuilder::createNew(ZugferdProfiles::PROFILE_XRECHNUNG_3);
         $b->setDocumentInformation(
             (string) $document->number,
@@ -361,6 +365,18 @@ class EInvoiceService
     }
 
     // ---------- intern ----------
+
+    /**
+     * Die Bibliothek liest sonst bei jeder E-Rechnung ihre Formatbeschreibung neu ein. Hier liegt nur diese, keine Belegdaten; je
+     * Version ein Ordner, damit nach einer Aktualisierung nichts Altes gilt. Ohne beschreibbaren Ordner geht es ohne, nur langsamer.
+     */
+    private function useFormatCache(): void
+    {
+        $dir = storage_path('framework/cache/e-rechnung-'.md5((string) InstalledVersions::getReference('horstoeko/zugferd').InstalledVersions::getReference('jms/serializer')));
+        if (File::isDirectory($dir) || File::makeDirectory($dir, 0755, true, true)) {
+            ZugferdSettings::setSerializerCacheDirectory(File::isWritable($dir) ? $dir : '');
+        }
+    }
 
     private function tripListPdf(Document $document): string
     {

@@ -43,10 +43,14 @@ class ProcessAttention
         $offer = $valid('angebot')->filter($final)->last();
         $hasOrder = $valid('auftragsbestaetigung')->filter($final)->isNotEmpty();
         $invoices = $valid('rechnung');
+        $trips = collect($row['trip_orders'] ?? [])->reject(fn ($o) => $o['cancelled']);
+        // Eine Rechnung lässt sich erst festschreiben, wenn alle Fahrten erfasst sind: Bis dahin ist die Fahrt dran, nicht der Entwurf
+        $tripsOpen = $trips->contains(fn ($o) => $o['status'] !== 'erledigt');
         $todo = [];
         $follow = [];
 
-        foreach ($docs->filter(fn ($d) => ! $d['cancelled'] && $d['status'] === 'entwurf' && $d['type'] !== 'gutschrift') as $d) {
+        foreach ($docs->filter(fn ($d) => ! $d['cancelled'] && $d['status'] === 'entwurf' && $d['type'] !== 'gutschrift'
+            && ! ($d['type'] === 'rechnung' && $tripsOpen)) as $d) {
             $todo[] = self::label($d['type']).' ist noch Entwurf: festschreiben';
         }
 
@@ -75,20 +79,19 @@ class ProcessAttention
         }
 
         // Nach der Auftragsbestätigung: Fahrten und Rechnung
-        if ($hasOrder && $invoices->isEmpty()) {
-            $orders = collect($row['trip_orders'] ?? [])->reject(fn ($o) => $o['cancelled']);
-            if ($orders->contains(fn ($o) => $o['status'] === 'entwurf')) {
+        if ($hasOrder && $invoices->filter($final)->isEmpty()) {
+            if ($trips->contains(fn ($o) => $o['status'] === 'entwurf')) {
                 $todo[] = 'Fahrtauftrag fertig planen';
             }
-            if ($orders->contains(fn ($o) => $o['status'] === 'disponiert')) {
+            if ($trips->contains(fn ($o) => $o['status'] === 'disponiert')) {
                 $todo[] = 'Fahrtauftrag ausgeben';
             }
             $end = $row['date_to'] ?? $row['date_from'] ?? null;
             $travelled = $end !== null && Carbon::parse($end)->startOfDay()->lt($today);
-            if ($orders->contains(fn ($o) => $o['status'] === 'ausgegeben' && ($o['date_to'] ?? $o['date_from'] ?? '9999') < $today->toDateString())) {
+            if ($trips->contains(fn ($o) => $o['status'] === 'ausgegeben' && ($o['date_to'] ?? $o['date_from'] ?? '9999') < $today->toDateString())) {
                 $todo[] = 'Fahrt erfassen';
             }
-            if ($travelled) {
+            if ($travelled && $invoices->isEmpty()) {
                 $todo[] = 'Rechnung erstellen';
             }
         }

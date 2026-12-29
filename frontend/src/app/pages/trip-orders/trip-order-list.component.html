@@ -145,7 +145,7 @@
             </td>
             <td class="col-actions">
             @if (!o.group) {
-            @if (!o.cancelled_at && (o.status === 'erledigt' || o.next_step?.step === 'erfassen' || o.next_step?.report_open)) {
+            @if (!o.cancelled_at && (o.status === 'erledigt' || o.next_step?.step === 'erfassen' || o.next_step?.report_open || o.report_open)) {
               <a class="btn-action" [routerLink]="['/fahrtauftraege', o.id, 'rueckerfassung']" title="Rückerfassung" [attr.aria-label]="'Rückerfassung von ' + o.title">
                 <i class="bi bi-clipboard-check" aria-hidden="true"></i>
               </a>

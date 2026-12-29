@@ -534,7 +534,9 @@ export class TripOrderFormComponent implements OnInit {
     const o = this.order()!;
     if (kind === 'save') this.save();
     else if (kind === 'issue') void this.issue();
-    else if (kind === 'report' || kind === 'open') void this.router.navigate(tripStepLink(o), { fragment: o.next_step?.step === 'zahlung' ? 'zahlungen' : undefined });
+    // Auch während der Fahrt (Schritt „abwarten“) führt die Taste ins Erfassungsblatt
+    else if (kind === 'report') void this.router.navigate(['/fahrtauftraege', o.id, 'rueckerfassung']);
+    else if (kind === 'open') void this.router.navigate(tripStepLink(o), { fragment: o.next_step?.step === 'zahlung' ? 'zahlungen' : undefined });
     else {
       const root = this.host.nativeElement;
       const m = this.missing();

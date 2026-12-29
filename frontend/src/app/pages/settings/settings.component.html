@@ -2,7 +2,7 @@
   <div class="form-head"><h1>Einstellungen</h1></div>
 </div>
 
-@if (!canEdit()) {
+@if (!canEdit() && tab() !== 'pc') {
   <div class="alert alert-secondary py-2">Nur Administratoren können Einstellungen ändern.</div>
 }
 
@@ -15,6 +15,7 @@
   @if (canEdit()) {
     <button type="button" class="app-tab" role="tab" [class.active]="tab() === 'dienste'" [attr.aria-selected]="tab() === 'dienste'" (click)="show('dienste')">Dienste</button>
   }
+  <button type="button" class="app-tab" role="tab" [class.active]="tab() === 'pc'" [attr.aria-selected]="tab() === 'pc'" (click)="show('pc')">Dieser PC</button>
 </div>
 
 @if (message(); as m) {
@@ -341,6 +342,7 @@
     </p>
   }
 
+  @case ('pc') { <app-this-pc /> }
   @case ('dienste') {
     <!-- Formular-Muster (docs/ClaudeCodePatterns/EditFormPattern.md), Drittelraster -->
     <div class="form-page">

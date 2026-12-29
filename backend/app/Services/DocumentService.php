@@ -150,7 +150,7 @@ class DocumentService
 
                 throw ValidationException::withMessages(['document' => $errors] + ($advance !== [] ? ['advance' => $advance] : [])
                     + (! $withoutTripValues && $trips !== [] ? ['trips' => $trips] : [])
-                    + $this->missingTaxNotes($document));
+                    + $this->finalizeFieldErrors($document));
             }
 
             $date = $document->document_date ?? Carbon::today();
@@ -611,17 +611,43 @@ class DocumentService
         $this->calculator->apply($document);
     }
 
-    /** Dieselben Meldungen je Feld, damit das Formular den fehlenden Steuerhinweis rot markiert. Alle anderen Felder prüft es schon beim Speichern. */
-    private function missingTaxNotes(Document $document): array
+    /** Was beim Festschreiben fehlt, je Feld: Das Formular markiert genau diese Felder rot (gleiche Regeln wie validateForFinalize). */
+    private function finalizeFieldErrors(Document $document): array
     {
-        if (! $document->type->isInvoice()) {
-            return [];
+        $fields = [];
+        $type = $document->type;
+        $from = $document->service_date_from;
+        $to = $document->service_date_to;
+
+        if ($document->customer === null) {
+            $fields['customer_id'] = 'Bitte einen Kunden auswählen.';
+        }
+        if ($type->requiresServiceDate() && $from === null) {
+            $fields['service_date_from'] = 'Bitte das Abreisedatum (Leistungszeitpunkt) angeben.';
+        }
+        if ($type->requiresReturnDate() && $to === null) {
+            $fields['service_date_to'] = 'Bitte das Rückkehrdatum angeben. Bei einer Tagesfahrt ist es der Tag der Abreise.';
+        } elseif ($type->isInvoice() && $from !== null && $to !== null && $to->lt($from)) {
+            $fields['service_date_to'] = 'Das Ende der Leistung liegt vor dem Beginn.';
         }
 
-        return $document->lines->values()
-            ->filter(fn ($line) => (float) $line->tax_rate == 0.0 && blank($line->tax_note))
-            ->mapWithKeys(fn ($line, int $i) => ["lines.{$i}.tax_note" => ['Bitte den Grund für 0 % Steuer angeben.']])
-            ->all();
+        $lines = $document->lines->values();
+        if ($lines->isNotEmpty() && in_array($type, self::CARRIES_JOURNEY, true) && $lines->every(fn ($line) => (float) $line->unit_price == 0.0)) {
+            $fields['lines.0.unit_price'] = 'Bitte den Preis eintragen.';
+        }
+        foreach ($lines as $i => $line) {
+            if (blank($line->title)) {
+                $fields["lines.{$i}.title"] = 'Bitte die Bezeichnung eintragen.';
+            }
+            if ((float) $line->quantity == 0.0) {
+                $fields["lines.{$i}.quantity"] = 'Die Menge darf nicht 0 sein.';
+            }
+            if ($type->isInvoice() && (float) $line->tax_rate == 0.0 && blank($line->tax_note)) {
+                $fields["lines.{$i}.tax_note"] = 'Bitte den Grund für 0 % Steuer angeben.';
+            }
+        }
+
+        return array_map(fn (string $text) => [$text], $fields);
     }
 
     /** Pflichtangaben nach § 14 Abs. 4 UStG (Rechnungen) bzw. Mindestangaben (Angebot, Auftragsbestätigung). */

@@ -1,3 +1,5 @@
+import { Router } from '@angular/router';
+import { TestBed } from '@angular/core/testing';
 import { TripLeg, TripOrder } from '../../core/trip-order.service';
 import { Page } from '../../testing/page';
 import { TripOrderFormComponent } from './trip-order-form.component';
@@ -113,6 +115,16 @@ describe('Fahrtauftrag bedienen', () => {
     expect(p.buttons('.next-step')).toEqual(['An Fahrer ausgeben …']);
     expect(p.buttons('.head-actions')).toEqual(['Drucken']);
   });
+
+  for (const step of ['abwarten', 'erfassen']) {
+    it(`Rückerfassen (${step === 'abwarten' ? 'Fahrt läuft' : 'Fahrt ist vorbei'}): Die Taste öffnet das Erfassungsblatt`, async () => {
+      const p = await open(order({ status: 'ausgegeben', number: 'FA-1',
+        next_step: { step, label: step === 'erfassen' ? 'Rückerfassen' : null, text: '', soon: false, report_from: '2027-05-10', report_open: true } as TripOrder['next_step'] }));
+      const go = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
+      await p.click('Rückerfassen');
+      expect(go.calls.mostRecent().args[0]).toEqual(['/fahrtauftraege', 'o1', 'rueckerfassung']);
+    });
+  }
 
   for (const changed_at of [null, '2027-05-01']) {
     it(`Tasten ausgegeben${changed_at ? ' und danach geändert' : ''}: Drucken bleibt oben rechts, der Kasten sagt nur, was kommt`, async () => {

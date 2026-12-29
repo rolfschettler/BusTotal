@@ -71,10 +71,13 @@
     <ol class="doc-chain" aria-label="Belege der Reise">
       @for (x of j.documents; track x.id) {
         <li>
-          <a [href]="'/belege/' + x.id" (click)="openDocument(x.id, $event)" [class.active]="x.id === doc()!.id"
-             [class.text-decoration-line-through]="x.cancelled" [attr.aria-current]="x.id === doc()!.id ? 'page' : null">
-            {{ typeLabel(x.type) }} {{ x.number }} <span class="small text-body-secondary">{{ documentState(x).text }}</span>
-          </a>
+          <!-- Der offene Beleg ist reine Anzeige, die anderen sind Textlinks -->
+          @if (x.id === doc()!.id) {
+            <strong [class.text-decoration-line-through]="x.cancelled" aria-current="page">{{ typeLabel(x.type) }} {{ x.number }}</strong>
+          } @else {
+            <a [href]="'/belege/' + x.id" (click)="openDocument(x.id, $event)" [class.text-decoration-line-through]="x.cancelled">{{ typeLabel(x.type) }} {{ x.number }}</a>
+          }
+          <span class="small text-body-secondary ms-1">{{ documentState(x).text }}</span>
         </li>
       }
     </ol>
@@ -174,6 +177,10 @@
       <div class="mt-2">
         @if (skipTrips()) {
           <strong>Die Rechnung wird ohne die Werte dieser Fahrten festgeschrieben.</strong> Später lässt sich dazu nichts mehr nachberechnen.
+          <div class="mt-1"><strong>Ging die Fahrt ins Ausland?</strong> Dann bitte zuerst erfassen: Für die Kilometer im Ausland fällt keine deutsche Umsatzsteuer an, die Rechnung würde sie sonst voll berechnen.</div>
+        } @else if (tripsFrom()) {
+          Die Rechnung kann erst nach der Fahrt festgeschrieben werden, wenn die Fahrt erfasst ist.
+          @if (canBook()) { Soll der Kunde sie schon vorher bekommen, wählen Sie „Ohne Fahrtwerte abrechnen“. }
         } @else {
           Noch nicht erfasst. Deshalb kann die Rechnung noch nicht festgeschrieben werden.
         }
@@ -181,7 +188,11 @@
       @for (o of t.open_orders; track o.id) {
         <div class="d-flex flex-wrap align-items-center gap-3 mt-2">
           <span>{{ o.title }} · Bus {{ o.bus_no }}@if (o.date_from) { · {{ o.date_from | date: 'dd.MM.yyyy' }} }</span>
-          <button type="button" class="btn btn-sm btn-outline-secondary" (click)="openReport(o.id, o.status)">{{ o.status === 'entwurf' ? 'Fahrtauftrag öffnen' : 'Fahrt erfassen' }}</button>
+          @if (o.report_from && o.status !== 'entwurf') {
+            <span>Erfassen geht ab dem {{ o.report_from | date: 'dd.MM.yyyy' }}.</span>
+          } @else {
+            <button type="button" class="btn btn-sm btn-outline-secondary" (click)="openReport(o.id, o.status)">{{ o.status === 'entwurf' ? 'Fahrtauftrag öffnen' : 'Fahrt erfassen' }}</button>
+          }
         </div>
       }
       @if (canBook()) {
@@ -627,13 +638,20 @@
         @if (readonly() && typeInfo()?.invoice) {
           <button type="button" class="btn btn-outline-secondary" [disabled]="working()" (click)="downloadEInvoice()"
                   title="XRechnung (XML) herunterladen. Gibt es noch keine, entsteht sie jetzt einmal.">
-            <i class="bi bi-file-earmark-code me-1" aria-hidden="true"></i>E-Rechnung (XML)
+            @if (preparing() === 'xml') { <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Wird erstellt … }
+            @else { <i class="bi bi-file-earmark-code me-1" aria-hidden="true"></i>E-Rechnung (XML) }
           </button>
           <button type="button" class="btn btn-outline-secondary" [disabled]="working()" (click)="downloadZugferd()"
                   title="ZUGFeRD: das archivierte PDF mit eingebetteter XRechnung. Für Empfänger, die ein lesbares PDF und die Daten in einer Datei möchten.">
-            <i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i>ZUGFeRD (PDF)
+            @if (preparing() === 'zugferd') { <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Wird erstellt … }
+            @else { <i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i>ZUGFeRD (PDF) }
           </button>
         }
+        <!-- Direkt unter den beiden Tasten: was gerade geschieht und wann es fertig ist -->
+        <div role="status" class="small">
+          @if (preparing()) { Die Datei wird erstellt. Beim ersten Mal kann das einige Sekunden dauern. }
+          @else if (downloaded()) { <i class="bi bi-check-lg text-success me-1" aria-hidden="true"></i>{{ downloaded() }} }
+        </div>
         @if (readonly() && canCancel()) {
           <button type="button" class="btn btn-outline-danger" [disabled]="working()" (click)="cancelDocument()">
             <i class="bi bi-x-octagon me-1" aria-hidden="true"></i>Stornieren

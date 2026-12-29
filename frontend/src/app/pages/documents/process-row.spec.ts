@@ -1,5 +1,5 @@
 import { Process, ProcessDocument, ProcessTripOrder } from '../../core/process.service';
-import { invoiceCell, nextStep, offerCell, orderCell, processLink, tripCell } from './process-row';
+import { doneText, invoiceCell, nextStep, offerCell, orderCell, processLink, tripCell, waitText } from './process-row';
 
 const all = { plan: true, book: true };
 const today = '2027-03-15';
@@ -112,6 +112,40 @@ describe('Vorgangszeile', () => {
     const settled = { payable: '100.00', paid: '40.00', open: '0.00', state: 'erledigt' as const, overdue: false };
     expect(orderCell(process({ documents: [doc({ type: 'anzahlung', number: 'RE-1', payment: settled })] })).at(-1))
       .toEqual(jasmine.objectContaining({ text: 'Anzahlung verrechnet', tone: 'done' }));
+  });
+
+  it('Rechnung als Entwurf: Festschreiben erst, wenn die Fahrt erfasst ist', () => {
+    const docs = [doc({ type: 'auftragsbestaetigung' }), doc({ id: 'r1', type: 'rechnung', number: null, status: 'entwurf' })];
+    const at = (o: Partial<ProcessTripOrder>, rights = all) => nextStep(process({ documents: docs, trip_orders: [order(o)] }), rights, today);
+    expect(at({ status: 'ausgegeben' })).toEqual(jasmine.objectContaining({ text: 'Beim Fahrer, Rückerfassung ab 01.05.2027', label: 'Fahrtauftrag öffnen' }));
+    expect(at({ status: 'ausgegeben', date_from: '2027-03-10', date_to: '2027-03-10' })?.label).toBe('Fahrt rückerfassen');
+    expect(at({ status: 'entwurf' })?.label).toBe('Fahrtauftrag planen');
+    expect(at({ status: 'entwurf' }, { plan: false, book: true })).toEqual(jasmine.objectContaining({ text: 'Die Rechnung wartet auf die Rückerfassung', label: 'Rechnung öffnen' }));
+    expect(at({ status: 'erledigt' })?.label).toBe('Rechnung festschreiben');
+  });
+
+  it('alles erledigt: sagt es und nennt den Tag, ab dem der Vorgang unter „Abgeschlossen“ steht', () => {
+    const paid = doc({ type: 'rechnung', payment: { payable: '100.00', paid: '100.00', open: '0.00', state: 'bezahlt', overdue: false } });
+    const p = (over: Partial<Process> = {}) => process({ date_from: '2027-03-14', date_to: today, documents: [paid], trip_orders: [order({ status: 'erledigt' })], ...over });
+    expect(doneText(p(), today)).toBe('Alles erledigt. Ab morgen unter „Abgeschlossen“.');
+    expect(doneText(p({ date_to: '2027-03-31' }), today)).toBe('Alles erledigt. Ab dem 01.04.2027 unter „Abgeschlossen“.');
+    expect(doneText(p({ state: 'abgeschlossen' }), today)).toBe('Alles erledigt');
+    // Hier fehlt noch etwas oder es ist nichts erledigt
+    expect(doneText(p({ documents: [{ ...paid, payment: { ...paid.payment!, state: 'offen' } }] }), today)).toBeNull();
+    expect(doneText(p({ documents: [paid, doc({ id: 'x', type: 'rechnung', status: 'entwurf' })] }), today)).toBeNull();
+    expect(doneText(p({ trip_orders: [order({ status: 'ausgegeben' })] }), today)).toBeNull();
+    expect(doneText(p({ state: 'abgesagt' }), today)).toBeNull();
+    expect(doneText(process(), today)).toBeNull();
+  });
+
+  it('offene Rechnung: sagt, dass der Kunde dran ist, mit dem Fälligkeitstag', () => {
+    const payment = { payable: '100.00', paid: '0.00', open: '100.00', state: 'offen' as const, overdue: false };
+    const invoice = doc({ type: 'rechnung', due_date: '2027-04-01', payment });
+    expect(waitText(process({ documents: [invoice] }))).toBe('Wartet auf Zahlung, fällig am 01.04.2027');
+    expect(waitText(process({ documents: [{ ...invoice, payment: { ...payment, state: 'teilweise' } }] }))).toContain('Wartet auf Zahlung');
+    expect(waitText(process({ documents: [{ ...invoice, payment: { ...payment, state: 'bezahlt' } }] }))).toBeNull();
+    expect(waitText(process({ documents: [{ ...invoice, cancelled: true }] }))).toBeNull();
+    expect(waitText(process())).toBeNull();
   });
 
   it('öffnet die Reise, ohne Reise den neuesten gültigen Beleg', () => {

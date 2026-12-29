@@ -9,7 +9,7 @@ import { BackupDialogService } from './backup-dialog.component';
 import { BackupFolderService } from './backup-folder.service';
 import { dateText, fileSize, whenText } from './backup-text';
 import { Backup, BackupService, CONFIRM_WORD, SystemStatus } from './backup.service';
-import { FolderError, folderErrorText } from './folder-access';
+import { FolderError, folderErrorText } from '../../core/folder-access';
 import { RestoreTasks } from './restore-task.service';
 
 /** Laufende Aktion; währenddessen sind alle Tasten der Seite gesperrt. */

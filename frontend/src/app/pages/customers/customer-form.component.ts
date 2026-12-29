@@ -8,6 +8,7 @@ import { BackNavigation } from '../../core/back-navigation.service';
 import { AuthService } from '../../core/auth.service';
 import { ConfirmService } from '../../core/confirm.service';
 import { useFormPage } from '../../core/form-page';
+import { readBlobError, saveBlob } from '../../core/file-download';
 import { httpErrorText } from '../../core/http-error';
 import { ListMemory } from '../../core/list-memory.service';
 import { HelpLinkComponent } from '../../help/help-link.component';
@@ -287,14 +288,22 @@ export class CustomerFormComponent implements OnInit {
     });
   }
 
+  exporting = signal(false);
+
   export() {
     if (!this.id) return;
-    this.api.export(this.id).subscribe((blob) => {
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = `kunde-${this.customer()?.customer_number}.json`;
-      a.click();
-      URL.revokeObjectURL(a.href);
+    this.exporting.set(true);
+    readBlobError(this.api.export(this.id)).subscribe({
+      next: (blob) => {
+        this.exporting.set(false);
+        const name = `kunde-${this.customer()?.customer_number}.json`;
+        saveBlob(blob, name);
+        this.ok(`${name} wurde heruntergeladen.`);
+      },
+      error: (e) => {
+        this.exporting.set(false);
+        this.fail(e);
+      },
     });
   }
 
