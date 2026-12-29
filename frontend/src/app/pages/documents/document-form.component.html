@@ -15,7 +15,12 @@
       <span class="flag flag-ok">Festgeschrieben</span>
       @if (d.einvoice_format) { <span class="flag">E-Rechnung</span> }
     }
-    <app-help-link topic="belege" anchor="entwurf-und-festschreiben" label="Entwurf und Festschreiben" />
+    <!-- Eine Hilfe je Seitenkopf: am gültigen Angebot und Auftrag die zu den Folgebelegen -->
+    @if (readonly() && (d.type === 'angebot' || d.type === 'auftragsbestaetigung')) {
+      <app-help-link topic="belege" anchor="rechnung-nach-ab" label="Folgebelege und Rechnung" />
+    } @else {
+      <app-help-link topic="belege" anchor="entwurf-und-festschreiben" label="Entwurf und Festschreiben" />
+    }
     @if (d.source || d.cancelled_by || d.replaced_by) {
       <p class="form-meta">
         @if (d.replaced_by; as r) { Ersetzt durch <a [href]="'/belege/' + r.id" (click)="openDocument(r.id, $event)">{{ r.number }}</a>. }
@@ -28,26 +33,21 @@
   } @else {
     <h1>{{ id ? 'Beleg' : 'Neuer Beleg' }}</h1>
   }
-  <!-- Genau eine gefüllte Taste: der nächste Schritt. Gespeichert wird in der Leiste unten. -->
+  <!-- Alles, was man mit dem Beleg tun kann. Nur der nächste Schritt steht im Kasten darunter; ohne Kasten ist er hier die gefüllte Taste ganz rechts. -->
   @if (id && doc()) {
     <div class="head-actions">
-      @if (readonly()) {
-        @if (reviseLabel(); as label) {
-          <button type="button" class="btn btn-outline-secondary" [disabled]="working()" (click)="revise()">{{ label }}</button>
-        }
-        @for (t of followUpTypes(); track t) {
-          <button type="button" class="btn btn-outline-secondary" [disabled]="working()" (click)="convertTo(t)">{{ typeLabel(t) }} erstellen</button>
-        }
-    @if (doc()?.type === 'angebot' || doc()?.type === 'auftragsbestaetigung') {
-      <!-- Warum hier nur bestimmte Folgebelege angeboten werden -->
-      <app-help-link topic="belege" anchor="rechnung-nach-ab" label="Folgebelege und Rechnung" />
-    }
+      @if (reviseLabel(); as label) {
+        <button type="button" class="btn btn-outline-secondary" [disabled]="working()" (click)="revise()">{{ label }}</button>
       }
-      <!-- Mit Kasten „Nächster Schritt“ steht „Drucken“ immer dort ganz links -->
-      @if (!line().length) { <ng-container [ngTemplateOutlet]="printButton" /> }
-      @if (!line().length && !readonly() && canFinalize() && !blockedByCancellation()) {
-        <!-- Nur ohne Kasten „Nächster Schritt“; sonst steht die Taste immer dort -->
-        <button type="button" class="btn btn-outline-secondary"
+      @for (t of followUpTypes(); track t) {
+        <button type="button" class="btn btn-outline-secondary" [disabled]="working()" (click)="convertTo(t)">{{ typeLabel(t) }} erstellen</button>
+      }
+      <button type="button" class="btn btn-outline-secondary"
+              [attr.title]="form.dirty ? 'Zeigt den gespeicherten Stand. Ungespeicherte Änderungen bitte zuerst speichern.' : 'Druckvorschau öffnen'" (click)="openPdf()">
+        <i class="bi bi-printer me-1" aria-hidden="true"></i>Drucken
+      </button>
+      @if (finalizeInHead()) {
+        <button type="button" class="btn" [class.btn-primary]="!line().length && !form.dirty" [class.btn-outline-secondary]="line().length || form.dirty"
                 [disabled]="saving() || working() || finalizeBlocked()" [attr.title]="advanceBlocks() ? 'Zuerst die Anzahlung klären' : tripBlocks() ? 'Zuerst die Fahrt erfassen' : null" (click)="finalize()">
           <i class="bi bi-lock me-1" aria-hidden="true"></i>Festschreiben
         </button>
@@ -85,22 +85,16 @@
     }
   }
     @if (step(); as s) {
-      <div>@if (!s.done) { <strong>Nächster Schritt:</strong> } {{ s.text }}</div>
+      <div class="next-step">
+        <p>@if (!s.done) { <strong>Nächster Schritt:</strong> } {{ s.text }}</p>
+        @if (s.action; as a) {
+          <!-- Ist ein Formular (Zahlung, Kontakt) offen, ist dessen Taste die gefüllte -->
+          <button type="button" class="btn" [class.btn-primary]="!entryFormOpen()" [class.btn-outline-secondary]="entryFormOpen()" [disabled]="saving() || working()" (click)="doStep(a)">
+            <i class="bi me-1" [class]="a.icon" aria-hidden="true"></i>{{ a.label }}
+          </button>
+        }
+      </div>
     }
-    <div class="d-flex flex-wrap align-items-center gap-2 mt-2">
-      <ng-container [ngTemplateOutlet]="printButton" />
-      @if (step()?.action; as a) {
-        <!-- Ist ein Formular (Zahlung, Kontakt) offen, ist dessen Taste die gefüllte -->
-        <button type="button" class="btn" [class.btn-primary]="!entryFormOpen()" [class.btn-outline-secondary]="entryFormOpen()" [disabled]="saving() || working()" (click)="doStep(a)">
-          <i class="bi me-1" [class]="a.icon" aria-hidden="true"></i>{{ a.label }}
-        </button>
-      }
-      @if (step() && !readonly() && canFinalize() && !form.dirty && !finalizeBlocked() && doc()?.customer_id && step()?.action?.kind !== 'finalize') {
-        <button type="button" class="btn btn-outline-secondary" [disabled]="saving() || working()" (click)="finalize()">
-          <i class="bi bi-lock me-1" aria-hidden="true"></i>Festschreiben
-        </button>
-      }
-    </div>
   </app-route-line>
 }
 
@@ -155,7 +149,7 @@
           · {{ amount(o.gross_total) }}
         </span>
         <button type="button" class="btn btn-sm btn-outline-secondary" [disabled]="working()" (click)="invoiceFromOrder(o)">
-          {{ o.invoice_draft_id ? 'Rechnungsentwurf öffnen' : 'Rechnung zu diesem Auftrag erstellen' }}
+          {{ o.invoice_draft_id ? 'Rechnung öffnen' : 'Rechnung zu diesem Auftrag erstellen' }}
         </button>
       </div>
     }
@@ -310,7 +304,7 @@
   @if (d.type === 'angebot' && readonly() && !cancelled()) {
     <!-- Hat der Kunde reagiert? Das Angebot selbst bleibt unverändert, die Kontakte stehen daneben. -->
     <div id="kontakte">
-      <app-document-contacts [documentId]="d.id" (changed)="refreshPayment()" />
+      <app-document-contacts [documentId]="d.id" [closed]="contactsClosed()" (changed)="refreshPayment()" />
     </div>
   }
 }
@@ -391,10 +385,14 @@
           @if (['angebot', 'auftragsbestaetigung', 'rechnung'].includes(typeValue())) {
             <div class="col-12 col-lg-4">
               <label class="form-label" for="price_mode">Preis <app-help-link topic="belege" anchor="preisart" label="Festpreis oder nach Kilometern" /></label>
-              <select class="form-select" id="price_mode" formControlName="price_mode">
+              <select class="form-select" id="price_mode" formControlName="price_mode" [attr.aria-describedby]="kmWithoutLine() ? 'price_mode_hint' : null">
                 <option value="fest">Festpreis</option>
                 <option value="km">Nach gefahrenen Kilometern</option>
               </select>
+              @if (kmWithoutLine()) {
+                <div class="form-text" id="price_mode_hint" role="status">Wirkt nicht: Es gibt keine Position mit der Einheit „km“.</div>
+                <button type="button" class="btn btn-sm btn-outline-secondary mt-2" (click)="useFixedPrice()">Auf Festpreis umstellen</button>
+              }
             </div>
           }
 
@@ -656,10 +654,3 @@
 }
 </div>
 }
-
-<ng-template #printButton>
-  <button type="button" class="btn" [class.btn-primary]="readonly() && !step()?.action && !entryFormOpen()" [class.btn-outline-secondary]="!readonly() || step()?.action || entryFormOpen()"
-          [attr.title]="form.dirty ? 'Zeigt den gespeicherten Stand. Ungespeicherte Änderungen bitte zuerst speichern.' : 'Druckvorschau öffnen'" (click)="openPdf()">
-    <i class="bi bi-printer me-1" aria-hidden="true"></i>Drucken
-  </button>
-</ng-template>

@@ -34,7 +34,7 @@ Ein Vorgang ist eine [Reise](#reise) mit allen ihren Belegen und Fahrtaufträgen
 
 ## Kunde und Nachfassen {#nachfassen}
 
-Am festgeschriebenen **Angebot** steht der Kasten **Kunde und Nachfassen**. Mit **Kontakt eintragen** halten Sie fest, wann Sie den Kunden wie erreicht haben (Telefon, E-Mail, persönlich) und was dabei herauskam: *noch offen*, *Kunde sagt zu* oder *Kunde sagt ab*. Bei *noch offen* bestimmen Sie, wann Sie wieder nachfassen; ohne Angabe sind es 7 Tage.
+Am festgeschriebenen **Angebot** steht der Kasten **Kunde und Nachfassen**. Mit **Kontakt eintragen** halten Sie fest, wann Sie den Kunden wie erreicht haben (Telefon, E-Mail, persönlich) und was dabei herauskam: *noch offen*, *Kunde sagt zu* oder *Kunde sagt ab*. Ist der Auftrag bestätigt oder das Angebot durch ein neues ersetzt, bleiben die Einträge zu lesen, neue kommen nicht mehr dazu. Bei *noch offen* bestimmen Sie, wann Sie wieder nachfassen; ohne Angabe sind es 7 Tage.
 
 **Nahe Abfahrt:** Sind es bis zur Abfahrt höchstens 7 Tage, steht ein Angebot ohne Antwort sofort unter *Nachfassen*, zum Beispiel mit „Abfahrt in 4 Tagen, noch keine Antwort“. Tragen Sie einen Termin zum Nachfassen ein, der vor der Abfahrt liegt, gilt Ihr Termin.
 
@@ -65,7 +65,7 @@ Wählen Sie **Neuer Beleg**, dann die Belegart und den Kunden. Die Belegarten:
 Die Belegart lässt sich nach dem Anlegen nicht mehr ändern. Jeder Beleg besteht aus Kopfdaten, Positionen und Texten:
 
 - **Positionen:** Eine Zeile je Position mit Bezeichnung, Menge, Einheit, Einzelpreis (netto), Steuersatz und Netto. Der **Pfeil links** klappt die Details auf: Beschreibung, Fahrtart und Steuerhinweis. Zugeklappt steht ihr Inhalt klein unter der Bezeichnung. Die **Summen** stehen rechts neben dem Beleg; sie sind eine Vorschau, maßgeblich ist die Berechnung beim Speichern. Die Steuer wird je Steuersatz aus der Nettosumme gerechnet.
-- **Tasten:** Sobald Sie etwas ändern, erscheint unten die Leiste mit **Speichern** (oder <kbd>Strg</kbd>+<kbd>S</kbd>) und **Verwerfen**. **Drucken** und **Festschreiben** stehen im Kasten **Nächster Schritt**, weitere Folgebelege oben rechts; die gefüllte Taste zeigt, was jetzt dran ist. **Entwurf löschen**, **Stornieren** und die E-Rechnung stehen in der rechten Spalte.
+- **Tasten:** Sobald Sie etwas ändern, erscheint unten die Leiste mit **Speichern** (oder <kbd>Strg</kbd>+<kbd>S</kbd>) und **Verwerfen**. Im Kasten **Nächster Schritt** steht die eine gefüllte Taste, die jetzt dran ist, zum Beispiel **Festschreiben**. **Drucken** und alles Weitere steht oben rechts. **Entwurf löschen**, **Stornieren** und die E-Rechnung stehen in der rechten Spalte.
 - **Fahrtart und Steuersatz:** Wählen Sie je Position (Details aufklappen) die **Fahrtart**, dann stellt sich der Steuersatz passend ein. Mehr unter [Fahrtart und Steuersatz](#fahrtart).
 - **Steuersatz:** Zur Auswahl stehen die Sätze aus den Einstellungen. Bei 0 % verlangt eine Rechnung einen Grund im **Steuerhinweis**, zum Beispiel „steuerfrei“ oder „Ausland“.
 - **Nächster Schritt:** Oben im Beleg steht immer genau eine gefüllte Taste, zum Beispiel **Festschreiben**, **Auftragsbestätigung erstellen**, **Disponieren** oder **Zahlung erfassen**. Sie hängt vom Stand der Reise und von Ihrer Rolle ab. Bei einer Rechnung ohne Reise zeigt der Ablauf nur **Rechnung** und **Bezahlt**.
@@ -98,7 +98,7 @@ Jede Position kann eine **Fahrtart** tragen. Sie bestimmt den Steuersatz der Bef
 
 Ein **Entwurf** ist frei änderbar und hat noch keine Nummer. Sie können ihn jederzeit löschen. Dabei geht keine Nummer verloren.
 
-**Vergessen Sie das Festschreiben nicht:** Zahlungen lassen sich erst auf dem festgeschriebenen Beleg buchen, und Folgebelege rechnen erst mit festgeschriebenen Belegen. Unter **Nächster Schritt** steht deshalb oben im Entwurf die Taste **Festschreiben**. Die Reise und ihre anderen Belege führen mit **Entwurf öffnen** dorthin.
+**Vergessen Sie das Festschreiben nicht:** Zahlungen lassen sich erst auf dem festgeschriebenen Beleg buchen, und Folgebelege rechnen erst mit festgeschriebenen Belegen. Unter **Nächster Schritt** steht deshalb oben im Entwurf die Taste **Festschreiben**. Die Reise und ihre anderen Belege führen mit **Rechnung öffnen** (die Taste nennt immer den Beleg) dorthin.
 
 **Festschreiben** vergibt die Nummer und sperrt den Beleg. **Angebot und Auftragsbestätigung** dürfen Administrator, Disponent und Buchhaltung festschreiben, **Rechnungen und Anzahlungsrechnungen** nur Administrator und Buchhaltung. Beim Festschreiben passiert Folgendes:
 
@@ -137,7 +137,7 @@ Unter **Reisen** sehen Sie alle [Reisen](#reise) auf einen Blick. Mit **Neue Rei
 
 ## Reise absagen {#reise-absagen}
 
-Findet eine Reise nicht statt, öffnen Sie sie und klicken in der rechten Spalte auf **Reise absagen** (Administrator und Disponent). Ein Fenster zeigt vorher, was geschieht:
+Findet eine Reise nicht statt, öffnen Sie sie und klicken in der rechten Spalte auf **Reise absagen** (Administrator und Disponent). Sind alle Fahrten rückerfasst, hat die Reise stattgefunden, und die Taste fehlt. Ein Fenster zeigt vorher, was geschieht:
 
 - Alle **Fahrtaufträge**, die noch nicht rückerfasst sind, werden mit abgesagt, auch schon ausgegebene. **Informieren Sie die Fahrer und Fremdunternehmer selbst**, die Software verschickt nichts. Das Fahrer-PDF trägt den Hinweis „ABGESAGT“.
 - Ist schon **Geld eingegangen** (Anzahlung oder Rechnung), stehen die Beträge im Fenster. Sie werden nicht automatisch zurückgezahlt oder verrechnet: Eine Rückzahlung buchen Sie bei den [Zahlungen](#zahlungen) des Belegs. Eine Stornogebühr stellen Sie über **Neuer Beleg** als Rechnung.
@@ -145,13 +145,13 @@ Findet eine Reise nicht statt, öffnen Sie sie und klicken in der rechten Spalte
 
 Die Reise und alle Belege bleiben erhalten. Die Reise steht danach unter **Abgesagt**. Strecken lassen sich nicht mehr ändern, und Angebot, Auftragsbestätigung und Anzahlungsrechnung lassen sich nicht mehr erstellen oder festschreiben. Rechnungen und Stornorechnungen bleiben möglich.
 
-**Absage zurücknehmen:** Die Taste steht oben auf der abgesagten Reise. Die Fahrtaufträge gelten dann wieder wie vorher (informieren Sie die Fahrer erneut). Eine abgeschlossene Reise lässt sich nicht absagen.
+**Absage zurücknehmen:** Die Taste steht oben rechts auf der abgesagten Reise. Die Fahrtaufträge gelten dann wieder wie vorher (informieren Sie die Fahrer erneut). Eine abgeschlossene Reise lässt sich nicht absagen.
 
 ## Mehrere Strecken und Fahrzeugtypen {#mehrere-strecken}
 
 Eine Reise besteht oft aus mehreren Strecken: Hinfahrt, Fahrten vor Ort, Rückfahrt. Auf einer Strecke fahren manchmal verschiedene Busse (zum Beispiel ein Doppeldecker und ein Kleinbus nach Wien). Beides planen Sie **auf der Reise**, Schritt für Schritt, und erstellen danach das Angebot:
 
-1. Klicken Sie in der Liste **Reisen** bei Ihrer Reise auf **Weitere Strecke** (die erste planen Sie mit **Strecke hinzufügen** in der Spalte **Nächster Schritt**). Oder öffnen Sie die Reise mit einem Klick auf die Zeile, dort steht die Taste oben bei **Nächster Schritt** (nach dem Festschreiben steht die Taste unter der Tabelle der Strecken). Die Streckenplanung öffnet sich.
+1. Klicken Sie in der Liste **Reisen** bei Ihrer Reise auf **Weitere Strecke** (die erste planen Sie mit **Strecke hinzufügen** in der Spalte **Nächster Schritt**). Oder öffnen Sie die Reise mit einem Klick auf die Zeile, dort steht die Taste oben rechts. Die Streckenplanung öffnet sich. Gibt es schon eine Rechnung oder ist die Fahrt rückerfasst, fehlt die Taste, siehe [Wann sich Strecken nicht mehr ändern lassen](#strecken-gesperrt).
 2. Wählen Sie oben die **Art**: Hinfahrt, Fahrt vor Ort oder Rückfahrt (vorgeschlagen wird die passende nächste).
 3. Legen Sie fest, **woher die Strecke kommt**:
    - **Route berechnen:** Orte eingeben, **Strecke berechnen**. Bei der Rückfahrt sind Von und Nach schon mit den vertauschten Orten der Hinfahrt belegt.
@@ -161,6 +161,15 @@ Eine Reise besteht oft aus mehreren Strecken: Hinfahrt, Fahrten vor Ort, Rückfa
 5. Klicken Sie **Speichern**. Sie sind wieder auf der Reise und fügen dort die nächste Strecke hinzu.
 
 Jede Strecke **merkt sich ihre Tour selbst**. Spätere Änderungen an der Tour im Archiv ändern die Strecke nicht.
+
+### Wann sich Strecken nicht mehr ändern lassen {#strecken-gesperrt}
+
+Eine geänderte Strecke muss noch in den Auftrag und zum Fahrer kommen können. Geht das nicht mehr, fehlen auf der Reise die Tasten zum Hinzufügen, Ändern und Entfernen, und unter den Strecken steht der Grund:
+
+- **Es gibt eine Rechnung:** Stornieren Sie die Rechnung, einen Entwurf löschen Sie.
+- **Die Fahrt ist rückerfasst:** Nehmen Sie im Fahrtauftrag die Rückerfassung zurück.
+
+Danach sind die Tasten wieder da. Ausnahme: Eine Strecke mit **Preis von Hand** können Sie auch nach der Rechnung noch planen, solange die Fahrt nicht rückerfasst ist. Der Preis bleibt, der Fahrer bekommt die Strecke.
 
 ### Das Angebot aus den Strecken
 
@@ -254,7 +263,7 @@ Ein Beleg lässt sich nur einmal stornieren. Entwürfe werden nicht storniert, s
 
 ## PDF {#pdf}
 
-Mit **Drucken** (im Beleg im Kasten **Nächster Schritt** ganz links, ohne diesen Kasten oben rechts, und als Druckersymbol in der Liste) wird der Beleg gedruckt, ohne dass ein neuer Tab aufgeht. Was Sie sehen, hängt vom Gerät ab:
+Mit **Drucken** (im Beleg oben rechts und als Druckersymbol in der Liste) wird der Beleg gedruckt, ohne dass ein neuer Tab aufgeht. Was Sie sehen, hängt vom Gerät ab:
 
 - **Am PC (mit Maus):** Es erscheint kurz der Hinweis „Druck wird vorbereitet …“, dann öffnet sich gleich die **Druckvorschau Ihres Browsers** mit allen Seiten des Belegs. Von dort drucken Sie oder speichern als PDF. Eine eigene Vorschau in {{app}} erscheint nur, wenn der Aufbau nicht gelingt: Dann sehen Sie eine Meldung und können das PDF über **Herunterladen** speichern.
 - **Auf Tablets und Handys (Android, iPad):** Die **Druckvorschau öffnet direkt in {{app}}** und zeigt alle Seiten des Belegs. Mit **Drucken** darin öffnet sich der Druckdialog des Geräts (auf Android der Druckdienst, auf dem iPad AirPrint). **Herunterladen** speichert das PDF als Datei, **Schließen** (oder die Esc-Taste) beendet die Vorschau. Gedruckt wird ein Bild der Seiten; wer das PDF selbst braucht (zum Beispiel für eine E-Mail), nutzt „Herunterladen“.
@@ -278,7 +287,7 @@ Zu jeder **festgeschriebenen Rechnung** und **Anzahlungsrechnung** gehört der Z
 
 - **Zahlung erfassen:** **Zahlung erfassen**, dann Datum, Betrag, Zahlungsart und Verwendungszweck eintragen. Der Betrag ist mit dem offenen Betrag vorbelegt. Mehr als der offene Betrag lässt sich nicht buchen, ein Datum in der Zukunft auch nicht. Ist der Beleg vollständig bezahlt, steht er auf **Bezahlt**.
 - **Teilzahlungen** sind möglich: Der Beleg steht dann auf **Teilweise bezahlt**, der Rest bleibt offen.
-- **Rückzahlung:** Wählen Sie bei **Art** „Rückzahlung“, wenn Sie Geld zurückgeben (Kulanz, Storno). Es lässt sich nie mehr zurückzahlen, als bezahlt wurde, bei einer Rechnung mit [Guthaben](#guthaben) zusätzlich das Guthaben. Bei einem stornierten Beleg sind nur noch Rückzahlungen möglich.
+- **Rückzahlung:** Wählen Sie bei **Art** „Rückzahlung“, wenn Sie Geld zurückgeben (Kulanz, Storno). Ist der Beleg ganz bezahlt oder storniert, heißt die Taste gleich **Rückzahlung erfassen**. Ist nichts zu buchen, fehlt sie. Es lässt sich nie mehr zurückzahlen, als bezahlt wurde, bei einer Rechnung mit [Guthaben](#guthaben) zusätzlich das Guthaben. Bei einem stornierten Beleg sind nur noch Rückzahlungen möglich.
 - **Überfällig** heißt: Es ist noch etwas offen und das Fälligkeitsdatum liegt vor heute.
 - **Falsch gebucht?** Eine Buchung wird nie gelöscht, sondern **storniert**, mit einem Grund. Sie bleibt grau durchgestrichen stehen und zählt nicht mehr. So ist jeder Zahlungsverlauf nachvollziehbar.
 - **Der Beleg selbst ändert sich nie.** Er bleibt festgeschrieben, auch das Archiv-PDF. Der Zahlstand ergibt sich nur aus den Buchungen.
@@ -331,7 +340,7 @@ Die Software legt einen neuen **Entwurf** an und übernimmt Kunde, Texte und Pos
 
 Bei einer **Reise** übernimmt die Rechnung die Beträge des Auftrags. Was unterwegs dazugekommen ist, steht im Kasten [Aus der Fahrt](#aus-der-fahrt).
 
-Eine **Anzahlungsrechnung** gibt es nur zur Auftragsbestätigung, und zwar **eine** je Reise (auch ein Entwurf zählt). Erst nach ihrem Storno oder dem Löschen des Entwurfs lässt sich eine neue erstellen. Die Software schlägt 30 % des Auftrags vor, je Steuersatz eine Position („Anzahlung 30 % auf Auftragsbestätigung …“). Den Betrag ändern Sie im Entwurf wie jede Position. Ist der Auftrag schon abgerechnet, gibt es keine neue Anzahlung mehr.
+Eine **Anzahlungsrechnung** gibt es nur zur Auftragsbestätigung, und zwar **eine** je Reise (auch ein Entwurf zählt). Erst nach ihrem Storno oder dem Löschen des Entwurfs lässt sich eine neue erstellen. Die Software schlägt 30 % des Auftrags vor, je Steuersatz eine Position („Anzahlung 30 % auf Auftragsbestätigung …“). Den Betrag ändern Sie im Entwurf wie jede Position. Ist die Fahrt schon rückerfasst oder der Auftrag abgerechnet, gibt es keine neue Anzahlung mehr.
 
 ## Festpreis oder nach Kilometern {#preisart}
 
@@ -343,6 +352,8 @@ Im Feld **Preis** legen Sie schon beim Angebot fest, was gilt. Die Wahl geht in 
 | **Nach gefahrenen Kilometern** | Die Rechnung kann die Kilometer des Auftrags durch die gefahrenen ersetzen, nach oben **und** nach unten. Der vereinbarte Kilometerpreis bleibt. |
 
 **Beispiel:** Angeboten sind 400 km zu 1,50 €, gefahren wurden 430 km. Bei „Nach gefahrenen Kilometern“ schlägt die Rechnung 430 × 1,50 € vor. Tagespauschale, Fahrerzeit, Mindestpreis-Ausgleich und Zuschläge bleiben wie im Auftrag.
+
+„Nach gefahrenen Kilometern“ braucht eine Position mit der Einheit **km**. Fehlt sie (zum Beispiel bei einer Pauschale), steht unter dem Feld **Wirkt nicht**. Klicken Sie dann auf **Auf Festpreis umstellen** oder tragen Sie eine Position mit Kilometern und Kilometerpreis ein.
 
 Zusatzleistungen und Kosten von unterwegs kommen in **beiden** Fällen dazu.
 

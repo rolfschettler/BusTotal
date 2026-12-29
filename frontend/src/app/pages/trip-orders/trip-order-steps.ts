@@ -19,7 +19,7 @@ export function nextStepText(o: StepOrder, missing: string[] | null = null): str
   if (o.cancelled_at) return 'Die Fahrt findet nicht statt.';
   if (missing) {
     return missing.length
-      ? `Tippen Sie das Blatt ab. Es fehlt noch: ${missing.join(', ')}.`
+      ? 'Tippen Sie das Blatt des Fahrers ab. Felder mit Stern sind Pflicht, vorher lässt sich die Rückerfassung nicht abschließen.'
       : 'Tippen Sie das Blatt ab. Wenn alles stimmt, klicken Sie auf „Rückerfassung abschließen“.';
   }
   switch (o.status) {
@@ -68,19 +68,20 @@ export function missingAssignment(v: { vehicle_id: string; external_company: str
   return { vehicle: own && !v.vehicle_id, driver: own && !v.driver_id };
 }
 
-/** Die eine Taste im Kasten „Nächster Schritt“ mit dem Satz dazu. */
+/** Der Satz im Kasten „Nächster Schritt“ und die eine Taste dazu. „Drucken“ steht nie hier, sondern immer oben rechts. */
 export interface NextAction {
-  /** plan: zum ersten fehlenden Feld; report und open: Rückerfassung oder Rechnung öffnen */
-  kind: 'plan' | 'save' | 'issue' | 'print' | 'report' | 'open' | 'fill' | 'complete';
-  label: string;
-  icon: string;
+  /** plan: zum ersten fehlenden Feld; report und open: Rückerfassung oder Rechnung öffnen; wait: im Kasten ist nichts zu klicken */
+  kind: 'plan' | 'save' | 'issue' | 'wait' | 'report' | 'open' | 'fill' | 'complete';
+  /** Beschriftung der Taste; ohne sie steht nur der Satz da */
+  label?: string;
+  icon?: string;
   /** Ohne Text gilt der Satz zum Stand (nextStepText) */
   text?: string;
   /** Tooltip der Taste: was beim Klick passiert */
   hint?: string;
   /** Was danach kommt, aber noch nicht geht: farbige Angabe neben der Taste, mit dem Tag */
   later?: string;
-  /** Zweiter Weg: diese Fahrt an ihrem Tag auf der Plantafel öffnen */
+  /** Zweiter Weg (Taste oben rechts): diese Fahrt an ihrem Tag auf der Plantafel öffnen */
   board?: { fahrt: string; tag: string | null };
 }
 
@@ -90,13 +91,13 @@ export function nextStepAction(o: ActionOrder, state: { dirty: boolean; readOnly
   const n = o.next_step;
   if (!n) return null;
   if (n.step === 'abwarten') {
-    const changed = 'Der Auftrag wurde nach dem Ausgeben geändert. Drucken Sie ihn neu und informieren Sie den Fahrer.';
+    const changed = 'Der Auftrag wurde nach dem Ausgeben geändert. Drucken Sie ihn oben rechts neu und informieren Sie den Fahrer.';
     if (n.report_open && !o.changed_at) {
       return { kind: 'report', label: 'Rückerfassen', icon: 'bi-clipboard-check', hint: 'Öffnet das Erfassungsblatt zum Eintragen',
         text: 'Die Fahrt hat begonnen. Sie können die Rückerfassung schon eintragen und zwischendurch speichern. Abgeschlossen wird sie nach der Fahrt.' };
     }
     const waiting = n.report_from ? `Der Auftrag ist beim Fahrer. Ab dem ${day(n.report_from)} tragen Sie hier die Rückerfassung ein, danach kommt die Rechnung.` : n.text.replace(/\.?$/, '.');
-    return { kind: 'print', label: 'Drucken', icon: 'bi-printer', text: o.changed_at ? changed : waiting,
+    return { kind: 'wait', text: o.changed_at ? changed : waiting,
       ...(n.report_from && !n.report_open ? { later: `Danach: Rückerfassung ab ${day(n.report_from)}` } : {}) };
   }
   if (!n.label) return null;
@@ -118,10 +119,10 @@ export function nextStepAction(o: ActionOrder, state: { dirty: boolean; readOnly
   }
 }
 
-/** Die Taste auf der Rückerfassung: speichern, Fehlendes eintragen oder die Fahrt abschließen. */
+/** Die Taste auf der Rückerfassung: speichern, fehlende Pflichtfelder zeigen oder die Fahrt abschließen. */
 export function reportAction(state: { readOnly: boolean; dirty: boolean; missing: number }): NextAction | null {
   if (state.readOnly) return null;
   if (state.dirty) return { kind: 'save', label: 'Speichern', icon: 'bi-check-lg' };
-  if (state.missing) return { kind: 'fill', label: 'Fehlendes eintragen', icon: 'bi-arrow-down' };
+  if (state.missing) return { kind: 'fill', label: 'Fehlende Pflichtfelder zeigen', icon: 'bi-arrow-down' };
   return { kind: 'complete', label: 'Rückerfassung abschließen …', icon: 'bi-check2-all' };
 }

@@ -23,7 +23,10 @@ import { FormErrorsDirective } from '../../shared/form-errors.directive';
       }
 
       @if (data(); as r) {
-        @if (latest(); as l) {
+        @let l = latest();
+        @if (closed()) {
+          <p>{{ closed() }}</p>
+        } @else if (l) {
           <p class="fs-5 mb-3">
             @switch (l.result) {
               @case ('zugesagt') { <span class="badge text-bg-success">Kunde hat zugesagt</span> Als Nächstes die Auftragsbestätigung erstellen. }
@@ -60,9 +63,9 @@ import { FormErrorsDirective } from '../../shared/form-errors.directive';
           <p class="small text-body-secondary">Noch kein Kontakt eingetragen.</p>
         }
 
-        @if (!formOpen()) {
+        @if (!closed() && !formOpen()) {
           <button type="button" class="btn btn-outline-primary" (click)="openForm()">Kontakt eintragen</button>
-        } @else {
+        } @else if (!closed()) {
           <form [formGroup]="form" (ngSubmit)="save()" [(appFormErrors)]="fieldError" [submitted]="submitted()" novalidate>
             <div class="row g-2">
               <div class="col-12"><div class="section-title fs-4">Kontakt eintragen</div></div>
@@ -111,6 +114,8 @@ export class DocumentContactsComponent implements OnInit {
   private fb = inject(FormBuilder);
 
   documentId = input.required<string>();
+  /** Warum nichts mehr einzutragen ist (Angebot ersetzt, Auftrag bestätigt): Die Einträge bleiben zu lesen, die Taste fehlt. */
+  closed = input<string | null>(null);
   /** Nach jedem Eintrag: Die Seite weiß, dass sich der Stand des Vorgangs geändert haben kann. */
   changed = output<void>();
 

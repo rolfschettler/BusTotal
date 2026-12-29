@@ -1,0 +1,168 @@
+import { BusDocument } from '../../core/document.service';
+import { Page } from '../../testing/page';
+import { DocumentFormComponent } from './document-form.component';
+
+const line = (title: string, over: object = {}) => ({ title, description: null, quantity: '1.000', unit: 'Fahrt', trip_kind: null, unit_price: '100.00', tax_rate: '19.00', tax_note: null, ...over });
+const doc = (over: object = {}): BusDocument => ({
+  id: 'd1', type: 'angebot', status: 'entwurf', number: null, customer_id: 'c1', customer: { id: 'c1', display_name: 'Gymnasium', customer_number: 'K-1' }, subject: 'Villach',
+  intro_text: null, footer_text: null, notes: null, document_date: '2027-01-02', service_date_from: '2027-05-10', service_date_to: '2027-05-12', payment_term_days: 14, price_mode: 'fest',
+  lines: [line('Busfahrt'), line('Maut')], by_hand: { pickup_place: null, destination: null }, journey: null, deductions: null, existing_followups: {}, ...over,
+}) as unknown as BusDocument;
+const lists = {
+  '/api/documents/types': [{ value: 'angebot', label: 'Angebot', invoice: false, convertible_to: [] }, { value: 'rechnung', label: 'Rechnung', invoice: true, convertible_to: [] }],
+  '/api/tax-rates': [{ id: 't1', name: 'Regelsatz', rate: '19.00', active: true }, { id: 't2', name: 'Steuerfrei', rate: '0.00', active: true }],
+};
+const open = (d = doc()) => Page.open(DocumentFormComponent, { id: 'd1', answers: { ...lists, '/api/documents/d1': d } });
+const create = () => Page.open(DocumentFormComponent, { answers: lists });
+
+describe('Beleg bedienen', () => {
+  it('neues Angebot leer gespeichert: Pflichtfelder rot, Sprung zum ersten, nichts geht hinaus', async () => {
+    const p = await create();
+    expect(p.red()).toEqual([]);
+    await p.click('Beleg anlegen');
+    expect(p.red()).toEqual(['customerSearch', 'service_date_from', 'service_date_to', 'title0']);
+    expect(p.jumps()).toEqual(['customerSearch']);
+    p.http.expectNone((r) => r.method === 'POST');
+  });
+
+  it('noch einmal gespeichert: springt wieder zum ersten Fehler, auch mit Strg+S', async () => {
+    const p = await create();
+    await p.click('Beleg anlegen');
+    p.jumps();
+    await p.saveKey();
+    expect(p.jumps()).toEqual(['customerSearch']);
+  });
+
+  it('Fehler beheben: Rückkehr folgt der Abreise, die Seite springt nicht', async () => {
+    const p = await create();
+    await p.click('Beleg anlegen');
+    p.jumps();
+    await p.type('#service_date_from', '2027-05-10');
+    expect(p.field('#service_date_to').value).toBe('2027-05-10');
+    await p.type('#title0', 'Busfahrt');
+    expect(p.red()).toEqual(['customerSearch']);
+    expect(p.jumps()).toEqual([]);
+  });
+
+  it('Kunde suchen und wählen, dann speichern', async () => {
+    const p = await create();
+    await p.type('#customerSearch', 'Gym');
+    await p.settle(120);
+    await p.answer('GET', '/api/customers', { data: [{ id: 'c1', display_name: 'Gymnasium', customer_number: 'K-1', company_name: 'Gymnasium' }], total: 1 });
+    p.root.querySelector<HTMLButtonElement>('.list-group-item')!.click();
+    await p.settle();
+    expect(p.field('#customerSearch').value).toBe('Gymnasium (K-1)');
+    await p.type('#service_date_from', '2027-05-10');
+    await p.type('#title0', 'Busfahrt');
+    await p.type('#price0', '1200');
+    await p.click('Beleg anlegen');
+    const sent = await p.answer('POST', '/api/documents', doc());
+    expect(sent).toEqual(jasmine.objectContaining({ type: 'angebot', customer_id: 'c1', service_date_from: '2027-05-10', service_date_to: '2027-05-10' }));
+    expect(sent.lines[0]).toEqual(jasmine.objectContaining({ title: 'Busfahrt', unit_price: 1200, tax_rate: 19 }));
+  });
+
+  it('Rückkehr vor der Abreise: rot mit Grund', async () => {
+    const p = await open();
+    await p.type('#service_date_to', '2027-05-01');
+    await p.click('Speichern');
+    expect(p.red()).toEqual(['service_date_to']);
+    expect(p.text()).toContain('Die Rückkehr liegt vor der Abreise.');
+  });
+
+  it('Fehler des Servers an der zweiten Position: bleibt dort, wenn die erste entfernt wird', async () => {
+    const p = await open();
+    await p.type('#price1', '5');
+    await p.saveKey();
+    await p.answer('PUT', '/api/documents/d1', { message: 'Fehler', errors: { 'lines.1.unit_price': ['Der Preis ist zu niedrig.'] } }, 422);
+    expect(p.red()).toEqual(['price1']);
+    await p.click('Position 1 entfernen');
+    expect(p.field('#title0').value).toBe('Maut');
+    expect(p.red()).toEqual(['price0']);
+  });
+
+  it('Fehler in den zugeklappten Details: Die Position klappt auf', async () => {
+    const p = await open();
+    await p.type('#price1', '5');
+    await p.saveKey();
+    await p.answer('PUT', '/api/documents/d1', { message: 'Fehler', errors: { 'lines.1.tax_note': ['Bitte den Grund angeben.'] } }, 422);
+    expect(p.red()).toEqual(['note1']);
+  });
+
+  it('Preis nach Kilometern ohne Kilometerposition: Hinweis am Feld, Taste stellt auf Festpreis um', async () => {
+    const p = await open();
+    expect(p.text()).not.toContain('Wirkt nicht');
+    await p.type('#price_mode', 'km');
+    expect(p.text()).toContain('Wirkt nicht: Es gibt keine Position mit der Einheit „km“.');
+    await p.click('Auf Festpreis umstellen');
+    expect(p.field('#price_mode').value).toBe('fest');
+    expect(p.text()).not.toContain('Wirkt nicht');
+  });
+
+  it('Preis nach Kilometern: Der Hinweis verschwindet mit einer Position in km, die Umstellung wird gespeichert', async () => {
+    const p = await open(doc({ price_mode: 'km' }));
+    await p.type('#unit0', 'km');
+    expect(p.text()).not.toContain('Wirkt nicht');
+    await p.type('#unit0', 'Fahrt');
+    await p.click('Auf Festpreis umstellen');
+    await p.saveKey();
+    expect((await p.answer('PUT', '/api/documents/d1', doc())).price_mode).toBe('fest');
+  });
+
+  it('Preis nach Kilometern, in Inland und Ausland aufgeteilt: kein Hinweis', async () => {
+    const p = await open(doc({ type: 'rechnung', price_mode: 'km', lines: [line('Busfahrt (Inland)', { source_ref: 'abroad:in' })] }));
+    expect(p.text()).not.toContain('Wirkt nicht');
+  });
+
+  it('Verwerfen stellt den gespeicherten Stand her', async () => {
+    const p = await open();
+    await p.type('#subject', 'anders');
+    await p.click('Verwerfen');
+    expect(p.field('#subject').value).toBe('Villach');
+  });
+
+  // Tasten haben zwei Plätze: der nächste Schritt im Kasten, alles andere oben rechts
+  const trip = (over = {}) => ({ id: 't', title: 'Villach', bus_no: 1, status: 'erledigt', cancelled_at: null, next_step: null, ...over });
+  const order = (trips: object[]) => doc({
+    id: 'd1', type: 'auftragsbestaetigung', status: 'festgeschrieben', number: 'AB-1', gross_total: '100.00', net_total: '84.03', tax_total: '15.97',
+    journey: {
+      id: 'j1', title: 'Villach', state: 'laufend', date_from: null, date_to: null, sections: [{ id: 's1', vehicles: [] }], trip_order_list: trips, trip_orders: null,
+      documents: [{ id: 'd1', type: 'auftragsbestaetigung', number: 'AB-1', status: 'festgeschrieben', cancelled: false, replaced: false, gross_total: '100.00', payment_state: null }],
+      quote: { draft_id: null, draft_type: null, issued_id: 'd1', issued_type: 'auftragsbestaetigung', sections: [], action: 'change_order', pending: 0, blocked: null },
+    },
+  });
+  const openOrder = (trips: object[]) => Page.open(DocumentFormComponent, { id: 'd1', answers: {
+    ...lists, '/api/documents/types': [{ value: 'auftragsbestaetigung', label: 'Auftragsbestätigung', invoice: false, convertible_to: ['anzahlung', 'rechnung'] },
+      { value: 'anzahlung', label: 'Anzahlungsrechnung', invoice: true, convertible_to: [] }, { value: 'rechnung', label: 'Rechnung', invoice: true, convertible_to: [] }], '/api/documents/d1': order(trips),
+  } });
+
+  it('Auftrag vor der Fahrt: Anzahlung möglich, Drucken oben rechts', async () => {
+    const p = await openOrder([trip({ status: 'entwurf', next_step: { step: 'einteilen', label: 'Disponieren', text: 'Bus fehlt' } })]);
+    expect(p.buttons('.next-step')).toEqual(['Disponieren']);
+    expect(p.buttons('.head-actions')).toEqual(['Auftrag ändern', 'Anzahlungsrechnung erstellen', 'Rechnung erstellen', 'Drucken']);
+  });
+
+  it('Auftrag nach der Rückerfassung: Rechnung im Kasten, keine Anzahlung mehr', async () => {
+    const p = await openOrder([trip()]);
+    expect(p.buttons('.next-step')).toEqual(['Rechnung erstellen']);
+    expect(p.buttons('.head-actions')).toEqual(['Auftrag ändern', 'Drucken']);
+    expect(p.root.querySelectorAll('.form-head app-help-link').length).toBe(1);
+  });
+
+  it('Auftrag mit neuer Fassung als Entwurf: Folgebelege entstehen erst aus ihr', async () => {
+    const d = order([trip({ status: 'entwurf' })]) as unknown as { journey: { documents: object[] } };
+    d.journey.documents.push({ id: 'd2', type: 'auftragsbestaetigung', number: null, status: 'entwurf', cancelled: false, replaced: false, gross_total: '100.00', payment_state: null });
+    const p = await Page.open(DocumentFormComponent, { id: 'd1', answers: { ...lists,
+      '/api/documents/types': [{ value: 'auftragsbestaetigung', label: 'Auftragsbestätigung', invoice: false, convertible_to: ['anzahlung', 'rechnung'] }], '/api/documents/d1': d } });
+    expect(p.buttons('.next-step')).toEqual(['Auftragsbestätigung öffnen']);
+    expect(p.buttons('.head-actions').filter((b) => b.includes('erstellen'))).toEqual([]);
+  });
+
+  it('Entwurf ohne Reise: kein Kasten, Festschreiben ist oben rechts die gefüllte Taste, bis etwas zu speichern ist', async () => {
+    const p = await open();
+    expect(p.buttons('.head-actions')).toEqual(['Drucken', 'Festschreiben']);
+    const filled = () => p.root.querySelectorAll('.head-actions .btn-primary').length;
+    expect(filled()).toBe(1);
+    await p.type('#subject', 'anders');
+    expect(filled()).toBe(0);
+  });
+});

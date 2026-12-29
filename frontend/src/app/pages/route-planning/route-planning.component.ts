@@ -300,6 +300,8 @@ export class RoutePlanningComponent implements OnInit {
   /** Die geladene Strecke; null, solange sie noch lädt */
   section = signal<SectionEdit | null>(null);
   savingSection = signal(false);
+  /** Die Reise ist abgerechnet, rückerfasst oder abgesagt: statt der Planung steht der Grund da, damit niemand umsonst plant. */
+  sectionLocked = signal<string | null>(null);
   /** Der Betriebshof wurde von Hand gewählt: Ein Wechsel der Art ändert ihn dann nicht mehr. */
   depotTouched = false;
   /** Anfahrt oder Rückfahrt wurden von Hand gewählt: Ein Wechsel der Art ändert sie dann nicht mehr. */
@@ -327,6 +329,10 @@ export class RoutePlanningComponent implements OnInit {
     this.journeyApi.get(journeyId).subscribe({
       next: (j) => {
         this.loadingTrip.set(false);
+        if (j.quote.locked) {
+          this.sectionLocked.set(j.quote.locked);
+          return;
+        }
         const asked = this.sectionKinds.find((k) => k.value === this.route.snapshot.queryParamMap.get('kind'))?.value;
         const have = new Set(j.sections.map((s) => s.kind));
         const kind: SectionKindValue = asked ?? (!have.has('hinfahrt') ? 'hinfahrt' : !have.has('rueckfahrt') ? 'rueckfahrt' : 'vor_ort');
@@ -372,8 +378,12 @@ export class RoutePlanningComponent implements OnInit {
     this.loadingTrip.set(true);
     this.journeyApi.getSection(journeyId, sectionId).subscribe({
       next: (data) => {
-        this.applySection(data);
         this.loadingTrip.set(false);
+        if (data.locked) {
+          this.sectionLocked.set(data.locked);
+          return;
+        }
+        this.applySection(data);
         if (this.route.snapshot.queryParamMap.get('focus') === 'date') setTimeout(() => document.getElementById('secDate')?.focus(), 120);
       },
       error: (err: HttpErrorResponse) => {
@@ -1022,7 +1032,7 @@ export class RoutePlanningComponent implements OnInit {
   /** Felder, zu denen die Suche keinen Ort gefunden hat: Sie werden am Feld selbst rot markiert, bis der Text geändert oder ein Ort gewählt wird. */
   notFound = signal<Record<number, true>>({});
   /** Felder, zu denen mehrere Orte passen: Meldung und Treffer zur Wahl, bis einer gewählt oder der Text geändert wird. */
-  ambiguous = signal<Record<number, Ambiguous>>({});
+  ambiguous = signal<Record<number, Ambiguous | undefined>>({});
   /** Dasselbe für „Anderer Ort“ beim Betriebshof */
   depotAmbiguous = signal<Ambiguous | null>(null);
 
@@ -1382,6 +1392,8 @@ export class RoutePlanningComponent implements OnInit {
 
   /** Jede Änderung an der Eingabe macht ein vorhandenes Ergebnis zum veralteten. */
   changed() {
+    // Die Meldung gehört zur vorigen Eingabe
+    this.error.set(null);
     if (this.result()) this.stale.set(true);
     this.tripMessage.set(null);
     this.tripLoadedMessage.set(null);

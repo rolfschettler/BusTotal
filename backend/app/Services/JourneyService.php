@@ -110,7 +110,7 @@ class JourneyService
         return DB::transaction(function () use ($journeyId, $kind, $trip, $vehicles, $own, $tour, $startOn, $surchargePercent) {
             $this->assertActive($journeyId);
             // Die Reise sperren: Zwei gleichzeitige Aufrufe bekämen sonst dieselbe Position (eindeutiger Index, Serverfehler).
-            Journey::lockForUpdate()->findOrFail($journeyId);
+            app(JourneyPlanner::class)->assertEditable(Journey::lockForUpdate()->findOrFail($journeyId));
             $position = (int) JourneySection::withTrashed()->where('journey_id', $journeyId)->max('position') + 1;
             // Ein Ausflug liegt vor der Rückfahrt, auch wenn sie schon geplant ist: Sie rückt eins nach hinten.
             $last = JourneySection::where('journey_id', $journeyId)->orderByDesc('position')->first();
@@ -158,6 +158,10 @@ class JourneyService
     {
         return DB::transaction(function () use ($section, $data, $vehicles, $tour, $figures) {
             $this->assertActive($section->journey_id);
+            // „Nur Hinfahrt“ beantwortet nur den Abgleich und ändert nichts an Beleg oder Fahrtauftrag
+            if (array_diff(array_keys($data), ['one_way']) !== [] || $vehicles !== null || $tour !== null || $figures !== null) {
+                app(JourneyPlanner::class)->assertEditable(Journey::findOrFail($section->journey_id), $section);
+            }
             $byHand = app(JourneyPlanner::class)->pricedByHand($section);
             if ($byHand && (app(RouteComparison::class)->planningHints($section)['date_fixed'] ?? false)) {
                 // Den Reisetag legt der festgeschriebene Beleg fest
@@ -228,7 +232,9 @@ class JourneyService
     {
         $section->load('vehicles');
         $td = $section->tour_data;
-        $issued = app(JourneyPlanner::class)->status($journey)['issued_id'];
+        $status = app(JourneyPlanner::class)->status($journey);
+        $issued = $status['issued_id'];
+        $editable = array_column($status['sections'], 'editable', 'id')[$section->id] ?? true;
 
         return [
             'journey' => ['id' => $journey->id, 'title' => $journey->title],
@@ -245,6 +251,8 @@ class JourneyService
             'plan' => $this->plans->forClient($section->plan),
             'frozen_by' => $issued === null ? null : Document::whereKey($issued)->value('number'),
             'one_way' => $section->one_way,
+            // Warum sich die Strecke nicht mehr ändern lässt; null: Sie lässt sich ändern
+            'locked' => $editable ? null : $status['locked'],
             'order' => app(RouteComparison::class)->planningHints($section),
         ];
     }

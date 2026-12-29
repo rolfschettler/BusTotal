@@ -183,6 +183,15 @@
   border-radius: var(--bs-border-radius-lg);
   background: var(--brand-wash);
 }
+// Nächster Schritt: Satz und daneben die eine Taste dafür; alle anderen Tasten stehen in .head-actions
+.next-step {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem 1.5rem;
+  margin-top: 0.75rem;
+  p { margin: 0; max-width: 60rem; }
+  .btn, > span { flex: none; }
+}
 // Zwei Bereiche („Vor der Fahrt“, „Nach der Fahrt“): eigene Fläche und Überschrift, breit nach Zahl der Haltestellen
 .route-phases { display: flex; gap: 0.75rem; margin-bottom: 1.25rem; > * { flex: 1 1 0; min-width: 0; } }
 .route-phase {

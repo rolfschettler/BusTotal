@@ -86,7 +86,7 @@ Die Farbe der Oberfläche und das Logo stellt der Administrator unter [Einstellu
 
 - **Zurück** steht oben links.
 - Sobald Sie etwas ändern, erscheint unten eine dunkle Leiste mit **Speichern** (oder <kbd>Strg</kbd>+<kbd>S</kbd>) und **Verwerfen**.
-- Bei Fahrtaufträgen und Belegen stehen **Drucken** und der nächste Schritt immer im Kasten **Nächster Schritt**, seltene Aktionen wie Archivieren oder Zurücknehmen **oben rechts**. Die farbig gefüllte Taste zeigt, was jetzt dran ist.
+- Alle Tasten stehen **oben rechts**, zum Beispiel **Drucken** oder **Archivieren**. Bei Reisen, Belegen und Fahrtaufträgen steht die eine Taste, die jetzt dran ist, farbig gefüllt im Kasten **Nächster Schritt**.
 - Verlassen Sie die Seite mit ungespeicherten Eingaben, fragt die Software vorher nach.
 - Weitere Angaben und seltene Aktionen stehen, wo es sie gibt, in der **rechten Spalte**.
 

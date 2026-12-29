@@ -145,6 +145,21 @@ class TripBillingTest extends TestCase
             ->assertUnprocessable()->assertJsonValidationErrors(['price_mode']);
     }
 
+    public function test_ohne_kilometerposition_steht_der_hinweis_nur_am_feld_preis(): void
+    {
+        $confirmation = $this->order('km');
+        $this->drive(600);
+        $id = $this->invoice($confirmation)['id'];
+        $line = Document::findOrFail($id)->lines()->firstOrFail();
+
+        $line->forceFill(['unit' => 'pauschal'])->save();
+        $this->assertSame([], $this->show($id)['trip_check']['hints']);
+
+        // Es gibt Kilometer, aber nicht für diese Strecke: Das kann das Feld nicht wissen
+        $line->forceFill(['unit' => 'km', 'vehicle_type' => null])->save();
+        $this->assertStringContainsString('nicht genau eine Position', $this->show($id)['trip_check']['hints'][0]);
+    }
+
     public function test_beim_festpreis_kommen_nur_zusatzleistungen_und_kosten_dazu(): void
     {
         $confirmation = $this->order();

@@ -109,7 +109,7 @@
             </td>
             @if (canPlan()) {
               <td class="text-end">
-                @if (j.state === 'laufend' && j.sections_count) {
+                @if (canAddSection(j)) {
                   <a class="btn btn-sm btn-outline-primary" routerLink="/streckenplanung" [queryParams]="{ journey: j.id }" title="Hinfahrt, Ausflug vor Ort oder Rückfahrt planen"
                      [attr.aria-label]="'Weitere Strecke: ' + j.title"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Weitere Strecke</a>
                 }

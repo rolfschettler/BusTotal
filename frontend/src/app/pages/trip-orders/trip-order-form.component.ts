@@ -529,7 +529,6 @@ export class TripOrderFormComponent implements OnInit {
     const o = this.order()!;
     if (kind === 'save') this.save();
     else if (kind === 'issue') void this.issue();
-    else if (kind === 'print') this.print();
     else if (kind === 'report' || kind === 'open') void this.router.navigate(tripStepLink(o), { fragment: o.next_step?.step === 'zahlung' ? 'zahlungen' : undefined });
     else {
       const root = this.host.nativeElement;

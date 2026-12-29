@@ -9,7 +9,7 @@ export interface LineStep {
 
 /**
  * Der Linienplan eines Vorgangs: die Haltestellen von links nach rechts, die erledigten verbunden, die aktuelle markiert.
- * Darunter (als Inhalt) der Satz zum nächsten Schritt und seine Tasten.
+ * Darunter (als Inhalt) der Satz zum nächsten Schritt und daneben seine eine Taste (`.next-step`).
  *
  *   <app-route-line [steps]="line()"> … nächster Schritt … </app-route-line>
  */

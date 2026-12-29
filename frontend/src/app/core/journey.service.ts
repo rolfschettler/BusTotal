@@ -83,13 +83,16 @@ export interface QuoteStatus {
   draft_type: DocumentTypeValue | null;
   issued_id: string | null;
   issued_type: DocumentTypeValue | null;
-  sections: { id: string; state: SectionState }[];
+  /** `editable`: Die Strecke lässt sich trotz `locked` noch ändern (Preis von Hand, Fahrtauftrag offen) */
+  sections: { id: string; state: SectionState; editable: boolean }[];
   /** erstellen, Entwurf aktualisieren, neues Angebot, Auftrag ändern; null: nichts davon ist möglich oder nötig */
   action: 'create' | 'sync' | 'new_offer' | 'change_order' | null;
   /** Zahl der neuen, geänderten und entfernten Strecken */
   pending: number;
   /** Warum sich der Auftrag nicht mehr ändern lässt (zum Beispiel schon berechnet) */
   blocked: string | null;
+  /** Warum sich die Strecken nicht mehr ändern lassen, mit dem Weg zur Lösung (Rechnung, Rückerfassung, Absage); null: Sie lassen sich ändern */
+  locked: string | null;
 }
 
 /** Eine Strecke auf der Reise-Seite. */
@@ -220,6 +223,8 @@ export interface SectionEditData {
   frozen_by: string | null;
   /** Bewusst ohne Rückfahrt geplant */
   one_way?: boolean;
+  /** Warum sich die Strecke nicht mehr ändern lässt; null: Sie lässt sich ändern */
+  locked?: string | null;
   /** Was Beleg und Fahrtauftrag schon wissen; null ohne Beleg */
   order?: PlanningHints | null;
 }

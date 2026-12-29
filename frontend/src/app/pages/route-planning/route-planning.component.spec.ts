@@ -268,7 +268,7 @@ describe('Streckenplanung: neue Strecke einer Reise', () => {
       ],
     });
     spyOn(TestBed.inject(DepotService), 'list').and.returnValue(of([{ id: 'd1', name: 'Hof', is_default: true, place: { lat: 48.2, lon: 9.9 } } as Depot]));
-    spyOn(TestBed.inject(JourneyService), 'get').and.returnValue(of({ id: 'j1', title: 'Villach', sections } as unknown as JourneyDetail));
+    spyOn(TestBed.inject(JourneyService), 'get').and.returnValue(of({ id: 'j1', title: 'Villach', sections, quote: { locked: null } } as unknown as JourneyDetail));
     const c = TestBed.createComponent(RoutePlanningComponent).componentInstance;
     c.ngOnInit();
     return c;
@@ -427,8 +427,8 @@ describe('Streckenplanung: Halt einer geladenen Tour ändern', () => {
     expect(c.calculating()).toBe(false);
     expect(c.error()).toBeNull();   // die Meldung steht nur am Feld
     expect(c.problemOf(c.via()[0])).toBe('Mehrere Orte passen.');
-    expect(c.ambiguous()[via].choices).toEqual({ query: 'Neustadt', hits, focus: true });
-    expect(c.ambiguous()[end].choices.focus).toBe(false);   // der Cursor steht nur im ersten Feld
+    expect(c.ambiguous()[via]?.choices).toEqual({ query: 'Neustadt', hits, focus: true });
+    expect(c.ambiguous()[end]?.choices.focus).toBe(false);   // der Cursor steht nur im ersten Feld
     expect(c.usedFor(c.start())).toBe('Ulm, BW');   // der eindeutige Ort bleibt
 
     c.choosePlace(via, hits[0]);

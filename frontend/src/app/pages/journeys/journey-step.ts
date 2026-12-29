@@ -40,6 +40,11 @@ export interface StepRights {
   book: boolean;
 }
 
+/** Tasten nennen immer, was sie öffnen, nie nur „Entwurf“ oder „Öffnen“ */
+const NOUNS: Partial<Record<DocumentTypeValue, string>> = {
+  angebot: 'Angebot', auftragsbestaetigung: 'Auftragsbestätigung', anzahlung: 'Anzahlungsrechnung', rechnung: 'Rechnung',
+};
+
 const NAMES: Partial<Record<DocumentTypeValue, string>> = {
   angebot: 'Das Angebot', auftragsbestaetigung: 'Die Auftragsbestätigung', anzahlung: 'Die Anzahlungsrechnung', rechnung: 'Die Rechnung',
 };
@@ -102,7 +107,13 @@ export function journeyStep(j: StepData, rights: StepRights): Step | null {
       const name = draft.type === 'angebot' ? 'Angebot' : 'Auftrag';
       return { text: `Sie haben Strecken geändert. ${NAMES[draft.type]} zeigt das noch nicht.`, action: { kind: 'quote', label: `${name} aktualisieren`, icon: 'bi-arrow-repeat' } };
     }
-    return { text: `${NAMES[draft.type]} ist noch ein Entwurf. Prüfen Sie ihn und schreiben Sie ihn fest.`, action: { kind: 'link', label: 'Entwurf öffnen', icon: 'bi-arrow-right-circle', link: ['/belege', draft.id] } };
+    const it = draft.type === 'angebot' ? 'es' : 'sie';
+    // Rechnungen schreiben nur Administrator und Buchhaltung fest
+    const own = rights.book || (rights.plan && ['angebot', 'auftragsbestaetigung'].includes(draft.type));
+    return {
+      text: `${NAMES[draft.type]} ist noch nicht festgeschrieben. ${own ? `Öffnen Sie ${it}, prüfen Sie die Positionen und schreiben Sie ${it} fest.` : 'Das machen Administrator oder Buchhaltung.'}`,
+      action: { kind: 'link', label: `${NOUNS[draft.type] ?? 'Beleg'} öffnen`, icon: 'bi-arrow-right-circle', link: ['/belege', draft.id] },
+    };
   }
 
   // Strecken nach dem Festschreiben geändert: Der Kunde muss die neue Fassung bekommen
@@ -121,7 +132,8 @@ export function journeyStep(j: StepData, rights: StepRights): Step | null {
     const todo = trips.filter((t) => t.next_step?.label && ['umplanen', 'einteilen', 'ausgeben', 'erfassen'].includes(t.next_step.step));
     // Vor der Fahrt gehen Widersprüche zwischen Auftrag, Strecke und Uhrzeiten vor, danach zählt, was gefahren wurde
     if (rights.plan && trips.length && todo[0]?.next_step?.step !== 'erfassen') {
-      const conflict = j.route_check?.find((c) => c.kind === 'rueckfahrt_fehlt') ?? j.route_check?.find((c) => c.kind === 'zu_knapp');
+      const plannable = (id: string) => q.sections.find((s) => s.id === id)?.editable !== false;
+      const conflict = j.route_check?.find((c) => c.kind === 'rueckfahrt_fehlt' && plannable(c.section_id)) ?? j.route_check?.find((c) => c.kind === 'zu_knapp');
       if (conflict) return conflictStep(j.id, conflict);
     }
     if (todo.length) {

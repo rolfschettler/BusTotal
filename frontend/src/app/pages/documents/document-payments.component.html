@@ -87,19 +87,19 @@
     }
 
     <!-- Zahlung erfassen -->
-    @if (canBook() && !s.settled_by && !formOpen()) {
-      <button type="button" class="btn" [class.btn-lg]="!primaryElsewhere() && due(s)" [class.btn-primary]="!primaryElsewhere() && due(s)" [class.btn-outline-secondary]="primaryElsewhere() || !due(s)" (click)="openForm()"><i class="bi bi-plus-lg me-1"></i>Zahlung erfassen</button>
+    @if (canBook() && possibleKinds().length && !formOpen()) {
+      <button type="button" class="btn" [class.btn-lg]="!primaryElsewhere() && due(s)" [class.btn-primary]="!primaryElsewhere() && due(s)" [class.btn-outline-secondary]="primaryElsewhere() || !due(s)" (click)="openForm()"><i class="bi bi-plus-lg me-1"></i>{{ onlyRefund() ? 'Rückzahlung erfassen' : 'Zahlung erfassen' }}</button>
     }
 
     @if (formOpen()) {
       <form id="paymentForm" [formGroup]="form" (ngSubmit)="save()" [(appFormErrors)]="fieldError" [submitted]="submitted()" novalidate>
         <div class="row g-2">
-          <div class="col-12"><div class="section-title fs-4">Zahlung erfassen</div></div>
+          <div class="col-12"><div class="section-title fs-4">{{ onlyRefund() ? 'Rückzahlung erfassen' : 'Zahlung erfassen' }}</div></div>
 
           <div class="col-12 col-lg-4">
             <label class="form-label" for="pay_kind">Art</label>
             <select class="form-select" id="pay_kind" formControlName="kind" (change)="onKindChange()">
-              @for (k of data()?.kinds ?? []; track k.value) { <option [value]="k.value">{{ k.label }}</option> }
+              @for (k of possibleKinds(); track k.value) { <option [value]="k.value">{{ k.label }}</option> }
             </select>
           </div>
           <div class="col-12 col-lg-4">

@@ -108,11 +108,25 @@ export class DocumentPaymentsComponent implements OnInit {
     return s.state === 'offen' || s.state === 'teilweise' || s.state === 'guthaben';
   }
 
+  /** Was sich noch buchen lässt (gleiche Regel wie PaymentService::record): Eingang, solange etwas offen ist, Rückzahlung, solange Geld da ist. */
+  possibleKinds = computed(() => {
+    const s = this.summary();
+    if (!s || s.settled_by) return [];
+    const paid = Number(s.paid);
+    const payable = s.state === 'storniert' ? 0 : Number(s.payable);
+    const can = { eingang: payable - paid > 0.004, rueckzahlung: paid - Math.min(0, payable) > 0.004 };
+    return (this.data()?.kinds ?? []).filter((k) => can[k.value]);
+  });
+  onlyRefund = computed(() => this.possibleKinds().length === 1 && this.possibleKinds()[0].value === 'rueckzahlung');
+
   openForm() {
-    const open = Number(this.summary()?.open ?? 0);
     // Bei einem Guthaben ist die Rückzahlung vorbelegt
     const credit = Number(this.summary()?.credit ?? 0);
-    this.form.reset({ kind: credit > 0 ? 'rueckzahlung' : 'eingang', paid_on: this.today(), amount: credit > 0 ? credit : open > 0 ? open : null, method: 'ueberweisung', reference: '', note: '' });
+    const kinds = this.possibleKinds();
+    this.form.reset({ kind: credit > 0 ? 'rueckzahlung' : kinds[0].value, paid_on: this.today(), amount: null, method: 'ueberweisung', reference: '', note: '' });
+    // Gibt es nichts zu wählen, ist die Art nur Anzeige
+    this.form.controls.kind[kinds.length > 1 ? 'enable' : 'disable']();
+    this.onKindChange();
     this.fieldError.set({});
     this.submitted.set(false);
     this.message.set(null);

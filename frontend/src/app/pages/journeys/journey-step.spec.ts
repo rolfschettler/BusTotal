@@ -12,7 +12,9 @@ describe('Nächster Schritt der Reise', () => {
     expect(at({ sections: [] })?.action?.link).toEqual(['/streckenplanung']);
     expect(at({})?.action?.label).toBe('Angebot erstellen');
     expect(at({}, { plan: false, book: true })?.action).toBeUndefined();
-    expect(at({ documents: [doc('angebot', { status: 'entwurf' })] })?.action?.label).toBe('Entwurf öffnen');
+    expect(at({ documents: [doc('angebot', { status: 'entwurf' })] })?.action?.label).toBe('Angebot öffnen');
+    expect(at({ documents: [...ordered, doc('rechnung', { status: 'entwurf' })] })?.action?.label).toBe('Rechnung öffnen');
+    expect(at({ documents: [...ordered, doc('rechnung', { status: 'entwurf' })] }, { plan: true, book: false })?.text).toBe('Die Rechnung ist noch nicht festgeschrieben. Das machen Administrator oder Buchhaltung.');
     expect(at({ documents: [doc('angebot')] })?.action).toEqual(jasmine.objectContaining({ kind: 'order', documentId: 'angebot' }));
   });
 

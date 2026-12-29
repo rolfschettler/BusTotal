@@ -34,6 +34,10 @@ Bei mehreren Strecken gelten die Angaben je Strecke. Hinfahrt und Rückfahrt als
 Preise stehen nie auf dem Fahrerblatt.
 
 ## 2. Was der Fahrer unterwegs notiert und das Büro rückerfasst
+**Pflicht (Vorgabe des Nutzers, 2026-12-29)** ist, was Rechnung und Auslandsanteil brauchen: km-Stand am Anfang und Ende jeder Strecke (nicht bei
+Fremdunternehmern), Land und beide km-Stände je Grenze, Betrag bei Barzahlung und bei Kosten. Fehlt etwas davon ab dem letzten Fahrttag, ist das ein deutlicher
+Fehler (Feld rot, Liste oben). Alles andere ist höchstens ein Hinweis. Einzige Stelle der Regel: `TripReportService::missingFields()`.
+
 | Angabe | Wofür | Im Programm |
 |---|---|---|
 | Zeiten und km-Stand je Station: Betriebshof, Abholung, Ziel, Rückfahrt, Betriebshof | gefahrene Kilometer, Vergleich mit der Planung | vorhanden, Zeilen „Abfahrt Rückreise“ und „Ankunft Rückreise“ (nur wenn die Gäste zurückfahren, `guestsReturn()`) mit Ort und, wenn eingetragen, geplanter Zeit |

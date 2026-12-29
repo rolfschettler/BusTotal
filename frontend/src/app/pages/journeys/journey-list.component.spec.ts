@@ -11,7 +11,7 @@ import { JourneyListComponent } from './journey-list.component';
 registerLocaleData(localeDe);
 
 describe('Reisenliste', () => {
-  const links = (role: string) => {
+  const links = (role: string, over: object = {}) => {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       imports: [JourneyListComponent],
@@ -23,7 +23,7 @@ describe('Reisenliste', () => {
     const f = TestBed.createComponent(JourneyListComponent);
     f.detectChanges();
     const row = (id: string, state: string) => ({ id, title: id, state, sections_count: 2, document_count: 0, customer: null, date_from: null, date_to: null, stage: null, amount: null,
-      process: { id, kind: 'journey', state, sections_count: 2, documents: [], trip_orders: [], attention: { todo: [], follow_up: [] } } });
+      process: { id, kind: 'journey', state, sections_count: 2, documents: [], trip_orders: [], attention: { todo: [], follow_up: [] }, ...over } });
     TestBed.inject(HttpTestingController).expectOne((r) => r.url === '/api/journeys').flush({ data: [row('j1', 'laufend'), row('j2', 'abgesagt')], current_page: 1, last_page: 1, total: 2, other_matches: 0 });
     f.detectChanges();
     return Array.from((f.nativeElement as HTMLElement).querySelectorAll('tbody a.btn')).map((a) => [a.textContent, a.getAttribute('href')]);
@@ -32,5 +32,14 @@ describe('Reisenliste', () => {
   it('bietet bei laufenden Reisen den nächsten Schritt und „Weitere Strecke“ an, der Buchhaltung nicht', () => {
     expect(links('disponent')).toEqual([['Angebot erstellen', '/reisen/j1'], ['Weitere Strecke', '/streckenplanung?journey=j1']]);
     expect(links('buchhaltung')).toEqual([]);
+  });
+
+  it('nach der Rechnung (auch als Entwurf) oder der Rückerfassung gibt es keine weitere Strecke, nach dem Storno wieder', () => {
+    const invoice = (over: object) => ({ documents: [{ id: 'r1', type: 'rechnung', status: 'festgeschrieben', number: 'RE-1', cancelled: false, replaced: false, payment: { state: 'offen' }, ...over }] });
+    const more = (over: object) => links('admin', over).some(([text]) => text === 'Weitere Strecke');
+    expect(more(invoice({}))).toBeFalse();
+    expect(more(invoice({ status: 'entwurf', number: null, payment: null }))).toBeFalse();
+    expect(more(invoice({ cancelled: true }))).toBeTrue();
+    expect(more({ trip_orders: [{ id: 't1', status: 'erledigt', cancelled: false, drivers: [] }] })).toBeFalse();
   });
 });

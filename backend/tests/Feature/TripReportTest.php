@@ -40,12 +40,14 @@ class TripReportTest extends TestCase
         ]);
     }
 
-    /** Die vorbelegten Zeilen mit den Kilometerständen der ersten und letzten Zeile. */
+    /** Die vorbelegten Zeilen mit Uhrzeit und Kilometerstand in der ersten und letzten Zeile. */
     private function body(TripOrder $order, ?int $start = 1000, ?int $end = 1560, array $over = []): array
     {
         $times = $this->as(Role::Disponent)->getJson($this->url($order))->assertOk()->json('report.legs');
         $times[0]['times'][0]['km'] = $start;
         $times[0]['times'][count($times[0]['times']) - 1]['km'] = $end;
+        $times[0]['times'][0]['time'] = '06:00';
+        $times[0]['times'][count($times[0]['times']) - 1]['time'] = '20:00';
 
         return array_merge(['legs' => $times, 'borders' => [], 'extras' => [], 'costs' => []], $over);
     }
@@ -178,6 +180,46 @@ class TripReportTest extends TestCase
         $this->as(Role::Disponent)->postJson($this->url($external, '/complete'))->assertOk();
     }
 
+    public function test_fehlende_pflichtfelder_werden_je_feld_genannt(): void
+    {
+        $order = $this->order();
+        $last = count($this->body($order)['legs'][0]['times']) - 1;
+        // Schon vor dem ersten Speichern passen die Namen zu den vorbelegten Zeilen
+        $before = $this->as(Role::Disponent)->getJson($this->url($order))->assertOk()->assertJsonPath('report.due', true)->json('report.missing_fields');
+        $this->assertSame(['legs.0.times.0.km', "legs.0.times.$last.km"], array_keys($before));
+
+        $body = $this->body($order, 1000, null, [
+            'borders' => [['country' => 'Österreich', 'km_in' => 1200, 'km_out' => null, 'source' => 'fahrer']],
+            'extras' => [
+                ['title' => 'Wartezeit', 'payment' => 'rechnung', 'tax_rate' => 19],
+                ['title' => 'Sonderfahrt', 'payment' => 'bar', 'tax_rate' => 19],
+            ],
+            'costs' => [['category' => 'parken', 'amount' => null, 'receipt_no' => 'P1', 'travel_service' => false, 'charge_customer' => false]],
+        ]);
+        $fields = ["legs.0.times.$last.km", 'borders.0.km_out', 'extras.1.amount', 'costs.0.amount'];
+        $saved = $this->as(Role::Disponent)->putJson($this->url($order), $body)->assertOk()->json('report.missing_fields');
+        $this->assertSame($fields, array_keys($saved));
+        $errors = $this->as(Role::Disponent)->postJson($this->url($order, '/complete'))->assertUnprocessable()->json('errors');
+        $this->assertSame(['report', ...$fields], array_keys($errors));
+
+        // Ende kleiner als Anfang: rot wird das Feld am Ende
+        $errors = $this->as(Role::Disponent)->putJson($this->url($order), $this->body($order, 2000, 1000))->assertUnprocessable()->json('errors');
+        $this->assertSame(['report', "legs.0.times.$last.km"], array_keys($errors));
+    }
+
+    public function test_waehrend_der_fahrt_ist_fehlendes_noch_kein_fehler_und_uhrzeiten_sind_nur_hinweise(): void
+    {
+        $running = $this->order(['date_from' => now('Europe/Berlin')->subDay()->toDateString(), 'date_to' => now('Europe/Berlin')->addDay()->toDateString()]);
+        $this->as(Role::Disponent)->putJson($this->url($running), $this->body($running, 1000, null))->assertOk()->assertJsonPath('report.due', false);
+
+        $order = $this->order();
+        $body = $this->body($order);
+        $body['legs'][0]['times'][0]['time'] = null;
+        $this->as(Role::Disponent)->putJson($this->url($order), $body)->assertOk()
+            ->assertJsonPath('report.missing', [])->assertJsonPath('report.warnings', ['Am Anfang der Fahrt fehlt die Uhrzeit.']);
+        $this->as(Role::Disponent)->postJson($this->url($order, '/complete'))->assertOk();
+    }
+
     public function test_hinweise_sperren_nicht(): void
     {
         $vehicle = Vehicle::factory()->create();
@@ -187,11 +229,11 @@ class TripReportTest extends TestCase
         $order = $this->order(['vehicle_id' => $vehicle->id]);
         $res = $this->as(Role::Disponent)->putJson($this->url($order), $this->body($order, 900, 2000, [
             'borders' => [['country' => 'Österreich', 'km_in' => 100, 'km_out' => 200, 'source' => 'tachograph']],
-            'extras' => [['title' => 'Wartezeit', 'payment' => 'bar', 'tax_rate' => 19]],
+            'extras' => [['title' => 'Wartezeit', 'payment' => 'rechnung', 'tax_rate' => 19]],
         ]))->assertOk();
 
         $text = implode(' | ', $res->json('report.warnings'));
-        foreach (['geplant waren 560 km', 'nicht zwischen Anfang und Ende', 'letzten Stand dieses Busses', 'Betrag fehlt', 'ausländische Umsatzsteuer'] as $expected) {
+        foreach (['geplant waren 560 km', 'nicht zwischen Anfang und Ende', 'letzten Stand dieses Busses', 'fehlt der Betrag', 'ausländische Umsatzsteuer'] as $expected) {
             $this->assertStringContainsString($expected, $text);
         }
         $this->as(Role::Disponent)->postJson($this->url($order, '/complete'))->assertOk();
@@ -222,6 +264,8 @@ class TripReportTest extends TestCase
         $set = function (int $i, int $from, ?int $to) use (&$legs) {
             $legs[$i]['times'][0]['km'] = $from;
             $legs[$i]['times'][count($legs[$i]['times']) - 1]['km'] = $to;
+            $legs[$i]['times'][0]['time'] = '06:00';
+            $legs[$i]['times'][count($legs[$i]['times']) - 1]['time'] = '20:00';
         };
         $set(0, 1000, 1500);
         $set(1, 1540, null);

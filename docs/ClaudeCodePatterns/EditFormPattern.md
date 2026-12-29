@@ -29,8 +29,14 @@ Wer ein Designproblem findet, behebt es **hier im Muster**, nicht in einem einze
 ```
 
 - **Nur ein Rückweg:** „Zurück“ oben im Kopf. `back()` ruft nur `BackNavigation.back('/liste')`; die Rückfrage kommt von `canLeave`.
-- **Aktionen** (Drucken, Archivieren, nächster Schritt) stehen oben rechts in `.head-actions`. Höchstens **eine** davon ist
-  gefüllt (`btn-primary`): die, die jetzt dran ist.
+- **Tasten haben genau zwei Plätze, auf jeder Seite dieselben:**
+  1. `.head-actions` oben rechts: alles, was man mit dem Datensatz tun kann. Reihenfolge von links: seltene Nebenwege, weitere Aktionen,
+     **Drucken**, ganz rechts die gefüllte Taste (nur auf Seiten ohne Kasten „Nächster Schritt“).
+  2. Kasten „Nächster Schritt“ (nur bei Vorgängen mit Ablauf): **nur** die eine gefüllte Taste, direkt neben dem Satz.
+  Höchstens **eine** Taste der Seite ist gefüllt (`btn-primary`): die, die jetzt dran ist. Keine steht doppelt da. Ausnahme ist nur die Speicherleiste unten.
+- **Beschriftung:** Eine Taste nennt, was sie öffnet oder tut („Rechnung öffnen“, „Angebot festschreiben“), nie nur „Entwurf öffnen“ oder „Öffnen“.
+  Ohne Zusatz geht es nur, wenn die Seite selbst der Gegenstand ist („Drucken“, „Festschreiben“ im Beleg).
+- **Eine Hilfe je Seitenkopf:** `<app-help-link>` neben Titel und Zustand, nie zusätzlich bei den Tasten.
 - **Infospalte** (`.form-cols` mit `<aside class="form-side">`) nur, wo es Angaben oder Hinweise gibt (Nummern, Dubletten,
   Summen, Verweise, Löschen).
 - Abschnitt = `<section class="form-section"><h2 class="section-title">…</h2><div class="row g-2">…</div></section>`.
@@ -51,10 +57,12 @@ Die Felder, auf die es bei einem Vorgang ankommt, stehen **ganz oben** in einem 
 
 ## Nächster Schritt
 
-Hat ein Vorgang einen Ablauf (Kasten mit Linienplan), muss der Benutzer von dort aus weiterkommen: Unter dem Satz „Nächster Schritt“
-steht **genau eine gefüllte Taste**, die ihn ausführt (zum fehlenden Feld springen, speichern, ausgeben, drucken). Die Tasten im
-`.head-actions` sind dann alle ungefüllt. **Jede Taste hat einen festen Platz und steht nie doppelt da:** Tasten des Ablaufs (ausgeben, drucken, abschließen, festschreiben) stehen immer im Kasten, gefüllt, wenn sie dran sind, sonst ungefüllt daneben. „Drucken“ steht dort immer ganz links. Was noch nicht geht, fehlt. In `.head-actions` stehen dort nur seltene Nebenwege (zurücknehmen, entfallen). Leere Pflichtfelder werden nicht vorsorglich markiert, die Taste springt zum ersten.
-Umgesetzt im Fahrtauftrag (`nextStepAction`), im Beleg (`documentNextAction`, ohne Reise `chainStep`), in der Reise (Tastenreihe im Kasten) und in der
+Hat ein Vorgang einen Ablauf (Kasten mit Linienplan), muss der Benutzer von dort aus weiterkommen: Neben dem Satz „Nächster Schritt“
+(`.next-step`) steht **genau eine Taste, gefüllt**, die ihn ausführt (zum fehlenden Feld springen, speichern, ausgeben, festschreiben). **Alles andere
+steht oben rechts** in `.head-actions`, ungefüllt, auch „Drucken“. Ist eine dieser Aktionen selbst der nächste Schritt, steht sie nur im Kasten. **Ausnahme „Drucken“: immer oben rechts, nie im Kasten**, auch wenn gerade gedruckt werden soll; dann sagt es der Satz im Kasten.
+Was noch nicht oder nicht mehr sinnvoll ist, fehlt. Leere Pflichtfelder werden nicht vorsorglich markiert, die Taste springt zum ersten.
+(Entscheidung des Nutzers, 2026-12-29; ersetzt die Regel „Drucken im Kasten ganz links“.)
+Umgesetzt im Fahrtauftrag (`nextStepAction`), im Beleg (`documentNextAction`, ohne Reise `chainStep`), in der Reise (`journeyStep`) und in der
 Rückerfassung (`reportAction`).
 
 **Geht der nächste Schritt erst später** (Rückerfassung vor dem Fahrttag), fehlt die Taste nie stillschweigend: Der Satz nennt den Tag und was

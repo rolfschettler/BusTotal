@@ -13,9 +13,10 @@ use Illuminate\Validation\ValidationException;
 /**
  * Rückerfassung: Das Büro tippt das Erfassungsblatt des Fahrers ein und setzt den Fahrtauftrag auf „erledigt“.
  *
- * Erfasst wird ab dem ersten Fahrttag, je Strecke ein Abschnitt. Pflicht für „erledigt“ sind nur die Kilometerstände am Anfang und Ende jeder Strecke
- * (bei Fremdunternehmern auch die nicht) und vollständige Grenzzeilen. Alles andere sind Hinweise, nie eine Sperre; abgelehnt
- * wird nur Unmögliches. Solange nicht abgerechnet ist, lässt sich „erledigt“ zurücknehmen.
+ * Erfasst wird ab dem ersten Fahrttag, je Strecke ein Abschnitt. Pflicht ist, was Rechnung und Auslandsanteil brauchen
+ * (`missingFields()`): Kilometerstände am Anfang und Ende jeder Strecke (nicht bei Fremdunternehmern), beide Kilometerstände je
+ * Grenze, der Betrag bei Barzahlung und bei Kosten. Zwischenspeichern geht auch ohne sie, abschließen nicht. Alles andere sind
+ * Hinweise; abgelehnt wird nur Unmögliches. Solange nicht abgerechnet ist, lässt sich „erledigt“ zurücknehmen.
  */
 class TripReportService
 {
@@ -54,6 +55,9 @@ class TripReportService
             'report_notes' => $order->report_notes,
             'editable' => $this->editable($order),
             'missing' => $this->missing($order),
+            'missing_fields' => (object) array_column($this->missingFields($order), 'error', 'field'),
+            // Ab dem letzten Fahrttag muss alles da sein: Was fehlt, ist dann ein Fehler und nicht mehr „kommt noch“
+            'due' => $order->date_to === null || $order->date_to->toDateString() <= Carbon::today('Europe/Berlin')->toDateString(),
             'warnings' => $this->warnings($order),
         ];
     }
@@ -69,7 +73,7 @@ class TripReportService
             $order = $this->lockEditable($order);
             $times = $this->timeRows($order, array_values($data['legs'] ?? []));
             $borders = array_values($data['borders'] ?? []);
-            $this->assertPossible($times, $borders);
+            $this->assertPossible($order, array_values($data['legs'] ?? []), $times, $borders);
 
             $before = $this->snapshot($order);
             foreach (['times' => $times, 'borders' => $borders, 'extras' => array_values($data['extras'] ?? []), 'costs' => array_values($data['costs'] ?? [])] as $relation => $rows) {
@@ -117,7 +121,7 @@ class TripReportService
             $order = $this->lockEditable($order);
 
             if (($missing = $this->missing($order)) !== []) {
-                $this->fail('Für die Rückerfassung fehlt noch: '.implode(', ', $missing).'.');
+                $this->fail('Für die Rückerfassung fehlt noch: '.implode(', ', $missing).'.', array_column($this->missingFields($order), 'error', 'field'));
             }
 
             $number = $order->number ?? $this->numbers->next('fahrtauftrag');
@@ -173,23 +177,53 @@ class TripReportService
      */
     public function missing(TripOrder $order): array
     {
-        $order->load(['legs.times', 'borders']);
+        return array_values(array_unique(array_column($this->missingFields($order), 'label')));
+    }
+
+    /**
+     * Die leeren Pflichtfelder: Name des Felds im Formular, Bezeichnung für die Meldung oben und Text am Feld. Einzige Stelle für
+     * diese Regel; die Oberfläche setzt danach nur die Sterne.
+     *
+     * @return list<array{field: string, label: string, error: string}>
+     */
+    private function missingFields(TripOrder $order): array
+    {
+        $order->load(['legs.times', 'times', 'borders', 'extras', 'costs']);
         $out = [];
+        $add = function (string $field, string $label, string $error) use (&$out) {
+            $out[] = compact('field', 'label', 'error');
+        };
+
         if (blank($order->external_company)) {
             $many = $order->legs->count() > 1;
-            foreach ($order->legs as $leg) {
+            foreach ($order->legs->values() as $i => $leg) {
                 $of = $many ? " bei „{$leg->title}“" : '';
-                if ($leg->times->first()?->km === null) {
-                    $out[] = "km-Stand am Anfang$of (erste Zeile)";
+                // Vor dem ersten Speichern zeigt das Formular die vorbelegten Zeilen
+                $rows = $order->times->isNotEmpty() ? $leg->times->toArray() : $this->prefilledTimes($leg);
+                $last = max(1, count($rows) - 1);
+                if (($rows[0]['km'] ?? null) === null) {
+                    $add("legs.$i.times.0.km", "km-Stand am Anfang$of (erste Zeile)", 'Bitte den km-Stand am Anfang eintragen.');
                 }
-                if ($leg->times->count() < 2 || $leg->times->last()->km === null) {
-                    $out[] = "km-Stand am Ende$of (letzte Zeile)";
+                if (($rows[$last]['km'] ?? null) === null) {
+                    $add("legs.$i.times.$last.km", "km-Stand am Ende$of (letzte Zeile)", 'Bitte den km-Stand am Ende eintragen.');
                 }
             }
         }
-        foreach ($order->borders as $b) {
-            if ($b->km_in === null || $b->km_out === null) {
-                $out[] = "Kilometerstände an der Grenze für {$b->country}";
+        foreach ($order->borders->values() as $i => $b) {
+            foreach (['km_in' => 'Einfahrt', 'km_out' => 'Ausfahrt'] as $field => $name) {
+                if ($b->{$field} === null) {
+                    $add("borders.$i.$field", "Kilometerstände an der Grenze für {$b->country}", "Bitte den km-Stand bei der $name eintragen.");
+                }
+            }
+        }
+        foreach ($order->extras->values() as $i => $e) {
+            if ($e->payment === 'bar' && $e->amount === null) {
+                $add("extras.$i.amount", "Betrag für „{$e->title}“ (bar bezahlt)", 'Bitte den bar bezahlten Betrag eintragen.');
+            }
+        }
+        foreach ($order->costs->values() as $i => $c) {
+            if ($c->amount === null) {
+                $add("costs.$i.amount", "Betrag für die Kosten „{$c->category->label()}“", 'Bitte den Betrag eintragen.');
             }
         }
 
@@ -208,6 +242,18 @@ class TripReportService
         $km = $order->times->pluck('km')->filter(fn ($v) => $v !== null)->values();
         if ($km->all() !== $km->sort()->values()->all()) {
             $out[] = 'Die Kilometerstände steigen nicht von Zeile zu Zeile.';
+        }
+
+        if (blank($order->external_company)) {
+            foreach ($order->legs as $leg) {
+                $of = $order->legs->count() > 1 ? " bei „{$leg->title}“" : '';
+                $ends = $leg->times->count() > 1 ? ['Anfang' => $leg->times->first(), 'Ende' => $leg->times->last()] : [];
+                foreach ($ends as $name => $t) {
+                    if ($t->date === null || $t->time === null) {
+                        $out[] = "Am $name der Fahrt$of fehlt ".($t->date !== null ? 'die Uhrzeit.' : ($t->time !== null ? 'das Datum.' : 'Datum und Uhrzeit.'));
+                    }
+                }
+            }
         }
 
         $previous = null;
@@ -251,8 +297,9 @@ class TripReportService
         }
 
         foreach ($order->extras as $e) {
-            if ($e->payment === 'bar' && $e->amount === null) {
-                $out[] = "„{$e->title}“ wurde bar bezahlt, aber der Betrag fehlt.";
+            // Bar bezahlt ohne Betrag ist ein Fehler, siehe missingFields()
+            if ($e->payment !== 'bar' && $e->amount === null) {
+                $out[] = "Bei „{$e->title}“ fehlt der Betrag. Sie können ihn auch erst in der Rechnung eintragen.";
             }
         }
         if ($order->borders->isNotEmpty()) {
@@ -308,19 +355,23 @@ class TripReportService
     }
 
     /**
-     * @param  list<array<string, mixed>>  $times
+     * @param  list<array{id: string, times: list<array<string, mixed>>}>  $legs  Strecken in der Reihenfolge der Eingabe
+     * @param  list<array<string, mixed>>  $times  alle Zeilen in Fahrtreihenfolge
      * @param  list<array<string, mixed>>  $borders
      */
-    private function assertPossible(array $times, array $borders): void
+    private function assertPossible(TripOrder $order, array $legs, array $times, array $borders): void
     {
         $start = $times[0]['km'] ?? null;
         $end = count($times) > 1 ? ($times[count($times) - 1]['km'] ?? null) : null;
         if ($start !== null && $end !== null && $end < $start) {
-            $this->fail('Der km-Stand am Ende ist kleiner als am Anfang. Bitte prüfen.');
+            $text = 'Der km-Stand am Ende ist kleiner als am Anfang. Bitte prüfen.';
+            $i = array_search($order->legs()->get()->last()?->id, array_column($legs, 'id'), true);
+            $this->fail($text, $i === false ? [] : ["legs.$i.times.".(count($legs[$i]['times']) - 1).'.km' => $text]);
         }
-        foreach ($borders as $b) {
+        foreach ($borders as $i => $b) {
             if (($b['km_in'] ?? null) !== null && ($b['km_out'] ?? null) !== null && $b['km_out'] < $b['km_in']) {
-                $this->fail("Grenze {$b['country']}: Der km-Stand bei der Ausfahrt ist kleiner als bei der Einfahrt.");
+                $this->fail("Grenze {$b['country']}: Der km-Stand bei der Ausfahrt ist kleiner als bei der Einfahrt.",
+                    ["borders.$i.km_out" => 'Der km-Stand bei der Ausfahrt ist kleiner als bei der Einfahrt.']);
             }
         }
     }
@@ -352,8 +403,9 @@ class TripReportService
         ];
     }
 
-    private function fail(string $message): never
+    /** @param  array<string, string>  $fields  dazu der Grund je betroffenem Feld, das im Formular rot wird */
+    private function fail(string $message, array $fields = []): never
     {
-        throw ValidationException::withMessages(['report' => [$message]]);
+        throw ValidationException::withMessages(['report' => [$message]] + array_map(fn (string $text) => [$text], $fields));
     }
 }

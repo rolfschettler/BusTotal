@@ -39,8 +39,13 @@ export class TripReportComponent implements OnInit {
   data = signal<TripReportData | null>(null);
   loading = signal(true);
   saving = signal(false);
-  message = signal<{ ok: boolean; text: string } | null>(null);
+  message = signal<{ ok: boolean; text: string; missing?: boolean } | null>(null);
   fieldErrors = signal<Record<string, string>>({});
+  /** „Es fehlen Pflichtangaben“ verschwindet, sobald alle roten Felder ausgefüllt sind */
+  shownMessage = computed(() => {
+    const m = this.message();
+    return m?.missing && !Object.keys(this.fieldErrors()).length ? null : m;
+  });
 
   readonly badge = statusBadge;
   readOnly = computed(() => !this.data()?.report.editable);
@@ -70,6 +75,7 @@ export class TripReportComponent implements OnInit {
       next: (d) => {
         this.loading.set(false);
         this.apply(d);
+        if (d.report.saved && d.report.due) this.showMissing();
       },
       error: () => void this.router.navigate(['/fahrtauftraege']),
     });
@@ -99,6 +105,11 @@ export class TripReportComponent implements OnInit {
       category: [r?.category ?? 'maut'], amount: [r?.amount == null ? null : Number(r.amount)], receipt_no: [r?.receipt_no ?? ''],
       travel_service: [r?.travel_service ?? false], charge_customer: [r?.charge_customer ?? false],
     });
+  }
+
+  /** Bei Fremdunternehmern gibt es keinen eigenen km-Stand */
+  kmRequired(end: boolean): boolean {
+    return end && !this.readOnly() && !this.data()?.order.external_company;
   }
 
   /** Neue Zwischenzeile vor der letzten: Die letzte Zeile bleibt das Ende der Fahrt. */
@@ -195,8 +206,9 @@ export class TripReportComponent implements OnInit {
   /** Welche Zusatzzeilen etwas enthalten und gespeichert werden */
   private readonly filled = {
     borders: (r: ReportBorder) => !!r.country || r.km_in !== null || r.km_out !== null,
-    extras: (r: ReportExtra) => !!r.title || r.amount !== null || !!r.quantity,
-    costs: (r: ReportCost) => r.amount !== null || !!r.receipt_no,
+    extras: (r: ReportExtra) => !!r.title || r.amount !== null || !!r.quantity || !!r.place,
+    // Eine gewählte Art ohne Betrag bleibt stehen und wird rot, statt still zu verschwinden
+    costs: (r: ReportCost) => r.amount !== null || !!r.receipt_no || r.category !== 'maut' || r.charge_customer || r.travel_service,
   };
 
   /** Der Server zählt die Zeilen ohne die leeren: zurück auf die Zeile im Formular */
@@ -219,10 +231,20 @@ export class TripReportComponent implements OnInit {
       next: (d) => {
         this.saving.set(false);
         this.apply(d);
-        this.notify(true, 'Gespeichert.');
+        // Während der Fahrt fehlt das Ende noch zu Recht, danach ist es ein Fehler
+        if (!d.report.due || !this.showMissing('Gespeichert. ')) this.notify(true, 'Gespeichert.');
       },
       error: (e: HttpErrorResponse) => this.fail(e, 'Speichern fehlgeschlagen.'),
     });
+  }
+
+  /** Leere Pflichtfelder rot, oben die Liste dazu; welche es sind, sagt der Server. Falsch, wenn nichts fehlt. */
+  private showMissing(before = ''): boolean {
+    const r = this.data()?.report;
+    if (!r?.editable || !r.missing.length) return false;
+    this.fieldErrors.set({ ...r.missing_fields });
+    this.notify(false, `${before}Es fehlen Pflichtangaben: ${r.missing.join(', ')}.`, true);
+    return true;
   }
 
   /** Erst speichern, dann nachfragen und abschließen. So prüft der Server genau das, was zu sehen ist. */
@@ -233,16 +255,7 @@ export class TripReportComponent implements OnInit {
       next: async (d) => {
         this.saving.set(false);
         this.apply(d);
-        if (d.report.missing.length) {
-          // Anfang und Ende jeder Strecke (nicht beim Fremdunternehmer) und jede Grenze brauchen den km-Stand
-          const missing = [
-            ...(d.order.external_company ? [] : d.report.legs.flatMap((l, i) => [...new Set([0, l.times.length - 1])].filter((t) => l.times[t]?.km == null).map((t) => `legs.${i}.times.${t}.km`))),
-            ...d.report.borders.flatMap((b, i) => (['km_in', 'km_out'] as const).filter((k) => b[k] == null).map((k) => `borders.${i}.${k}`)),
-          ];
-          this.fieldErrors.set(Object.fromEntries(missing.map((k) => [k, 'Bitte angeben.'])));
-          this.notify(false, `Gespeichert. Für die Rückerfassung fehlt noch: ${d.report.missing.join(', ')}.`);
-          return;
-        }
+        if (this.showMissing('Gespeichert. ')) return;
         const warnings = d.report.warnings.length ? `\n\nHinweise:\n${d.report.warnings.map((w) => `• ${w}`).join('\n')}` : '';
         const ok = await this.confirm.ask({
           title: 'Rückerfassung abschließen',
@@ -309,13 +322,7 @@ export class TripReportComponent implements OnInit {
       const o = this.data()!.order;
       void this.router.navigate(tripStepLink(o), { fragment: o.next_step?.step === 'zahlung' ? 'zahlungen' : undefined });
     }
-    else {
-      // Das erste leere Feld, zuerst in der Tabelle „Zeiten und Kilometer“
-      const empty = (selector: string) => Array.from(this.host.nativeElement.querySelectorAll<HTMLInputElement>(selector)).find((f) => !f.value && !f.disabled);
-      const field = empty('#reportForm table input') ?? empty('#reportForm input');
-      field?.focus({ preventScroll: true });
-      field?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    }
+    else this.showMissing(); // springt zum ersten roten Feld (appFormErrors)
   }
 
   cancel() {
@@ -326,12 +333,13 @@ export class TripReportComponent implements OnInit {
 
   private fail(e: HttpErrorResponse, fallback: string) {
     this.saving.set(false);
-    this.fieldErrors.set(this.rowErrors(fieldErrors(e)));
-    this.notify(false, httpErrorText(e, fallback));
+    const errors = fieldErrors(e);
+    this.fieldErrors.set(this.rowErrors(errors));
+    this.notify(false, errors['report'] ?? httpErrorText(e, fallback));
   }
 
-  private notify(ok: boolean, text: string) {
-    this.message.set({ ok, text });
+  private notify(ok: boolean, text: string, missing = false) {
+    this.message.set({ ok, text, missing });
     this.host.nativeElement.scrollIntoView({ block: 'start', behavior: 'smooth' });
   }
 }

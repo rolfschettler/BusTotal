@@ -1,4 +1,4 @@
-import { DatePipe, NgTemplateOutlet } from '@angular/common';
+import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, ElementRef, OnInit, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { AbstractControl, FormArray, FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -55,7 +55,7 @@ const needsServiceDate = (type: unknown): boolean => ['angebot', 'auftragsbestae
  */
 @Component({
   selector: 'app-document-form',
-  imports: [FormErrorsDirective, NgTemplateOutlet, DatePipe, ReactiveFormsModule, RouterLink, CustomerNameComponent, HelpLinkComponent, DocumentPaymentsComponent, DocumentContactsComponent, RouteLineComponent, EmptyDateDirective, DocumentSheetComponent],
+  imports: [FormErrorsDirective, DatePipe, ReactiveFormsModule, RouterLink, CustomerNameComponent, HelpLinkComponent, DocumentPaymentsComponent, DocumentContactsComponent, RouteLineComponent, EmptyDateDirective, DocumentSheetComponent],
   templateUrl: './document-form.component.html',
   host: { class: 'form-page form-page-record' },
 })
@@ -228,11 +228,30 @@ export class DocumentFormComponent implements OnInit {
     const d = this.doc();
     if (!d || !this.readonly() || this.cancelled() || this.replaced() || this.journeyCancelled()) return [];
     const next = this.step()?.action?.kind;
+    // Eine neue Fassung dieses Belegs ist schon als Entwurf da: Folgebelege entstehen erst aus ihr
+    if (d.journey?.documents.some((x) => x.type === d.type && x.status === 'entwurf' && !x.cancelled)) return [];
     const existing = d.existing_followups ?? {};
+    // Die Fahrt ist rückerfasst, jetzt kommt die Rechnung: Eine Anzahlung ergibt keinen Sinn mehr
+    const trips = d.journey?.trip_order_list.filter((t) => !t.cancelled_at) ?? [];
+    const driven = trips.length > 0 && trips.every((t) => t.status === 'erledigt');
     return (this.typeInfo()?.convertible_to ?? []).filter((t) => !existing[t]
       && !(t === 'auftragsbestaetigung' && next === 'order') && !(t === 'rechnung' && next === 'invoice')
       // Nach der festgeschriebenen Rechnung gibt es keine neue Anzahlung mehr: Sie würde nie abgezogen.
-      && !(t === 'anzahlung' && existing['rechnung']?.status === 'festgeschrieben'));
+      && !(t === 'anzahlung' && (driven || existing['rechnung']?.status === 'festgeschrieben')));
+  }
+
+  /** Warum es zu diesem Angebot keine Kontakte mehr gibt: ersetzt, oder der Kunde hat längst zugesagt */
+  contactsClosed(): string | null {
+    if (this.replaced()) return 'Ein neueres Angebot hat dieses ersetzt. Neue Kontakte tragen Sie dort ein.';
+    const order = this.doc()?.journey?.documents.some((x) => x.type === 'auftragsbestaetigung' && x.status === 'festgeschrieben' && !x.cancelled);
+    return order ? 'Der Auftrag ist bestätigt, Nachfassen ist nicht mehr nötig.' : null;
+  }
+
+  /** „Festschreiben“ oben rechts: solange es nicht schon als nächster Schritt im Kasten steht */
+  finalizeInHead(): boolean {
+    if (this.readonly() || !this.canFinalize() || this.blockedByCancellation()) return false;
+    if (!this.line().length) return true;
+    return !!this.step() && this.step()!.action?.kind !== 'finalize' && !this.form.dirty && !this.finalizeBlocked() && !!this.doc()?.customer_id;
   }
 
   /** „Neues Angebot“ oder „Auftrag ändern“: nur am geltenden Beleg, und nur, wenn es nicht schon der nächste Schritt ist */
@@ -293,7 +312,7 @@ export class DocumentFormComponent implements OnInit {
         + (order
           ? 'Mit dem Festschreiben ersetzt er die bisherige Auftragsbestätigung, und die Fahrtaufträge ziehen nach. Bus und Fahrer bleiben eingeteilt.'
           : 'Mit dem Festschreiben ersetzt es das bisherige Angebot.'),
-      confirmLabel: 'Entwurf erstellen',
+      confirmLabel: order ? 'Geänderten Auftrag anlegen' : 'Neues Angebot anlegen',
     });
     if (!ok) return;
     this.working.set(true);
@@ -648,6 +667,23 @@ export class DocumentFormComponent implements OnInit {
     return suggestDayRate(v.lines as DayRateLine[], v.service_date_from, v.service_date_to);
   }
 
+  // ---------- Hinweis am Feld „Preis“ ----------
+
+  /**
+   * „Nach gefahrenen Kilometern“ ohne Kilometerposition: Es gibt keine Menge, die sich ersetzen ließe, und keinen Kilometerpreis für den
+   * Kunden. Nach dem Aufteilen in Inland und Ausland fehlt die Position zu Recht (TripBillingService::split).
+   */
+  kmWithoutLine(): boolean {
+    if (this.readonly() || this.form.controls.price_mode.value !== 'km') return false;
+    const lines = this.lines.getRawValue() as { unit: string | null; source_ref: string | null }[];
+    return !lines.some((l) => l.unit?.trim() === 'km' || l.source_ref?.startsWith('abroad:'));
+  }
+
+  useFixedPrice() {
+    this.form.controls.price_mode.setValue('fest');
+    this.form.markAsDirty();
+  }
+
   dateRequired(): boolean {
     return needsServiceDate(this.doc()?.type ?? this.typeValue());
   }
@@ -706,11 +742,12 @@ export class DocumentFormComponent implements OnInit {
   /** Speichern. Nach Erfolg läuft optional `then` weiter (z. B. Festschreiben). */
   save(then?: () => void) {
     this.formSubmitted.set(true);
+    // Vor der Prüfung: So springt auch ein zweiter Versuch wieder zum ersten roten Feld
+    this.errors.set({});
     if (this.form.invalid) {
       this.notify(false, 'Bitte die markierten Felder korrigieren.');
       return;
     }
-    this.errors.set({});
     this.saving.set(true);
     const req = this.id ? this.api.update(this.id, this.body()) : this.api.create(this.body());
     req.subscribe({

@@ -438,6 +438,10 @@ class TripBillingService
         if ($this->isSplit($lines->pluck('source_ref')->filter()->all())) {
             return [[], []];
         }
+        // Gar keine Kilometerposition: Das steht im Beleg schon am Feld „Preis“, mit der Taste zum Umstellen.
+        if (! $lines->contains('unit', 'km')) {
+            return [[], []];
+        }
         // Je Strecke und Fahrzeugtyp: die Strecken aller Busse, die sie fahren
         $legs = fn (Collection $orders) => $orders->flatMap(fn (TripOrder $o) => $o->legs->map(fn (TripOrderLeg $l) => ['order' => $o, 'leg' => $l]))
             ->groupBy(fn (array $r) => $r['leg']->journey_section_id.':'.$r['order']->vehicle_type?->value);

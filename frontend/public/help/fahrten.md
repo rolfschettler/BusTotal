@@ -144,7 +144,7 @@ Ein Angebot entsteht auf **drei Wegen**. Alle führen in dasselbe Beleg-Formular
 4. **Angebot erstellen** auf der Reise: Der Entwurf enthält die Positionen aller Strecken. Prüfen, Kunden wählen, **Speichern**, **Festschreiben**.
 5. Ändern oder ergänzen Sie danach eine Strecke, solange das Angebot ein Entwurf ist, gleicht **Angebot aktualisieren** auf der Reise **nur diese Strecke** im Entwurf ab. Die Spalte „Im Beleg“ in der Streckentabelle zeigt, welche Strecken neu oder geändert sind. Unveränderte Strecken behalten alle Ihre Handänderungen.
 
-**Hat der Kunde schon zugesagt?** Mit **Ohne Angebot bestätigen** entsteht aus den Strecken gleich die Auftragsbestätigung.
+**Hat der Kunde schon zugesagt?** Mit **Ohne Angebot bestätigen** (oben rechts) entsteht aus den Strecken gleich die Auftragsbestätigung.
 
 Mehr dazu: [Mehrere Strecken und Fahrzeugtypen](/hilfe/belege#mehrere-strecken).
 
@@ -236,12 +236,12 @@ Felder mit **Stern** sind Pflicht. **Gelb** heißt: Ein Eintrag ist wahrscheinli
    | Rückfahrt | Abfahrt am Ziel | Rückkehr Betriebshof |
 
    Pflicht sind **Ziel**, Beginn und Ende. **Bereitstellung** und **Abfahrt beim Kunden** sind freiwillig, ebenso die **Ankunft am Ziel** (meist geschätzt, sie steht deshalb mit „ca.“ auf dem Blatt für den Fahrer) und die Rückfahrt der Gäste: **Abfahrt zur Rückfahrt**, die geschätzte **Ankunft nach der Rückfahrt** und **Ausstieg nach der Rückfahrt** (leer: wieder am Bereitstellungsort). Sie tragen **Von** und **Bis** einmal ein, darunter nur noch Uhrzeiten. Eine Uhrzeit, die früher liegt als die Abfahrt, gilt für den **nächsten Tag**; der Tag steht dann darunter. Die Tage kommen aus der Reise. Haben Sie bei einer Strecke eine Abfahrtszeit geplant, stehen Uhrzeiten als **Vorschlag** schon da, soweit sie sich aus der Planung ergeben. Bitte prüfen Sie sie. Weichen Ihre Uhrzeiten von der geplanten Strecke ab, steht die berechnete Zeit unter dem Feld. **Rot** heißt: zu knapp, siehe [Abgleich](/hilfe/belege#abgleich).
-2. **Einteilung durch die Dispo:** Bus und Fahrer dürfen offen bleiben, bis sie feststehen. Eingeteilt wird **hier im Auftrag** oder auf der [Plantafel](/hilfe/fahrten#plantafel): Oben öffnet **Auf der Plantafel disponieren** die Tafel beim Tag dieser Fahrt. **Eigenes Fahrzeug**, **Fahrer 1** und **Personen** gelten für die ganze Reise. Die Auswahl zeigt schon **vor dem Speichern**, wer frei, belegt oder abwesend ist. **Frei** heißt: in der ganzen Zeit frei, auch an den Tagen, an denen der Bus am Ziel steht. Stellt ein anderes Unternehmen den Bus, tragen Sie es unter **Weitere Angaben** bei **Fremdunternehmer** ein, dort steht auch **Fahrer 2**. Die Personenzahl ist ein freier Text: „20“ oder „ca. 20 Pers.“ gehen beide.
+2. **Einteilung durch die Dispo:** Bus und Fahrer dürfen offen bleiben, bis sie feststehen. Eingeteilt wird **hier im Auftrag** oder auf der [Plantafel](/hilfe/fahrten#plantafel): Oben rechts öffnet **Auf der Plantafel disponieren** die Tafel beim Tag dieser Fahrt. **Eigenes Fahrzeug**, **Fahrer 1** und **Personen** gelten für die ganze Reise. Die Auswahl zeigt schon **vor dem Speichern**, wer frei, belegt oder abwesend ist. **Frei** heißt: in der ganzen Zeit frei, auch an den Tagen, an denen der Bus am Ziel steht. Stellt ein anderes Unternehmen den Bus, tragen Sie es unter **Weitere Angaben** bei **Fremdunternehmer** ein, dort steht auch **Fahrer 2**. Die Personenzahl ist ein freier Text: „20“ oder „ca. 20 Pers.“ gehen beide.
 3. **Weitere Angaben und Hinweise:** Die **Bezeichnung** kommt aus der Reise, Sie können sie überschreiben. Der **Ansprechpartner beim Kunden** mit **Telefon** kommt aus dem Kundenstamm, Sie können ihn für diese Fahrt ändern. Unter „Für den Fahrer“ stehen Treffpunkt und Besonderheiten, sie kommen ins Fahrer-PDF. Die interne Notiz steht **nicht** im PDF.
 4. **Zu- und Ausstiege** (freiwillig): Steigen unterwegs an weiteren Orten Gäste zu oder aus, tragen Sie mit **Zu- oder Ausstieg hinzufügen** Strecke, Art, Ort, Uhrzeit und Personenzahl ein. Sie stehen im Fahrer-PDF bei ihrer Strecke.
 5. **Speichern.** Das geht erst, wenn alle Felder mit Stern ausgefüllt sind. Fehlt eines, wird es rot. Sind auch Bus und Fahrer eingetragen, steht der Auftrag auf **Geplant**.
 6. **An Fahrer ausgeben:** Nehmen Sie diese Taste erst, wenn der Fahrer den Auftrag bekommen soll. Eine Rückfrage zeigt Termin, Zeiten, Bus und Fahrer zur Kontrolle. Mit **Jetzt ausgeben** bekommt der Auftrag seine **Nummer** (FA-Jahr-Nummer, fortlaufend). Es wird nichts verschickt: Drucken Sie ihn und geben Sie ihn dem Fahrer.
-7. **Drucken** (im Kasten **Nächster Schritt**, sobald alles geplant ist): Die Druckvorschau zeigt die **Fahrer-Fassung ohne Preise**: ganz oben **Fahrzeug und Fahrer**, dann **Ziel**, Abfahrt und Rückkehr, direkt darunter je Strecke Zu- und Ausstiege und Halte, dann die Hinweise und zuletzt Auftraggeber und Personen. Am Ende steht ein **Erfassungsblatt** zum Ausfüllen unterwegs: je Strecke Zeiten und Kilometerstände, dazu **Grenzübertritte**, **Zusatzleistungen**, **unvorhergesehene Kosten** (Maut, Parken), Notizen und Unterschrift.
+7. **Drucken** (immer oben rechts, sobald alles geplant ist): Die Druckvorschau zeigt die **Fahrer-Fassung ohne Preise**: ganz oben **Fahrzeug und Fahrer**, dann **Ziel**, Abfahrt und Rückkehr, direkt darunter je Strecke Zu- und Ausstiege und Halte, dann die Hinweise und zuletzt Auftraggeber und Personen. Am Ende steht ein **Erfassungsblatt** zum Ausfüllen unterwegs: je Strecke Zeiten und Kilometerstände, dazu **Grenzübertritte**, **Zusatzleistungen**, **unvorhergesehene Kosten** (Maut, Parken), Notizen und Unterschrift.
 
 **Gelber Kasten „Bitte prüfen“:** {{app}} weist darauf hin, wenn etwas nicht zusammenpasst. Das sind **nur Hinweise**, Sie können trotzdem so einteilen. Geprüft wird:
 - Das Fahrzeug ist **schon eingesetzt**, ebenso ein **Fahrer**, auch als Fahrer 2. Es zählt die Zeit vom ersten Beginn bis zum letzten Ende: Zwei Fahrten **nacheinander** am selben Tag sind in Ordnung. Liegen weniger als **30 Minuten** dazwischen, sagt der Hinweis, dass es knapp ist. Fehlen bei einer Fahrt die Uhrzeiten, zählt der ganze Tag.
@@ -319,7 +319,7 @@ Für Fahrten, die sich wiederholen, brauchen Sie weder Reise noch Angebot.
 
 **Wo:** im Fahrtauftrag die Taste **Rückerfassung**, in der Liste der Fahrtaufträge das Symbol mit dem Haken, oder auf der Reise und in den Belegen der **Nächste Schritt**. In der Ansicht **Zu tun** zeigt der Schritt **Rückerfassen** alle Fahrten, bei denen das noch fehlt. Eintragen dürfen Administrator, Disponent und Buchhaltung. Bus und Fahrer müssen eingetragen sein. Sie können ab dem **ersten Fahrttag** eintragen und zwischendurch speichern; abgeschlossen wird einmal am Ende. Vorher nennen Fahrtauftrag, Reise und Belege unter **Nächster Schritt** den Tag, ab dem es geht.
 
-Unter **Nächster Schritt** steht eine Taste: **Fehlendes eintragen** springt zum ersten leeren Feld, danach **Speichern** und zuletzt **Rückerfassung abschließen**.
+Unter **Nächster Schritt** steht eine Taste: **Fehlende Pflichtfelder zeigen** markiert sie rot und springt zum ersten, danach **Speichern** und zuletzt **Rückerfassung abschließen**.
 
 Der Fahrer bringt das ausgefüllte **Erfassungsblatt** zurück, Sie tippen es von oben nach unten ab:
 
@@ -330,9 +330,18 @@ Der Fahrer bringt das ausgefüllte **Erfassungsblatt** zurück, Sie tippen es vo
 5. **Kosten unterwegs** (Maut, Parken, Fähre): Betrag, Beleg-Nummer, ob Sie sie an den Kunden weiterberechnen. **Reisevorleistung** ist je nach Art vorbelegt.
 6. **Notizen.**
 
-**Speichern** geht beliebig oft. **Rückerfassung abschließen** speichert, zeigt eine Kurzfassung zur Kontrolle und schließt den Auftrag ab. Dafür nötig sind nur der **km-Stand am Anfang und am Ende jeder Strecke** (bei Fremdunternehmern nicht) und vollständige Grenzzeilen. Hatte der Auftrag noch keine Nummer, bekommt er sie jetzt. Ein km-Stand am Ende darf nicht kleiner sein als am Anfang.
+**Speichern** geht beliebig oft. **Rückerfassung abschließen** speichert, zeigt eine Kurzfassung zur Kontrolle und schließt den Auftrag ab. Hatte der Auftrag noch keine Nummer, bekommt er sie jetzt. Ein km-Stand am Ende darf nicht kleiner sein als am Anfang.
 
-**Gelber Kasten „Bitte prüfen“:** nur Hinweise, zum Beispiel wenn die gefahrenen Kilometer stark von der Planung abweichen oder eine Barzahlung ohne Betrag eingetragen ist.
+**Pflichtfelder** haben einen Stern:
+
+- **km-Stand am Anfang und am Ende** jeder Strecke (bei Fremdunternehmern nicht),
+- bei einem Grenzübertritt **Land** und **km-Stand bei Ein- und Ausfahrt**,
+- bei einer Zusatzleistung die **Leistung**, bei Barzahlung auch der **Betrag**,
+- bei Kosten unterwegs der **Betrag**.
+
+Ist der letzte Fahrttag erreicht und fehlt davon etwas, wird das Feld **rot** und oben steht, was fehlt. Ihre Eingaben sind trotzdem gespeichert, nur abschließen lässt sich die Rückerfassung noch nicht. Während der Fahrt können Sie ohne Fehlermeldung zwischendurch speichern.
+
+**Gelber Kasten „Bitte prüfen“:** nur Hinweise, zum Beispiel wenn die gefahrenen Kilometer stark von der Planung abweichen oder am Anfang oder Ende die Uhrzeit fehlt. Abschließen geht trotzdem.
 
 **Fehler nach dem Abschließen?** Mit **Rückerfassung zurücknehmen** steht der Auftrag wieder auf **Ausgegeben**, Ihre Eingaben bleiben und lassen sich ändern.
 

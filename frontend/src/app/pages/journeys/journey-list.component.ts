@@ -52,6 +52,13 @@ export class JourneyListComponent implements OnInit {
   /** Reisen planen dürfen Admin und Disponent (der Server prüft es ebenfalls). */
   canPlan = computed(() => ['admin', 'disponent'].includes(this.auth.user()?.role ?? ''));
 
+  /** Nach Rechnung oder Rückerfassung käme eine neue Strecke weder in den Auftrag noch in den Fahrtauftrag (JourneyPlanner::lock) */
+  canAddSection(j: JourneyRow): boolean {
+    return j.state === 'laufend' && j.sections_count > 0
+      && !j.process.documents.some((d) => d.type === 'rechnung' && !d.cancelled)
+      && !j.process.trip_orders.some((o) => o.status === 'erledigt' && !o.cancelled);
+  }
+
   q = '';
   view = signal<JourneyView>('laufende');
   /** Treffer der Suche, die in der gewählten Ansicht nicht zu sehen sind */

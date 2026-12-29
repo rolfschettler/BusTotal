@@ -29,7 +29,7 @@ Kommen Sie nicht weiter, hilft **F1** (Hilfe zur Seite) in der Seitenleiste unte
 1. Auf dem Angebot oben rechts **Auftragsbestätigung erstellen**, dann **Festschreiben**. Oben zeigt der Linienplan den Stand, darunter steht unter „Nächster Schritt“ dieselbe Taste.
 2. Auf der Auftragsbestätigung oben rechts **Anzahlungsrechnung erstellen** (Voreinstellung 30 %), dann **Festschreiben**. **Wichtig:** Erst die festgeschriebene Anzahlungsrechnung hat eine Nummer und den Abschnitt „Zahlungen“. Der Kasten „Nächster Schritt“ erinnert Sie, solange sie noch Entwurf ist.
 3. Auf dem Belegblatt der Anzahlung **Zahlung erfassen**: Betrag 100 € buchen (bewusst nur ein Teil).
-4. Vergessen Sie das Festschreiben, kommen Sie über die Auftragsbestätigung zurück: Dort steht unter „Nächster Schritt“ die Taste **Entwurf öffnen**.
+4. Vergessen Sie das Festschreiben, kommen Sie über die Auftragsbestätigung zurück: Dort steht unter „Nächster Schritt“ die Taste **Anzahlungsrechnung öffnen**.
 
 ### 2.3 Rechnung mit Anzahlungsabzug
 1. Zurück zur Auftragsbestätigung: **Rechnung erstellen**. Es entsteht ein Entwurf mit den Positionen des Auftrags.

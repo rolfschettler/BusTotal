@@ -11,7 +11,7 @@
   <div class="head-actions">
     @if (driver() && id && !archived()) {
       <button type="button" class="btn btn-outline-secondary" (click)="archive()"><i class="bi bi-archive me-1" aria-hidden="true"></i>Archivieren</button>
-      <button type="button" class="btn btn-outline-primary" [disabled]="form.dirty || readingBusy()"
+      <button type="button" class="btn btn-outline-secondary" [disabled]="form.dirty || readingBusy()"
               [attr.title]="form.dirty ? 'Bitte zuerst speichern' : 'Trägt heute als Tag des Auslesens ein. Die nächste Frist liegt 28 Tage später.'" (click)="markRead()">
         <i class="bi bi-check2-circle me-1" aria-hidden="true"></i>Karte ausgelesen
       </button>

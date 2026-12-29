@@ -173,7 +173,54 @@ class RouteComparisonTest extends TestCase
         $this->assertNotNull($order->fresh()->changed_at);
 
         $order->fresh()->forceFill(['status' => 'erledigt'])->save();
-        $this->plan($journey, true)->assertJsonPath('route_check', []);
+        $url = "/api/journeys/{$journey->id}/sections/{$journey->sections()->value('id')}";
+        $this->putJson($url, ['title' => 'Villach', 'start_on' => '2027-05-25', 'vehicles' => [['type' => 'reisebus', 'count' => 1]], 'tour' => $this->tour(true)])
+            ->assertUnprocessable()->assertJsonPath('errors.journey.0', fn ($m) => str_contains($m, 'Rückerfassung zurücknehmen'));
+        $this->assertStringContainsString('Rückerfassung zurücknehmen', $this->getJson($url)->assertOk()->json('locked'));
         $this->assertFalse($order->fresh('legs')->legs[0]->isRoundTrip());
+
+        // Hinzufügen und Entfernen gehen auch nicht, ein anderer Preis schon
+        $this->postJson("/api/journeys/{$journey->id}/sections", $this->excursion())->assertUnprocessable()->assertJsonValidationErrors(['journey']);
+        $this->deleteJson($url)->assertUnprocessable();
+        $quote = $this->getJson("/api/journeys/{$journey->id}")->assertOk()->json('quote');
+        $this->assertSame([false, 'change_order', null], [$quote['sections'][0]['editable'], $quote['action'], $quote['blocked']]);
+
+        // Rückerfassung zurückgenommen: Alles geht wieder
+        $order->fresh()->forceFill(['status' => 'ausgegeben'])->save();
+        $this->getJson($url)->assertOk()->assertJsonPath('locked', null);
+        $this->postJson("/api/journeys/{$journey->id}/sections", $this->excursion())->assertCreated();
+
+        // Vor der Rückerfassung geändert, aber nicht mehr in den Auftrag übernommen: „Auftrag ändern“ führt nirgends hin und fehlt
+        $order->fresh()->forceFill(['status' => 'erledigt'])->save();
+        $quote = $this->getJson("/api/journeys/{$journey->id}")->assertOk()->json('quote');
+        $this->assertSame([1, null], [$quote['pending'], $quote['action']]);
+        $this->assertStringContainsString('Rückerfassung zurücknehmen', $quote['blocked']);
+    }
+
+    private function excursion(): array
+    {
+        return ['kind' => 'vor_ort', 'own' => ['title' => 'Ausflug', 'loaded_km' => 50, 'drive_minutes' => 60, 'days' => 1], 'vehicles' => [['type' => 'reisebus', 'count' => 1]]];
+    }
+
+    public function test_nach_der_rechnung_keine_neue_strecke_die_von_hand_berechnete_laesst_sich_noch_planen(): void
+    {
+        $journey = $this->byHand();
+        $this->times();
+        $documents = app(DocumentService::class);
+        $invoice = $documents->convert(Document::where('type', 'auftragsbestaetigung')->sole(), DocumentType::Rechnung);
+
+        // Schon der Entwurf der Rechnung zählt
+        $quote = $this->getJson("/api/journeys/{$journey->id}")->assertOk()->json('quote');
+        $this->assertStringContainsString('Rechnungsentwurf', $quote['locked']);
+        $this->assertTrue($quote['sections'][0]['editable']);
+        $this->postJson("/api/journeys/{$journey->id}/sections", $this->excursion())->assertUnprocessable()->assertJsonPath('errors.journey.0', $quote['locked']);
+        $this->plan($journey, true);
+        $this->assertTrue(TripOrder::with('legs')->sole()->legs[0]->isRoundTrip());
+
+        TripOrder::sole()->forceFill(['status' => 'erledigt'])->save();
+        $documents->finalize($invoice);
+        $this->assertStringContainsString('zuerst die Rechnung stornieren', $this->getJson("/api/journeys/{$journey->id}")->json('quote.locked'));
+        $this->assertFalse($this->getJson("/api/journeys/{$journey->id}")->json('quote.sections.0.editable'));
+        $this->putJson("/api/journeys/{$journey->id}/sections/{$journey->sections()->value('id')}", ['one_way' => true])->assertOk();
     }
 }

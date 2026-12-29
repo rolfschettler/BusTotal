@@ -280,7 +280,7 @@ class TripAttentionTest extends TestCase
             $this->order('Werk', ['date_from' => $day, 'date_to' => $day, 'unit_price' => '30.00', 'billing_document_id' => $doc->id]);
         }
         $rows = fn () => array_map(fn ($r) => [$r['kind'], $r['id'], $r['action'], $r['tone']], $this->getJson('/api/worklist')->assertOk()->json('data'));
-        $this->assertSame([['document', $doc->id, 'Festschreiben', null]], $rows());
+        $this->assertSame([['document', $doc->id, 'Rechnung festschreiben', null]], $rows());
 
         // Gestellt und noch nicht fällig: Sie bleibt sichtbar. Überfällig: nachfassen
         DB::table('documents')->where('id', $doc->id)->update(['status' => 'festgeschrieben', 'number' => 'RE-7']);
@@ -307,7 +307,7 @@ class TripAttentionTest extends TestCase
             'number' => $status === 'entwurf' ? null : strtoupper(substr($type, 0, 2)).'-'.str()->random(6)]);
 
         $expected = [
-            'Dresden' => ['Angebot ist noch Entwurf', 'Festschreiben'],
+            'Dresden' => ['Angebot ist noch Entwurf', 'Angebot festschreiben'],
             'geplant bald' => ['Reise geplant, noch kein Angebot', 'Angebot erstellen'],
             'geplant in 12 Monaten' => ['Reise geplant, noch kein Angebot', 'Angebot erstellen'],
             'geplant ohne Datum' => ['Reise geplant, noch kein Angebot', 'Angebot erstellen'],

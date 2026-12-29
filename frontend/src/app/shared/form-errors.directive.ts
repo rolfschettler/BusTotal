@@ -29,10 +29,13 @@ export function errorKeys(path: readonly string[] | null, field: { id: string; d
  *
  * `fieldErrors` sind die Fehler je Feld (vom Server über `fieldErrors(err)` oder selbst geprüft). Heißt ein Feld im Browser anders
  * als beim Server, steht der Name des Servers in `data-field`. Mit `submitted` kommen die Prüfungen im Browser dazu.
- * Sobald jemand das Feld ändert, ist sein Fehler weg. Regel: docs/ClaudeCodePatterns/EditFormPattern.md.
+ * Sobald sich der Wert des Felds ändert, ist sein Fehler weg, auch wenn ihn die Seite ändert (Bis folgt Von). Wird eine Zeile
+ * entfernt oder eingefügt, bleibt der Fehler an seinem Feld. Fällt eine Pflicht aus anderem Grund weg: `#errors="appFormErrors"` und
+ * `errors.clear('name')`. Regel: docs/ClaudeCodePatterns/EditFormPattern.md.
  */
 @Directive({
   selector: 'form[appFormErrors]',
+  exportAs: 'appFormErrors',
   host: { '(input)': 'changed($event)', '(change)': 'changed($event)', '(submit)': 'jump = true' },
 })
 export class FormErrorsDirective {
@@ -45,10 +48,17 @@ export class FormErrorsDirective {
   /** Von hier gesetzte Markierungen, damit nur sie wieder verschwinden */
   private marks = new Map<Field, { text: string; box: HTMLElement | null; hidden: HTMLElement | null }>();
   protected jump = false;
+  /** Fehler, die nach einer Eingabe übrig sind: Beim Tippen darf die Seite nie zum nächsten Feld springen */
+  private rest: Record<string, string> | null = null;
+  /** Zu welchem Feld jeder Fehler gehört. Der Name allein genügt nicht: „times.3.km“ ist nach dem Entfernen einer Zeile ein anderes Feld. */
+  private owners: { control: AbstractControl; slot: number; key: string; value: unknown }[] = [];
+  private bound: Record<string, string> | null = null;
 
   constructor() {
     effect(() => {
-      if (Object.keys(this.errors()).length || this.submitted()) this.jump = true;
+      const errors = this.errors();
+      const submitted = this.submitted();
+      if (errors !== this.rest && (Object.keys(errors).length || submitted)) this.jump = true;
     });
     afterRender({ write: () => untracked(() => this.update()) });
   }
@@ -58,7 +68,46 @@ export class FormErrorsDirective {
     const errors = this.errors();
     const hit = this.hosts().findIndex((h) => h.nativeElement.contains(target));
     const keys = hit < 0 ? [] : this.keysOf(hit).filter((k) => k in errors);
-    if (keys.length) this.errors.set(Object.fromEntries(Object.entries(errors).filter(([k]) => !keys.includes(k))));
+    if (keys.length) this.clear(...keys);
+  }
+
+  /** Fehler wegnehmen, ohne zu einem anderen Feld zu springen */
+  clear(...keys: string[]) {
+    this.keep(Object.fromEntries(Object.entries(this.errors()).filter(([k]) => !keys.includes(k))));
+  }
+
+  private keep(rest: Record<string, string>) {
+    this.rest = rest;
+    this.errors.set(rest);
+  }
+
+  /** Neue Fehler ihren Feldern zuordnen; bei bekannten prüfen, ob das Feld noch da ist, anders heißt oder einen neuen Wert hat. */
+  private follow(): Record<string, string> {
+    const errors = this.errors();
+    if (errors !== this.bound && errors !== this.rest) {
+      this.owners = this.controls().flatMap((c, i) => {
+        const keys = this.keysOf(i);
+        const slot = keys.findIndex((k) => errors[k]);
+        return slot < 0 || !c.control ? [] : [{ control: c.control, slot, key: keys[slot], value: c.control.value }];
+      });
+      this.bound = errors;
+      return errors;
+    }
+    this.bound = errors;
+    const owned = new Set(this.owners.map((o) => o.key));
+    const next = Object.fromEntries(Object.entries(errors).filter(([k]) => !owned.has(k)));
+    this.owners = this.owners.flatMap((o) => {
+      const i = this.controls().findIndex((c) => c.control === o.control);
+      if (i < 0 || !errors[o.key] || o.control.value !== o.value) return [];
+      const key = this.keysOf(i)[o.slot] ?? o.key;
+      next[key] = errors[o.key];
+      return [{ ...o, key }];
+    });
+    const same = Object.keys(next).length === Object.keys(errors).length && Object.keys(next).every((k) => next[k] === errors[k]);
+    if (same) return errors;
+    this.keep(next);
+    this.bound = next;
+    return next;
   }
 
   private keysOf(i: number): string[] {
@@ -66,7 +115,7 @@ export class FormErrorsDirective {
   }
 
   private update() {
-    const errors = this.errors();
+    const errors = this.follow();
     const wanted = new Map<Field, { text: string; server: boolean }>();
     this.controls().forEach((c, i) => {
       const host = this.hosts()[i].nativeElement;

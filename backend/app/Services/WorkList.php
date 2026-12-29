@@ -130,7 +130,7 @@ class WorkList
             }
             foreach ($docs->where('status', 'entwurf')->where('type', '!=', 'gutschrift') as $d) {
                 if ($d['type'] !== 'rechnung' || $billable) {
-                    $add($d, ProcessAttention::label($d['type']).' ist noch Entwurf', $books || in_array($d['type'], ['angebot', 'auftragsbestaetigung'], true) ? 'Festschreiben' : 'Öffnen', $d['type'] === 'rechnung' ? ($end ?? $today) : $today);
+                    $add($d, ProcessAttention::label($d['type']).' ist noch Entwurf', $books || in_array($d['type'], ['angebot', 'auftragsbestaetigung'], true) ? ProcessAttention::label($d['type']).' festschreiben' : ProcessAttention::label($d['type']).' öffnen', $d['type'] === 'rechnung' ? ($end ?? $today) : $today);
                 }
             }
             $todo = $p['attention']['todo'];
@@ -141,13 +141,13 @@ class WorkList
                 $add($final('auftragsbestaetigung'), 'Noch keine Rechnung', 'Rechnung erstellen', $end ?? $today);
             }
             foreach ($docs->filter(fn ($d) => ($d['payment']['state'] ?? null) === 'guthaben') as $d) {
-                $add($d, 'Guthaben zurückzahlen', $books ? 'Rückzahlung erfassen' : 'Öffnen', $today, null, true);
+                $add($d, 'Guthaben zurückzahlen', $books ? 'Rückzahlung erfassen' : ProcessAttention::label($d['type']).' öffnen', $today, null, true);
             }
             foreach ($p['attention']['follow_up'] as $f) {
                 $d = $docs->firstWhere('id', $f['document_id']);
                 $f['kind'] === 'angebot'
                     ? $add($d, $f['text'], 'Nachfassen', $today)
-                    : $add($d, $f['text'], $books ? 'Zahlung erfassen' : 'Öffnen', $d['due_date'], $f['kind'] === 'zahlung' ? 'danger' : 'warn', true);
+                    : $add($d, $f['text'], $books ? 'Zahlung erfassen' : ProcessAttention::label($d['type']).' öffnen', $d['due_date'], $f['kind'] === 'zahlung' ? 'danger' : 'warn', true);
             }
             $followed = array_column($p['attention']['follow_up'], 'document_id');
             foreach ($docs->where('type', 'rechnung')->filter(fn ($d) => in_array($d['payment']['state'] ?? null, ['offen', 'teilweise'], true)) as $d) {
@@ -164,7 +164,7 @@ class WorkList
                 } elseif ($final('angebot') && ! $final('auftragsbestaetigung')) {
                     $add($final('angebot'), 'Angebot gestellt, Antwort steht aus', 'Nachfassen', $today);
                 } else {
-                    $add($docs->last(), $over ? 'Vorgang ist noch offen' : 'Reise steht bevor', 'Öffnen', $end ?? '9999');
+                    $add($docs->last(), $over ? 'Vorgang ist noch offen' : 'Reise steht bevor', ProcessAttention::label($docs->last()['type']).' öffnen', $end ?? '9999');
                 }
             }
         }

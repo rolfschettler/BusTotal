@@ -8,6 +8,8 @@ use App\Models\Document;
 use App\Models\DocumentLine;
 use App\Models\Journey;
 use App\Models\JourneySection;
+use App\Models\TripOrder;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -75,7 +77,9 @@ class JourneyPlanner
     /**
      * Stand von Reise und Beleg für die Oberfläche.
      *
-     * @return array{draft_id: ?string, draft_type: ?string, issued_id: ?string, issued_type: ?string, sections: list<array{id: string, state: string}>, action: ?string, pending: int, blocked: ?string}
+     * `locked`: warum sich die Strecken nicht mehr ändern lassen (siehe lock()); `editable` je Strecke, weil eine mit Preis von Hand noch in den Fahrtauftrag darf.
+     *
+     * @return array{draft_id: ?string, draft_type: ?string, issued_id: ?string, issued_type: ?string, sections: list<array{id: string, state: string, editable: bool}>, action: ?string, pending: int, blocked: ?string, locked: ?string}
      */
     public function status(Journey $journey): array
     {
@@ -90,12 +94,15 @@ class JourneyPlanner
                 ->whereIn('id', DocumentLine::where('document_id', $issued->id)->select('journey_section_id'))->count();
         }
         $order = $issued?->type === DocumentType::Auftragsbestaetigung;
-        $blocked = $draft === null && $order ? ($this->documents->changeProblems($journey->id)[0] ?? null) : null;
+        $locked = $this->lock($journey);
+        // Nur ein anderer Preis geht auch nach der Rückerfassung noch, geänderte Strecken nicht
+        $blocked = $draft === null && $order ? ($this->documents->changeProblems($journey->id)[0] ?? ($pending > 0 ? $locked : null)) : null;
+        $open = $locked !== null && $this->hasOpenOrder($journey);
 
         return [
             'draft_id' => $draft?->id, 'draft_type' => $draft?->type->value,
             'issued_id' => $issued?->id, 'issued_type' => $issued?->type->value,
-            'sections' => $sections,
+            'sections' => array_map(fn (array $s) => $s + ['editable' => $this->editable($s['state'], $locked, $open)], $sections),
             'action' => match (true) {
                 $journey->isCancelled() || $blocked !== null => null,
                 $draft !== null => $pending > 0 ? 'sync' : null,
@@ -105,7 +112,56 @@ class JourneyPlanner
             },
             'pending' => $pending,
             'blocked' => $blocked,
+            'locked' => $locked,
         ];
+    }
+
+    /**
+     * Warum sich die Strecken nicht mehr ändern lassen, mit dem Weg zur Lösung; null: Sie lassen sich ändern. Nach der Rechnung oder der
+     * Rückerfassung käme eine Änderung weder in den Auftrag noch in den Fahrtauftrag. Die Oberfläche bietet sie dann gar nicht erst an.
+     */
+    public function lock(Journey $journey): ?string
+    {
+        if ($journey->isCancelled()) {
+            return 'Diese Reise ist abgesagt. Nehmen Sie zuerst auf der Reise die Absage zurück.';
+        }
+        if ($problem = $this->documents->changeProblems($journey->id)[0] ?? null) {
+            return $problem;
+        }
+
+        return $this->orders($journey)->contains(fn (TripOrder $o) => $this->isClosed($o))
+            ? 'Die Fahrt ist schon rückerfasst. Für eine Änderung an den Strecken bitte zuerst im Fahrtauftrag die Rückerfassung zurücknehmen.' : null;
+    }
+
+    /** @throws ValidationException wenn sich die Strecken der Reise (oder diese eine) nicht mehr ändern lassen */
+    public function assertEditable(Journey $journey, ?JourneySection $section = null): void
+    {
+        $locked = $this->lock($journey);
+        if ($locked !== null && ! ($section && $this->editable($this->pricedByHand($section) ? 'von_hand' : '', $locked, $this->hasOpenOrder($journey)))) {
+            $this->fail($locked);
+        }
+    }
+
+    /** Eine Strecke mit Preis von Hand ändert keinen Beleg: Sie darf in den Fahrtauftrag, solange er offen ist. */
+    private function editable(string $state, ?string $locked, bool $openOrder): bool
+    {
+        return $locked === null || ($state === 'von_hand' && $openOrder);
+    }
+
+    private function hasOpenOrder(Journey $journey): bool
+    {
+        return ! $journey->isCancelled() && $this->orders($journey)->contains(fn (TripOrder $o) => ! $this->isClosed($o));
+    }
+
+    private function isClosed(TripOrder $order): bool
+    {
+        return app(RouteComparison::class)->closed($order);
+    }
+
+    /** @return Collection<int, TripOrder> */
+    private function orders(Journey $journey): Collection
+    {
+        return TripOrder::where('journey_id', $journey->id)->whereNull('cancelled_at')->get();
     }
 
     /** @return list<array{id: string, state: string}> */
@@ -242,9 +298,8 @@ class JourneyPlanner
             if ($issued && JourneySection::where('journey_id', $section->journey_id)->count() === 1) {
                 $this->fail('Das ist die einzige Strecke der Reise. Findet die Reise nicht statt, nehmen Sie „Reise absagen“.');
             }
-            if ($this->documents->validOrder($section->journey_id) && ($problems = $this->documents->changeProblems($section->journey_id)) !== []) {
-                $this->fail($problems[0]);
-            }
+            // Entfernen ändert immer den Auftrag, auch bei einem Preis von Hand
+            $this->assertEditable(Journey::findOrFail($section->journey_id));
 
             $drafts = Document::where('journey_id', $section->journey_id)->where('status', DocumentStatus::Entwurf->value)
                 ->whereHas('lines', fn ($q) => $q->where('journey_section_id', $section->id))->get();

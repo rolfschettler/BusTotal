@@ -88,6 +88,10 @@ export interface TripReportData {
     editable: boolean;
     /** was für „erledigt“ noch fehlt */
     missing: string[];
+    /** die leeren Pflichtfelder: Name im Formular („legs.0.times.0.km“) und Text am Feld */
+    missing_fields: Record<string, string>;
+    /** Der letzte Fahrttag ist erreicht: Was fehlt, ist ein Fehler */
+    due: boolean;
     warnings: string[];
   };
   choices: {

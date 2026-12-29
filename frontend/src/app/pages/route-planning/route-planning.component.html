@@ -9,6 +9,7 @@
   }
 
   <!-- Die Tasten zur Strecke. Genau eine ist gefüllt: der nächste Schritt (links berechnen, dann hier Angebot oder Speichern). -->
+  @if (!sectionLocked()) {
   <div class="head-actions">
     <button type="button" class="btn btn-outline-secondary" [attr.aria-expanded]="archiveOpen()" aria-controls="archivePanel" (click)="toggleArchive()">
       <i class="bi bi-folder2-open me-1" aria-hidden="true"></i>Vorlage laden
@@ -47,7 +48,15 @@
       </button>
     }
   </div>
+  }
 </div>
+
+@if (sectionLocked(); as why) {
+  <div class="next-step">
+    <p>{{ why }}</p>
+    <button type="button" class="btn btn-primary" (click)="cancelSection()"><i class="bi bi-arrow-right-circle me-1" aria-hidden="true"></i>Zur Reise</button>
+  </div>
+} @else {
 
 @if (section(); as se) {
   <div class="alert alert-info py-2" role="note">
@@ -63,7 +72,7 @@
         @else { <strong>Hin- und Rückfahrt sind berechnet.</strong> Stimmt alles, klicken Sie auf „Speichern“. }
       </div>
     }
-    @if (se.data.order?.locked) { <div class="small mt-1">Die Fahrt ist schon rückerfasst. Der Fahrtauftrag behält seinen Stand.</div> }
+    @if (se.data.order?.locked && se.data.order?.by_hand) { <div class="small mt-1">Die Fahrt ist schon rückerfasst. Der Fahrtauftrag behält seinen Stand.</div> }
     @else if (se.data.order?.by_hand) { <div class="small mt-1">Der Preis ist von Hand eingetragen und bleibt, wie er ist. Beim Speichern kommt die Strecke in den Fahrtauftrag; eingetragene Uhrzeiten bleiben.</div> }
     @else if (se.data.frozen_by) { <div class="small mt-1">Der festgeschriebene Beleg {{ se.data.frozen_by }} behält seinen Stand, bis Sie auf der Reise eine neue Fassung erstellen.</div> }
     @if (se.data.tour && !se.data.plan) { <div class="small mt-1">Zu dieser älteren Strecke ist keine Karte gespeichert. Datum, Fahrzeuge und Werte ändern Sie ohne Berechnung. Für eine neue Route prüfen Sie Orte und Betriebshof und berechnen neu.</div> }
@@ -285,7 +294,7 @@
             </div>
           </div>
           @if (returnProblem(); as p) { <div class="form-text text-danger" role="alert">{{ p }}</div> }
-          @else if (directions()[1]?.arrive) { <div class="form-text">Ankunft etwa {{ directions()[1].arrive | date: 'EEE, dd.MM., HH:mm' }} Uhr.</div> }
+          @else if (directions().at(1)?.arrive) { <div class="form-text">Ankunft etwa {{ directions().at(1)?.arrive | date: 'EEE, dd.MM., HH:mm' }} Uhr.</div> }
           @else if (!returnTime() && end().dwell_minutes) { <div class="form-text">Der Bus bleibt {{ format.duration(end().dwell_minutes * 60) }} am Ziel.</div> }
           @else if (!returnTime() && !returnRequired()) { <div class="form-text">Ohne Angabe fährt der Bus nach der Ankunft gleich wieder zurück.</div> }
         </div>
@@ -563,4 +572,5 @@
   }
 </div>
 </div>
+}
 </div>

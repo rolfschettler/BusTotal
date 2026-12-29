@@ -70,6 +70,20 @@ export class JourneyDetailComponent implements OnInit {
   /** Strecken und Angebot ändern: nur mit Berechtigung und solange die Reise nicht abgesagt ist. */
   canChange = computed(() => this.canPlan() && !this.cancelled());
 
+  /** Warum sich die Strecken nicht mehr ändern lassen (Rechnung, Rückerfassung); steht einmal da, die Tasten dazu fehlen dann. */
+  locked = computed(() => (this.canChange() ? (this.journey()?.quote.locked ?? null) : null));
+
+  /** Nach Rechnung oder Rückerfassung käme eine Änderung nirgends an: Der Server sagt je Strecke, ob sie noch geht. */
+  canEditSection(id: string): boolean {
+    return this.canChange() && this.journey()?.quote.sections.find((s) => s.id === id)?.editable !== false;
+  }
+
+  /** Die einzige Strecke eines festgeschriebenen Belegs bleibt: Findet die Reise nicht statt, wird sie abgesagt. */
+  canRemoveSection(id: string): boolean {
+    const j = this.journey();
+    return this.canChange() && !this.locked() && !(j?.sections.length === 1 && !!j.quote.issued_id && this.stateOf(id) !== 'neu');
+  }
+
   /** Die Haltestellen der Reise für den Linienplan. */
   line = computed(() => {
     const j = this.journey();
@@ -162,6 +176,12 @@ export class JourneyDetailComponent implements OnInit {
   busy = signal(false);
 
   // ---- Absagen ----
+  /** Absagen heißt „findet nicht statt“: Sind alle Fahrten rückerfasst, hat sie stattgefunden. */
+  canCancel = computed(() => {
+    const trips = (this.journey()?.trip_order_list ?? []).filter((t) => !t.cancelled_at);
+    return this.journey()?.state === 'laufend' && !(trips.length > 0 && trips.every((t) => t.status === 'erledigt'));
+  });
+
   /** Datum, Grund und Folgen stehen in einem eigenen Fenster; es liefert die abgesagte Reise zurück. */
   openCancel() {
     const j = this.journey();
@@ -362,11 +382,8 @@ export class JourneyDetailComponent implements OnInit {
     return j ? journeyStep(j, { plan: this.canPlan(), book: this.canBook() }) : null;
   });
 
-  /** Es wird noch geplant (kein gültiger Beleg oder nur ein Entwurf): Dann steht „Weitere Strecke“ gleich beim nächsten Schritt. */
-  planning = computed(() => {
-    const j = this.journey();
-    return this.canChange() && !!j?.sections.length && !j.documents.some((d) => !d.cancelled && d.status === 'festgeschrieben');
-  });
+  /** „Weitere Strecke“ oben rechts. Fehlt noch die erste, ist sie der nächste Schritt und steht im Kasten. */
+  canAddSection = computed(() => this.canChange() && !this.journey()?.quote.locked && (!!this.journey()?.sections.length || !!this.journey()?.documents.length));
 
   /** Eine neue Fassung ist möglich, ohne dass sich Strecken geändert haben (etwa für einen anderen Preis). */
   canRevise = computed(() => {

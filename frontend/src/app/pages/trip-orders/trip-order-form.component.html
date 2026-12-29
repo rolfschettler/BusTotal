@@ -16,7 +16,7 @@
       }
     </p>
   }
-  <!-- Hier nur seltene Nebenwege. Ausgeben, Drucken und Rückerfassen stehen immer im Kasten „Nächster Schritt“ darunter. -->
+  <!-- Alles, was man mit dem Auftrag tun kann. Nur der nächste Schritt steht im Kasten darunter. -->
   @if (order(); as o) {
     <div class="head-actions">
       @if (canEdit() && o.unit_price && !o.billing_document && o.status !== 'erledigt') {
@@ -29,6 +29,23 @@
           <i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i>Ausgabe zurücknehmen …
         </button>
       }
+      @if (nextAction()?.board; as b) {
+        <a class="btn btn-outline-secondary" routerLink="/plantafel" [queryParams]="b" title="Öffnet die Plantafel beim Tag dieser Fahrt. Dort sehen Sie, wer frei ist, und ziehen die Fahrt auf Bus oder Fahrer.">
+          <i class="bi bi-calendar3-range me-1" aria-hidden="true"></i>Auf der Plantafel disponieren
+        </a>
+      }
+      <!-- Neu geplant werden muss, ausgeben geht aber trotzdem -->
+      @if (canEdit() && o.status === 'disponiert' && !o.cancelled_at && !form.dirty && nextAction()?.kind !== 'issue') {
+        <button type="button" class="btn btn-outline-secondary" [disabled]="issuing()" (click)="issue()">
+          <i class="bi bi-check2-circle me-1" aria-hidden="true"></i>An Fahrer ausgeben …
+        </button>
+      }
+      <!-- Immer hier, nie im Kasten. Erst ab „Geplant“: Ein Blatt ohne Ziel, Zeiten oder Bus nützt dem Fahrer nichts -->
+      @if (o.status !== 'entwurf') {
+        <button type="button" class="btn btn-outline-secondary" (click)="print()" title="Fahrer-Fassung ohne Preise, mit Erfassungsblatt">
+          <i class="bi bi-printer me-1" aria-hidden="true"></i>Drucken
+        </button>
+      }
     </div>
   }
 </div>
@@ -37,20 +54,7 @@
   <div class="d-flex justify-content-center py-5"><div class="spinner-border text-primary"></div></div>
 } @else {
 
-  @if (order(); as o) { <app-trip-order-steps [order]="o" [action]="nextAction()" [busy]="saving() || issuing()" (act)="doNext($event)">
-    <!-- Neu geplant werden muss, ausgeben geht aber trotzdem -->
-    @if (canEdit() && o.status === 'disponiert' && !o.cancelled_at && !form.dirty && nextAction()?.kind !== 'issue') {
-      <button type="button" class="btn btn-outline-secondary" [disabled]="issuing()" (click)="issue()">
-        <i class="bi bi-check2-circle me-1" aria-hidden="true"></i>An Fahrer ausgeben …
-      </button>
-    }
-    <!-- Immer ganz links, auch als nächster Schritt. Erst ab „Geplant“: Ein Blatt ohne Ziel, Zeiten oder Bus nützt dem Fahrer nichts -->
-    @if (o.status !== 'entwurf' && nextAction()?.kind !== 'print') {
-      <button type="button" class="btn btn-outline-secondary order-first" (click)="print()" title="Fahrer-Fassung ohne Preise, mit Erfassungsblatt">
-        <i class="bi bi-printer me-1" aria-hidden="true"></i>Drucken
-      </button>
-    }
-  </app-trip-order-steps> }
+  @if (order(); as o) { <app-trip-order-steps [order]="o" [action]="nextAction()" [busy]="saving() || issuing()" (act)="doNext($event)" /> }
 
 <div class="form-cols">
 <div>
@@ -63,7 +67,7 @@
 
   @if (order()?.billing_document; as b) {
     <div class="alert alert-info py-2" role="status">
-      {{ order()?.billing_status === 'abgerechnet' ? 'Abgerechnet mit Rechnung' : order()?.unit_price ? 'Steht im Rechnungsentwurf' : 'Ohne Fahrtwerte abgerechnet mit Rechnung' }} <a [routerLink]="['/belege', b.id]">{{ b.number ?? 'öffnen' }}</a>.
+      {{ order()?.billing_status === 'abgerechnet' ? 'Abgerechnet mit Rechnung' : order()?.unit_price ? 'Steht im' : 'Ohne Fahrtwerte abgerechnet mit Rechnung' }} <a [routerLink]="['/belege', b.id]">{{ b.number ?? 'Rechnungsentwurf' }}</a>.
     </div>
   }
 

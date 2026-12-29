@@ -11,6 +11,7 @@ describe('Ablauf des Fahrtauftrags', () => {
     expect(nextStepText(order({}))).toContain('erst aus');
     expect(nextStepText(order({ number: 'FA-2026-00001' }))).toContain('zurückgenommen');
     expect(nextStepText(order({ status: 'ausgegeben', number: 'FA-2026-00001' }))).toContain('Rückerfassung');
+    expect(nextStepText(order({}), ['km-Stand am Ende (letzte Zeile)'])).toContain('Stern');
     expect(nextStepText(order({ cancelled_at: '2026-11-26T10:00:00Z' }))).toContain('findet nicht statt');
   });
 
@@ -23,8 +24,8 @@ describe('Ablauf des Fahrtauftrags', () => {
     expect(at('einteilen', 'Disponieren')?.hint).toContain('Bus und Fahrer');
     expect(at('einteilen', 'Uhrzeiten eintragen')?.hint).toContain('Ziel und Terminen');
     expect(at('ausgeben', 'An Fahrer ausgeben')?.kind).toBe('issue');
-    expect(at('abwarten', null, { status: 'ausgegeben' })?.kind).toBe('print');
-    expect(at('abwarten', null, { status: 'ausgegeben', changed_at: '2027-05-01' })?.text).toContain('Drucken Sie ihn neu');
+    expect(at('abwarten', null, { status: 'ausgegeben' })?.label).toBeUndefined();
+    expect(at('abwarten', null, { status: 'ausgegeben', changed_at: '2027-05-01' })?.text).toContain('Drucken Sie ihn oben rechts neu');
     expect(at('erfassen', 'Rückerfassen')?.kind).toBe('report');
     expect(at('berechnen', 'Rechnung erstellen')?.kind).toBe('open');
     expect(at('einteilen', null)).toBeNull();
@@ -34,11 +35,11 @@ describe('Ablauf des Fahrtauftrags', () => {
   it('sagt, ab wann die Rückerfassung geht, und öffnet sie ab dem ersten Fahrttag', () => {
     const wait = (report_open: boolean, over: Partial<TripOrder> = {}) => nextStepAction(
       order({ status: 'ausgegeben', next_step: { step: 'abwarten', label: null, text: 'x', soon: false, report_from: '2027-01-01', report_open }, ...over }), { dirty: false, readOnly: false })!;
-    expect(wait(false).kind).toBe('print');
+    expect(wait(false).kind).toBe('wait');
     expect(wait(false).text).toContain('Ab dem 01.01.2027');
     expect(wait(false).later).toBe('Danach: Rückerfassung ab 01.01.2027');
     expect(wait(true).kind).toBe('report');
-    expect(wait(true, { changed_at: '2027-01-01' }).kind).toBe('print');
+    expect(wait(true, { changed_at: '2027-01-01' }).kind).toBe('wait');
   });
 
   it('weiß schon beim Tippen, was fehlt', () => {

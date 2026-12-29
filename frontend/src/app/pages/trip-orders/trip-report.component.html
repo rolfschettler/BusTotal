@@ -33,7 +33,7 @@
 
   <app-trip-order-steps [order]="o" [missing]="d.report.editable ? d.report.missing : null" [action]="nextAction()" [busy]="saving()" (act)="doNext($event)" />
 
-  @if (message(); as m) {
+  @if (shownMessage(); as m) {
     <div class="alert py-2" [class.alert-success]="m.ok" [class.alert-danger]="!m.ok" role="status">{{ m.text }}</div>
   }
   @if (o.billing_document; as b) {
@@ -48,7 +48,7 @@
     </div>
   }
 
-  <form id="reportForm" class="form-area" [formGroup]="form" (ngSubmit)="save()" [(appFormErrors)]="fieldErrors" novalidate>
+  <form id="reportForm" class="form-area" [formGroup]="form" (ngSubmit)="save()" [(appFormErrors)]="fieldErrors" #errors="appFormErrors" novalidate>
     <ng-container formArrayName="legs">
     @for (leg of form.controls.legs.controls; track leg; let l = $index) {
     <ng-container [formGroupName]="l">
@@ -57,10 +57,12 @@
       Zeiten und Kilometer@if (d.report.legs.length > 1) {: {{ info.title }}@if (info.date_from) {, {{ info.date_from | date: 'dd.MM.yyyy' }}@if (info.date_to && info.date_to !== info.date_from) { – {{ info.date_to | date: 'dd.MM.yyyy' }} } } }
     </div>
     <div class="table-responsive" formArrayName="times">
-      <table class="table table-sm align-top bg-white border mb-2">
+      <!-- Feste Spalten: Ein Fehlertext unter dem km-Stand darf die Felder beim Tippen nicht verschieben -->
+      <table class="table table-sm align-top bg-white border mb-2" style="table-layout: fixed; min-width: 960px">
+        <colgroup><col><col style="width: 150px"><col><col style="width: 130px"><col style="width: 200px"><col style="width: 220px"><col style="width: 52px"></colgroup>
         <thead>
           <tr class="small">
-            <th scope="col">Ereignis</th><th scope="col">Datum</th><th scope="col">Ort</th><th scope="col">Uhrzeit</th>
+            <th scope="col">Ereignis <span class="text-danger">*</span></th><th scope="col">Datum</th><th scope="col">Ort</th><th scope="col">Uhrzeit</th>
             <th scope="col">km-Stand</th><th scope="col">Strecke bis hier</th><th scope="col"><span class="visually-hidden">Entfernen</span></th>
           </tr>
         </thead>
@@ -79,7 +81,13 @@
                   }
                 }
               </td>
-              <td><input type="number" min="0" step="1" class="form-control form-control-sm" formControlName="km" aria-label="km-Stand" /></td>
+              <td>
+                <!-- Pflicht sind Anfang und Ende der Strecke, dazwischen ist der km-Stand freiwillig -->
+                <div class="position-relative pe-3">
+                  <input type="number" min="0" step="1" class="form-control form-control-sm" formControlName="km" aria-label="km-Stand" [attr.aria-required]="kmRequired(first || last)" />
+                  @if (kmRequired(first || last)) { <span class="text-danger position-absolute top-0 end-0" aria-hidden="true">*</span> }
+                </div>
+              </td>
               <td>
                 @if (first) {
                   <span class="small text-body-secondary">–</span>
@@ -129,15 +137,15 @@
       @for (row of list('borders').controls; track row; let i = $index) {
         <div class="row g-3 mb-2" [formGroupName]="i">
           <div class="col-12 col-lg-3">
-            <label class="form-label" [for]="'country_' + i">Land</label>
+            <label class="form-label" [for]="'country_' + i">Land <span class="text-danger">*</span></label>
             <input class="form-control" [id]="'country_' + i" formControlName="country" maxlength="60" />
           </div>
           <div class="col-6 col-lg-2">
-            <label class="form-label" [for]="'km_in_' + i">km Einfahrt</label>
+            <label class="form-label" [for]="'km_in_' + i">km Einfahrt <span class="text-danger">*</span></label>
             <input type="number" min="0" class="form-control" [id]="'km_in_' + i" formControlName="km_in" />
           </div>
           <div class="col-6 col-lg-2">
-            <label class="form-label" [for]="'km_out_' + i">km Ausfahrt</label>
+            <label class="form-label" [for]="'km_out_' + i">km Ausfahrt <span class="text-danger">*</span></label>
             <input type="number" min="0" class="form-control" [id]="'km_out_' + i" formControlName="km_out" />
             @if (abroad(i) !== null) { <div class="form-text">{{ abroad(i) }} km im Ausland</div> }
           </div>
@@ -166,7 +174,7 @@
       @for (row of list('extras').controls; track row; let i = $index) {
         <div class="row g-3 mb-3" [formGroupName]="i">
           <div class="col-12 col-lg-6">
-            <label class="form-label" [for]="'title_' + i">Leistung</label>
+            <label class="form-label" [for]="'title_' + i">Leistung <span class="text-danger">*</span></label>
             <input class="form-control" [id]="'title_' + i" formControlName="title" maxlength="150" />
           </div>
           <div class="col-6 col-lg-3">
@@ -178,12 +186,12 @@
             <input class="form-control" [id]="'place_' + i" formControlName="place" maxlength="100" />
           </div>
           <div class="col-6 col-lg-3">
-            <label class="form-label" [for]="'amount_' + i">Betrag brutto €</label>
+            <label class="form-label" [for]="'amount_' + i">Betrag brutto €@if (row.value.payment === 'bar') { <span class="text-danger">*</span> }</label>
             <input type="number" min="0" step="0.01" class="form-control" [id]="'amount_' + i" formControlName="amount" />
           </div>
           <div class="col-6 col-lg-3">
             <label class="form-label" [for]="'payment_' + i">Bezahlung</label>
-            <select class="form-select" [id]="'payment_' + i" formControlName="payment">
+            <select class="form-select" [id]="'payment_' + i" formControlName="payment" (change)="errors.clear('extras.' + i + '.amount')">
               <option value="rechnung">auf Rechnung</option>
               <option value="bar">bar bezahlt</option>
             </select>
@@ -217,7 +225,7 @@
             </select>
           </div>
           <div class="col-6 col-lg-3">
-            <label class="form-label" [for]="'cost_amount_' + i">Betrag brutto €</label>
+            <label class="form-label" [for]="'cost_amount_' + i">Betrag brutto € <span class="text-danger">*</span></label>
             <input type="number" min="0" step="0.01" class="form-control" [id]="'cost_amount_' + i" formControlName="amount" />
           </div>
           <div class="col-6 col-lg-5">
