@@ -314,7 +314,8 @@ class PricingTest extends TestCase
             ->assertCreated()->assertJsonPath('net_total', '1200.00');
 
         // zwei Fahrzeuge: jede Position mal zwei, mit Hinweis
-        $this->as(Role::Disponent)->postJson('/api/quotes/from-tour', $this->tour(['empty_km' => 0, 'vehicle_type' => 'doppeldecker', 'vehicle_count' => 2]))
+        $this->as(Role::Disponent)->postJson('/api/quotes/from-tour', $this->tour(['empty_km' => 0, 'vehicle_type' => 'doppeldecker', 'vehicle_count' => 2,
+            'tour' => ['loaded_km' => 400, 'empty_km' => 0, 'drive_s' => 18000, 'days' => 1, 'round_trip' => false]]))
             ->assertCreated()
             ->assertJsonPath('net_total', '2400.00')
             ->assertJsonPath('lines.0.quantity', '800.000')

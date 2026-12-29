@@ -222,7 +222,7 @@ export interface BusDocument {
   };
 }
 
-/** Auftrag eines Kunden ohne festgeschriebene Rechnung (Hinweis unter „Neuer Beleg“). */
+/** Auftrag eines Kunden ohne festgeschriebene Rechnung (Hinweis unter „Rechnung ohne Fahrt“). */
 export interface OpenOrder {
   id: string;
   number: string;

@@ -40,15 +40,16 @@ class DocumentService
 
     /**
      * Neuer Entwurf. $lines: Liste mit title, description, quantity, unit, unit_price, tax_rate, tax_note.
+     * $buses: Anzahl Busse der Reise, die zu einem Angebot oder Auftrag von Hand entsteht.
      */
-    public function createDraft(DocumentType $type, array $data, array $lines = [], ?string $journeyId = null): Document
+    public function createDraft(DocumentType $type, array $data, array $lines = [], ?string $journeyId = null, int $buses = 1): Document
     {
-        return DB::transaction(function () use ($type, $data, $lines, $journeyId) {
+        return DB::transaction(function () use ($type, $data, $lines, $journeyId, $buses) {
             $places = Arr::only($data, self::PLACES);
             $data = Arr::except($data, self::PLACES);
             // Jede Fahrt ist eine Reise: Zu einem Angebot oder Auftrag von Hand entsteht sie im Hintergrund.
             if ($journeyId === null && in_array($type, self::CARRIES_JOURNEY, true)) {
-                $journeyId = $this->journeys->startByHand($data['subject'] ?? null, $data['customer_id'] ?? null, $data['service_date_from'] ?? null, $data['service_date_to'] ?? null, $places)->id;
+                $journeyId = $this->journeys->startByHand($data['subject'] ?? null, $data['customer_id'] ?? null, $data['service_date_from'] ?? null, $data['service_date_to'] ?? null, $places, $buses)->id;
             }
             $document = new Document($data);
             $document->forceFill(['type' => $type, 'status' => DocumentStatus::Entwurf, 'journey_id' => $journeyId])->save();
@@ -642,6 +643,9 @@ class DocumentService
 
         if ($document->lines->isEmpty()) {
             $errors[] = 'Der Beleg hat keine Positionen.';
+        } elseif (in_array($document->type, self::CARRIES_JOURNEY, true) && $document->lines->every(fn ($line) => (float) $line->unit_price == 0.0)) {
+            // „Neue Fahrt“ legt ein Angebot auch ohne Preis an: Er darf nicht vergessen werden.
+            $errors[] = 'Bitte den Preis eintragen.';
         }
         foreach ($document->lines as $line) {
             if (blank($line->title)) {

@@ -59,6 +59,7 @@ class JourneySectionTest extends TestCase
         return $this->as(Role::Disponent)->postJson('/api/quotes/from-tour', [
             'loaded_km' => 400, 'empty_km' => 0, 'drive_s' => 18000, 'days' => 1, 'label' => 'München – Wien',
             'vehicle_type' => 'doppeldecker', 'vehicle_count' => 1,
+            'tour' => ['loaded_km' => 400, 'empty_km' => 0, 'drive_s' => 18000, 'days' => 1, 'round_trip' => false],
         ])->assertCreated()->json();
     }
 

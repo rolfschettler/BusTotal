@@ -85,12 +85,12 @@ class JourneyService
      * Die Reise zu einem Angebot oder Auftrag von Hand: eine Strecke ohne Route, ein Bus. So entsteht auch hier ein Fahrtauftrag, und
      * die Fahrt steht auf der Plantafel. Betreff und Datum folgen dem Beleg (syncFromDraft).
      */
-    public function startByHand(?string $subject, ?string $customerId, ?string $from, ?string $to, array $places = []): Journey
+    public function startByHand(?string $subject, ?string $customerId, ?string $from, ?string $to, array $places = [], int $buses = 1): Journey
     {
         $title = mb_substr(trim((string) $subject), 0, 150) ?: self::UNTITLED;
         $journey = Journey::create(['title' => $title, 'customer_id' => $customerId, 'date_from' => $from, 'date_to' => $to]);
         $section = $journey->sections()->create(['position' => 1, 'kind' => SectionKind::Hinfahrt, 'title' => $title, 'start_on' => $from] + $places);
-        $this->saveVehicles($section, [['type' => null, 'count' => 1]]);
+        $this->saveVehicles($section, [['type' => null, 'count' => $buses]]);
 
         return $journey;
     }

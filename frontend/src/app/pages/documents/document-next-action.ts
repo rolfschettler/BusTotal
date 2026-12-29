@@ -8,6 +8,8 @@ export interface DraftSituation {
   canFinalize: boolean;
   /** Reise, deren Strecken sich seit der Berechnung des Entwurfs geändert haben */
   outdatedJourney: string | null;
+  /** In keiner Position steht ein Preis */
+  noPrice: boolean;
 }
 
 /** Was erst nach dem Festschreiben geht: Ein vergessener Entwurf soll auffallen. */
@@ -26,6 +28,7 @@ export function draftStep(s: DraftSituation): Step {
     return { text: 'Die Strecken der Reise haben sich geändert, dieser Entwurf zeigt das noch nicht. Aktualisieren Sie ihn auf der Reise.',
       action: { kind: 'link', label: 'Reise öffnen', icon: 'bi-arrow-right-circle', link: ['/reisen', s.outdatedJourney] } };
   }
+  if (s.noPrice) return { text: 'Tragen Sie bei den Positionen den Preis ein.', action: { kind: 'price', label: 'Preis eintragen', icon: 'bi-arrow-down' } };
   if (!s.canFinalize) return { text: 'Der Beleg ist fertig zum Festschreiben. Das machen Administrator oder Buchhaltung.' };
   return { text: `Prüfen Sie die Positionen und schreiben Sie den Beleg fest. ${AFTER[s.type] ?? ''}`.trim(), action: { kind: 'finalize', label: 'Festschreiben', icon: 'bi-lock' } };
 }

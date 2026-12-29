@@ -51,10 +51,10 @@ export function localToday(now = new Date()): string {
               <ul class="mb-1">
                 @for (z of p.payments; track z.id) { <li>{{ z.type_label }} {{ z.number }}: {{ amount(z.paid) }}</li> }
               </ul>
-              Das Geld wird nicht automatisch zurückgezahlt oder verrechnet. Eine Stornogebühr stellen Sie über „Neuer Beleg“ als Rechnung.
+              Das Geld wird nicht automatisch zurückgezahlt oder verrechnet. Eine Stornogebühr stellen Sie unter Belege mit „Rechnung ohne Fahrt“.
             </div>
           } @else {
-            <p class="small">Eine Stornogebühr stellen Sie bei Bedarf über „Neuer Beleg“ als Rechnung.</p>
+            <p class="small">Eine Stornogebühr stellen Sie bei Bedarf unter Belege mit „Rechnung ohne Fahrt“.</p>
           }
         } @else if (!previewError()) {
           <div class="d-flex justify-content-center py-3"><div class="spinner-border spinner-border-sm text-primary" aria-label="Wird geladen"></div></div>

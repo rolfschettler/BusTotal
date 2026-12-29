@@ -108,7 +108,8 @@ export class DocumentFormComponent implements OnInit {
   readonly deductionNote = deductionNote;
 
   form = this.fb.nonNullable.group({
-    type: ['angebot' as DocumentTypeValue, Validators.required],
+    // Von Hand entsteht nur eine Rechnung ohne Fahrt; Angebot und Auftrag beginnen mit „Neue Fahrt“ oder auf der Reise
+    type: ['rechnung' as DocumentTypeValue, Validators.required],
     customer_id: ['' as string, Validators.required],
     subject: [''],
     document_date: [''],
@@ -210,9 +211,6 @@ export class DocumentFormComponent implements OnInit {
   replaced = computed(() => !!this.doc()?.replaced_by);
   readonly documentState = documentState;
   typeInfo = computed(() => this.types().find((t) => t.value === (this.doc()?.type ?? this.form.controls.type.value)));
-  /** Beim Anlegen sind alle Arten außer der Gutschrift wählbar (die entsteht nur durch Storno). */
-  /** Storno entsteht nur beim Stornieren, die Anzahlungsrechnung nur aus der Auftragsbestätigung. */
-  creatable = computed(() => this.types().filter((t) => t.value !== 'gutschrift' && t.value !== 'anzahlung'));
   canCancel = computed(() => {
     const d = this.doc();
     // Eine abgezogene Anzahlung lässt sich erst nach dem Storno der Rechnung stornieren
@@ -247,9 +245,16 @@ export class DocumentFormComponent implements OnInit {
     return order ? 'Der Auftrag ist bestätigt, Nachfassen ist nicht mehr nötig.' : null;
   }
 
+  /** Angebot oder Auftrag noch ohne Preis („Neue Fahrt“ erlaubt das beim Angebot): So lässt er sich nicht festschreiben. */
+  private noPrice(): boolean {
+    const d = this.doc();
+    return !!d && ['angebot', 'auftragsbestaetigung'].includes(d.type) && !!d.lines?.length && d.lines.every((l) => Number(l.unit_price) === 0);
+  }
+
   /** „Festschreiben“ oben rechts: solange es nicht schon als nächster Schritt im Kasten steht */
   finalizeInHead(): boolean {
     if (this.readonly() || !this.canFinalize() || this.blockedByCancellation()) return false;
+    if (this.noPrice()) return false;
     if (!this.line().length) return true;
     return !!this.step() && this.step()!.action?.kind !== 'finalize' && !this.form.dirty && !this.finalizeBlocked() && !!this.doc()?.customer_id;
   }
@@ -277,7 +282,7 @@ export class DocumentFormComponent implements OnInit {
       }
       const q = d.journey?.quote;
       const outdated = q?.draft_id === d.id && q.pending > 0 && this.canPlan();
-      return draftStep({ type: d.type, dirty, hasCustomer, canFinalize: this.canFinalize(), outdatedJourney: outdated ? d.journey!.id : null });
+      return draftStep({ type: d.type, dirty, hasCustomer, canFinalize: this.canFinalize(), outdatedJourney: outdated ? d.journey!.id : null, noPrice: this.noPrice() });
     }
     if (d.journey) return journeyStep(d.journey, { plan: this.canPlan(), book: this.canBook() });
     return paymentStep({ id: d.id, type: d.type, number: d.number, payment_state: d.payment?.state ?? null }, this.canBook());
@@ -294,7 +299,7 @@ export class DocumentFormComponent implements OnInit {
         if (a.link![0] !== '/belege') return void this.router.navigate(a.link!, { queryParams: a.queryParams });
         return a.link![1] === this.id ? this.startPayment() : void this.openDocument(a.link![1], null, a.fragment);
       default: {
-        const field = document.getElementById('customerSearch');
+        const field = document.getElementById(a.kind === 'price' ? 'price0' : 'customerSearch');
         field?.focus({ preventScroll: true });
         field?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       }
@@ -372,7 +377,7 @@ export class DocumentFormComponent implements OnInit {
   }
 
   isInvoiceType = computed(() => !!this.types().find((t) => t.value === this.typeValue())?.invoice);
-  typeValue = signal<DocumentTypeValue>('angebot');
+  typeValue = signal<DocumentTypeValue>('rechnung');
 
   /** Steuersätze der Einstellungen. Ein Satz, der dort nicht (mehr) steht, bleibt an seiner Position wählbar. */
   taxOptions(current: number | string | null): { rate: number; label: string }[] {
@@ -489,8 +494,6 @@ export class DocumentFormComponent implements OnInit {
       this.load(id);
       return;
     }
-    const type = this.route.snapshot.queryParamMap.get('type') as DocumentTypeValue | null;
-    if (type) this.form.controls.type.setValue(type, { emitEvent: false });
     this.typeValue.set(this.form.controls.type.value);
     this.addLine();
     this.form.markAsPristine();

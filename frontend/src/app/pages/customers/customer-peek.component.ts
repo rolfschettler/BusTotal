@@ -35,7 +35,7 @@ const TYPE_LABELS: Record<DocumentTypeValue, string> = {
 
       <div class="d-flex flex-wrap gap-2">
         <button type="button" class="btn btn-primary" (click)="opened.emit(c.id)">Kunde öffnen</button>
-        @if (canPlan() && !c.deleted_at) { <a class="btn btn-outline-secondary" routerLink="/reisen/neu" [queryParams]="{ kunde: c.id }">Neue Reise</a> }
+        @if (canPlan() && !c.deleted_at) { <a class="btn btn-outline-secondary" routerLink="/fahrtauftraege/neu" [queryParams]="{ kunde: c.id }">Neue Fahrt</a> }
       </div>
 
       <h3 class="peek-title">Neueste Belege</h3>

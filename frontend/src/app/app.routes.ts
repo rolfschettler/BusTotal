@@ -70,6 +70,13 @@ export const routes: Routes = [
             loadComponent: () => import('./pages/trip-orders/trip-order-list.component').then((m) => m.TripOrderListComponent),
           },
           {
+            // Einzelne Fahrt: Angebot oder Auftrag, dieselben Rechte wie bei Belegen
+            path: 'neu',
+            canDeactivate: [unsavedGuard],
+            data: { help: 'fahrten#neue-fahrt' },
+            loadComponent: () => import('./pages/trip-orders/new-trip.component').then((m) => m.NewTripComponent),
+          },
+          {
             path: 'regelmaessig',
             canDeactivate: [unsavedGuard],
             canActivate: [roleGuard('admin', 'disponent')],

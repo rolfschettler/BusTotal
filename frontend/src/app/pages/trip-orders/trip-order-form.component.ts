@@ -18,7 +18,7 @@ import { useFormPage } from '../../core/form-page';
 import { httpErrorText } from '../../core/http-error';
 import { ListMemory } from '../../core/list-memory.service';
 import { PrintPreviewService } from '../../core/print-preview.service';
-import { AvailabilityResult, TripOrder, TripOrderBoarding, TripOrderInput, TripOrderService, statusBadge, tripStepLink } from '../../core/trip-order.service';
+import { AvailabilityResult, CreatedTrip, TripOrder, TripOrderBoarding, TripOrderInput, TripOrderService, statusBadge, tripStepLink } from '../../core/trip-order.service';
 import { VehicleChoice, VehicleService } from '../../core/vehicle.service';
 import { HelpLinkComponent } from '../../help/help-link.component';
 
@@ -80,6 +80,9 @@ export class TripOrderFormComponent implements OnInit {
   /** Jemand anders hat zwischenzeitlich eingeteilt: Dann hilft nur, den neuen Stand zu laden. */
   conflict = signal(false);
   message = signal<{ ok: boolean; text: string } | null>(null);
+  /** Kommt man von „Neue Fahrt“: was gerade entstanden ist. Nur an dem Auftrag, der sich dabei geöffnet hat. */
+  private fresh = (this.router.getCurrentNavigation()?.extras.state?.['created'] as CreatedTrip | undefined) ?? null;
+  created = signal<CreatedTrip | null>(null);
   fieldErrors = signal<Record<string, string>>({});
   saving = signal(false);
   issuing = signal(false);
@@ -146,6 +149,8 @@ export class TripOrderFormComponent implements OnInit {
       this.id = p.get('id') ?? '';
       this.memory.follow(KEY, this.id);
       this.message.set(null);
+      this.created.set(this.fresh?.trip_order_ids[0] === this.id ? this.fresh : null);
+      this.fresh = null;
       this.load();
     });
   }

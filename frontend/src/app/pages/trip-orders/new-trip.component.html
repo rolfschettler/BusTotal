@@ -1,0 +1,115 @@
+<!-- Formular-Muster, siehe docs/ClaudeCodePatterns/EditFormPattern.md. Die Optik kommt aus src/styles/_edit-form.scss. -->
+<div class="form-head">
+  <button type="button" class="btn btn-sm btn-outline-secondary" (click)="back()">
+    <i class="bi bi-chevron-left" aria-hidden="true"></i> Zurück
+  </button>
+  <h1>Neue Fahrt</h1>
+  <app-help-link topic="fahrten" anchor="neue-fahrt" label="Neue Fahrt" />
+</div>
+
+<div class="form-cols">
+<div>
+  @if (error(); as e) {
+    <div class="alert alert-danger py-2" role="alert">{{ e }}</div>
+  }
+
+  <form id="newTripForm" class="form-area" (ngSubmit)="save()" #marks="appFormErrors" [(appFormErrors)]="errors" novalidate>
+    <section class="form-section form-core">
+      <h2 class="section-title">Fahrt</h2>
+      <div class="row g-3">
+        <div class="col-12">
+          <label class="form-label" for="nCustomer">Kunde <span class="text-danger">*</span></label>
+          <app-customer-picker inputId="nCustomer" [customer]="customer()" [error]="errors()['customer_id']" (picked)="pickCustomer($event)" (cleared)="customer.set(null)" />
+        </div>
+        <div class="col-12 col-lg-6">
+          <label class="form-label" for="nPickup">Abholort</label>
+          <input id="nPickup" data-field="pickup_place" name="pickup" class="form-control" maxlength="255" autocomplete="off" [(ngModel)]="pickup" />
+        </div>
+        <div class="col-12 col-lg-6">
+          <label class="form-label" for="nDestination">Ziel <span class="text-danger">*</span></label>
+          <input id="nDestination" data-field="destination" name="destination" class="form-control" maxlength="255" autocomplete="off" [(ngModel)]="destination" />
+        </div>
+        <div class="col-12 col-lg-4">
+          <label class="form-label" for="nFrom">Abreise <span class="text-danger">*</span></label>
+          <input id="nFrom" data-field="date_from" name="from" type="date" class="form-control" [ngModel]="from" (ngModelChange)="fromChanged($event)" />
+        </div>
+        <div class="col-12 col-lg-4">
+          <label class="form-label" for="nTo">Rückkehr <span class="text-danger">*</span></label>
+          <input id="nTo" data-field="date_to" name="to" type="date" class="form-control" [ngModel]="to" (ngModelChange)="toChanged($event)" />
+          <div class="form-text">Tagesfahrt: derselbe Tag.</div>
+        </div>
+        <div class="col-12 col-lg-4">
+          <label class="form-label" for="nBuses">Anzahl Busse <span class="text-danger">*</span></label>
+          <input id="nBuses" data-field="buses" name="buses" type="number" min="1" max="20" step="1" class="form-control" [ngModel]="buses()" (ngModelChange)="buses.set($event)" />
+        </div>
+      </div>
+    </section>
+
+    <section class="form-section">
+      <h2 class="section-title" id="nConfirmed">Hat der Kunde schon zugesagt?</h2>
+      <div role="radiogroup" aria-labelledby="nConfirmed">
+        <div class="form-check mb-2">
+          <input class="form-check-input" type="radio" name="confirmed" id="nNo" [value]="false" [ngModel]="confirmed()" (ngModelChange)="confirmed.set(false); marks.clear('price')" />
+          <label class="form-check-label" for="nNo">Nein, er bekommt zuerst ein Angebot</label>
+        </div>
+        <div class="form-check">
+          <input class="form-check-input" type="radio" name="confirmed" id="nYes" [value]="true" [ngModel]="confirmed()" (ngModelChange)="confirmed.set(true)" />
+          <label class="form-check-label" for="nYes">Ja, die Fahrt ist fest</label>
+        </div>
+      </div>
+    </section>
+
+    <section class="form-section">
+      <h2 class="section-title">Preis</h2>
+      <div class="row g-2">
+        <div class="col-12 col-lg-6">
+          <label class="form-label" for="nPrice">Preis netto für alle Busse (€) @if (confirmed()) { <span class="text-danger">*</span> }</label>
+          <input id="nPrice" data-field="price" name="price" type="number" step="0.01" min="0" class="form-control" [(ngModel)]="price" />
+          @if (!confirmed()) { <div class="form-text">Noch offen? Dann tragen Sie ihn später im Angebot ein.</div> }
+        </div>
+        <div class="col-12 col-lg-6">
+          <label class="form-label" for="nKind">Fahrtart</label>
+          <select id="nKind" data-field="trip_kind" name="tripKind" class="form-select" [(ngModel)]="tripKind">
+            @for (k of tripKinds(); track k.value) { <option [value]="k.value">{{ k.label }}</option> }
+          </select>
+          <div class="form-text">Bestimmt den Steuersatz.</div>
+        </div>
+      </div>
+    </section>
+  </form>
+
+  <div class="form-bar">
+    <button type="submit" form="newTripForm" class="btn btn-primary" [disabled]="saving()">
+      @if (saving()) { <span class="spinner-border spinner-border-sm me-2"></span> }
+      {{ saving() ? 'Legt an …' : confirmed() ? 'Auftrag anlegen' : 'Angebot erstellen' }}<kbd>Strg+S</kbd>
+    </button>
+    <button type="button" class="btn btn-outline-secondary" [disabled]="saving() || !dirty" [attr.title]="dirty ? null : 'Keine Eingaben zum Verwerfen'" (click)="reset()">Verwerfen</button>
+  </div>
+</div>
+
+<aside class="form-side">
+  <div class="side-panel">
+    <h2>Das passiert danach</h2>
+    <ul class="d-flex flex-column gap-2">
+      @if (confirmed()) {
+        <li>Die Auftragsbestätigung für den Kunden wird erstellt und gleich festgeschrieben. Sie bekommt ihre Nummer und lässt sich danach nur noch mit „Auftrag ändern“ ändern.</li>
+        <li>
+          {{ buses() > 1 ? 'Es entstehen ' + buses() + ' Fahrtaufträge, je Bus einer.' : 'Der Fahrtauftrag öffnet sich.' }}
+          {{ canPlan() ? 'Dort tragen Sie Uhrzeiten, Bus und Fahrer ein.' : 'Uhrzeiten, Bus und Fahrer trägt dort der Disponent ein.' }}
+        </li>
+        <li>Nach der Fahrt entsteht daraus die Rechnung.</li>
+      } @else {
+        <li>Das Angebot öffnet sich als Entwurf. Sie prüfen es und schicken es dem Kunden.</li>
+        <li>Sagt der Kunde zu, erstellen Sie daraus die Auftragsbestätigung.</li>
+        <li>Ist sie festgeschrieben, {{ buses() > 1 ? 'entstehen ' + buses() + ' Fahrtaufträge' : 'entsteht der Fahrtauftrag' }} von selbst.</li>
+      }
+    </ul>
+  </div>
+  @if (canPlan()) {
+    <div class="side-panel text-body-secondary">
+      Mehrere Strecken, zum Beispiel mit Ausflügen vor Ort, oder ein Preis nach Kilometern? Dafür gibt es <a routerLink="/reisen/neu">Neue Reise planen</a>.
+      Fahrten, die sich wiederholen, legen Sie als <a routerLink="/fahrtauftraege/regelmaessig">Regelmäßige Fahrten</a> an.
+    </div>
+  }
+</aside>
+</div>

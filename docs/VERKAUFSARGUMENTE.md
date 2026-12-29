@@ -44,7 +44,7 @@ Zusagen (die Software ersetzt keine Beratung). Der Produktname steht hier bewuss
 
 ## Aus früheren Etappen
 - **Anzahlung und Endrechnung (4a):** Abgezogen wird nur, was wirklich eingegangen ist; die Software führt per Taste zur Lösung, wenn
-  eine Anzahlung noch offen ist, und weist bei „Neuer Beleg“ auf Aufträge hin, die noch nicht abgerechnet sind.
+  eine Anzahlung noch offen ist, und weist bei „Rechnung ohne Fahrt“ auf Aufträge hin, die noch nicht abgerechnet sind.
 
 ## Überblick: zu tun, erledigt, nachfassen (festgehalten 2026-12-09)
 

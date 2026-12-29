@@ -6,7 +6,7 @@ Hier erstellen Sie Angebote, Auftragsbestätigungen und Rechnungen. Der Bereich 
 
 Unter **Belege** sehen Sie zuerst die **Vorgänge**. Jede Zeile ist eine Fahrt mit allem, was dazugehört: links Abfahrt, Fahrtziel und Kunde, daneben **Angebot**, **Auftrag**, **Fahrtauftrag** und **Rechnung** immer an derselben Stelle, rechts der **nächste Schritt**. Oben wechseln Sie zwischen **Vorgänge** und [Einzelne Belege](#belegliste).
 
-Ein Vorgang ist eine [Reise](#reise) mit allen ihren Belegen und Fahrtaufträgen. Auch ein Angebot oder eine Auftragsbestätigung, die Sie mit **Neuer Beleg** anlegen, bekommt eine Reise. Nur eine **Rechnung ohne Auftrag** und eine Monatsrechnung stehen für sich.
+Ein Vorgang ist eine [Reise](#reise) mit allen ihren Belegen und Fahrtaufträgen. Auch ein Angebot oder eine Auftragsbestätigung, die Sie mit [Neue Fahrt](/hilfe/fahrten#neue-fahrt) anlegen, bekommt eine Reise. Nur eine **Rechnung ohne Auftrag** und eine Monatsrechnung stehen für sich.
 
 - **So lesen Sie die Spalten:** Ein Haken heißt erledigt, fett steht, was noch zu tun ist, überfällige Beträge sind rot. Unter *Auftrag* stehen auch die Anzahlungen. Bei mehreren Bussen steht unter *Fahrtauftrag* zum Beispiel „1 von 2 geplant“. Stornierte und ersetzte Belege erscheinen nur als kleiner Hinweis.
 - **Nächster Schritt:** Die Taste führt dorthin, wo es weitergeht, zum Beispiel zum Festschreiben, zum Fahrtauftrag oder zum Zahlungseingang. Ist der Auftrag beim Fahrer, steht darüber, ab wann Sie die Fahrt rückerfassen können. Sie sehen nur Schritte, die Ihr Benutzerkonto ausführen darf. Eine von Hand angelegte Rechnung steht als eigener Vorgang in der Liste, siehe [Folgebelege und Rechnung](#rechnung-nach-ab).
@@ -53,13 +53,13 @@ Diese Ansicht zeigt je Beleg eine Zeile, etwa wenn Sie eine bestimmte Rechnungsn
 
 ## Beleg anlegen {#beleg-anlegen}
 
-Ein **Angebot** entsteht auf drei Wegen: **aus einer Reise** (empfohlen bei Reisen mit mehreren Strecken: Sie planen unter [Reisen](#reisen) Hinfahrt, Fahrten vor Ort und Rückfahrt, dann erstellen Sie das Angebot daraus), **direkt aus einer Tour** über die [Streckenplanung](/hilfe/strecken#angebot-aus-tour) (Knopf **Angebot erstellen**, der Kurzweg für eine einzelne Fahrt) oder **ohne Strecke** hier unter **Belege › Neuer Beleg** (Sie tragen die Positionen selbst ein). Alle Wege ergeben denselben Beleg. Der Weg im Einzelnen: [Angebot erstellen](/hilfe/fahrten#angebot).
+Ein **Angebot** entsteht auf drei Wegen: **aus einer Reise** (empfohlen bei Reisen mit mehreren Strecken: Sie planen unter [Reisen](#reisen) Hinfahrt, Fahrten vor Ort und Rückfahrt, dann erstellen Sie das Angebot daraus), **direkt aus einer Tour** über die [Streckenplanung](/hilfe/strecken#angebot-aus-tour) (Knopf **Angebot erstellen**, mit Preisvorschlag) oder **ohne Strecke** mit [Neue Fahrt](/hilfe/fahrten#neue-fahrt) (Sie geben den Preis selbst an). Alle Wege ergeben denselben Beleg. Der Weg im Einzelnen: [Angebot erstellen](/hilfe/fahrten#angebot).
 
-Wählen Sie **Neuer Beleg**, dann die Belegart und den Kunden. Die Belegarten:
+So entstehen die Belegarten:
 
-- **Angebot** und **Auftragsbestätigung**
-- Die **Anzahlungsrechnung** steht hier nicht zur Auswahl: Sie entsteht aus der [Auftragsbestätigung](#rechnung-nach-ab), damit die Rechnung sie später abzieht.
-- **Rechnung**
+- **Angebot** und **Auftragsbestätigung**: mit **Neue Fahrt** oder auf der Reise.
+- **Anzahlungsrechnung**: aus der [Auftragsbestätigung](#rechnung-nach-ab), damit die Rechnung sie später abzieht.
+- **Rechnung**: aus der Auftragsbestätigung. Nur was zu keiner Fahrt gehört, zum Beispiel eine Stornogebühr, legen Sie unter Belege mit **Rechnung ohne Fahrt** selbst an.
 - **Stornorechnung** legen Sie nicht selbst an, sie entsteht beim [Stornieren](#stornieren). Sie heißt bewusst nicht „Gutschrift“: Im Steuerrecht ist eine Gutschrift die Abrechnung des Leistungsempfängers, eine Stornierung ist eine Stornorechnung.
 
 Die Belegart lässt sich nach dem Anlegen nicht mehr ändern. Jeder Beleg besteht aus Kopfdaten, Positionen und Texten:
@@ -140,7 +140,7 @@ Unter **Reisen** sehen Sie alle [Reisen](#reise) auf einen Blick. Mit **Neue Rei
 Findet eine Reise nicht statt, öffnen Sie sie und klicken in der rechten Spalte auf **Reise absagen** (Administrator und Disponent). Sind alle Fahrten rückerfasst, hat die Reise stattgefunden, und die Taste fehlt. Ein Fenster zeigt vorher, was geschieht:
 
 - Alle **Fahrtaufträge**, die noch nicht rückerfasst sind, werden mit abgesagt, auch schon ausgegebene. **Informieren Sie die Fahrer und Fremdunternehmer selbst**, die Software verschickt nichts. Das Fahrer-PDF trägt den Hinweis „ABGESAGT“.
-- Ist schon **Geld eingegangen** (Anzahlung oder Rechnung), stehen die Beträge im Fenster. Sie werden nicht automatisch zurückgezahlt oder verrechnet: Eine Rückzahlung buchen Sie bei den [Zahlungen](#zahlungen) des Belegs. Eine Stornogebühr stellen Sie über **Neuer Beleg** als Rechnung.
+- Ist schon **Geld eingegangen** (Anzahlung oder Rechnung), stehen die Beträge im Fenster. Sie werden nicht automatisch zurückgezahlt oder verrechnet: Eine Rückzahlung buchen Sie bei den [Zahlungen](#zahlungen) des Belegs. Eine Stornogebühr stellen Sie unter Belege mit **Rechnung ohne Fahrt**.
 - Sie geben an, **wann** abgesagt wurde, und den **Grund**.
 
 Die Reise und alle Belege bleiben erhalten. Die Reise steht danach unter **Abgesagt**. Strecken lassen sich nicht mehr ändern, und Angebot, Auftragsbestätigung und Anzahlungsrechnung lassen sich nicht mehr erstellen oder festschreiben. Rechnungen und Stornorechnungen bleiben möglich.
@@ -336,7 +336,7 @@ Die Software legt einen neuen **Entwurf** an und übernimmt Kunde, Texte und Pos
 | Auftragsbestätigung | die Anzahlungsrechnung (eine, freiwillig) |
 | Auftragsbestätigung | die Rechnung (eine) |
 
-**Die Rechnung beginnt beim Auftrag.** Nur so wird eine Anzahlung abgezogen. Wählen Sie unter **Belege › Neuer Beleg** die Belegart **Rechnung** und einen Kunden mit noch nicht abgerechnetem Auftrag, steht oben ein Hinweis mit der Taste **Rechnung zu diesem Auftrag erstellen**. Für etwas, das zu keinem Auftrag gehört (zum Beispiel eine Stornogebühr), füllen Sie das Formular einfach weiter aus. Eine so angelegte Rechnung zieht keine Anzahlung ab.
+**Die Rechnung beginnt beim Auftrag.** Nur so wird eine Anzahlung abgezogen. Wählen Sie unter **Belege › Rechnung ohne Fahrt** einen Kunden mit noch nicht abgerechnetem Auftrag, steht oben ein Hinweis mit der Taste **Rechnung zu diesem Auftrag erstellen**. Für etwas, das zu keinem Auftrag gehört (zum Beispiel eine Stornogebühr), füllen Sie das Formular einfach weiter aus. Eine so angelegte Rechnung zieht keine Anzahlung ab.
 
 Bei einer **Reise** übernimmt die Rechnung die Beträge des Auftrags. Was unterwegs dazugekommen ist, steht im Kasten [Aus der Fahrt](#aus-der-fahrt).
 

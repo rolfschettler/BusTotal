@@ -58,6 +58,13 @@
 
 <div class="form-cols">
 <div>
+  @if (!message() && created(); as c) {
+    <div class="alert alert-success py-2" role="status">
+      Auftrag angelegt{{ c.trip_order_ids.length > 1 ? ', mit ' + c.trip_order_ids.length + ' Fahrtaufträgen. Das ist Bus ' + order()?.bus_no : '' }}.
+      Für den Kunden: <a [routerLink]="['/belege', c.document_id]">Auftragsbestätigung {{ c.number }}</a>.
+      @if (c.trip_order_ids.length > 1) { Für die anderen Busse: <a routerLink="/fahrtauftraege" [queryParams]="{ journey_id: order()?.journey_id }">alle Fahrtaufträge dieser Fahrt</a>. }
+    </div>
+  }
   @if (message(); as m) {
     <div class="alert py-2" [class.alert-success]="m.ok" [class.alert-danger]="!m.ok" role="status">
       {{ m.text }}

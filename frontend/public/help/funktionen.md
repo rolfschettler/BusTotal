@@ -57,6 +57,7 @@ Diese Seite zeigt, was {{app}} für Ihr Busunternehmen leistet: **von der Streck
 ## Reisevorhaben, Fahrtauftrag und Rückerfassung {#reisevorhaben}
 
 **Verfügbar**
+- **Neue Fahrt:** Eine einzelne Fahrt legen Sie auf **einer Seite** an, als Angebot oder nach der Zusage gleich als Auftrag. Auftragsbestätigung, Reise und je Bus ein Fahrtauftrag entstehen von selbst, siehe [Neue Fahrt](/hilfe/fahrten#neue-fahrt).
 - **Reisevorhaben:** Eine Reise besteht aus **Hinfahrt, Fahrten vor Ort am Reiseziel und Rückfahrt**, je mit einem oder mehreren Fahrzeugtypen. Sie bündelt Angebot, Auftrag, Anzahlung und Rechnung. Sie planen sie unter **Reisen › Neue Reise planen** Strecke für Strecke; das Angebot erstellen Sie daraus und gleichen es bei Änderungen an einer Strecke ab. Der Kurzweg „Angebot erstellen“ in der Streckenplanung legt die Reise für eine einzelne Fahrt von selbst an. Die Seite **Reisen** ist der Ort der Planung und zeigt Strecken, Belege, Stand und den nächsten Schritt. Einen Überblick über den Aufbau gibt [So ist die Software aufgebaut](/hilfe/fahrten#konzept). Regelmäßige Fahrten (Werksverkehr) brauchen keine Reise.
 
 - **Reise absagen und abschließen:** Eine Absage mit Datum und Grund sagt die offenen Fahrtaufträge mit ab, zeigt schon eingegangene Beträge und lässt sich zurücknehmen. Belege bleiben erhalten. Die Reisenliste zeigt Laufende, Abgeschlossene (von selbst, sobald vorbei und bezahlt oder vom Kunden abgelehnt) und Abgesagte getrennt. Siehe [Reise absagen](/hilfe/belege#reise-absagen).

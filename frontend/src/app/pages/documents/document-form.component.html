@@ -31,7 +31,7 @@
       </p>
     }
   } @else {
-    <h1>{{ id ? 'Beleg' : 'Neuer Beleg' }}</h1>
+    <h1>{{ id ? 'Beleg' : 'Rechnung ohne Fahrt' }}</h1>
   }
   <!-- Alles, was man mit dem Beleg tun kann. Nur der nächste Schritt steht im Kasten darunter; ohne Kasten ist er hier die gefüllte Taste ganz rechts. -->
   @if (id && doc()) {
@@ -117,11 +117,10 @@
   </div>
 }
 
-@if (!id && typeValue() === 'angebot' && canPlan()) {
+@if (!id) {
   <div class="alert alert-info py-2" role="note">
-    Sie legen dieses Angebot <strong>von Hand</strong> an. Für eine Fahrt mit Strecken und Preisvorschlag planen Sie eine
-    <a routerLink="/reisen/neu">neue Reise</a> (Strecke für Strecke) oder berechnen eine einzelne Tour in der <a routerLink="/streckenplanung">Streckenplanung</a>.
-    <app-help-link topic="fahrten" anchor="angebot" label="Zwei Wege zum Angebot" />
+    Für eine Rechnung, zu der es hier keine Fahrt gibt, zum Beispiel eine Stornogebühr. Angebot oder Auftrag legen Sie mit <a routerLink="/fahrtauftraege/neu">Neue Fahrt</a> an,
+    die Rechnung entsteht dann aus dem Auftrag.
   </div>
 }
 
@@ -371,16 +370,14 @@
       <section class="form-section">
         <h2 class="section-title">Beleg</h2>
         <div class="row g-2">
-          <div class="col-12 col-lg-4">
-            <label class="form-label" for="type">Belegart</label>
-            <select class="form-select" id="type" formControlName="type">
-              @if (id) {
+          @if (id) {
+            <div class="col-12 col-lg-4">
+              <label class="form-label" for="type">Belegart</label>
+              <select class="form-select" id="type" formControlName="type">
                 @for (t of types(); track t.value) { <option [value]="t.value">{{ t.label }}</option> }
-              } @else {
-                @for (t of creatable(); track t.value) { <option [value]="t.value">{{ t.label }}</option> }
-              }
-            </select>
-          </div>
+              </select>
+            </div>
+          }
 
           @if (['angebot', 'auftragsbestaetigung', 'rechnung'].includes(typeValue())) {
             <div class="col-12 col-lg-4">

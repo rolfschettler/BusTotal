@@ -38,7 +38,8 @@
     <button type="button" class="btn btn-outline-secondary" (click)="refresh()" [disabled]="loading()" title="Liste neu laden">
       <i class="bi bi-arrow-clockwise me-1" aria-hidden="true"></i>Aktualisieren
     </button>
-    <a routerLink="/belege/neu" class="btn btn-primary"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Neuer Beleg</a>
+    <a routerLink="/belege/neu" class="btn btn-outline-secondary" title="Zum Beispiel eine Stornogebühr. Die Rechnung zu einer Fahrt entsteht aus ihrem Auftrag."><i class="bi bi-receipt me-1" aria-hidden="true"></i>Rechnung ohne Fahrt</a>
+    <a class="btn btn-primary" routerLink="/fahrtauftraege/neu"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Neue Fahrt</a>
   </div>
 </div>
 
@@ -133,7 +134,7 @@
             } @else if (shownQuery() || from || to) {
               Kein Vorgang passt zu Suche und Zeitraum in dieser Ansicht.
             } @else {
-              Noch keine Vorgänge in dieser Ansicht. Ein Vorgang entsteht mit einer <a routerLink="/reisen/neu">neuen Reise</a> oder einem neuen Beleg.
+              Noch keine Vorgänge in dieser Ansicht. Ein Vorgang entsteht mit einer <a routerLink="/fahrtauftraege/neu">neuen Fahrt</a>.
             }
           </td>
         </tr>

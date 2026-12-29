@@ -7,7 +7,7 @@ export interface StepAction {
    * `quote`: Angebot oder Auftrag aus den Strecken erstellen, aktualisieren oder neu fassen; `order` und `invoice`: Folgebeleg aus
    * `documentId`; `link`: dorthin wechseln; die übrigen gibt es nur im Entwurf eines Belegs.
    */
-  kind: 'customer' | 'save' | 'finalize' | 'quote' | 'order' | 'invoice' | 'link';
+  kind: 'customer' | 'price' | 'save' | 'finalize' | 'quote' | 'order' | 'invoice' | 'link';
   label: string;
   icon: string;
   documentId?: string;

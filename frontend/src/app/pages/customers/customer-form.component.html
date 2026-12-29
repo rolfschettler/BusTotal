@@ -14,7 +14,7 @@
       @if (!archived()) {
         <button type="button" class="btn btn-outline-secondary" (click)="archive()"><i class="bi bi-archive me-1" aria-hidden="true"></i>Archivieren</button>
         @if (canPlan()) {
-          <a class="btn btn-primary" routerLink="/reisen/neu" [queryParams]="{ kunde: c.id }"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Neue Reise</a>
+          <a class="btn btn-primary" routerLink="/fahrtauftraege/neu" [queryParams]="{ kunde: c.id }"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Neue Fahrt</a>
         }
       } @else if (isAdmin()) {
         <button type="button" class="btn btn-outline-secondary" (click)="restore()"><i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i>Wiederherstellen</button>

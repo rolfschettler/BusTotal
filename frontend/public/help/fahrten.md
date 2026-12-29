@@ -53,11 +53,11 @@ Die Touren „München – Wien“ und „Wien – München“ liegen im Archiv 
 | **Fahrzeuge** | Was auf einer Strecke fährt: **Typ und Anzahl**. Das konkrete Fahrzeug und die Fahrer wählt später der Disponent. | Streckenplanung, Beleg |
 | **Beleg** | Angebot, Auftragsbestätigung, Anzahlungsrechnung, Rechnung (und Storno). Jeder Beleg hängt an der Reise (außer Rechnungen ohne Fahrt und Monatsrechnungen); ein festgeschriebener ist **unveränderlich** und trägt die **Fahrtbeschreibung**, wie sie beim Festschreiben galt. | **Belege**, Linienplan oben im Beleg |
 
-**Der rote Faden:** Sie legen eine **Reise** an und fügen ihr Strecke für Strecke hinzu: Hinfahrt, Fahrten vor Ort, Rückfahrt. Jede Strecke bearbeiten Sie in der Streckenplanung: berechnen, aus einer Vorlage übernehmen oder ohne Route eintragen. Aus den Strecken erstellen Sie das **Angebot**; ändern Sie später eine Strecke, gleicht **Angebot aktualisieren** ihre Positionen ab. Das Angebot wird zur Auftragsbestätigung und zur Rechnung, alles bleibt in **einer** Reise. Für eine **einzelne Fahrt** gibt es den **Kurzweg**: Tour berechnen, **Angebot erstellen**, dabei entsteht die Reise mit ihrer ersten Strecke. Die Seite **Reisen** zeigt zu jedem Zeitpunkt, wo die Reise steht und was als Nächstes zu tun ist.
+**Der rote Faden:** Sie legen eine **Reise** an und fügen ihr Strecke für Strecke hinzu: Hinfahrt, Fahrten vor Ort, Rückfahrt. Jede Strecke bearbeiten Sie in der Streckenplanung: berechnen, aus einer Vorlage übernehmen oder ohne Route eintragen. Aus den Strecken erstellen Sie das **Angebot**; ändern Sie später eine Strecke, gleicht **Angebot aktualisieren** ihre Positionen ab. Das Angebot wird zur Auftragsbestätigung und zur Rechnung, alles bleibt in **einer** Reise. Für eine **einzelne Fahrt** nehmen Sie [Neue Fahrt](#neue-fahrt): eine Seite ausfüllen, die Reise entsteht im Hintergrund. Brauchen Sie dafür einen Preisvorschlag, berechnen Sie die Tour und wählen **Angebot erstellen**. Die Seite **Reisen** zeigt zu jedem Zeitpunkt, wo die Reise steht und was als Nächstes zu tun ist.
 
 **Gut zu wissen:**
 - Eine Änderung an einer Tour im Archiv ändert **keinen** festgeschriebenen Beleg. Beim Festschreiben wird der Stand im Beleg festgehalten.
-- Auch ein **von Hand** angelegtes Angebot (Pauschalpreis) bekommt eine Reise mit einer Strecke. So stehen auch diese Fahrten auf der Plantafel.
+- Auch eine mit **Neue Fahrt** angelegte Fahrt (Pauschalpreis) bekommt eine Reise mit einer Strecke. Sie müssen die Reise nie selbst anlegen. So stehen auch diese Fahrten auf der Plantafel.
 - Mit der Auftragsbestätigung entsteht **je Bus ein Fahrtauftrag** mit allen Strecken, die er fährt, siehe [Schritt 5](#fahrt).
 - **Nach der Fahrt** tragen Sie die [Rückerfassung](#rueckerfassung) ein (Schritt 6). Die Rechnung schlägt daraus vor, was dazugehört, siehe [Aus der Fahrt](/hilfe/belege#aus-der-fahrt).
 
@@ -86,7 +86,7 @@ Bevor Sie das erste Angebot schreiben, richtet der **Administrator** diese Dinge
 |---|---|---|---|
 | 0 | Einmal einrichten | **Einstellungen**, Fuhrpark, Fahrer, Kunden | Verfügbar |
 | 1 | Tour planen und im Tour-Archiv speichern | Menü **Streckenplanung** (Archiv: **Tour-Archiv**, Überblick: **Reisen**) | Verfügbar |
-| 2 | Angebot erstellen, **zwei Wege** | **A:** Streckenplanung › **Angebot erstellen**. **B:** Belege › **Neuer Beleg** (ohne Strecke) | Verfügbar |
+| 2 | Angebot erstellen, **zwei Wege** | **A:** Streckenplanung › **Angebot erstellen**. **B:** [Neue Fahrt](#neue-fahrt) (ohne Strecke, auch gleich als Auftrag) | Verfügbar |
 | 3 | Auftrag bestätigen | Im festgeschriebenen Angebot: **Auftragsbestätigung erstellen** | Verfügbar |
 | 4 | Anzahlung verlangen (optional) | **Anzahlungsrechnung erstellen** | Verfügbar |
 | 5 | Fahrt durchführen | **Fahrtaufträge**: Ziel und Uhrzeiten eintragen, Bus und Fahrer einteilen, ausgeben, Fahrer-PDF drucken | Verfügbar |
@@ -94,6 +94,20 @@ Bevor Sie das erste Angebot schreiben, richtet der **Administrator** diese Dinge
 | 7 | Rechnung schreiben | **Rechnung erstellen** aus dem Auftrag | Verfügbar |
 | 8 | Zahlung erfassen | Abschnitt **Zahlungen** in der Rechnung | Verfügbar |
 | 9 | Ändern und korrigieren | **Neues Angebot**, **Auftrag ändern**, Rechnung **Stornieren** | Verfügbar |
+
+## Neue Fahrt: der schnellste Weg {#neue-fahrt}
+
+**Wo:** die Taste **Neue Fahrt** oben rechts auf den Seiten **Fahrtaufträge**, **Reisen**, **Belege** und **Plantafel**, außerdem beim Kunden (er ist dann schon gewählt).
+
+1. Tragen Sie **Kunde**, **Ziel**, **Abreise** und **Rückkehr** ein, bei Bedarf **Abholort** und **Anzahl Busse**. Bei einer Tagesfahrt folgt die Rückkehr von selbst der Abreise.
+2. Beantworten Sie die Frage **Hat der Kunde schon zugesagt?**
+   - **Nein:** Mit **Angebot erstellen** öffnet sich das Angebot als Entwurf. Der Preis darf noch fehlen, Sie tragen ihn dann dort ein.
+   - **Ja:** Mit **Auftrag anlegen** wird die Auftragsbestätigung gleich festgeschrieben, und der Fahrtauftrag öffnet sich. Der Preis ist dafür Pflicht.
+3. Der **Preis** gilt netto für alle Busse zusammen. Die **Fahrtart** bestimmt den Steuersatz.
+
+**Was Sie danach sehen:** Nach einer Zusage gibt es **je Bus einen Fahrtauftrag**. Dort tragen Sie Uhrzeiten, Bus und Fahrer ein. Den Link zur Auftragsbestätigung für den Kunden finden Sie oben auf der Seite.
+
+**Wann ein anderer Weg besser passt:** Reisen mit mehreren Strecken planen Sie mit **Neue Reise planen**. Fahrten, die sich wiederholen, legen Sie als [Regelmäßige Fahrten](#regelmaessige-fahrten) an. Soll {{app}} den Preis aus der Strecke vorschlagen, beginnen Sie in der **Streckenplanung**.
 
 ## Schritt 1: Tour planen {#tour-planen}
 
@@ -114,12 +128,12 @@ Ein Angebot entsteht auf **drei Wegen**. Alle führen in dasselbe Beleg-Formular
 | | **Weg A: mit Strecke** | **Weg B: ohne Strecke** |
 |---|---|---|
 | **Wann** | Fahrt mit bekannter Strecke, Sie wollen einen Preisvorschlag | Pauschalpreis, Zusatzleistung oder eine Fahrt, die Sie nicht berechnen müssen |
-| **Wo** | **Streckenplanung**, dann **Angebot erstellen** | **Belege**, dann **Neuer Beleg** |
+| **Wo** | **Streckenplanung**, dann **Angebot erstellen** | **Neue Fahrt** |
 | **Wer** | Administrator und Disponent | Administrator, Disponent und Buchhaltung |
-| **Positionen** | automatisch aus Ihren Preisen (Fahrstrecke, Tagespauschale, Übernachtung, Zuschläge, Mindestpreis) | leer, Sie tragen sie selbst ein |
-| **Fahrtart und Steuersatz** | einmal gewählt, gilt für alle Positionen | je Position wählen |
-| **Betreff und Abreise** | werden aus Strecke und Abfahrt gefüllt (ohne Abfahrt tragen Sie die Abreise im Angebot ein) | leer |
-| **Kunde** | im Beleg wählen | im Beleg wählen |
+| **Positionen** | automatisch aus Ihren Preisen (Fahrstrecke, Tagespauschale, Übernachtung, Zuschläge, Mindestpreis) | eine Position mit Ihrem Preis, weitere ergänzen Sie im Angebot |
+| **Fahrtart und Steuersatz** | einmal gewählt, gilt für alle Positionen | einmal gewählt, je Position änderbar |
+| **Betreff und Abreise** | werden aus Strecke und Abfahrt gefüllt (ohne Abfahrt tragen Sie die Abreise im Angebot ein) | aus Ziel und Abreise |
+| **Kunde** | im Beleg wählen | auf der Seite **Neue Fahrt** wählen |
 
 ### Weg A: mit Strecke {#angebot-strecke}
 
@@ -150,15 +164,13 @@ Mehr dazu: [Mehrere Strecken und Fahrzeugtypen](/hilfe/belege#mehrere-strecken).
 
 ### Weg B: ohne Strecke {#angebot-hand}
 
-**Wo:** Menü **Belege**, oben rechts **Neuer Beleg**.
+**Wo:** die Taste **Neue Fahrt**, siehe [Neue Fahrt](#neue-fahrt).
 
-1. Lassen Sie die **Belegart** auf *Angebot*. Wählen Sie den **Kunden** (Suchfeld: Name, Nummer oder Ort, mindestens zwei Zeichen).
-2. Tragen Sie die **Abreise** ein (Pflicht), bei mehrtägigen Fahrten auch die **Rückkehr**, und den **Betreff**.
-3. Legen Sie die **Positionen** an: **Bezeichnung**, **Menge**, **Einheit**, **Einzelpreis (netto)**. Mit **Position hinzufügen** kommen weitere dazu.
-4. Wählen Sie je Position die **Fahrtart**. Der **Steuersatz** stellt sich passend ein ([Fahrtart und Steuersatz](/hilfe/belege#fahrtart)). Für Positionen, die keine Fahrt sind (Maut, Übernachtung), wählen Sie *Sonstiges* und den Satz von Hand.
-5. **Beleg anlegen**, dann wie bei Weg A: prüfen, **Speichern**, **Festschreiben**, **Drucken**.
-
-Das neue Angebot weist oben darauf hin, dass Sie es von Hand anlegen, und verlinkt auf „Neue Reise“ und die Streckenplanung.
+1. Füllen Sie die Seite aus, lassen Sie die Frage auf **Nein, er bekommt zuerst ein Angebot** und klicken Sie **Angebot erstellen**.
+2. Der Entwurf öffnet sich mit einer Position „Fahrt nach …“. Ändern Sie bei Bedarf **Betreff** und **Bezeichnung**.
+3. Mit **Position hinzufügen** kommen weitere Positionen dazu: **Bezeichnung**, **Menge**, **Einheit**, **Einzelpreis (netto)**.
+4. Prüfen Sie je Position die **Fahrtart**. Der **Steuersatz** stellt sich passend ein ([Fahrtart und Steuersatz](/hilfe/belege#fahrtart)). Für Positionen, die keine Fahrt sind (Maut, Übernachtung), wählen Sie *Sonstiges* und den Satz von Hand.
+5. Dann wie bei Weg A: prüfen, **Speichern**, **Festschreiben**, **Drucken**. Ohne Preis lässt sich das Angebot nicht festschreiben.
 
 ### Nach beiden Wegen {#angebot-danach}
 
@@ -349,7 +361,7 @@ Die **Rechnung** übernimmt diese Angaben auf Wunsch, auch den [Auslandsanteil](
 
 ## Schritt 7: Rechnung schreiben {#rechnung}
 
-**Wo:** auf der Reise oder in der festgeschriebenen Auftragsbestätigung mit **Rechnung erstellen**. Eine Anzahlung wird dabei abgezogen, siehe [Rechnung mit Anzahlung](/hilfe/belege#schlussrechnung). Nur was zu keinem Auftrag gehört, legen Sie unter **Belege › Neuer Beleg** an, siehe [Folgebelege und Rechnung](/hilfe/belege#rechnung-nach-ab).
+**Wo:** auf der Reise oder in der festgeschriebenen Auftragsbestätigung mit **Rechnung erstellen**. Eine Anzahlung wird dabei abgezogen, siehe [Rechnung mit Anzahlung](/hilfe/belege#schlussrechnung). Nur was zu keinem Auftrag gehört, legen Sie unter **Belege › Rechnung ohne Fahrt** an, siehe [Folgebelege und Rechnung](/hilfe/belege#rechnung-nach-ab).
 
 1. Prüfen Sie die übernommenen Positionen und ergänzen Sie die tatsächlichen Werte und Zusatzleistungen.
 2. Die **Abreise** ist Pflicht (bei mehrtägigen Fahrten mit **Rückkehr**). Auf der Rechnung steht sie als **Leistung**.

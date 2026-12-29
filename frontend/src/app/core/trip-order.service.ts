@@ -263,6 +263,27 @@ export interface TripOrderInput {
   base?: AssignmentBase;
 }
 
+/** „Neue Fahrt“: eine einzelne Fahrt. `confirmed`: Der Kunde hat zugesagt, sonst entsteht ein Angebot. */
+export interface NewTripInput {
+  customer_id: string;
+  pickup_place: string | null;
+  destination: string;
+  date_from: string;
+  date_to: string;
+  buses: number;
+  /** Netto für alle Busse; nur beim Angebot darf er fehlen */
+  price: number | null;
+  trip_kind: string;
+  confirmed: boolean;
+}
+
+/** Was daraus entstanden ist. Beim Angebot sind Nummer und Fahrtaufträge leer. */
+export interface CreatedTrip {
+  document_id: string;
+  number: string | null;
+  trip_order_ids: string[];
+}
+
 /** Eine Serie regelmäßiger Fahrten: je Datum entsteht ein Fahrtauftrag. */
 export interface SeriesInput {
   customer_id: string;
@@ -349,6 +370,10 @@ export class TripOrderService {
 
   issue(id: string) {
     return this.http.post<TripOrder>(`${this.base}/${id}/issue`, {});
+  }
+
+  createTrip(data: NewTripInput) {
+    return this.http.post<CreatedTrip>('/api/new-trip', data);
   }
 
   createSeries(data: SeriesInput) {

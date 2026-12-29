@@ -100,7 +100,7 @@ Alle gespeicherten Touren sehen Sie im Menü unter **Tour-Archiv**. Die Liste ze
 
 ## Angebot aus der Tour {#angebot-aus-tour}
 
-Dies ist der schnelle Weg für eine einzelne Fahrt. Für eine Reise mit mehreren Strecken planen Sie besser Strecke für Strecke auf der Reise, siehe [Strecke für eine Reise planen](#strecke-fuer-reise). Ein Angebot **ohne** Strecke legen Sie unter **Belege › Neuer Beleg** an, siehe [Angebot erstellen](/hilfe/fahrten#angebot).
+Dies ist der schnelle Weg für eine einzelne Fahrt. Für eine Reise mit mehreren Strecken planen Sie besser Strecke für Strecke auf der Reise, siehe [Strecke für eine Reise planen](#strecke-fuer-reise). Ein Angebot **ohne** Strecke legen Sie mit [Neue Fahrt](/hilfe/fahrten#neue-fahrt) an.
 
 Nach der Berechnung legt **Angebot erstellen** (oben rechts) aus der berechneten Tour ein Angebot als [Entwurf](/hilfe/belege#entwurf-und-festschreiben) an und öffnet es. Die Positionen schlägt die Software aus den [Preisen](/hilfe/einstellungen#preise) vor: Fahrstrecke, Fahrerzeit, Tagespauschale, Übernachtung und, falls nötig, ein Ausgleich auf den Mindestpreis.
 

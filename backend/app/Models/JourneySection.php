@@ -54,10 +54,16 @@ class JourneySection extends Model
         return $this->tour_data === null && $this->loaded_km === null;
     }
 
-    /** Art der Strecke für die Anzeige: Führt sie wieder zum Start, sind es Hin- und Rückfahrt in einem. */
+    /**
+     * Art der Strecke für die Anzeige: Führt sie wieder zum Start, sind es Hin- und Rückfahrt in einem. Eine Fahrt von Hand hat immer
+     * eine Rückkehr; sie ist Hin- und Rückfahrt, solange die Reise keine eigene Rückfahrt hat.
+     */
     public function kindLabel(): string
     {
-        return $this->kind === SectionKind::Hinfahrt && ! empty($this->tour_data['round_trip']) ? 'Hin und zurück' : $this->kind->label();
+        $both = $this->kind === SectionKind::Hinfahrt && (! empty($this->tour_data['round_trip'])
+            || ($this->isByHand() && ! self::where('journey_id', $this->journey_id)->where('kind', SectionKind::Rueckfahrt)->exists()));
+
+        return $both ? 'Hin und zurück' : $this->kind->label();
     }
 
     public function journey(): BelongsTo

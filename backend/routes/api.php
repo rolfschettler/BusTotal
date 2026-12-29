@@ -14,6 +14,7 @@ use App\Http\Controllers\Api\DocumentPaymentController;
 use App\Http\Controllers\Api\DriverAbsenceController;
 use App\Http\Controllers\Api\DriverController;
 use App\Http\Controllers\Api\DepotController;
+use App\Http\Controllers\Api\NewTripController;
 use App\Http\Controllers\Api\PricingController;
 use App\Http\Controllers\Api\ProcessController;
 use App\Http\Controllers\Api\RouteController;
@@ -274,6 +275,9 @@ Route::middleware(['no-maintenance', 'auth:sanctum', 'account.ok'])->group(funct
         Route::get('/{document}/contacts', [ContactNoteController::class, 'index']);
         Route::post('/{document}/contacts', [ContactNoteController::class, 'store']);
     });
+    // „Neue Fahrt“: Angebot oder Auftrag in einem Schritt (dieselben Rechte wie Angebot und Auftragsbestätigung)
+    Route::post('/new-trip', NewTripController::class)->middleware('role:admin,disponent,buchhaltung');
+
     Route::middleware('role:admin,buchhaltung')->prefix('documents')->group(function () {
         Route::post('/{document}/cancel', [DocumentController::class, 'cancel']);
         // Zahlungseingang und Rückzahlung buchen, Buchung stornieren (nie löschen)

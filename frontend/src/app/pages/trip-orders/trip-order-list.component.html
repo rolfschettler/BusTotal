@@ -35,13 +35,14 @@
     <button type="button" class="btn btn-outline-secondary" (click)="refresh()" [disabled]="loading()" title="Liste neu laden">
       <i class="bi bi-arrow-clockwise me-1" aria-hidden="true"></i>Aktualisieren
     </button>
+    <a class="btn btn-primary" routerLink="/fahrtauftraege/neu"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Neue Fahrt</a>
   </div>
   @if (journeyId()) {
     <div class="list-note">Nur die Fahrtaufträge einer Reise. <button type="button" class="btn btn-link btn-sm p-0 align-baseline" (click)="showAll()">Alle anzeigen</button></div>
   } @else if (view() === 'todo' && waiting()) {
     <div class="list-note">{{ waiting() === 1 ? 'Eine weitere Fahrt läuft' : waiting() + ' weitere Fahrten laufen' }}, dort ist gerade nichts zu tun. <button type="button" class="btn btn-link btn-sm p-0 align-baseline" (click)="showView('running')">Alle laufenden Fahrten anzeigen</button></div>
   } @else {
-    <div class="list-note">Fahrtaufträge entstehen mit der Auftragsbestätigung, je Bus einer für die ganze Reise, oder als regelmäßige Fahrten.</div>
+    <div class="list-note">Steht die Fahrt fest, gibt es je Bus einen Fahrtauftrag. Zu einem Angebot entsteht er erst, wenn der Kunde zugesagt hat.</div>
   }
 </div>
 
@@ -167,7 +168,7 @@
               } @else if (shownQuery() || status) {
                 Kein Fahrtauftrag zu dieser Suche gefunden.
               } @else {
-                Noch kein Fahrtauftrag. Sie entstehen, sobald eine <a routerLink="/belege">Auftragsbestätigung</a> festgeschrieben wird: je Bus einer für die ganze Reise.
+                Noch kein Fahrtauftrag. Legen Sie eine <a routerLink="/fahrtauftraege/neu">neue Fahrt</a> an. Steht sie fest, gibt es je Bus einen Fahrtauftrag.
               }
             </td>
           </tr>

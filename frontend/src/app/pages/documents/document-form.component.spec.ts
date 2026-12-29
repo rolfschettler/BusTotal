@@ -16,11 +16,11 @@ const open = (d = doc()) => Page.open(DocumentFormComponent, { id: 'd1', answers
 const create = () => Page.open(DocumentFormComponent, { answers: lists });
 
 describe('Beleg bedienen', () => {
-  it('neues Angebot leer gespeichert: Pflichtfelder rot, Sprung zum ersten, nichts geht hinaus', async () => {
+  it('neue Rechnung leer gespeichert: Pflichtfelder rot, Sprung zum ersten, nichts geht hinaus', async () => {
     const p = await create();
     expect(p.red()).toEqual([]);
     await p.click('Beleg anlegen');
-    expect(p.red()).toEqual(['customerSearch', 'service_date_from', 'service_date_to', 'title0']);
+    expect(p.red()).toEqual(['customerSearch', 'service_date_from', 'title0']);
     expect(p.jumps()).toEqual(['customerSearch']);
     p.http.expectNone((r) => r.method === 'POST');
   });
@@ -33,12 +33,11 @@ describe('Beleg bedienen', () => {
     expect(p.jumps()).toEqual(['customerSearch']);
   });
 
-  it('Fehler beheben: Rückkehr folgt der Abreise, die Seite springt nicht', async () => {
+  it('Fehler beheben: Die Seite springt nicht', async () => {
     const p = await create();
     await p.click('Beleg anlegen');
     p.jumps();
     await p.type('#service_date_from', '2027-05-10');
-    expect(p.field('#service_date_to').value).toBe('2027-05-10');
     await p.type('#title0', 'Busfahrt');
     expect(p.red()).toEqual(['customerSearch']);
     expect(p.jumps()).toEqual([]);
@@ -57,8 +56,26 @@ describe('Beleg bedienen', () => {
     await p.type('#price0', '1200');
     await p.click('Beleg anlegen');
     const sent = await p.answer('POST', '/api/documents', doc());
-    expect(sent).toEqual(jasmine.objectContaining({ type: 'angebot', customer_id: 'c1', service_date_from: '2027-05-10', service_date_to: '2027-05-10' }));
+    expect(sent).toEqual(jasmine.objectContaining({ type: 'rechnung', customer_id: 'c1', service_date_from: '2027-05-10' }));
     expect(sent.lines[0]).toEqual(jasmine.objectContaining({ title: 'Busfahrt', unit_price: 1200, tax_rate: 19 }));
+  });
+
+  it('Angebot: Die Rückkehr folgt einer späteren Abreise', async () => {
+    const p = await open();
+    await p.type('#service_date_from', '2027-05-20');
+    expect(p.field('#service_date_to').value).toBe('2027-05-20');
+  });
+
+  it('Angebot ohne Preis: führt zum Preis und bietet Festschreiben nicht an', async () => {
+    const p = await open(doc({ lines: [line('Fahrt nach Ulm', { unit_price: '0.00' })], journey: {
+      id: 'j1', title: 'Fahrt nach Ulm', state: 'geplant', date_from: null, date_to: null, sections: [{ id: 's1', vehicles: [] }], trip_order_list: [], trip_orders: null,
+      documents: [{ id: 'd1', type: 'angebot', number: null, status: 'entwurf', cancelled: false, replaced: false, gross_total: '0.00', payment_state: null }],
+      quote: { draft_id: 'd1', draft_type: 'angebot', issued_id: null, issued_type: null, sections: [], action: 'open', pending: 0, blocked: null },
+    } }));
+    expect(p.buttons('.next-step')).toEqual(['Preis eintragen']);
+    expect(p.buttons('.head-actions')).not.toContain('Festschreiben');
+    await p.click('Preis eintragen');
+    expect(p.jumps()).toEqual(['price0']);
   });
 
   it('Rückkehr vor der Abreise: rot mit Grund', async () => {

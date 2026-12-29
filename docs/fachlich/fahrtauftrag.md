@@ -84,6 +84,10 @@ nirgends ab. So entstand „Schulexkursion“ ohne Ziel, und trotzdem stand da �
 - Abholort und Ziel werden schon im Angebot von Hand und bei der Serie abgefragt.
 - Fehlt das Ziel im Fahrtauftrag, bleibt er „Zu planen“. Man trägt es dort ein oder plant die Strecke nach, ohne dass sich Beleg und Preis ändern.
 
+**„Neue Fahrt“ (2026-12-29):** Der eine Einstieg für eine einzelne Fahrt (`NewTripService`, `/fahrtauftraege/neu`). Fragt Kunde, Abholort, Ziel, Tage, Anzahl Busse und Preis ab.
+Nach einer Zusage entstehen festgeschriebene Auftragsbestätigung und je Bus ein Fahrtauftrag, sonst ein Angebot. Uhrzeiten, Bus und Fahrer gehören in den Fahrtauftrag.
+Angebot und Auftrag ohne Preis lassen sich nicht festschreiben. „Neuer Beleg“ heißt „Rechnung ohne Fahrt“ und legt nur noch solche an.
+
 ## 5. Anordnung der Termine
 **Vorgabe des Auftraggebers (2026-12-27, Bild der Seite „Regelmäßige Fahrten anlegen“, Abschnitt „Termine“):** Erst **Von** und **Bis** als Datum, darunter in **einer
 Zeile** nur die Uhrzeiten: Abfahrt Betriebshof, Bereitstellung beim Kunden, Abfahrt beim Kunden, Rückkehr Betriebshof. Das Datum steht also nicht an jeder Uhrzeit.

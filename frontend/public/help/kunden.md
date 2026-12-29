@@ -58,7 +58,7 @@ Auf dem Reiter **Stammdaten** pflegen Sie:
 - **Rechnung:** USt-IdNr. (Format `DE123456789`) und das **Zahlungsziel in Tagen**. Lassen Sie das Zahlungsziel leer, gilt der Standard Ihrer Firma aus den [Einstellungen](/hilfe/einstellungen#firmendaten).
 - **Notizen:** interne Hinweise, die nur Ihre Mitarbeiter sehen.
 
-Rechts neben dem Formular stehen die [Nummern](#nummern), eine mögliche [Dublette](#dubletten), **Belege anzeigen** (die Belegliste nur mit diesem Kunden) und der Datenschutz. Oben rechts stehen **Archivieren** und **Neue Reise** (der Kunde ist dann schon gewählt).
+Rechts neben dem Formular stehen die [Nummern](#nummern), eine mögliche [Dublette](#dubletten), **Belege anzeigen** (die Belegliste nur mit diesem Kunden) und der Datenschutz. Oben rechts stehen **Archivieren** und **Neue Fahrt** (der Kunde ist dann schon gewählt).
 
 Speichern Sie mit **Speichern** oder mit <kbd>Strg</kbd>+<kbd>S</kbd>. **Verwerfen** nimmt Ihre Eingaben zurück. Verlassen Sie die Seite mit ungespeicherten Eingaben, fragt die Software vorher nach. Änderungen werden im [Änderungsprotokoll](/hilfe/datenschutz#protokoll) mit altem und neuem Wert festgehalten.
 

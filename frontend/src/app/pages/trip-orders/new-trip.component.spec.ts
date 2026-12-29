@@ -1,0 +1,95 @@
+import { Router } from '@angular/router';
+import { Page } from '../../testing/page';
+import { NewTripComponent } from './new-trip.component';
+
+const kinds = [{ value: 'gelegenheit', label: 'Gelegenheitsverkehr', may_be_reduced: false }, { value: 'schule', label: 'Schülerfahrt', may_be_reduced: true }];
+const school = { id: 'c1', display_name: 'Realschule', customer_number: 'K-1', company_name: 'Realschule' };
+const open = (o: { role?: string; query?: Record<string, string> } = {}) =>
+  Page.open(NewTripComponent, { ...o, answers: { '/api/settings/pricing': { trip_kinds: kinds }, '/api/customers/c1': school } });
+const goes = (p: Page<NewTripComponent>) => spyOn(p.fixture.debugElement.injector.get(Router), 'navigate').and.resolveTo(true);
+
+async function pickCustomer(p: Page<NewTripComponent>) {
+  await p.type('#nCustomer', 'Rea');
+  await p.settle(120);
+  await p.answer('GET', '/api/customers', { data: [school], total: 1 });
+  p.root.querySelector<HTMLButtonElement>('.list-group-item')!.click();
+  await p.settle();
+}
+async function choose(p: Page<NewTripComponent>, id: string) {
+  p.root.querySelector<HTMLInputElement>(id)!.click();
+  await p.settle();
+}
+
+describe('Neue Fahrt bedienen', () => {
+  it('leer abgeschickt: Pflichtfelder rot, Preis nur bei einer Zusage, nichts geht hinaus', async () => {
+    const p = await open();
+    await p.click('Angebot erstellen');
+    expect(p.red()).toEqual(['nCustomer', 'nDestination', 'nFrom', 'nTo']);
+
+    await choose(p, '#nYes');
+    await p.click('Auftrag anlegen');
+    expect(p.red()).toEqual(['nCustomer', 'nDestination', 'nFrom', 'nTo', 'nPrice']);
+    // Doch nur ein Angebot: Der Preis ist kein Fehler mehr
+    await choose(p, '#nNo');
+    expect(p.red()).not.toContain('nPrice');
+    p.http.expectNone((r) => r.method === 'POST');
+  });
+
+  it('die Rückkehr folgt der Abreise, bis man sie selbst einträgt', async () => {
+    const p = await open();
+    await p.type('#nFrom', '2027-02-12');
+    expect(p.field('#nTo').value).toBe('2027-02-12');
+    await p.type('#nFrom', '2027-02-10');
+    expect(p.field('#nTo').value).toBe('2027-02-10');
+    await p.type('#nTo', '2027-02-14');
+    await p.type('#nFrom', '2027-02-11');
+    expect(p.field('#nTo').value).toBe('2027-02-14');
+  });
+
+  it('zugesagt: legt den Auftrag an und öffnet den ersten Fahrtauftrag', async () => {
+    const p = await open();
+    const navigate = goes(p);
+    await pickCustomer(p);
+    await p.type('#nPickup', 'Schulhof');
+    await p.type('#nDestination', 'Ulm');
+    await p.type('#nFrom', '2027-02-10');
+    await p.type('#nBuses', '2');
+    await choose(p, '#nYes');
+    expect(p.text()).toContain('Es entstehen 2 Fahrtaufträge');
+    await p.type('#nPrice', '1450.5');
+    await p.saveKey();
+
+    const created = { document_id: 'd1', number: 'AB-1', trip_order_ids: ['o1', 'o2'] };
+    expect(await p.answer('POST', '/api/new-trip', created, 201)).toEqual({
+      customer_id: 'c1', pickup_place: 'Schulhof', destination: 'Ulm', date_from: '2027-02-10', date_to: '2027-02-10', buses: 2, price: 1450.5, trip_kind: 'gelegenheit', confirmed: true,
+    });
+    expect(navigate).toHaveBeenCalledOnceWith(['/fahrtauftraege', 'o1'], { state: { created } });
+  });
+
+  it('noch keine Zusage: öffnet das Angebot, auch ohne Preis', async () => {
+    const p = await open({ query: { kunde: 'c1' } });
+    const navigate = goes(p);
+    expect(p.field('#nCustomer').value).toBe('Realschule (K-1)');
+    await p.type('#nDestination', 'Ulm');
+    await p.type('#nFrom', '2027-02-10');
+    await p.click('Angebot erstellen');
+    const sent = await p.answer('POST', '/api/new-trip', { document_id: 'd1', number: null, trip_order_ids: [] }, 201);
+    expect(sent).toEqual(jasmine.objectContaining({ price: null, confirmed: false }));
+    expect(navigate).toHaveBeenCalledOnceWith(['/belege', 'd1']);
+  });
+
+  it('Fehler des Servers: rot am Feld, die Eingaben bleiben', async () => {
+    const p = await open({ query: { kunde: 'c1' } });
+    await p.type('#nDestination', 'Ulm');
+    await p.type('#nFrom', '2027-02-10');
+    await p.click('Angebot erstellen');
+    await p.answer('POST', '/api/new-trip', { message: 'Fehler', errors: { destination: ['Bitte prüfen.'] } }, 422);
+    expect(p.red()).toEqual(['nDestination']);
+    expect(p.field('#nDestination').value).toBe('Ulm');
+  });
+
+  it('die Buchhaltung sieht keine Wege, die ihr verschlossen sind', async () => {
+    const p = await open({ role: 'buchhaltung' });
+    expect(p.text()).not.toContain('Neue Reise planen');
+  });
+});

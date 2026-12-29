@@ -19,9 +19,9 @@ Kommen Sie nicht weiter, hilft **F1** (Hilfe zur Seite) in der Seitenleiste unte
 ## Teil 2: Vom Angebot bis zur Rechnung (20 Minuten)
 
 ### 2.1 Angebot mit Preisart
-1. **Belege**, dann **Neuer Beleg**, Art **Angebot**.
-2. Oben im Kernblock **Kunde** wählen und die **Abreise** eintragen (Pflicht). Ohne Abreise lässt sich das Angebot nicht festschreiben.
-3. Eine Position anlegen, zum Beispiel „Busfahrt“, Menge 1, Preis 1000, 19 %.
+1. **Fahrtaufträge**, dann **Neue Fahrt**.
+2. **Kunde**, **Ziel** und **Abreise** eintragen. Die Rückkehr folgt von selbst.
+3. Die Frage auf **Nein, er bekommt zuerst ein Angebot** lassen, Preis 1000, dann **Angebot erstellen**.
 4. Im Feld **Preis** stehen **Festpreis** und **Nach gefahrenen Kilometern** zur Wahl (das Fragezeichen erklärt es). Wählen Sie zuerst **Festpreis**; die zweite Wahl probieren Sie in Teil 3 mit einem zweiten Angebot.
 5. **Festschreiben**. Der Beleg erscheint jetzt als **Belegblatt**, also nur zum Ansehen.
 
