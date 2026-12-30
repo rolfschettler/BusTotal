@@ -118,7 +118,7 @@
     @if ($leg->from_depot && $leg->departure_at)<tr><td class="k">Abfahrt Kunde</td><td class="v">{{ $moment($leg->departure_at) }} Uhr{{ $pickup !== '' ? ', '.$pickup : '' }}</td></tr>@endif
     @if ($leg->starts_at && ! $leg->from_depot)<tr><td class="k">{{ $labels['start'] }}</td><td class="v">{{ $moment($leg->starts_at) }} Uhr</td></tr>@endif
     @if ($leg->hasArrival() && $leg->arrival_at)<tr><td class="k">Ankunft am Ziel</td><td class="v">{{ str_replace(" ", " ca. ", $moment($leg->arrival_at)) }} Uhr</td></tr>@endif
-    @if ($leg->hasReturn() && ($leg->return_at || filled($leg->return_place) || ($leg->isRoundTrip() && $pickup !== '')))<tr><td class="k">Rückfahrt der Gäste</td><td class="v">{{ implode(', ', array_filter([$leg->return_at ? $moment($leg->return_at).' Uhr' : '', $leg->returnText() !== '' ? 'nach '.$leg->returnText() : ''])) }}</td></tr>@endif
+    @if ($leg->hasReturn() && ($leg->return_at || ($leg->guestsReturn() && $leg->returnText() !== '')))<tr><td class="k">Rückfahrt der Gäste</td><td class="v">{{ implode(', ', array_filter([$leg->return_at ? $moment($leg->return_at).' Uhr' : '', $leg->returnText() !== '' ? 'nach '.$leg->returnText() : ''])) }}</td></tr>@endif
     @if ($leg->hasReturnArrival() && $leg->return_arrival_at)<tr><td class="k">Ankunft Rückfahrt</td><td class="v">{{ str_replace(' ', ' ca. ', $moment($leg->return_arrival_at)) }} Uhr{{ $leg->returnText() !== '' ? ', '.$leg->returnText() : '' }}</td></tr>@endif
     @if ($leg->ends_at)<tr><td class="k">{{ $labels['end'] }}</td><td class="v">{{ $moment($leg->ends_at) }} Uhr{{ $leg->to_depot && $depot !== '' ? ', '.$depot : '' }} <span class="muted" style="font-weight: normal">(geplant)</span></td></tr>@endif
 </table>

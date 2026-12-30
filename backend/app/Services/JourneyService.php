@@ -82,15 +82,18 @@ class JourneyService
     }
 
     /**
-     * Die Reise zu einem Angebot oder Auftrag von Hand: eine Strecke ohne Route, ein Bus. So entsteht auch hier ein Fahrtauftrag, und
+     * Die Reise zu einem Angebot oder Auftrag von Hand: eine Strecke ohne Route. So entsteht auch hier ein Fahrtauftrag, und
      * die Fahrt steht auf der Plantafel. Betreff und Datum folgen dem Beleg (syncFromDraft).
+     *
+     * @param  array{pickup_place?: ?string, destination?: ?string, pricing?: string, one_way?: bool, abroad?: bool, vehicle_type?: ?string, buses?: int}  $trip
      */
-    public function startByHand(?string $subject, ?string $customerId, ?string $from, ?string $to, array $places = [], int $buses = 1): Journey
+    public function startByHand(?string $subject, ?string $customerId, ?string $from, ?string $to, array $trip = []): Journey
     {
         $title = mb_substr(trim((string) $subject), 0, 150) ?: self::UNTITLED;
         $journey = Journey::create(['title' => $title, 'customer_id' => $customerId, 'date_from' => $from, 'date_to' => $to]);
-        $section = $journey->sections()->create(['position' => 1, 'kind' => SectionKind::Hinfahrt, 'title' => $title, 'start_on' => $from] + $places);
-        $this->saveVehicles($section, [['type' => null, 'count' => $buses]]);
+        $section = $journey->sections()->create(['position' => 1, 'kind' => SectionKind::Hinfahrt, 'title' => $title, 'start_on' => $from]
+            + array_intersect_key($trip, array_flip(['pickup_place', 'destination', 'pricing', 'one_way', 'abroad'])));
+        $this->saveVehicles($section, [['type' => $trip['vehicle_type'] ?? null, 'count' => $trip['buses'] ?? 1]]);
 
         return $journey;
     }
@@ -278,7 +281,22 @@ class JourneyService
         ]);
     }
 
-    /** @param  list<array{type: ?VehicleType, count: int}>  $vehicles */
+    /**
+     * Eckdaten einer Fahrt mit Festpreis im Entwurf ändern. Solange nichts zugesagt ist, ist alles frei.
+     *
+     * @param  array<string, mixed>  $trip  wie bei startByHand
+     */
+    public function updateFixedPrice(JourneySection $section, array $trip): void
+    {
+        $section->update(array_intersect_key($trip, array_flip(['pickup_place', 'destination', 'one_way', 'abroad'])));
+        if (array_key_exists('vehicle_type', $trip) || array_key_exists('buses', $trip)) {
+            $now = $section->vehicles()->first();
+            $section->vehicles()->delete();
+            $this->saveVehicles($section, [['type' => $trip['vehicle_type'] ?? $now?->vehicle_type, 'count' => $trip['buses'] ?? $now?->vehicle_count ?? 1]]);
+        }
+    }
+
+    /** @param  list<array{type: VehicleType|string|null, count: int}>  $vehicles */
     private function saveVehicles(JourneySection $section, array $vehicles): void
     {
         foreach ($vehicles as $v) {

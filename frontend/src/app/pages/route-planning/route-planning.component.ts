@@ -1,3 +1,4 @@
+import { OLD_FLOW } from '../../core/rebuild';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Observable, forkJoin, tap } from 'rxjs';
 import { DatePipe, DecimalPipe, NgTemplateOutlet } from '@angular/common';
@@ -133,6 +134,7 @@ export class RoutePlanningComponent implements OnInit {
   /** Fahrzeugbedarf der Tour: ein Typ und eine Anzahl. Das konkrete Fahrzeug wählt später der Disponent. */
   vehicleType = signal('');
   vehicleCount = signal(1);
+  readonly oldFlow = OLD_FLOW;
   vehicleTypes = signal<{ value: string; label: string }[]>([]);
 
   vehicles = signal<VehicleChoice[]>([]);

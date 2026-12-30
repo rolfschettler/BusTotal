@@ -46,6 +46,9 @@ class RouteComparison
             $item = fn (string $kind, string $label, string $entered = '', string $planned = '', ?string $order = null) => [
                 'kind' => $kind, 'section_id' => $section->id, 'order_id' => $order, 'label' => $label, 'entered' => $entered, 'planned' => $planned,
             ];
+            if ($section->isFixedPrice()) {
+                continue;
+            }
             if ($section->isByHand()) {
                 $out[] = $item('nicht_geplant', $section->title);
 

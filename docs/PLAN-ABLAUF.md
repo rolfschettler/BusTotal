@@ -8,6 +8,7 @@ Ersetzt aus `PLAN-FAHRTAUFTRAG.md`: „ein Auftrag je Bus und Reise“, „Strec
 - Zu jedem Schritt gehören ein fester Test über den ganzen Weg und eine Prüfung im Browser. Danach folgt die Freigabe durch den Nutzer.
 - Was eine Fahrtart noch nicht kann, wird in der Oberfläche nicht angeboten. Es gibt keine halben Wege.
 - Keine Rücksicht auf Altbestände: Alle Daten sind Demodaten.
+- **Erst ergänzen, dann ersetzen (geändert 2026-12-30 beim Bauen):** Die neuen Regeln gelten für jede neu angelegte Fahrt (`journey_sections.pricing`). Das alte Gerüst entfällt erst in Schritt 4 und 6, wenn Strecke und Reise umgestellt sind. So bleiben die vorhandenen Tests gültig, und die Testfahrten werden erst dann gelöscht.
 
 ## 2. Neues Grundgerüst
 
@@ -31,17 +32,19 @@ Vorläufige Fahrtaufträge (vor der Zusage) erscheinen weder in der Liste der Fa
 
 ## 3. Schritte
 
-### Schritt 0: Stand sichern
+### Schritt 0: Stand sichern (fertig 2026-12-30)
 - Die Änderungen vom 2026-12-30 festschreiben (Commit), neuer Branch `ablauf-neu`.
 
-### Schritt 1: Einzelne Fahrt mit Festpreis, wiederkehrende Fahrten
-- Neues Grundgerüst als Migration, die alten Tabellen entfallen. **Dabei werden vorhandene Reisen, Belege und Fahrtaufträge gelöscht.**
+### Schritt 1: Einzelne Fahrt mit Festpreis, wiederkehrende Fahrten (gebaut 2026-12-30, Abnahme durch den Nutzer offen)
+- Migration ergänzt die Fahrt um Preisart, Hin und zurück, Ausland. Noch wird nichts gelöscht.
 - „Neue Fahrt“: Festpreis oder Strecke (Strecke noch ausgeblendet), Hin und zurück oder nur hin, Fahrzeugtyp und Anzahl, Ausland ja/nein. (Nr. 6, 7, 9)
 - Angebot, Auftrag, Fahrtaufträge, Rückerfassung, Rechnung. Im Inland geht die Rechnung ohne Rückerfassung, bei Ausland nicht. (Nr. 8)
 - Im Fahrtauftrag sind Abholort, Ziel und Reisetag fest, Uhrzeiten frei. (Nr. 10)
 - Wiederkehrende Fahrten laufen auf dem neuen Gerüst wie bisher.
 - „Neue Reise planen“ und „Angebot erstellen“ in der Streckenplanung sind bis Schritt 3 und 4 ausgeblendet.
 - **Fertig, wenn:** ein Bus, mehrere Busse, Mehrtagesfahrt, Auslandsfahrt und Serie mit gestrichenem Termin bis zur bezahlten Rechnung laufen.
+- **Beim Bauen dazugekommen:** Fahrt ins Ausland verlangt in der Rückerfassung auch den km-Stand beim Ein- und Ausstieg der Gäste. Fehlte ein Stand dazwischen, zählten vorher alle leeren Kilometer mit, und der Auslandsanteil war falsch.
+- **Übergang:** Die ausgeblendeten Einstiege stehen in `frontend/src/app/core/rebuild.ts`. „Auftrag ändern“ gibt es noch bis Schritt 2.
 
 ### Schritt 2: Nach der Zusage
 - Sperre im Server: Nach der Zusage ändert sich nichts mehr an Fahrt, Bussen, Tagen und Preis. (Nr. 1)
@@ -75,7 +78,7 @@ Vorläufige Fahrtaufträge (vor der Zusage) erscheinen weder in der Liste der Fa
 - Alle Fälle aus `fachlich/ablauf-fahrten.md` Abschnitt 9 im Browser durchspielen, alle Ausdrucke ansehen, alle Tests ausführen.
 
 ## 4. Vor dem Start zu entscheiden
-1. **Vorhandene Testfahrten löschen:** Schritt 1 ändert die Tabellen grundlegend. Betroffen sind die Fahrten in der Testfirma, in `dev` und `firma2` gibt es keine. Kunden, Fahrzeuge, Fahrer und Einstellungen bleiben.
+1. **Vorhandene Testfahrten löschen:** Schritt 4 ersetzt die Tabellen. (Freigegeben am 2026-12-30.) Betroffen sind die Fahrten in der Testfirma, in `dev` und `firma2` gibt es keine. Kunden, Fahrzeuge, Fahrer und Einstellungen bleiben.
 2. **Bus in der Werkstatt (Nr. 17):** Falls gewünscht, kommt es in Schritt 5 dazu, nach dem Muster der Abwesenheit eines Fahrers.
 
 ## 5. Risiken

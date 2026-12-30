@@ -214,7 +214,7 @@
       } @else {
         Strecken planen Sie hier, nicht im Beleg. Angebot und Auftrag entstehen aus den Strecken; ändern Sie eine, wird nur sie neu gerechnet.
       }
-      Wiederverwendbare Vorlagen stehen im <a routerLink="/tour-archiv">Tour-Archiv</a>.
+      @if (!locked()) { Wiederverwendbare Vorlagen stehen im <a routerLink="/tour-archiv">Tour-Archiv</a>. }
     </div>
   </div>
   <!-- Die Reise hält alles zusammen: ihre Fahrtaufträge stehen direkt hier -->

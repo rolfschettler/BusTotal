@@ -40,6 +40,9 @@ class JourneyPlanner
         private readonly JourneyService $journeys,
     ) {}
 
+    /** Festpreis oder geplante Strecke, nie beides (docs/fachlich/ablauf-fahrten.md) */
+    private const FIXED_PRICE = 'Diese Fahrt hat einen Festpreis. Dazu gibt es keine geplante Strecke und keine weitere. Eine zusätzliche Fahrt legen Sie als neue Fahrt an.';
+
     /** Der offene Entwurf, an dem gerade geplant wird: die Auftragsbestätigung geht vor dem Angebot. */
     public function draft(Journey $journey): ?Document
     {
@@ -130,6 +133,9 @@ class JourneyPlanner
         if ($problem = $this->documents->changeProblems($journey->id)[0] ?? null) {
             return $problem;
         }
+        if (JourneySection::where('journey_id', $journey->id)->where('pricing', 'fest')->exists()) {
+            return self::FIXED_PRICE;
+        }
 
         return $this->orders($journey)->contains(fn (TripOrder $o) => $this->isClosed($o))
             ? 'Die Fahrt ist schon rückerfasst. Für eine Änderung an den Strecken bitte zuerst im Fahrtauftrag die Rückerfassung zurücknehmen.' : null;
@@ -147,7 +153,7 @@ class JourneyPlanner
     /** Eine Strecke mit Preis von Hand ändert keinen Beleg: Sie darf in den Fahrtauftrag, solange er offen ist. */
     private function editable(string $state, ?string $locked, bool $openOrder): bool
     {
-        return $locked === null || ($state === 'von_hand' && $openOrder);
+        return $locked === null || ($locked !== self::FIXED_PRICE && $state === 'von_hand' && $openOrder);
     }
 
     private function hasOpenOrder(Journey $journey): bool

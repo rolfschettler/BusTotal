@@ -259,7 +259,13 @@ export class TripOrderFormComponent implements OnInit {
     for (const b of this.savedBoardings(o)) this.boardings.push(this.newBoarding(b), { emitEvent: false });
     this.form.markAsPristine();
     if (this.readOnly()) this.form.disable({ emitEvent: false });
-    else this.form.enable({ emitEvent: false });
+    else {
+      this.form.enable({ emitEvent: false });
+      // Festpreis: Ort und Ziel sind mit dem Kunden vereinbart
+      o.legs.forEach((l, i) => {
+        if (l.agreed) for (const name of ['pickup', 'destination']) this.legs.at(i).get(name)!.disable({ emitEvent: false });
+      });
+    }
     this.applied.next();
   }
 

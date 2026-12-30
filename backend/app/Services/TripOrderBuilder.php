@@ -411,7 +411,9 @@ class TripOrderBuilder
     /** Die Strecke ohne Preise: die Grundlage des Fahrerblatts. @return array<string, mixed> */
     private function route(array $wanted): array
     {
-        return array_diff_key($wanted, array_flip(['vehicles', 'type', 'bus', 'name', 'days'])) + ['day' => $wanted['days']['date_from']];
+        return array_diff_key($wanted, array_flip(['vehicles', 'type', 'bus', 'name', 'days'])) + ['day' => $wanted['days']['date_from']]
+            // Festpreis: Beide Tage sind mit dem Kunden vereinbart (TripOrderService::assertAgreed)
+            + (($wanted['pricing'] ?? null) === 'fest' ? ['day_to' => $wanted['days']['date_to']] : []);
     }
 
     /**

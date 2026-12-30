@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Enums\TripKind;
+use App\Enums\VehicleType;
 use App\Http\Controllers\Controller;
 use App\Models\TripOrder;
 use App\Services\NewTripService;
@@ -17,10 +18,14 @@ class NewTripController extends Controller
     {
         $data = $request->validate([
             'customer_id' => ['required', 'uuid', Rule::exists('customers', 'id')->whereNull('deleted_at')],
-            'pickup_place' => ['nullable', 'string', 'max:255'],
+            'pickup_place' => ['required', 'string', 'max:255'],
             'destination' => ['required', 'string', 'max:255'],
             'date_from' => ['required', 'date_format:Y-m-d'],
             'date_to' => ['required', 'date_format:Y-m-d', 'after_or_equal:date_from'],
+            // Fährt der Bus die Gäste auch zurück? Geht es ins Ausland (Umsatzsteuer nur auf den deutschen Teil)?
+            'one_way' => ['required', 'boolean'],
+            'abroad' => ['required', 'boolean'],
+            'vehicle_type' => ['required', Rule::enum(VehicleType::class)],
             'buses' => ['required', 'integer', 'min:1', 'max:20'],
             // Ein Angebot darf ohne Preis beginnen, ein Auftrag wird sofort festgeschrieben und braucht ihn
             'price' => ['nullable', 'required_if_accepted:confirmed', 'numeric', 'gt:0', 'max:9999999'],
@@ -29,6 +34,8 @@ class NewTripController extends Controller
         ], [
             'customer_id.required' => 'Bitte einen Kunden wählen.',
             'customer_id.exists' => 'Dieser Kunde existiert nicht oder ist archiviert.',
+            'pickup_place.required' => 'Bitte den Abholort angeben.',
+            'vehicle_type.required' => 'Bitte den Fahrzeugtyp wählen.',
             'destination.required' => 'Bitte das Ziel angeben.',
             'date_from.required' => 'Bitte das Abreisedatum angeben.',
             'date_to.required' => 'Bitte das Rückkehrdatum angeben. Bei einer Tagesfahrt ist es der Tag der Abreise.',

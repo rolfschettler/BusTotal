@@ -7,13 +7,13 @@ describe('Linienplan der Reise', () => {
   const states = (over: object) =>
     journeyLine({ sections: [], documents: [], trip_order_list: [], state: 'laufend', ...over } as unknown as Data).map((s) => s.state);
 
-  it('beginnt bei den Strecken', () => {
+  it('beginnt bei der Planung', () => {
     expect(states({})).toEqual(['current', 'open', 'open', 'open', 'open', 'open', 'open']);
   });
 
   it('trennt vor und nach der Fahrt', () => {
     const line = journeyLine({ sections: [], documents: [], trip_order_list: [], state: 'laufend' } as unknown as Data);
-    expect(line.filter((s) => s.phase === 'Vor der Fahrt').map((s) => s.label)).toEqual(['Strecken', 'Angebot', 'Auftrag', 'Fahrtauftrag']);
+    expect(line.filter((s) => s.phase === 'Vor der Fahrt').map((s) => s.label)).toEqual(['Planung', 'Angebot', 'Auftrag', 'Fahrtauftrag']);
     expect(line.filter((s) => s.phase === 'Nach der Fahrt').map((s) => s.label)).toEqual(['Rückerfassung', 'Rechnung', 'Bezahlt']);
   });
 

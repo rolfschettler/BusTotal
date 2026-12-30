@@ -48,7 +48,9 @@ class TripReportService
                 'planned_times' => (object) array_filter(array_column($this->sheet->eventRows($leg), 'planned', 'event')),
                 'planned_km' => $this->plannedKm($leg),
             ])->all(),
-            'borders' => $order->borders->toArray(),
+            'abroad' => $this->goesAbroad($order),
+            // Fahrt ins Ausland: Die Grenze ist Pflicht, die leere Zeile steht deshalb schon da
+            'borders' => $order->borders->isEmpty() && $this->goesAbroad($order) ? [['country' => '', 'km_in' => null, 'km_out' => null, 'source' => 'fahrer']] : $order->borders->toArray(),
             'extras' => $order->extras->toArray(),
             'costs' => $order->costs->toArray(),
             'actual_passengers' => $order->actual_passengers,
@@ -207,7 +209,19 @@ class TripReportService
                 if (($rows[$last]['km'] ?? null) === null) {
                     $add("legs.$i.times.$last.km", "km-Stand am Ende$of (letzte Zeile)", 'Bitte den km-Stand am Ende eintragen.');
                 }
+                // Fahrt ins Ausland: Nur die Kilometer mit Fahrgästen zählen, also braucht es den Stand beim Ein- und Ausstieg
+                for ($n = 1; $this->goesAbroad($order) && $n < $last; $n++) {
+                    $home = fn (int $row) => ($rows[$row]['leg'] ?? null) === 'betriebshof';
+                    if ($home($n) !== $home($n + 1) && ($rows[$n]['km'] ?? null) === null) {
+                        $add("legs.$i.times.$n.km", "km-Stand bei „{$rows[$n]['event']}“$of", 'Bitte den km-Stand eintragen. Nur die Kilometer mit Fahrgästen zählen für den Auslandsanteil.');
+                    }
+                }
             }
+        }
+        if ($order->borders->isEmpty() && $this->goesAbroad($order)) {
+            $add('borders.0.country', 'Grenzübertritt (Fahrt ins Ausland)', 'Bitte das Land eintragen.');
+            $add('borders.0.km_in', 'Grenzübertritt (Fahrt ins Ausland)', 'Bitte den km-Stand bei der Einfahrt eintragen.');
+            $add('borders.0.km_out', 'Grenzübertritt (Fahrt ins Ausland)', 'Bitte den km-Stand bei der Ausfahrt eintragen.');
         }
         foreach ($order->borders->values() as $i => $b) {
             foreach (['km_in' => 'Einfahrt', 'km_out' => 'Ausfahrt'] as $field => $name) {
@@ -228,6 +242,11 @@ class TripReportService
         }
 
         return $out;
+    }
+
+    private function goesAbroad(TripOrder $order): bool
+    {
+        return $order->legs->contains(fn (TripOrderLeg $l) => ! empty($l->route['abroad']));
     }
 
     /**

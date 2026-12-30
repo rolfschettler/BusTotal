@@ -18,12 +18,12 @@ class JourneySection extends Model
 {
     use HasUuids, SoftDeletes;
 
-    protected $fillable = ['journey_id', 'position', 'kind', 'title', 'pickup_place', 'destination', 'one_way', 'trip_id', 'tour_data', 'plan', 'loaded_km', 'drive_s', 'days', 'start_on', 'surcharge_percent'];
+    protected $fillable = ['journey_id', 'position', 'kind', 'title', 'pickup_place', 'destination', 'one_way', 'trip_id', 'tour_data', 'plan', 'loaded_km', 'drive_s', 'days', 'start_on', 'surcharge_percent', 'pricing', 'abroad'];
 
     protected function casts(): array
     {
         // tour_data: eigene Kopie der Tour, wie sie beim Anlegen der Strecke war (siehe TourSnapshotService::tripData)
-        return ['kind' => SectionKind::class, 'tour_data' => 'array', 'plan' => 'array', 'one_way' => 'boolean', 'start_on' => 'date:Y-m-d', 'surcharge_percent' => 'float', 'loaded_km' => 'float', 'drive_s' => 'integer', 'days' => 'integer'];
+        return ['kind' => SectionKind::class, 'tour_data' => 'array', 'plan' => 'array', 'one_way' => 'boolean', 'abroad' => 'boolean', 'start_on' => 'date:Y-m-d', 'surcharge_percent' => 'float', 'loaded_km' => 'float', 'drive_s' => 'integer', 'days' => 'integer'];
     }
 
     // Der Plan (mit Kartenlinie) gehört nur in den Einzelabruf der Strecke.
@@ -48,6 +48,12 @@ class JourneySection extends Model
             : null;
     }
 
+    /** Festpreis: Der Preis ist vereinbart, einen geplanten Weg gibt es nicht (docs/fachlich/ablauf-fahrten.md). */
+    public function isFixedPrice(): bool
+    {
+        return $this->pricing === 'fest';
+    }
+
     /** Entstand mit einem Angebot oder Auftrag von Hand: Es gibt keine Route und keine Kilometer, die Preise stehen nur im Beleg. */
     public function isByHand(): bool
     {
@@ -60,6 +66,9 @@ class JourneySection extends Model
      */
     public function kindLabel(): string
     {
+        if ($this->isFixedPrice() && $this->kind === SectionKind::Hinfahrt) {
+            return $this->one_way ? 'Nur Hinfahrt' : 'Hin und zurück';
+        }
         $both = $this->kind === SectionKind::Hinfahrt && (! empty($this->tour_data['round_trip'])
             || ($this->isByHand() && ! self::where('journey_id', $this->journey_id)->where('kind', SectionKind::Rueckfahrt)->exists()));
 

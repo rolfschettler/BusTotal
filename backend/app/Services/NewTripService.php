@@ -17,7 +17,7 @@ class NewTripService
     public function __construct(private readonly DocumentService $documents) {}
 
     /**
-     * @param  array{customer_id: string, pickup_place?: ?string, destination: string, date_from: string, date_to: string, buses: int, price?: ?string, trip_kind: string, confirmed: bool}  $data
+     * @param  array{customer_id: string, pickup_place: string, destination: string, date_from: string, date_to: string, one_way: bool, abroad: bool, vehicle_type: string, buses: int, price?: ?string, trip_kind: string, confirmed: bool}  $data
      */
     public function create(array $data): Document
     {
@@ -31,11 +31,11 @@ class NewTripService
             $document = $this->documents->createDraft($data['confirmed'] ? DocumentType::Auftragsbestaetigung : DocumentType::Angebot, [
                 'customer_id' => $data['customer_id'], 'subject' => $title,
                 'service_date_from' => $data['date_from'], 'service_date_to' => $data['date_to'],
-                'pickup_place' => trim($data['pickup_place'] ?? '') ?: null, 'destination' => $destination,
+                'pickup_place' => trim($data['pickup_place']), 'destination' => $destination,
             ], [[
-                'title' => $title, 'description' => $buses === 1 ? '1 Bus' : "{$buses} Busse", 'quantity' => '1', 'unit' => 'pauschal',
+                'title' => $title, 'description' => DocumentService::busText($buses), 'quantity' => '1', 'unit' => 'pauschal',
                 'trip_kind' => $kind->value, 'unit_price' => (string) ($data['price'] ?? 0), 'tax_rate' => PricingSetting::current()->taxRateFor($kind), 'tax_note' => null,
-            ]], buses: $buses);
+            ]], trip: ['pricing' => 'fest', 'one_way' => $data['one_way'], 'abroad' => $data['abroad'], 'vehicle_type' => $data['vehicle_type'], 'buses' => $buses]);
 
             return $data['confirmed'] ? $this->documents->finalize($document) : $document;
         });

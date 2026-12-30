@@ -138,7 +138,8 @@
                 <label class="form-label" [for]="'pickup_' + i">Bereitstellungsort</label>
                 <input class="form-control" [id]="'pickup_' + i" [attr.data-field]="'legs.' + i + '.pickup_place'" formControlName="pickup" maxlength="255" autocomplete="off" [class.is-invalid]="!!fieldErrors()['legs.' + i + '.pickup_place']" />
                 <div class="invalid-feedback">{{ fieldErrors()['legs.' + i + '.pickup_place'] }}</div>
-                @if (!readOnly()) { <div class="form-text">Wohin der Bus zum Einsteigen kommt, z. B. Schulhof, Musterstr. 5.</div> }
+                @if (l.agreed) { @if (!readOnly()) { <div class="form-text">Ort, Ziel und Reisetage sind mit dem Auftrag vereinbart. Der Bus darf am Tag davor losfahren und am Tag danach zurück sein.</div> } }
+                @else if (!readOnly()) { <div class="form-text">Wohin der Bus zum Einsteigen kommt, z. B. Schulhof, Musterstr. 5.</div> }
               </div>
               <div class="col-12 col-lg-6 leg-fact">
                 <label class="form-label" [for]="'destination_' + i">Ziel <span class="text-danger">*</span></label>

@@ -110,6 +110,13 @@ export class TripReportComponent implements OnInit {
     });
   }
 
+  /** Fahrt ins Ausland: km-Stand auch dort, wo die Gäste ein- und aussteigen (Wechsel zwischen leer und mit Fahrgästen) */
+  boardingRow(leg: number, i: number): boolean {
+    const rows = this.times(leg).controls;
+    const home = (n: number) => rows[n]?.get('leg')?.value === 'betriebshof';
+    return !!this.data()?.report.abroad && i > 0 && i < rows.length - 1 && home(i) !== home(i + 1);
+  }
+
   /** Bei Fremdunternehmern gibt es keinen eigenen km-Stand */
   kmRequired(end: boolean): boolean {
     return end && !this.readOnly() && !this.data()?.order.external_company;

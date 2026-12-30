@@ -40,7 +40,7 @@ class TripOrderPdf
      * - Abfahrt erster Halt: Beginn der Fahrt (bei gesetzter Abfahrt deren Tag in deutscher Zeit), Ort = erster Halt.
      * - Ankunft Ziel: Ende der Fahrt, sonst Beginn plus die Tage der Tour; Ort = Ziel.
      * - Betriebshof: Tag aus den geplanten Zeiten, Ort von Hand, aus der Leerfahrt der Tour oder der Standard der Firma.
-     * - Abfahrt Rückreise: Ort = Ziel, Tag nur wenn die Rückfahrt geplant ist.
+     * - Abfahrt Rückreise: Ort = Ziel, Tag nur wenn die Rückfahrt geplant ist (Festpreis: sonst der letzte Reisetag, die Ankunft am Ziel dann am ersten).
      * - Ankunft Rückreise: nur wenn die Gäste mit zurückfahren. Bis dahin sind sie an Bord, erst danach ist der Bus leer.
      * - Bereitstellung beim Kunden: nur wenn sie geplant ist.
      * `planned` ist die geplante Zeit für die Rückerfassung; auf dem Blatt steht sie nicht.
@@ -82,15 +82,19 @@ class TripOrderPdf
         // Ausflug vor Ort mit Rückweg: Ziel und Rückreise gehören dazu, das Ende ist wieder am ersten Halt
         $excursion = ! $out && ! $back && $leg->isRoundTrip();
 
+        // Festpreis hin und zurück: Hinfahrt am ersten, Rückreise am letzten Tag, solange keine Uhrzeit geplant ist
+        $both = $leg->isFixedPrice() && $leg->guestsReturn();
+        [$there, $home] = $both ? [$from, $to] : [$to, null];
+
         // Steht der Bus vorher oder nachher am Ziel der Reise, gibt es dort keine Zeile zum Betriebshof. Beginn und Ende des Einsatzes
         // sind dann die Abfahrt am ersten und das Ende am letzten Halt.
         return array_values(array_filter([
             ! $out ? null : $row('Abfahrt Betriebshof', $fmt($local($leg->starts_at)), $depotOut, $leg->starts_at),
             $out && $leg->staging_at ? $row(TripOrderTime::STAGING, $fmt($local($leg->staging_at)), $firstStop, $leg->staging_at) : null,
             $row('Abfahrt erster Halt', $fmt($from), $firstStop, $out ? $leg->departure_at : $leg->starts_at),
-            ! $out && ! $back && ! $excursion ? null : $row('Ankunft Ziel', $fmt($local($leg->hasArrival() ? $leg->arrival_at : null) ?? $to), $lastStop, $leg->hasArrival() ? $leg->arrival_at : $leg->ends_at),
-            ($out && $back) || $excursion ? $row('Abfahrt Rückreise', $fmt($local($leg->return_at)), $lastStop, $leg->return_at) : null,
-            $out && $back && $leg->guestsReturn() ? $row('Ankunft Rückreise', $fmt($local($leg->return_arrival_at)), $leg->returnText() ?: $firstStop, $leg->return_arrival_at) : null,
+            ! $out && ! $back && ! $excursion ? null : $row('Ankunft Ziel', $fmt($local($leg->hasArrival() ? $leg->arrival_at : null) ?? $there), $lastStop, $leg->hasArrival() ? $leg->arrival_at : $leg->ends_at),
+            ($out && $back && $leg->hasReturn()) || $excursion ? $row('Abfahrt Rückreise', $fmt($local($leg->return_at) ?? $home), $lastStop, $leg->return_at) : null,
+            $out && $back && $leg->guestsReturn() ? $row('Ankunft Rückreise', $fmt($local($leg->return_arrival_at) ?? $home), $leg->returnText() ?: $firstStop, $leg->return_arrival_at) : null,
             ! $out && ! $back ? $row('Ende der Fahrt', $fmt($to), $excursion ? $firstStop : $lastStop, $leg->ends_at) : null,
             ! $back ? null : $row('Ende am Betriebshof', $fmt($local($leg->ends_at)), $depotBack, $leg->ends_at),
         ]));

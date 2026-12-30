@@ -88,9 +88,19 @@ class TripOrderLeg extends Model
         return count($stops) < 2 ? '' : PlaceName::short((string) ($stops[0]['label'] ?? ''));
     }
 
+    /** Fahrt mit Festpreis: Abholort, Ziel und Reisetage sind mit dem Auftrag vereinbart. */
+    public function isFixedPrice(): bool
+    {
+        return ($this->route['pricing'] ?? null) === 'fest';
+    }
+
     /** Kann derselbe Einsatz die Gäste auch zurückbringen? Bei einer reinen Hin- oder Rückfahrt nicht. */
     public function hasReturn(): bool
     {
+        if ($this->isFixedPrice() && ! empty($this->route['one_way'])) {
+            return false;
+        }
+
         return $this->isRoundTrip() || ($this->from_depot && $this->to_depot);
     }
 
@@ -109,7 +119,7 @@ class TripOrderLeg extends Model
     /** Fahren die Gäste in diesem Einsatz wieder zurück? Bei Abfahrt und Rückkehr am Betriebshof allein ist das nicht sicher: Der Bus kann leer heimfahren. */
     public function guestsReturn(): bool
     {
-        return $this->isRoundTrip() || ($this->hasReturn() && ($this->return_at !== null || $this->return_arrival_at !== null || filled($this->return_place)));
+        return $this->isRoundTrip() || ($this->hasReturn() && ($this->isFixedPrice() || $this->return_at !== null || $this->return_arrival_at !== null || filled($this->return_place)));
     }
 
     /** Wo die Gäste bei der Rückfahrt aussteigen: von Hand eingetragen, sonst dort, wo sie eingestiegen sind */

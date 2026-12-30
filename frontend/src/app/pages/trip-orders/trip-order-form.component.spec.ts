@@ -22,6 +22,14 @@ const empty = () => order({ legs: [leg({ destination: null, date_from: null, dat
 const open = (o = order()) => Page.open(TripOrderFormComponent, { id: 'o1', answers: { [URL]: o } });
 
 describe('Fahrtauftrag bedienen', () => {
+  it('Festpreis: Ort und Ziel sind vereinbart und gesperrt, die Uhrzeiten frei', async () => {
+    const p = await open(order({ legs: [leg({ agreed: true })] }));
+    expect(p.field('#pickup_0').disabled).toBeTrue();
+    expect(p.field('#destination_0').disabled).toBeTrue();
+    expect(p.field('#start_0').disabled).toBeFalse();
+    expect(p.text()).toContain('mit dem Auftrag vereinbart');
+  });
+
   it('ohne Pflichtangaben gespeichert: alle rot mit Grund, Sprung zum ersten, nichts geht hinaus', async () => {
     const p = await open(empty());
     expect(p.red()).toEqual([]);

@@ -40,16 +40,16 @@ class DocumentService
 
     /**
      * Neuer Entwurf. $lines: Liste mit title, description, quantity, unit, unit_price, tax_rate, tax_note.
-     * $buses: Anzahl Busse der Reise, die zu einem Angebot oder Auftrag von Hand entsteht.
+     * $trip: Eckdaten der Fahrt, die zu einem Angebot oder Auftrag von Hand entsteht (JourneyService::startByHand).
      */
-    public function createDraft(DocumentType $type, array $data, array $lines = [], ?string $journeyId = null, int $buses = 1): Document
+    public function createDraft(DocumentType $type, array $data, array $lines = [], ?string $journeyId = null, array $trip = []): Document
     {
-        return DB::transaction(function () use ($type, $data, $lines, $journeyId, $buses) {
-            $places = Arr::only($data, self::PLACES);
-            $data = Arr::except($data, self::PLACES);
+        return DB::transaction(function () use ($type, $data, $lines, $journeyId, $trip) {
+            $trip += Arr::only($data, self::PLACES);
+            $data = Arr::except($data, self::TRIP);
             // Jede Fahrt ist eine Reise: Zu einem Angebot oder Auftrag von Hand entsteht sie im Hintergrund.
             if ($journeyId === null && in_array($type, self::CARRIES_JOURNEY, true)) {
-                $journeyId = $this->journeys->startByHand($data['subject'] ?? null, $data['customer_id'] ?? null, $data['service_date_from'] ?? null, $data['service_date_to'] ?? null, $places, $buses)->id;
+                $journeyId = $this->journeys->startByHand($data['subject'] ?? null, $data['customer_id'] ?? null, $data['service_date_from'] ?? null, $data['service_date_to'] ?? null, $trip)->id;
             }
             $document = new Document($data);
             $document->forceFill(['type' => $type, 'status' => DocumentStatus::Entwurf, 'journey_id' => $journeyId])->save();
@@ -63,6 +63,9 @@ class DocumentService
     /** Angaben zur Fahrt, die bei einem Beleg von Hand an der Strecke stehen */
     private const PLACES = ['pickup_place', 'destination'];
 
+    /** … dazu bei einer Fahrt mit Festpreis */
+    private const TRIP = [...self::PLACES, 'one_way', 'abroad', 'vehicle_type', 'buses'];
+
     /** Die eine Strecke eines Angebots oder Auftrags von Hand; null, wenn die Reise eine geplante Strecke oder mehrere hat. */
     public function byHandSection(Document $document): ?JourneySection
     {
@@ -74,13 +77,53 @@ class DocumentService
         return $sections->count() === 1 && $sections[0]->isByHand() ? $sections[0] : null;
     }
 
+    /** Gehört der Beleg zu einer Fahrt mit Festpreis? Dann bleibt es dabei, bis zur Rechnung. */
+    public function hasFixedPrice(Document $document): bool
+    {
+        return $document->journey_id !== null && JourneySection::where('journey_id', $document->journey_id)->where('pricing', 'fest')->exists();
+    }
+
+    /** So steht die Zahl der Busse in der Position */
+    public static function busText(int $buses): string
+    {
+        return $buses === 1 ? '1 Bus' : "{$buses} Busse";
+    }
+
+    /** Eckdaten einer Fahrt mit Festpreis übernehmen; Texte, die von selbst entstanden sind, ziehen mit. */
+    private function updateTrip(JourneySection $section, array &$data, array &$lines): void
+    {
+        $before = [$section->destination, (int) ($section->vehicles()->first()?->vehicle_count ?? 1)];
+        $this->journeys->updateFixedPrice($section, Arr::only($data, self::TRIP));
+        $after = [$section->destination, (int) ($section->vehicles()->first()?->vehicle_count ?? 1)];
+        $title = fn (array $t) => mb_substr("Fahrt nach {$t[0]}", 0, 150);
+        if (($data['subject'] ?? null) === $title($before) && filled($after[0])) {
+            $data['subject'] = $title($after);
+        }
+        foreach ($lines as &$line) {
+            if (($line['title'] ?? null) === $title($before) && filled($after[0])) {
+                $line['title'] = $title($after);
+            }
+            if (($line['description'] ?? null) === self::busText($before[1])) {
+                $line['description'] = self::busText($after[1]);
+            }
+        }
+    }
+
     /** Entwurf ändern (Kopfdaten und alle Positionen). Festgeschriebene Belege sind gesperrt. */
     public function updateDraft(Document $document, array $data, array $lines): Document
     {
         return DB::transaction(function () use ($document, $data, $lines) {
             $document = $this->lockDraft($document);
-            $this->byHandSection($document)?->update(Arr::only($data, self::PLACES));
-            $document->fill(Arr::except($data, self::PLACES));
+            $section = $this->byHandSection($document);
+            if ($section?->isFixedPrice()) {
+                $this->updateTrip($section, $data, $lines);
+            } else {
+                $section?->update(Arr::only($data, self::PLACES));
+            }
+            $document->fill(Arr::except($data, self::TRIP));
+            if ($this->hasFixedPrice($document)) {
+                $document->price_mode = 'fest';
+            }
             $fromChanged = $document->isDirty('service_date_from');
             $toChanged = $document->isDirty('service_date_to');
             $document->save();
@@ -140,6 +183,7 @@ class DocumentService
                 array_push($errors, ...$this->changeProblems($document->journey_id));
             }
             // Erst erfassen, dann abrechnen; ohne diese Angaben ist eine ausdrückliche Entscheidung.
+            array_push($errors, ...$this->tripBilling->required($document));
             $trips = $this->tripBilling->problems($document);
             if (! $withoutTripValues) {
                 array_push($errors, ...$trips);
@@ -631,6 +675,9 @@ class DocumentService
             $fields['service_date_to'] = 'Das Ende der Leistung liegt vor dem Beginn.';
         }
 
+        foreach ($this->missingPlaces($document) as $field => $text) {
+            $fields[$field] = $text;
+        }
         $lines = $document->lines->values();
         if ($lines->isNotEmpty() && in_array($type, self::CARRIES_JOURNEY, true) && $lines->every(fn ($line) => (float) $line->unit_price == 0.0)) {
             $fields['lines.0.unit_price'] = 'Bitte den Preis eintragen.';
@@ -648,6 +695,17 @@ class DocumentService
         }
 
         return array_map(fn (string $text) => [$text], $fields);
+    }
+
+    /** Bei Festpreis stehen Abholort und Ziel nur hier: Ohne sie wüsste der Fahrer nicht, wohin. @return array<string, string> */
+    private function missingPlaces(Document $document): array
+    {
+        $section = $this->byHandSection($document);
+
+        return $section?->isFixedPrice() ? array_filter([
+            'pickup_place' => blank($section->pickup_place) ? 'Bitte den Abholort angeben.' : null,
+            'destination' => blank($section->destination) ? 'Bitte das Ziel angeben.' : null,
+        ]) : [];
     }
 
     /** Pflichtangaben nach § 14 Abs. 4 UStG (Rechnungen) bzw. Mindestangaben (Angebot, Auftragsbestätigung). */
@@ -685,7 +743,7 @@ class DocumentService
             }
         }
 
-        array_push($errors, ...$this->advanceProblems($document, $acceptPartialAdvance));
+        array_push($errors, ...array_values($this->missingPlaces($document)), ...$this->advanceProblems($document, $acceptPartialAdvance));
 
         // E-Rechnung: Fehlt etwas, das die XRechnung verlangt, wird nicht festgeschrieben (keine Nummer verbraucht).
         if ($isInvoice && $customer !== null && $customer->einvoice) {

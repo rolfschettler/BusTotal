@@ -99,15 +99,17 @@ Bevor Sie das erste Angebot schreiben, richtet der **Administrator** diese Dinge
 
 **Wo:** die Taste **Neue Fahrt** oben rechts auf den Seiten **Fahrtaufträge**, **Reisen**, **Belege** und **Plantafel**, außerdem beim Kunden (er ist dann schon gewählt).
 
-1. Tragen Sie **Kunde**, **Ziel**, **Abreise** und **Rückkehr** ein, bei Bedarf **Abholort** und **Anzahl Busse**. Bei einer Tagesfahrt folgt die Rückkehr von selbst der Abreise.
+1. Tragen Sie **Kunde**, **Abholort**, **Ziel**, **Abreise** und **Rückkehr** ein, dazu **Fahrzeugtyp** und **Anzahl Busse**. Bei einer Tagesfahrt folgt die Rückkehr von selbst der Abreise. **Umfang** sagt, ob der Bus die Gäste auch zurückbringt. Geht die Fahrt ins **Ausland**, setzen Sie das Häkchen: Die [Rückerfassung](#rueckerfassung) mit den Kilometerständen an der Grenze ist dann Pflicht, sonst lässt sich die Rechnung nicht festschreiben.
 2. Beantworten Sie die Frage **Hat der Kunde schon zugesagt?**
    - **Nein:** Mit **Angebot erstellen** öffnet sich das Angebot als Entwurf. Der Preis darf noch fehlen, Sie tragen ihn dann dort ein.
    - **Ja:** Mit **Auftrag anlegen** wird die Auftragsbestätigung gleich festgeschrieben, und der Fahrtauftrag öffnet sich. Der Preis ist dafür Pflicht.
-3. Der **Preis** gilt netto für alle Busse zusammen. Die **Fahrtart** bestimmt den Steuersatz.
+3. Der **Festpreis** gilt netto für alle Busse zusammen. Die **Fahrtart** bestimmt den Steuersatz.
 
 **Was Sie danach sehen:** Nach einer Zusage gibt es **je Bus einen Fahrtauftrag**. Dort tragen Sie Uhrzeiten, Bus und Fahrer ein. Den Link zur Auftragsbestätigung für den Kunden finden Sie oben auf der Seite.
 
-**Wann ein anderer Weg besser passt:** Reisen mit mehreren Strecken planen Sie mit **Neue Reise planen**. Fahrten, die sich wiederholen, legen Sie als [Regelmäßige Fahrten](#regelmaessige-fahrten) an. Soll {{app}} den Preis aus der Strecke vorschlagen, beginnen Sie in der **Streckenplanung**.
+**Was dann feststeht:** Eine Fahrt mit Festpreis bleibt eine Fahrt mit Festpreis. Es gibt dazu keine geplante und keine weitere Strecke. Bis zur Zusage ändern Sie alles im Entwurf des Angebots. Danach sind im Fahrtauftrag Abholort, Ziel und Reisetage vereinbart; Uhrzeiten, Bus und Fahrer tragen Sie frei ein. Der Bus darf am Abend vor der Abreise losfahren und am Tag nach der Rückkehr zurück sein.
+
+**Wann ein anderer Weg besser passt:** Fahrten, die sich wiederholen, legen Sie als [Regelmäßige Fahrten](#regelmaessige-fahrten) an.
 
 ## Schritt 1: Tour planen {#tour-planen}
 
@@ -137,6 +139,8 @@ Ein Angebot entsteht auf **drei Wegen**. Alle führen in dasselbe Beleg-Formular
 
 ### Weg A: mit Strecke {#angebot-strecke}
 
+**Wird gerade umgebaut:** Diese Taste ist zurzeit ausgeblendet. Fahrten legen Sie mit [Neue Fahrt](/hilfe/fahrten#neue-fahrt) an.
+
 **Wo:** Menü **Streckenplanung**, nach der Berechnung, dann im Beleg.
 
 1. Wählen Sie bei der Strecke die **Fahrtart**. **Gelegenheitsverkehr** (Charter, Ausflug, Gruppenfahrt) ist vorbelegt, das ist der Normalfall. **Linienverkehr** und **Schülerfahrt** gelten nur für genehmigte Linien und Schulträger.
@@ -149,6 +153,8 @@ Ein Angebot entsteht auf **drei Wegen**. Alle führen in dasselbe Beleg-Formular
 8. **Drucken** öffnet die Druckvorschau. Von dort drucken Sie oder speichern als PDF.
 
 ### Weg R: aus der Reise {#angebot-reise}
+
+**Wird gerade umgebaut:** Diese Taste ist zurzeit ausgeblendet. Fahrten legen Sie mit [Neue Fahrt](/hilfe/fahrten#neue-fahrt) an.
 
 **Wo:** Menü **Reisen**, oben rechts **Neue Reise planen** (Administrator und Disponent). Der Weg für Reisen mit mehreren Strecken, Sie planen sie **Schritt für Schritt**:
 
@@ -351,6 +357,7 @@ Wurde die Rechnung schon **ohne Rückerfassung festgeschrieben** und ist die Rec
 
 - **km-Stand am Anfang und am Ende** jeder Strecke (bei Fremdunternehmern nicht),
 - bei einem Grenzübertritt **Land** und **km-Stand bei Ein- und Ausfahrt**,
+- bei einer **Fahrt ins Ausland** mindestens ein Grenzübertritt und der km-Stand dort, wo die Gäste **ein- und aussteigen**: Für den Auslandsanteil zählen nur die Kilometer mit Fahrgästen,
 - bei einer Zusatzleistung die **Leistung**, bei Barzahlung auch der **Betrag**,
 - bei Kosten unterwegs der **Betrag**.
 

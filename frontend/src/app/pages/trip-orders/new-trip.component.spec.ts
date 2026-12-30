@@ -3,9 +3,10 @@ import { Page } from '../../testing/page';
 import { NewTripComponent } from './new-trip.component';
 
 const kinds = [{ value: 'gelegenheit', label: 'Gelegenheitsverkehr', may_be_reduced: false }, { value: 'schule', label: 'Schülerfahrt', may_be_reduced: true }];
+const types = [{ value: 'reisebus', label: 'Reisebus' }, { value: 'midibus', label: 'Midibus' }];
 const school = { id: 'c1', display_name: 'Realschule', customer_number: 'K-1', company_name: 'Realschule' };
 const open = (o: { role?: string; query?: Record<string, string> } = {}) =>
-  Page.open(NewTripComponent, { ...o, answers: { '/api/settings/pricing': { trip_kinds: kinds }, '/api/customers/c1': school } });
+  Page.open(NewTripComponent, { ...o, answers: { '/api/settings/pricing': { trip_kinds: kinds, vehicle_types: types }, '/api/customers/c1': school } });
 const goes = (p: Page<NewTripComponent>) => spyOn(p.fixture.debugElement.injector.get(Router), 'navigate').and.resolveTo(true);
 
 async function pickCustomer(p: Page<NewTripComponent>) {
@@ -24,11 +25,11 @@ describe('Neue Fahrt bedienen', () => {
   it('leer abgeschickt: Pflichtfelder rot, Preis nur bei einer Zusage, nichts geht hinaus', async () => {
     const p = await open();
     await p.click('Angebot erstellen');
-    expect(p.red()).toEqual(['nCustomer', 'nDestination', 'nFrom', 'nTo']);
+    expect(p.red()).toEqual(['nCustomer', 'nPickup', 'nDestination', 'nFrom', 'nTo']);
 
     await choose(p, '#nYes');
     await p.click('Auftrag anlegen');
-    expect(p.red()).toEqual(['nCustomer', 'nDestination', 'nFrom', 'nTo', 'nPrice']);
+    expect(p.red()).toEqual(['nCustomer', 'nPickup', 'nDestination', 'nFrom', 'nTo', 'nPrice']);
     // Doch nur ein Angebot: Der Preis ist kein Fehler mehr
     await choose(p, '#nNo');
     expect(p.red()).not.toContain('nPrice');
@@ -49,6 +50,7 @@ describe('Neue Fahrt bedienen', () => {
     const p = await open();
     await p.click('Angebot erstellen');
     expect(p.text()).toContain('Bitte die markierten Felder korrigieren.');
+    await p.type('#nPickup', 'Schulhof');
     await p.type('#nDestination', 'Ulm');
     await p.type('#nFrom', '2027-02-12');
     expect(p.text()).toContain('Bitte die markierten Felder korrigieren.');
@@ -76,6 +78,8 @@ describe('Neue Fahrt bedienen', () => {
     await p.type('#nDestination', 'Ulm');
     await p.type('#nFrom', '2027-02-10');
     await p.type('#nBuses', '2');
+    await choose(p, '#nAbroad');
+    expect(p.text()).toContain('Kilometerstände an der Grenze');
     await choose(p, '#nYes');
     expect(p.text()).toContain('Es entstehen 2 Fahrtaufträge');
     await p.type('#nPrice', '1450.5');
@@ -83,7 +87,7 @@ describe('Neue Fahrt bedienen', () => {
 
     const created = { document_id: 'd1', number: 'AB-1', trip_order_ids: ['o1', 'o2'] };
     expect(await p.answer('POST', '/api/new-trip', created, 201)).toEqual({
-      customer_id: 'c1', pickup_place: 'Schulhof', destination: 'Ulm', date_from: '2027-02-10', date_to: '2027-02-10', buses: 2, price: 1450.5, trip_kind: 'gelegenheit', confirmed: true,
+      customer_id: 'c1', pickup_place: 'Schulhof', destination: 'Ulm', date_from: '2027-02-10', date_to: '2027-02-10', one_way: false, abroad: true, vehicle_type: 'reisebus', buses: 2, price: 1450.5, trip_kind: 'gelegenheit', confirmed: true,
     });
     expect(navigate).toHaveBeenCalledOnceWith(['/fahrtauftraege', 'o1'], { state: { created } });
   });
@@ -92,6 +96,7 @@ describe('Neue Fahrt bedienen', () => {
     const p = await open({ query: { kunde: 'c1' } });
     const navigate = goes(p);
     expect(p.field('#nCustomer').value).toBe('Realschule (K-1)');
+    await p.type('#nPickup', 'Schulhof');
     await p.type('#nDestination', 'Ulm');
     await p.type('#nFrom', '2027-02-10');
     await p.click('Angebot erstellen');
@@ -102,6 +107,7 @@ describe('Neue Fahrt bedienen', () => {
 
   it('Fehler des Servers: rot am Feld, die Eingaben bleiben', async () => {
     const p = await open({ query: { kunde: 'c1' } });
+    await p.type('#nPickup', 'Schulhof');
     await p.type('#nDestination', 'Ulm');
     await p.type('#nFrom', '2027-02-10');
     await p.click('Angebot erstellen');

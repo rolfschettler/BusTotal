@@ -41,11 +41,13 @@
           Als Vorlage speichern
         </button>
       }
+      @if (oldFlow.routeQuote) {
       <button type="button" class="btn" [class.btn-primary]="result() && !stale()" [class.btn-outline-secondary]="!result() || stale()"
               (click)="startQuote()" [disabled]="!result() || quoting() || calculating() || (stale() && !canCalc())">
         @if (quoting()) { <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span> }
         Angebot erstellen
       </button>
+      }
     }
   </div>
   }

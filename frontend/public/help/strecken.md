@@ -102,6 +102,8 @@ Alle gespeicherten Touren sehen Sie im Menü unter **Tour-Archiv**. Die Liste ze
 
 Dies ist der schnelle Weg für eine einzelne Fahrt. Für eine Reise mit mehreren Strecken planen Sie besser Strecke für Strecke auf der Reise, siehe [Strecke für eine Reise planen](#strecke-fuer-reise). Ein Angebot **ohne** Strecke legen Sie mit [Neue Fahrt](/hilfe/fahrten#neue-fahrt) an.
 
+**Wird gerade umgebaut:** Diese Taste ist zurzeit ausgeblendet. Fahrten legen Sie mit [Neue Fahrt](/hilfe/fahrten#neue-fahrt) an.
+
 Nach der Berechnung legt **Angebot erstellen** (oben rechts) aus der berechneten Tour ein Angebot als [Entwurf](/hilfe/belege#entwurf-und-festschreiben) an und öffnet es. Die Positionen schlägt die Software aus den [Preisen](/hilfe/einstellungen#preise) vor: Fahrstrecke, Fahrerzeit, Tagespauschale, Übernachtung und, falls nötig, ein Ausgleich auf den Mindestpreis.
 
 - **Fahrtart:** Vor dem Erstellen wählen Sie die **Fahrtart** (bei der Strecke). **Angebot erstellen** öffnet ein Fenster mit **Feiertage in** (vorbelegt: Betriebssitz) und **Zuschlag**. Vorbelegt ist Gelegenheitsverkehr (Charter, Ausflug, Gruppenfahrt) mit dem Regelsatz. Bei **Linienverkehr** oder **Schülerfahrt** gilt der ermäßigte Satz aus den [Einstellungen](/hilfe/einstellungen#preise-steuersatz), aber nur bis 50 km. Ist die Fahrt länger, erscheint ein Hinweis (bei Fahrten ins Ausland zählt nur der Inlandsteil). Alle Positionen des Angebots tragen die Fahrtart, auch die Zuschläge. Mehr unter [Fahrtart und Steuersatz](/hilfe/belege#fahrtart).

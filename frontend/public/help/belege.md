@@ -70,7 +70,7 @@ Die Belegart lässt sich nach dem Anlegen nicht mehr ändern. Jeder Beleg besteh
 - **Steuersatz:** Zur Auswahl stehen die Sätze aus den Einstellungen. Bei 0 % verlangt eine Rechnung einen Grund im **Steuerhinweis**, zum Beispiel „steuerfrei“ oder „Ausland“.
 - **Nächster Schritt:** Oben im Beleg steht immer genau eine gefüllte Taste, zum Beispiel **Festschreiben**, **Auftragsbestätigung erstellen**, **Fahrtauftrag öffnen** oder **Zahlung erfassen**. Ist im Fahrtauftrag etwas zu tun, steht im Satz daneben, was dort fehlt. Sie hängt vom Stand der Reise und von Ihrer Rolle ab. Bei einer Rechnung ohne Reise zeigt der Ablauf nur **Rechnung** und **Bezahlt**.
 - **Abreise und Rückkehr:** Stehen zusammen mit dem **Kunden** ganz oben im Block **Kunde und Reise**. Die **Abreise** ist bei Angebot, Auftragsbestätigung und Rechnung **Pflicht**, schon beim Speichern; bei Anzahlungsrechnungen nicht. Die **Rückkehr** ist bei Angebot und Auftragsbestätigung ebenfalls Pflicht. Sie folgt von selbst der Abreise: Bei einer Tagesfahrt müssen Sie nichts tun, bei mehreren Tagen ändern Sie sie. Auf dem PDF erscheinen beide als **Leistung** (der Leistungszeitpunkt der Rechnung).
-- **Bereitstellungsort und Ziel:** Bei einem Angebot oder Auftrag **von Hand** (ohne geplante Strecke) tragen Sie beide hier ein, freiwillig. Sie kommen von selbst in den [Fahrtauftrag](/hilfe/fahrten#fahrtauftrag) für den Fahrer. Haben Sie die Strecke geplant, stehen die Orte schon dort und die Felder erscheinen nicht.
+- **Abholort und Ziel:** Bei einem Angebot oder Auftrag aus [Neue Fahrt](/hilfe/fahrten#neue-fahrt) stehen beide hier, dazu Umfang, Fahrzeugtyp, Anzahl der Busse und „Ausland“. Im Entwurf lässt sich alles ändern. Sie kommen von selbst in den [Fahrtauftrag](/hilfe/fahrten#fahrtauftrag) für den Fahrer. Haben Sie die Strecke geplant, stehen die Orte schon dort und die Felder erscheinen nicht.
 - **Warnung zur Tagespauschale** (nur im Angebot): Ändern Sie Abreise oder Rückkehr und passt die Menge der Position **Tagespauschale** nicht mehr zum Zeitraum, erscheint über den Positionen eine gelbe Warnung. Die Software ändert nichts: Passen Sie die Menge bei Bedarf selbst an, zum Beispiel nicht, wenn der Bus zwischendurch heimfährt. Prüfen Sie dabei auch **Übernachtungen und Zuschläge**. Die Planung auf der Reise bleibt unverändert.
 - **Belegdatum:** Bleibt es leer, gilt der Tag des Festschreibens.
 - **Zahlungsziel:** Bleibt es leer, gilt das Ziel des Kunden, sonst das der Firma (siehe [Einstellungen](/hilfe/einstellungen)).
@@ -403,8 +403,9 @@ Die Rechenweise ist nicht steuerlich geprüft. Klären Sie sie vor der Nutzung m
 Den Entwurf können Sie jederzeit anlegen. Klicken Sie auf **Festschreiben**, bevor die Fahrt rückerfasst ist, sagt {{app}} Ihnen, was in der Rechnung fehlt, und Sie entscheiden:
 
 - **Erst Fahrt rückerfassen** (empfohlen, wenn die Fahrt vorbei ist): Zusatzleistungen und Kosten von unterwegs kommen danach in die Rechnung.
-- **Ohne diese Angaben festschreiben:** Leistungen von unterwegs lassen sich dann nicht mehr ergänzen, nur noch mit Storno und neuer Rechnung. **Ging die Fahrt ins Ausland**, erfassen Sie sie bitte vorher: Sonst berechnet die Rechnung auch die Kilometer im Ausland mit deutscher Umsatzsteuer.
+- **Ohne diese Angaben festschreiben:** Leistungen von unterwegs lassen sich dann nicht mehr ergänzen, nur noch mit Storno und neuer Rechnung.
 - **Vor der Fahrt** heißen die Tasten **Noch warten** und **Trotzdem festschreiben**.
+- **Fahrt ins Ausland:** Ist das Häkchen **Die Fahrt geht ins Ausland** gesetzt, gibt es keine Wahl. Die Rechnung lässt sich erst festschreiben, wenn alle Busse rückerfasst sind und der [Auslandsanteil](#auslandsanteil) übernommen ist. Sonst stünde auf der Rechnung zu viel deutsche Umsatzsteuer.
 
 Die Fahrt können Sie auch später noch rückerfassen. Ist die Rechnung ganz bezahlt, ist das freiwillig.
 

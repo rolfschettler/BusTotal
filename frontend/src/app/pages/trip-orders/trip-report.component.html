@@ -105,10 +105,10 @@
                 }
               </td>
               <td>
-                <!-- Pflicht sind Anfang und Ende der Strecke, dazwischen ist der km-Stand freiwillig -->
+                <!-- Pflicht sind Anfang und Ende der Strecke, im Ausland auch Ein- und Ausstieg der Gäste -->
                 <div class="position-relative pe-3">
-                  <input type="number" min="0" step="1" class="form-control form-control-sm" formControlName="km" aria-label="km-Stand" [attr.aria-required]="kmRequired(first || last)" />
-                  @if (kmRequired(first || last)) { <span class="text-danger position-absolute top-0 end-0" aria-hidden="true">*</span> }
+                  <input type="number" min="0" step="1" class="form-control form-control-sm" formControlName="km" aria-label="km-Stand" [attr.aria-required]="kmRequired(first || last || boardingRow(l, i))" />
+                  @if (kmRequired(first || last || boardingRow(l, i))) { <span class="text-danger position-absolute top-0 end-0" aria-hidden="true">*</span> }
                 </div>
               </td>
               <td>

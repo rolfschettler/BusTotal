@@ -49,6 +49,9 @@ class TourSnapshotService
                 if (($entry['trip'] ?? null) === null) {
                     $entry = array_merge($entry, ['pickup_place' => $section->pickup_place, 'destination' => $section->destination]);
                 }
+                if ($section->isFixedPrice()) {
+                    $entry = ['pricing' => 'fest', 'one_way' => $section->one_way, 'abroad' => $section->abroad, 'kind_label' => $section->kindLabel(), 'title' => $section->title] + $entry;
+                }
                 $entry['vehicles'] = $section->vehicles
                     // Positionen ohne Fahrzeugtyp (Preis von Hand) gelten für alle Busse der Strecke
                     ->filter(fn ($v) => $section->isByHand() || $types === [null] || in_array($v->vehicle_type?->value, $types, true))

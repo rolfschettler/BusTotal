@@ -89,6 +89,7 @@ export class DocumentFormComponent implements OnInit {
   taxRates = signal<TaxRate[]>([]);
   /** Preiseinstellungen: liefern die Fahrtarten und den Steuersatz je Fahrtart. Fehlen sie (kein Recht, Fehler), bleibt der Satz Handarbeit. */
   pricing = signal<PricingSettings | null>(null);
+  vehicleTypes = computed(() => this.pricing()?.vehicle_types ?? []);
   tripKinds = computed(() => this.pricing()?.trip_kinds ?? []);
   message = signal<{ ok: boolean; text: string; list?: string[] } | null>(null);
   loading = signal(false);
@@ -125,6 +126,10 @@ export class DocumentFormComponent implements OnInit {
     }],
     pickup_place: [''],
     destination: [''],
+    one_way: [false],
+    abroad: [false],
+    vehicle_type: [''],
+    buses: [1],
     payment_term_days: [null as number | null],
     intro_text: [''],
     footer_text: [''],
@@ -595,6 +600,10 @@ export class DocumentFormComponent implements OnInit {
         service_date_to: d.service_date_to ?? '',
         pickup_place: d.by_hand?.pickup_place ?? '',
         destination: d.by_hand?.destination ?? '',
+        one_way: d.by_hand?.one_way ?? false,
+        abroad: d.by_hand?.abroad ?? false,
+        vehicle_type: d.by_hand?.vehicle_type ?? '',
+        buses: d.by_hand?.buses ?? 1,
         payment_term_days: d.payment_term_days,
         price_mode: d.price_mode ?? 'fest',
         intro_text: d.intro_text ?? '',
@@ -750,6 +759,11 @@ export class DocumentFormComponent implements OnInit {
     return d ? !!d.by_hand : this.returnRequired();
   }
 
+  /** Fahrt mit Festpreis: Umfang, Fahrzeugtyp und Zahl der Busse gehören zur Vereinbarung und stehen auch hier. */
+  fixedTrip(): boolean {
+    return this.doc()?.by_hand?.buses !== undefined;
+  }
+
   /** Fehler je Feld vom Server, am Feld rot (FormErrorsDirective) */
   errors = signal<Record<string, string>>({});
 
@@ -773,6 +787,7 @@ export class DocumentFormComponent implements OnInit {
       service_date_from: empty(v.service_date_from),
       service_date_to: empty(v.service_date_to),
       ...(this.byHand() ? { pickup_place: empty(v.pickup_place.trim()), destination: empty(v.destination.trim()) } : {}),
+      ...(this.fixedTrip() ? { one_way: v.one_way, abroad: v.abroad, vehicle_type: v.vehicle_type, buses: Number(v.buses) } : {}),
       price_mode: v.price_mode,
       payment_term_days: v.payment_term_days === null || (v.payment_term_days as unknown) === '' ? null : Number(v.payment_term_days),
       lines: (v.lines as Record<string, string | number | null>[]).map((l) => ({
@@ -936,6 +951,22 @@ export class DocumentFormComponent implements OnInit {
     const final = 'Nach dem Festschreiben lässt sich das nicht mehr ergänzen, nur noch mit Storno und neuer Rechnung.';
     const alt = 'Ohne diese Angaben festschreiben';
     const open = this.openSuggestions();
+    const required = !!this.tripCheck()?.required;
+    const trips = this.openTrips();
+    // Fahrt ins Ausland: Der Server verlangt die Rückerfassung, hier gibt es nichts zu entscheiden
+    if (required && trips.length) {
+      const from = this.tripsFrom();
+      const trip = trips.find((o) => !o.report_from);
+      const go = await this.confirm.ask({ title: 'Die Fahrt ins Ausland ist noch nicht rückerfasst', cancelLabel: trip ? 'Abbrechen' : 'Schließen',
+        message: `Ohne die Rückerfassung fehlt der Auslandsanteil für die Umsatzsteuer.${from ? ` Die Fahrt ist erst am ${from.split('-').reverse().join('.')}.` : ''}`,
+        confirmLabel: trip ? (trip.status === 'entwurf' ? 'Fahrtauftrag öffnen' : 'Erst Fahrt rückerfassen') : 'Noch warten' });
+      if (go && trip) this.openReport(trip.id, trip.status);
+      return null;
+    }
+    if (required && open.some((s) => s.kind === 'abroad')) {
+      if (await this.confirm.ask({ title: 'Der Auslandsanteil fehlt noch in der Rechnung', message: `Rückerfasst, aber noch nicht in der Rechnung:\n${open.map((s) => `• ${s.title}`).join('\n')}`, confirmLabel: 'In die Rechnung übernehmen' })) this.takeAll();
+      return null;
+    }
     if (open.length) {
       const way = await this.confirm.choose({ title: 'In der Rechnung fehlt noch etwas aus der Fahrt',
         message: `Rückerfasst, aber noch nicht in der Rechnung:\n${open.map((s) => `• ${s.title}${s.net !== null ? `, ${this.amount(s.net)} netto` : ''}`).join('\n')}\n\n${final}`,
@@ -943,7 +974,6 @@ export class DocumentFormComponent implements OnInit {
       if (way === 'main') this.takeAll();
       if (way !== 'alt') return null;
     }
-    const trips = this.openTrips();
     if (trips.length) {
       const lost = 'Zusatzleistungen und Kosten von unterwegs können in dieser Rechnung nicht berücksichtigt werden, ebenso wenig Kilometer im Ausland, für die keine deutsche Umsatzsteuer anfällt.\n\n' + final;
       const from = this.tripsFrom();

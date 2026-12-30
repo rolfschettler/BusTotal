@@ -164,6 +164,7 @@ class TripOrderService
                 }
             }
             $leg->fill($row);
+            $this->assertAgreed($leg, array_search($row['id'], array_column($rows, 'id'), true));
             if (blank($leg->return_place) || trim($leg->return_place) === $leg->pickupText()) {
                 $leg->return_place = null;
             }
@@ -194,6 +195,39 @@ class TripOrderService
         }
 
         return $changed;
+    }
+
+    /**
+     * Bei Festpreis sind Abholort, Ziel und Reisetage mit dem Auftrag vereinbart. Der Bus darf am Abend davor losfahren und nach
+     * Mitternacht zurück sein. Fehlte der Abholort im Auftrag, lässt er sich nachtragen.
+     */
+    private function assertAgreed(TripOrderLeg $leg, int $i): void
+    {
+        if (! $leg->isFixedPrice()) {
+            return;
+        }
+        $errors = [];
+        foreach (['pickup_place' => ['Der Abholort', $leg->plannedPickup()], 'destination' => ['Das Ziel', $leg->plannedDestination()]] as $field => [$name, $agreed]) {
+            if ($agreed !== '' && filled($leg->{$field})) {
+                $errors["legs.$i.$field"] = "$name „{$agreed}“ ist mit dem Auftrag vereinbart und lässt sich hier nicht ändern.";
+            }
+        }
+        $day = fn (?Carbon $m) => $m?->copy()->setTimezone(TripAvailability::TIMEZONE)->toDateString();
+        [$from, $to] = [$leg->route['day'] ?? null, $leg->route['day_to'] ?? $leg->route['day'] ?? null];
+        $begin = $day($leg->starts_at) ?? $leg->date_from?->toDateString();
+        $end = $day($leg->ends_at) ?? $leg->date_to?->toDateString();
+        if ($from !== null && $begin !== null && ($begin > $from || $begin < Carbon::parse($from)->subDay()->toDateString())) {
+            $errors["legs.$i.date_from"] = 'Die Abreise am '.Carbon::parse($from)->format('d.m.Y').' ist mit dem Auftrag vereinbart. Der Bus darf an diesem Tag oder am Tag davor losfahren.';
+        }
+        if ($to !== null && $end !== null && ($end < $to || $end > Carbon::parse($to)->addDay()->toDateString())) {
+            $errors["legs.$i.date_to"] = 'Die Rückkehr am '.Carbon::parse($to)->format('d.m.Y').' ist mit dem Auftrag vereinbart. Der Bus darf an diesem Tag oder am Tag danach zurück sein.';
+        }
+        if ($from !== null && $leg->departure_at !== null && $day($leg->departure_at) !== $from) {
+            $errors["legs.$i.departure_at"] = 'Die Gäste fahren laut Auftrag am '.Carbon::parse($from)->format('d.m.Y').' ab.';
+        }
+        if ($errors !== []) {
+            throw ValidationException::withMessages(array_map(fn (string $text) => [$text], $errors));
+        }
     }
 
     /** Die erste Zahl aus einer Personenzahl wie „20“ oder „ca. 20 Pers.“; null, wenn keine Zahl darin steht. */

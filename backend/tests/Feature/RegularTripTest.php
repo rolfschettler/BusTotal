@@ -166,6 +166,23 @@ class RegularTripTest extends TestCase
         $this->assertCount(2, $this->openGroups()[0]['trips']);
     }
 
+    public function test_serie_mit_gestrichenem_termin_ohne_rueckerfassung_bis_bezahlt(): void
+    {
+        $this->series()->assertSuccessful();
+        $this->as(Role::Disponent)->postJson('/api/trip-orders/'.TripOrder::whereDate('date_from', '2020-05-05')->sole()->id.'/drop', ['dropped' => true])->assertOk();
+
+        $invoice = $this->monthInvoice();
+        $this->finalize($invoice)->assertOk()->assertJsonPath('net_total', '360.00');
+        $this->assertCount(2, $invoice->fresh()->trip_list);
+        $this->assertSame(0, Document::where('type', '!=', 'rechnung')->count());
+
+        $this->as(Role::Buchhaltung)->postJson("/api/documents/{$invoice->id}/payments", [
+            'paid_on' => now()->toDateString(), 'amount' => $invoice->fresh()->payable_total, 'method' => 'ueberweisung', 'kind' => 'eingang',
+        ])->assertSuccessful();
+        $this->assertSame('bezahlt', $this->getJson("/api/documents/{$invoice->id}")->json('payment.state'));
+        $this->assertSame([], $this->openGroups());
+    }
+
     public function test_other_customer_on_the_draft_is_refused(): void
     {
         $this->series();

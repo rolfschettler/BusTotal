@@ -17,7 +17,7 @@
     <button type="button" class="btn btn-outline-secondary" (click)="refresh()" [disabled]="loading()" title="Liste neu laden">
       <i class="bi bi-arrow-clockwise me-1" aria-hidden="true"></i>Aktualisieren
     </button>
-    @if (canPlan()) {
+    @if (canPlan() && oldFlow.newJourney) {
       <a routerLink="/reisen/neu" class="btn btn-outline-secondary" title="Für Reisen mit mehreren Strecken, zum Beispiel mit Ausflügen vor Ort"><i class="bi bi-signpost-split me-1" aria-hidden="true"></i>Neue Reise planen</a>
     }
     <a class="btn btn-primary" routerLink="/fahrtauftraege/neu"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Neue Fahrt</a>
@@ -128,7 +128,7 @@
                 Keine Reise zu „{{ shownQuery() }}“ in dieser Ansicht.
               } @else {
                 {{ emptyTexts[view()] }}
-                @if (canPlan() && (view() === 'laufende' || view() === 'alle')) { <a routerLink="/reisen/neu">Neue Reise planen</a>: Titel und Kunde eintragen, dann die Strecken hinzufügen. }
+                @if (canPlan() && oldFlow.newJourney && (view() === 'laufende' || view() === 'alle')) { <a routerLink="/reisen/neu">Neue Reise planen</a>: Titel und Kunde eintragen, dann die Strecken hinzufügen. }
               }
             </td>
           </tr>

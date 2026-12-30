@@ -45,6 +45,14 @@ describe('Rückerfassung bedienen', () => {
     expect(facts).toEqual([['Datum', '25.12.2026 – 27.12.2026'], ['Bus', 'B-02', 'Bus 2 dieser Reise'], ['Fahrer', 'Brandl, Peter'], ['Kunde', 'Gymnasium']]);
   });
 
+  it('Fahrt ins Ausland: km-Stand auch beim Ein- und Ausstieg der Gäste Pflicht', async () => {
+    const d = data({ abroad: true });
+    const at = (event: string, leg: 'betriebshof' | 'befoerderung') => ({ ...time(event), leg });
+    d.report.legs[0].times = [at('Abfahrt Betriebshof', 'betriebshof'), at('Abfahrt erster Halt', 'betriebshof'), at('Ankunft Ziel', 'befoerderung'), at('Ankunft Rückreise', 'befoerderung'), at('Ende am Betriebshof', 'betriebshof')];
+    const p = await open(d);
+    expect([0, 1, 2, 3, 4].map((i) => km(p, i).getAttribute('aria-required'))).toEqual(['true', 'true', 'false', 'true', 'true']);
+  });
+
   it('noch nie gespeichert oder Fahrt läuft noch: nichts ist rot', async () => {
     const p = await open(data({ saved: false }));
     expect(p.red()).toEqual([]);

@@ -54,6 +54,8 @@ export interface Process {
   places: string[];
   /** Zahl der Strecken der Reise */
   sections_count: number;
+  /** Fahrt mit Festpreis: keine geplante und keine weitere Strecke */
+  fixed_price?: boolean;
   documents: ProcessDocument[];
   trip_orders: ProcessTripOrder[];
   attention: ProcessAttention;

@@ -35,7 +35,7 @@ class NewTripTest extends TestCase
     {
         return $this->actingAs(User::factory()->create(['role' => $role]), 'sanctum')->postJson('/api/new-trip', $over + [
             'customer_id' => $this->customer->id, 'pickup_place' => 'Schulhof', 'destination' => 'Ulm', 'date_from' => '2027-02-10', 'date_to' => '2027-02-11',
-            'buses' => 1, 'price' => '1450.50', 'trip_kind' => 'gelegenheit', 'confirmed' => true,
+            'one_way' => false, 'abroad' => false, 'vehicle_type' => 'reisebus', 'buses' => 1, 'price' => '1450.50', 'trip_kind' => 'gelegenheit', 'confirmed' => true,
         ]);
     }
 
@@ -61,78 +61,7 @@ class NewTripTest extends TestCase
         }
         $this->assertSame('Fahrt nach Ulm', Journey::sole()->title);
 
-        // Die Rückkehr gehört dazu; erst eine eigene Rückfahrt macht daraus eine reine Hinfahrt
-        $section = Journey::sole()->sections()->sole();
-        $this->assertSame('Hin und zurück', $section->kindLabel());
-        $section->journey->sections()->create(['position' => 2, 'kind' => 'rueckfahrt', 'title' => 'Zurück']);
-        $this->assertSame('Hinfahrt', $section->kindLabel());
-    }
-
-    /** Weitere Strecke zu einer Fahrt von Hand, bis zum festgeschriebenen geänderten Auftrag. */
-    private function addSection(string $journey, array $vehicles): string
-    {
-        PricingSetting::current()->update(['price_per_km' => 2]);
-        $this->actingAs(User::factory()->create(['role' => Role::Admin]), 'sanctum');
-        $id = $this->postJson("/api/journeys/$journey/sections", [
-            'kind' => 'vor_ort', 'start_on' => '2027-02-10', 'pickup_place' => 'Ulm', 'destination' => 'Blaubeuren',
-            'own' => ['title' => 'Ausflug', 'loaded_km' => 60, 'drive_minutes' => 90, 'days' => 1], 'vehicles' => $vehicles,
-        ])->assertCreated()->json('id');
-        $this->change($journey);
-
-        return (string) $id;
-    }
-
-    private function change(string $journey): void
-    {
-        $draft = $this->postJson("/api/journeys/$journey/quote")->assertSuccessful()->json('id');
-        $this->postJson("/api/documents/$draft/finalize")->assertOk();
-    }
-
-    /** @return list<array{string, int, list<string>}> Typ, Nummer und Strecken je Bus */
-    private function buses(): array
-    {
-        return TripOrder::with('legs')->whereNull('cancelled_at')->get()
-            ->map(fn (TripOrder $o) => [(string) $o->vehicle_type?->value, $o->bus_no, $o->legs->pluck('title')->all()])->sort()->values()->all();
-    }
-
-    public function test_weitere_strecke_mit_fahrzeugtyp_faehrt_derselbe_bus(): void
-    {
-        $ids = $this->create(['buses' => 2])->assertCreated()->json('trip_order_ids');
-        $driver = \App\Models\Driver::factory()->create();
-        TripOrder::findOrFail($ids[0])->forceFill(['driver_id' => $driver->id])->save();
-        $journey = Journey::sole()->id;
-
-        $this->addSection($journey, [['type' => 'reisebus', 'count' => 2]]);
-        $both = ['Fahrt nach Ulm', 'Ausflug'];
-        $this->assertSame([['reisebus', 1, $both], ['reisebus', 2, $both]], $this->buses());
-        $this->assertEqualsCanonicalizing($ids, TripOrder::pluck('id')->all());
-        $this->assertSame($driver->id, TripOrder::findOrFail($ids[0])->driver_id);
-
-        // Die Heimfahrt der Gäste geht nicht verloren
-        $order = TripOrder::findOrFail($ids[0]);
-        $this->assertSame('Schulhof', $order->homewardText());
-        $this->assertStringContainsString('Rückfahrt der Gäste nach Schulhof', app(\App\Services\TripOrderPdf::class)->html($order));
-
-        // Fällt der Ausflug wieder weg, bleiben es dieselben zwei Aufträge
-        $section = Journey::sole()->sections()->where('title', 'Ausflug')->sole();
-        $this->deleteJson("/api/journeys/$journey/sections/{$section->id}")->assertSuccessful();
-        $this->change($journey);
-        $this->assertSame([['reisebus', 1, ['Fahrt nach Ulm']], ['reisebus', 2, ['Fahrt nach Ulm']]], $this->buses());
-        $this->assertEqualsCanonicalizing($ids, TripOrder::pluck('id')->all());
-    }
-
-    public function test_weitere_strecke_mit_weniger_oder_mehr_bussen(): void
-    {
-        $this->create(['buses' => 2])->assertCreated();
-        $this->addSection(Journey::sole()->id, [['type' => 'reisebus', 'count' => 1]]);
-        $this->assertSame([['', 2, ['Fahrt nach Ulm']], ['reisebus', 1, ['Fahrt nach Ulm', 'Ausflug']]], $this->buses());
-    }
-
-    public function test_weitere_strecke_mit_zusaetzlichem_bus(): void
-    {
-        $this->create(['buses' => 1])->assertCreated();
-        $this->addSection(Journey::sole()->id, [['type' => 'reisebus', 'count' => 2]]);
-        $this->assertSame([['reisebus', 1, ['Fahrt nach Ulm', 'Ausflug']], ['reisebus', 2, ['Ausflug']]], $this->buses());
+        $this->assertSame('Hin und zurück', Journey::sole()->sections()->sole()->kindLabel());
     }
 
     public function test_beleg_nennt_abholort_ziel_und_zahl_der_busse(): void
@@ -182,6 +111,7 @@ class NewTripTest extends TestCase
     {
         $this->create(['customer_id' => null, 'destination' => '', 'date_from' => null, 'date_to' => null, 'buses' => 0])
             ->assertUnprocessable()->assertJsonValidationErrors(['customer_id', 'destination', 'date_from', 'date_to', 'buses']);
+        $this->create(['pickup_place' => '', 'vehicle_type' => null])->assertUnprocessable()->assertJsonValidationErrors(['pickup_place', 'vehicle_type']);
         $this->create(['date_to' => '2027-02-09'])->assertUnprocessable()->assertJsonPath('errors.date_to.0', 'Die Rückkehr liegt vor der Abreise.');
     }
 

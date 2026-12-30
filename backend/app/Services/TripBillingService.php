@@ -9,6 +9,7 @@ use App\Enums\TripOrderStatus;
 use App\Models\Document;
 use App\Models\DocumentLine;
 use App\Models\DocumentPayment;
+use App\Models\JourneySection;
 use App\Models\PricingSetting;
 use App\Models\TripOrder;
 use App\Models\TripOrderLeg;
@@ -61,7 +62,7 @@ class TripBillingService
     /**
      * Für die Oberfläche: noch nicht erfasste Fahrten, die offenen Vorschläge und Hinweise. Null, wenn es nichts abzurechnen gibt.
      *
-     * @return array{open_orders: list<array<string, mixed>>, suggestions: list<array<string, mixed>>, hints: list<string>}|null
+     * @return array{required: bool, open_orders: list<array<string, mixed>>, suggestions: list<array<string, mixed>>, hints: list<string>}|null
      */
     public function check(Document $invoice): ?array
     {
@@ -85,6 +86,8 @@ class TripBillingService
         }
 
         return [
+            // Ohne Rückerfassung lässt sich diese Rechnung nicht festschreiben (siehe required)
+            'required' => JourneySection::where('journey_id', $invoice->journey_id)->where('abroad', true)->exists(),
             'open_orders' => $orders->where('status', '!=', TripOrderStatus::Erledigt)->map(fn (TripOrder $o) => [
                 'id' => $o->id, 'number' => $o->number, 'title' => $o->title, 'bus_no' => $o->bus_no,
                 'status' => $o->status->value, 'date_from' => $o->date_from?->toDateString(),
@@ -94,6 +97,25 @@ class TripBillingService
             'suggestions' => array_values(array_filter($items, fn (array $i) => ! $taken->has($i['ref']))),
             'hints' => array_values(array_unique($hints)),
         ];
+    }
+
+    /**
+     * Fahrt ins Ausland: Ohne Rückerfassung fehlt der Anteil ohne deutsche Umsatzsteuer. Darüber entscheidet niemand mit einer Rückfrage.
+     *
+     * @return list<string>
+     */
+    public function required(Document $invoice): array
+    {
+        if (! $this->applies($invoice) || ! JourneySection::where('journey_id', $invoice->journey_id)->where('abroad', true)->exists()) {
+            return [];
+        }
+        $open = $this->orders($invoice)->where('status', '!=', TripOrderStatus::Erledigt)->count();
+        if ($open > 0) {
+            return [($open === 1 ? 'Diese Fahrt geht ins Ausland und ist' : "Diese Fahrt geht ins Ausland. {$open} Fahrtaufträge sind").' noch nicht rückerfasst. Ohne die Rückerfassung fehlt der Auslandsanteil für die Umsatzsteuer.'];
+        }
+        $split = collect($this->check($invoice)['suggestions'] ?? [])->contains('kind', 'abroad');
+
+        return $split ? ['Der Auslandsanteil steht noch nicht in der Rechnung. Bitte „Fahrt ins Ausland“ übernehmen.'] : [];
     }
 
     /**
@@ -349,7 +371,8 @@ class TripBillingService
         $sum = 0.0;
         foreach ($order->legs as $leg) {
             $km = $this->legKm($leg, ['betriebshof']);
-            if ($km === null) {
+            // Festpreis: Ist unklar, wie viel leer war, wird nichts geschätzt
+            if ($km === null || ($leg->isFixedPrice() && ! $km['known'])) {
                 return null;
             }
             $sum += $km['total'] - $km['empty'];
@@ -363,7 +386,9 @@ class TripBillingService
      * geplante Leerfahrt. Null ohne Kilometerstände am Anfang und Ende.
      *
      * @param  list<string>  $empty  Arten, die als leer zählen
-     * @return array{total: float, empty: float}|null
+     * Fehlt ein Kilometerstand dazwischen, reicht es, wenn die Teilstrecken davor und danach beide leer oder beide nicht leer sind.
+     *
+     * @return array{total: float, empty: float, known: bool}|null
      */
     private function legKm(TripOrderLeg $leg, array $empty): ?array
     {
@@ -372,12 +397,24 @@ class TripBillingService
             return null;
         }
         $total = (float) ($rows->last()->km - $rows->first()->km);
-        $marked = $rows->every(fn ($t) => $t->km !== null) && $rows->slice(1)->every(fn ($t) => filled($t->leg));
-        $km = $marked
-            ? (float) $rows->slice(1)->filter(fn ($t) => in_array($t->leg, $empty, true))->sum(fn ($t) => $t->km - $rows[$rows->search($t) - 1]->km)
-            : (float) ($leg->route['trip']['empty_km'] ?? 0);
+        $marked = true;
+        $km = 0.0;
+        $before = $rows->first()->km;
+        $kinds = [];
+        foreach ($rows->slice(1) as $row) {
+            $kinds[] = in_array($row->leg, $empty, true);
+            $marked = $marked && filled($row->leg);
+            if ($row->km === null) {
+                continue;
+            }
+            $marked = $marked && count(array_unique($kinds)) === 1;
+            $km += $kinds[0] ? $row->km - $before : 0;
+            [$before, $kinds] = [$row->km, []];
+        }
+        $planned = $leg->route['trip']['empty_km'] ?? null;
+        $km = (float) ($marked ? $km : $planned);
 
-        return ['total' => $total, 'empty' => max(0.0, min($km, $total))];
+        return ['total' => $total, 'empty' => max(0.0, min($km, $total)), 'known' => $marked || $planned !== null];
     }
 
     /** Zur Beförderung gehören die besteuerten Positionen einer Strecke, ohne Zusatzleistungen und Kosten von unterwegs. */

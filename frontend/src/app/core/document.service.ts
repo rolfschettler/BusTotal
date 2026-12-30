@@ -100,6 +100,8 @@ export interface TripSuggestion {
 
 /** Was vor dem Festschreiben aus der Fahrt noch zu klären ist. */
 export interface TripCheck {
+  /** Fahrt ins Ausland: ohne Rückerfassung kein Festschreiben */
+  required?: boolean;
   open_orders: { id: string; number: string | null; title: string; bus_no: number; status: string; date_from: string | null;
     /** Die Fahrt kommt erst noch: ab diesem Tag lässt sie sich erfassen, sonst null */
     report_from?: string | null }[];
@@ -179,7 +181,9 @@ export interface BusDocument {
   service_date_from: string | null;
   service_date_to: string | null;
   /** Angebot oder Auftrag von Hand (ohne geplante Strecke): wo der Bus bereitsteht und wohin es geht; sonst null */
-  by_hand?: { pickup_place: string | null; destination: string | null } | null;
+  by_hand?: ({ pickup_place: string | null; destination: string | null } & Partial<FixedTrip>) | null;
+  /** Gehört zu einer Fahrt mit Festpreis: Die Preisart steht fest */
+  fixed_price?: boolean;
   payment_term_days: number | null;
   due_date: string | null;
   currency: string;
@@ -234,6 +238,15 @@ export interface OpenOrder {
   invoice_draft_id: string | null;
 }
 
+/** Vereinbarung einer Fahrt mit Festpreis, im Entwurf änderbar */
+export interface FixedTrip {
+  one_way: boolean;
+  abroad: boolean;
+  vehicle_type: string | null;
+  vehicle_type_label: string | null;
+  buses: number;
+}
+
 export interface DocumentInput {
   price_mode?: PriceMode;
   type?: DocumentTypeValue;
@@ -248,6 +261,10 @@ export interface DocumentInput {
   /** nur bei einem Beleg von Hand */
   pickup_place?: string | null;
   destination?: string | null;
+  one_way?: boolean;
+  abroad?: boolean;
+  vehicle_type?: string;
+  buses?: number;
   payment_term_days: number | null;
   lines: DocumentLine[];
 }

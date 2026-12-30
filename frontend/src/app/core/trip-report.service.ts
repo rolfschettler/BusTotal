@@ -85,6 +85,8 @@ export interface TripReportData {
   report: Omit<ReportInput, 'legs'> & {
     legs: ReportLeg[];
     saved: boolean;
+    /** Fahrt ins Ausland: Grenze und km-Stand beim Ein- und Ausstieg sind Pflicht */
+    abroad?: boolean;
     editable: boolean;
     /** was für „erledigt“ noch fehlt */
     missing: string[];

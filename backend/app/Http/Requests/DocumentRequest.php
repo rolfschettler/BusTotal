@@ -38,6 +38,11 @@ class DocumentRequest extends FormRequest
             // Nur bei einem Beleg von Hand, sonst kommen beide aus der Streckenplanung
             'pickup_place' => ['sometimes', 'nullable', 'string', 'max:255'],
             'destination' => ['sometimes', 'nullable', 'string', 'max:255'],
+            // Nur bei einer Fahrt mit Festpreis, solange nichts zugesagt ist
+            'one_way' => ['sometimes', 'boolean'],
+            'abroad' => ['sometimes', 'boolean'],
+            'vehicle_type' => ['sometimes', 'required', Rule::enum(VehicleType::class)],
+            'buses' => ['sometimes', 'required', 'integer', 'min:1', 'max:20'],
             'payment_term_days' => ['nullable', 'integer', 'min:0', 'max:365'],
             // Festpreis oder Abrechnung nach den gefahrenen Kilometern
             'price_mode' => ['sometimes', Rule::in(['fest', 'km'])],
@@ -67,6 +72,8 @@ class DocumentRequest extends FormRequest
             'service_date_from.required' => 'Bitte das Abreisedatum angeben.',
             'service_date_to.required' => 'Bitte das Rückkehrdatum angeben. Bei einer Tagesfahrt ist es der Tag der Abreise.',
             'service_date_to.after_or_equal' => 'Die Rückkehr liegt vor der Abreise.',
+            'vehicle_type.required' => 'Bitte den Fahrzeugtyp wählen.',
+            'buses.*' => 'Bitte 1 bis 20 Busse angeben.',
             'customer_id.exists' => 'Dieser Kunde existiert nicht oder ist archiviert.',
             'lines.*.title.required' => 'Bitte jede Position bezeichnen.',
             'lines.*.quantity.required' => 'Bitte eine Menge angeben.',

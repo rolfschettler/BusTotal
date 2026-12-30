@@ -61,6 +61,8 @@ export interface TripLeg {
   /** Rückfahrt der Gäste im selben Einsatz: Ausstieg, leer wenn wie Bereitstellungsort */
   return_place: string | null;
   has_return: boolean;
+  /** Fahrt mit Festpreis: Bereitstellungsort, Ziel und Reisetage sind mit dem Auftrag vereinbart */
+  agreed?: boolean;
   /** Geht der Einsatz nach der Ankunft am Ziel weiter? Sonst ist die Ankunft sein Ende. */
   has_arrival: boolean;
   /** Fährt der Bus nach dem Ausstieg der Gäste noch zum Betriebshof? */
@@ -275,10 +277,15 @@ export interface TripOrderInput {
 /** „Neue Fahrt“: eine einzelne Fahrt. `confirmed`: Der Kunde hat zugesagt, sonst entsteht ein Angebot. */
 export interface NewTripInput {
   customer_id: string;
-  pickup_place: string | null;
+  pickup_place: string;
   destination: string;
   date_from: string;
   date_to: string;
+  /** Der Bus bringt die Gäste nur hin */
+  one_way: boolean;
+  /** Fahrt ins Ausland: Die Rückerfassung ist dann Pflicht */
+  abroad: boolean;
+  vehicle_type: string;
   buses: number;
   /** Netto für alle Busse; nur beim Angebot darf er fehlen */
   price: number | null;

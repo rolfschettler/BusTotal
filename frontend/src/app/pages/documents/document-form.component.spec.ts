@@ -18,6 +18,22 @@ const open = (d = doc()) => Page.open(DocumentFormComponent, { id: 'd1', answers
 const create = () => Page.open(DocumentFormComponent, { answers: lists });
 
 describe('Beleg bedienen', () => {
+  it('Fahrt mit Festpreis: Umfang, Fahrzeugtyp und Busse sind im Entwurf änderbar, die Preisart nicht', async () => {
+    const p = await open(doc({ fixed_price: true, by_hand: { pickup_place: 'Schulhof', destination: 'Ulm', one_way: false, abroad: false, vehicle_type: 'reisebus', vehicle_type_label: 'Reisebus', buses: 1 } }));
+    expect(p.root.querySelector('#price_mode')).toBeNull();
+    await p.type('#buses', '3');
+    p.root.querySelector<HTMLInputElement>('#abroad')!.click();
+    await p.click('Speichern');
+    const sent = p.http.expectOne((r) => r.method === 'PUT').request.body;
+    expect([sent.buses, sent.abroad, sent.one_way]).toEqual([3, true, false]);
+  });
+
+  it('Monatsrechnung: fester Preis je Fahrt, keine Wahl der Preisart', async () => {
+    const p = await open(doc({ type: 'rechnung', regular_trips: 2 }));
+    expect(p.root.querySelector('#title0')).not.toBeNull();
+    expect(p.root.querySelector('#price_mode')).toBeNull();
+  });
+
   it('neue Rechnung leer gespeichert: Pflichtfelder rot, Sprung zum ersten, nichts geht hinaus', async () => {
     const p = await create();
     expect(p.red()).toEqual([]);
@@ -118,6 +134,17 @@ describe('Beleg bedienen', () => {
       expect(sent.request.body.without_trip_values).toBeTrue();
       // Eine Rückfrage genügt
       expect(p.ask).not.toHaveBeenCalled();
+    });
+
+    it('Fahrt ins Ausland: ohne Rückerfassung geht es nur zur Rückerfassung, nicht zum Festschreiben', async () => {
+      const base = invoice(null);
+      const p = await open({ ...base, trip_check: { ...base.trip_check!, required: true } });
+      const choose = spyOn(TestBed.inject(ConfirmService), 'choose');
+      p.ask.and.resolveTo(false);
+      await p.click('Festschreiben');
+      expect(choose).not.toHaveBeenCalled();
+      expect(p.ask.calls.mostRecent().args[0].message).toContain('Auslandsanteil');
+      p.http.expectNone('/api/documents/d1/finalize');
     });
 
     it('rückerfasste Leistungen fehlen: eine Taste übernimmt sie, danach wird normal festgeschrieben', async () => {

@@ -22,7 +22,7 @@
           <app-customer-picker inputId="nCustomer" [customer]="customer()" [error]="errors()['customer_id']" (picked)="pickCustomer($event)" (cleared)="customer.set(null)" />
         </div>
         <div class="col-12 col-lg-6">
-          <label class="form-label" for="nPickup">Abholort</label>
+          <label class="form-label" for="nPickup">Abholort <span class="text-danger">*</span></label>
           <input id="nPickup" data-field="pickup_place" name="pickup" class="form-control" maxlength="255" autocomplete="off" [(ngModel)]="pickup" />
         </div>
         <div class="col-12 col-lg-6">
@@ -30,17 +30,37 @@
           <input id="nDestination" data-field="destination" name="destination" class="form-control" maxlength="255" autocomplete="off" [(ngModel)]="destination" />
         </div>
         <div class="col-12 col-lg-4">
+          <label class="form-label" for="nWay">Umfang</label>
+          <select id="nWay" data-field="one_way" name="way" class="form-select" [ngModel]="oneWay()" (ngModelChange)="oneWay.set($event)">
+            <option [ngValue]="false">Hin und zurück</option>
+            <option [ngValue]="true">Nur hin</option>
+          </select>
+        </div>
+        <div class="col-12 col-lg-4">
           <label class="form-label" for="nFrom">Abreise <span class="text-danger">*</span></label>
           <input id="nFrom" data-field="date_from" name="from" type="date" class="form-control" [ngModel]="from" (ngModelChange)="fromChanged($event)" />
         </div>
         <div class="col-12 col-lg-4">
-          <label class="form-label" for="nTo">Rückkehr <span class="text-danger">*</span></label>
+          <label class="form-label" for="nTo">{{ oneWay() ? 'Rückkehr des Busses' : 'Rückkehr' }} <span class="text-danger">*</span></label>
           <input id="nTo" data-field="date_to" name="to" type="date" class="form-control" [ngModel]="to" (ngModelChange)="toChanged($event)" />
           <div class="form-text">Tagesfahrt: derselbe Tag.</div>
         </div>
         <div class="col-12 col-lg-4">
+          <label class="form-label" for="nType">Fahrzeugtyp <span class="text-danger">*</span></label>
+          <select id="nType" data-field="vehicle_type" name="vehicleType" class="form-select" [(ngModel)]="vehicleType">
+            @for (t of vehicleTypes(); track t.value) { <option [value]="t.value">{{ t.label }}</option> }
+          </select>
+        </div>
+        <div class="col-12 col-lg-4">
           <label class="form-label" for="nBuses">Anzahl Busse <span class="text-danger">*</span></label>
           <input id="nBuses" data-field="buses" name="buses" type="number" min="1" max="20" step="1" class="form-control" [ngModel]="buses()" (ngModelChange)="buses.set($event)" />
+        </div>
+        <div class="col-12">
+          <div class="form-check">
+            <input class="form-check-input" type="checkbox" id="nAbroad" data-field="abroad" name="abroad" [ngModel]="abroad()" (ngModelChange)="abroad.set($event)" />
+            <label class="form-check-label" for="nAbroad">Die Fahrt geht ins Ausland</label>
+          </div>
+          @if (abroad()) { <div class="form-text">Nach der Fahrt werden dann die Kilometerstände an der Grenze gebraucht, für die Umsatzsteuer.</div> }
         </div>
       </div>
     </section>
@@ -60,7 +80,7 @@
     </section>
 
     <section class="form-section">
-      <h2 class="section-title">Preis</h2>
+      <h2 class="section-title">Festpreis</h2>
       <div class="row g-2">
         <div class="col-12 col-lg-6">
           <label class="form-label" for="nPrice">Preis netto für alle Busse (€) @if (confirmed()) { <span class="text-danger">*</span> }</label>
@@ -97,7 +117,7 @@
           {{ buses() > 1 ? 'Es entstehen ' + buses() + ' Fahrtaufträge, je Bus einer.' : 'Der Fahrtauftrag öffnet sich.' }}
           {{ canPlan() ? 'Dort tragen Sie Uhrzeiten, Bus und Fahrer ein.' : 'Uhrzeiten, Bus und Fahrer trägt dort der Disponent ein.' }}
         </li>
-        <li>Nach der Fahrt entsteht daraus die Rechnung.</li>
+        <li>{{ abroad() ? 'Nach der Fahrt tragen Sie die Rückerfassung ein, danach kommt die Rechnung.' : 'Nach der Fahrt entsteht daraus die Rechnung.' }}</li>
       } @else {
         <li>Das Angebot öffnet sich als Entwurf. Sie prüfen es und schicken es dem Kunden.</li>
         <li>Sagt der Kunde zu, erstellen Sie daraus die Auftragsbestätigung.</li>
@@ -107,7 +127,7 @@
   </div>
   @if (canPlan()) {
     <div class="side-panel text-body-secondary">
-      Mehrere Strecken, zum Beispiel mit Ausflügen vor Ort, oder ein Preis nach Kilometern? Dafür gibt es <a routerLink="/reisen/neu">Neue Reise planen</a>.
+      @if (oldFlow.newJourney) { Mehrere Strecken, zum Beispiel mit Ausflügen vor Ort, oder ein Preis nach Kilometern? Dafür gibt es <a routerLink="/reisen/neu">Neue Reise planen</a>. }
       Fahrten, die sich wiederholen, legen Sie als <a routerLink="/fahrtauftraege/regelmaessig">Regelmäßige Fahrten</a> an.
     </div>
   }

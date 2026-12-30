@@ -10,7 +10,7 @@ interface LineData {
   state: JourneyState;
 }
 
-const LABELS = ['Strecken', 'Angebot', 'Auftrag', 'Fahrtauftrag', 'Rückerfassung', 'Rechnung', 'Bezahlt'];
+const LABELS = ['Planung', 'Angebot', 'Auftrag', 'Fahrtauftrag', 'Rückerfassung', 'Rechnung', 'Bezahlt'];
 /** Ab hier ist der Bus zurück: Bis zum Fahrtauftrag wird geplant, danach erfasst und abgerechnet. */
 const AFTER_TRIP = LABELS.indexOf('Rückerfassung');
 

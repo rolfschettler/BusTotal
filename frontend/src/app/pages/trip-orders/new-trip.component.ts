@@ -12,6 +12,7 @@ import { PricingService, PricingSettings } from '../../core/pricing.service';
 import { CreatedTrip, TripOrderService } from '../../core/trip-order.service';
 import { HelpLinkComponent } from '../../help/help-link.component';
 import { CustomerPickerComponent, PickedCustomer } from '../../shared/customer-picker.component';
+import { OLD_FLOW } from '../../core/rebuild';
 import { FormErrorsDirective } from '../../shared/form-errors.directive';
 
 /**
@@ -40,11 +41,16 @@ export class NewTripComponent implements OnInit {
   destination = '';
   from = '';
   to = '';
+  oneWay = signal(false);
+  abroad = signal(false);
+  vehicleType = 'reisebus';
   buses = signal(1);
   confirmed = signal(false);
   price: number | null = null;
   tripKind: TripKindValue = 'gelegenheit';
 
+  readonly oldFlow = OLD_FLOW;
+  vehicleTypes = signal<PricingSettings['vehicle_types']>([]);
   tripKinds = signal<PricingSettings['trip_kinds']>([]);
   /** Fehler je Feld, am Feld rot */
   errors = signal<Record<string, string>>({});
@@ -59,11 +65,14 @@ export class NewTripComponent implements OnInit {
 
   get dirty(): boolean {
     return (this.customer()?.id ?? null) !== this.preset || [this.pickup, this.destination, this.from, this.to].some((v) => v.trim() !== '')
-      || this.price !== null || this.buses() !== 1 || this.confirmed() || this.tripKind !== 'gelegenheit';
+      || this.price !== null || this.buses() !== 1 || this.confirmed() || this.oneWay() || this.abroad() || this.vehicleType !== 'reisebus' || this.tripKind !== 'gelegenheit';
   }
 
   ngOnInit() {
-    this.pricing.get().subscribe((p) => this.tripKinds.set(p.trip_kinds));
+    this.pricing.get().subscribe((p) => {
+      this.tripKinds.set(p.trip_kinds);
+      this.vehicleTypes.set(p.vehicle_types);
+    });
     const id = this.route.snapshot.queryParamMap.get('kunde');
     if (!id) return;
     // Schlägt das Laden fehl, bleibt das Feld leer und der Kunde wird von Hand gewählt.
@@ -101,6 +110,7 @@ export class NewTripComponent implements OnInit {
     const buses = Number(this.buses());
     const errors: Record<string, string> = {
       ...(customer ? {} : { customer_id: 'Bitte einen Kunden wählen.' }),
+      ...(this.pickup.trim() ? {} : { pickup_place: 'Bitte den Abholort angeben.' }),
       ...(this.destination.trim() ? {} : { destination: 'Bitte das Ziel angeben.' }),
       ...(this.from ? {} : { date_from: 'Bitte das Abreisedatum angeben.' }),
       ...(this.to ? {} : { date_to: 'Bitte das Rückkehrdatum angeben.' }),
@@ -116,8 +126,8 @@ export class NewTripComponent implements OnInit {
     this.saving.set(true);
     this.api
       .createTrip({
-        customer_id: customer.id, pickup_place: this.pickup.trim() || null, destination: this.destination.trim(), date_from: this.from, date_to: this.to,
-        buses, price: this.price, trip_kind: this.tripKind, confirmed: this.confirmed(),
+        customer_id: customer.id, pickup_place: this.pickup.trim(), destination: this.destination.trim(), date_from: this.from, date_to: this.to,
+        one_way: this.oneWay(), abroad: this.abroad(), vehicle_type: this.vehicleType, buses, price: this.price, trip_kind: this.tripKind, confirmed: this.confirmed(),
       })
       .subscribe({
         next: (created) => this.show(created),
@@ -149,6 +159,9 @@ export class NewTripComponent implements OnInit {
     this.customer.set(null);
     this.pickup = this.destination = this.from = this.to = '';
     this.toTouched = false;
+    this.oneWay.set(false);
+    this.abroad.set(false);
+    this.vehicleType = 'reisebus';
     this.buses.set(1);
     this.confirmed.set(false);
     this.price = null;
