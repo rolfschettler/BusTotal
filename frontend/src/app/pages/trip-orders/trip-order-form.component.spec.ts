@@ -116,6 +116,50 @@ describe('Fahrtauftrag bedienen', () => {
     expect(p.buttons('.head-actions')).toEqual(['Drucken']);
   });
 
+  it('Fahrt vorbei: Die Rechnung entsteht direkt von hier, auch vor der Rückerfassung', async () => {
+    const p = await open(order({ status: 'ausgegeben', number: 'FA-1', invoice: null, invoice_from: 'ab1',
+      next_step: { step: 'erfassen', label: 'Rückerfassen', text: 'Die Fahrt ist vorbei', soon: true } as TripOrder['next_step'] }));
+    expect(p.buttons('.next-step')).toEqual(['Rückerfassen']);
+    expect(p.text()).toContain('Danach kommt die Rechnung.');
+    const go = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
+    await p.click('Rechnung erstellen');
+    const r = p.http.expectOne('/api/documents/ab1/convert');
+    expect(r.request.body).toEqual({ type: 'rechnung' });
+    r.flush({ id: 're1' });
+    expect(go.calls.mostRecent().args[0]).toEqual(['/belege', 're1']);
+  });
+
+  it('rückerfasst: „Rechnung erstellen“ steht nur im Kasten und legt sie an', async () => {
+    const p = await open(order({ status: 'erledigt', number: 'FA-1', invoice: null, invoice_from: 'ab1',
+      next_step: { step: 'berechnen', label: 'Rechnung erstellen', text: 'Noch keine Rechnung', soon: true, document_id: 'ab1', create_from: 'ab1' } as TripOrder['next_step'] }));
+    expect(p.buttons('.next-step')).toEqual(['Rechnung erstellen']);
+    expect(p.buttons('.head-actions')).not.toContain('Rechnung erstellen');
+    await p.click('Rechnung erstellen');
+    p.http.expectOne('/api/documents/ab1/convert').flush({ message: 'Zu diesem Auftrag gibt es schon eine Rechnung.' }, { status: 422, statusText: 'x' });
+    await p.settle();
+    expect(p.root.querySelector('.next-step button')!.hasAttribute('disabled')).toBeFalse();
+  });
+
+  it('zwei Busse, Fahrt vorbei, nie ausgegeben: Die Rechnung gilt für beide, ausgeben geht nicht mehr', async () => {
+    const past = { date_from: '2020-01-01', date_to: '2020-01-01', invoice: { id: 're1', number: null }, invoice_from: null, invoice_buses: 2,
+      next_step: { step: 'erfassen', label: 'Rückerfassen', text: 'Die Fahrt ist vorbei', soon: true } as TripOrder['next_step'] };
+    const p = await open(order({ status: 'disponiert', ...past }));
+    expect(p.buttons('.head-actions')).toEqual(['Drucken']);
+    expect(p.text()).toContain('Rechnung für beide Busse (Entwurf)');
+    expect(p.text()).toContain('Danach schreiben Sie die Rechnung fest.');
+  });
+
+  it('festgeschriebene Rechnung für zwei Busse: ohne Nummer, sonst passt der Text nicht in die Taste', async () => {
+    const p = await open(order({ status: 'erledigt', number: 'FA-1', invoice: { id: 're1', number: 'RE-2026-00015' }, invoice_from: null, invoice_buses: 2 }));
+    expect(p.root.querySelector('.side-stack a[href="/belege/re1"]')!.textContent!.trim()).toBe('Rechnung für beide Busse');
+  });
+
+  it('Rechnung vorhanden: Verweis statt Taste', async () => {
+    const p = await open(order({ status: 'ausgegeben', number: 'FA-1', invoice: { id: 're1', number: null }, invoice_from: null }));
+    expect(p.text()).toContain('Rechnung (Entwurf)');
+    expect(p.buttons('.head-actions')).not.toContain('Rechnung erstellen');
+  });
+
   for (const step of ['abwarten', 'erfassen']) {
     it(`Rückerfassen (${step === 'abwarten' ? 'Fahrt läuft' : 'Fahrt ist vorbei'}): Die Taste öffnet das Erfassungsblatt`, async () => {
       const p = await open(order({ status: 'ausgegeben', number: 'FA-1',

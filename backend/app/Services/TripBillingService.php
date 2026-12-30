@@ -96,12 +96,21 @@ class TripBillingService
         ];
     }
 
-    /** Solange eine Fahrt nicht erfasst ist, wird nicht festgeschrieben (außer ausdrücklich ohne Fahrtwerte). */
+    /**
+     * Solange eine Fahrt nicht erfasst ist oder etwas aus der Rückerfassung in der Rechnung fehlt, wird nicht festgeschrieben, außer
+     * ausdrücklich ohne diese Angaben: Nichts geht verloren, ohne dass es jemand entschieden hat.
+     */
     public function problems(Document $invoice): array
     {
         $open = $this->orders($invoice)->where('status', '!=', TripOrderStatus::Erledigt)->count();
 
-        return $open === 0 ? [] : [($open === 1 ? 'Eine Fahrt ist' : "{$open} Fahrten sind").' noch nicht erfasst. Bitte zuerst die Rückerfassung abschließen oder ohne Fahrtwerte abrechnen.'];
+        $problems = $open === 0 ? [] : [($open === 1 ? 'Eine Fahrt ist' : "{$open} Fahrten sind").' noch nicht rückerfasst. Bitte zuerst die Rückerfassung abschließen oder ohne diese Angaben festschreiben.'];
+        $missing = array_column($this->check($invoice)['suggestions'] ?? [], 'title');
+        if ($missing !== []) {
+            $problems[] = 'Aus der Rückerfassung fehlt noch in der Rechnung: '.implode(', ', $missing).'. Bitte übernehmen oder ohne diese Angaben festschreiben.';
+        }
+
+        return $problems;
     }
 
     /**

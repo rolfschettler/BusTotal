@@ -23,6 +23,7 @@ export interface ConfirmOptions {
     <div class="modal-body" style="white-space: pre-line">{{ message }}</div>
     <div class="modal-footer">
       <button type="button" class="btn btn-outline-secondary" (click)="modal.dismiss()">{{ cancelLabel }}</button>
+      @if (altLabel) { <button type="button" class="btn btn-outline-secondary" (click)="modal.close('alt')">{{ altLabel }}</button> }
       <button type="button" class="btn" [class.btn-danger]="danger" [class.btn-primary]="!danger" [attr.ngbAutofocus]="enterConfirms ? '' : null" (click)="modal.close(true)">
         {{ confirmLabel }}
       </button>
@@ -35,6 +36,7 @@ export class ConfirmModalComponent {
   @Input() message = '';
   @Input() confirmLabel = 'OK';
   @Input() cancelLabel = 'Abbrechen';
+  @Input() altLabel = '';
   @Input() danger = false;
   @Input() enterConfirms = false;
 }
@@ -45,18 +47,25 @@ export class ConfirmService {
   private modals = inject(NgbModal);
 
   ask(o: ConfirmOptions): Promise<boolean> {
-    const ref = this.modals.open(ConfirmModalComponent, { centered: true });
+    return this.open(o).then((r) => r === true, () => false);
+  }
+
+  /** Zwei Wege zur Wahl: der empfohlene (gefüllte Taste) oder der andere; null: abgebrochen */
+  choose(o: ConfirmOptions & { altLabel: string }): Promise<'main' | 'alt' | null> {
+    return this.open(o, o.altLabel).then((r) => (r === 'alt' ? 'alt' : 'main'), () => null);
+  }
+
+  private open(o: ConfirmOptions, altLabel = ''): Promise<true | 'alt'> {
+    const ref = this.modals.open(ConfirmModalComponent, { centered: true, size: altLabel ? 'lg' : undefined }); // drei Tasten nebeneinander
     Object.assign(ref.componentInstance, {
       title: o.title,
       message: o.message,
       confirmLabel: o.confirmLabel ?? 'OK',
       cancelLabel: o.cancelLabel ?? 'Abbrechen',
+      altLabel,
       danger: o.danger ?? false,
       enterConfirms: o.enterConfirms ?? false,
     });
-    return ref.result.then(
-      () => true,
-      () => false,
-    );
+    return ref.result;
   }
 }

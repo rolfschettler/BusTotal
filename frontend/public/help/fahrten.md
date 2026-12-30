@@ -210,11 +210,12 @@ Die Liste **Fahrtaufträge** beginnt mit der Ansicht **Laufende**. Dort steht **
 | **Umplanen** | Bus oder Fahrer ist doppelt verplant, oder der Fahrer ist abwesend |
 | **Datum, Ziel** oder **Uhrzeiten eintragen** | Genau das fehlt der Fahrt noch. Daneben steht, welche Uhrzeit offen ist, zum Beispiel „Abfahrt Betriebshof“. |
 | **Disponieren** | Die Eckdaten stehen fest, die Dispo teilt Bus und Fahrer 1 ein (Fahrer 2 ist freiwillig) |
-| **An Fahrer ausgeben** | Alles ist geplant, der Fahrer hat den Auftrag noch nicht |
+| **An Fahrer ausgeben** | Alles ist geplant, der Fahrer hat den Auftrag noch nicht. Ist die Fahrt vorbei, heißt der Schritt **Rückerfassen** |
 | **Rückerfassen** | Die Reise ist vorbei, Zeiten und Kilometer fehlen noch |
 | **Abrechnen** | Eine regelmäßige Fahrt ist vorbei und steht noch auf keiner Rechnung |
 | *ohne Taste* | Der Auftrag ist beim Fahrer, die Fahrt steht bevor oder läuft. Nach der Fahrt erscheint dort **Rückerfassen** oder **Abrechnen** |
-| **Rechnung erstellen**, **Rechnung festschreiben** | Die Fahrt ist rückerfasst, die Rechnung fehlt oder ist noch Entwurf |
+| **Rechnung erstellen** | Die Fahrt ist rückerfasst, die Rechnung fehlt noch |
+| **Rechnung öffnen** | Die Rechnung ist noch Entwurf. Die Taste öffnet sie nur; **Festschreiben** klicken Sie dort, nachdem Sie sie geprüft haben |
 | **Zahlung erfassen** | Die Rechnung ist festgeschrieben, aber noch nicht vollständig bezahlt. Der Disponent sieht nur den Stand |
 
 **Regelmäßige Fahrten in einer Zeile:** Warten mehrere regelmäßige Fahrten mit gleicher Bezeichnung auf dieselbe Rechnung, stehen sie als eine Zeile da: oben die Bezeichnung, darunter zum Beispiel „25 regelmäßige Fahrten“. So verdecken sie die einzelnen Fahrten nicht. Ein Klick öffnet die Rechnung mit allen Fahrten. Wenn Sie suchen oder einen Schritt auswählen, erscheint jede Fahrt einzeln.
@@ -266,7 +267,7 @@ Die **Lenk- und Ruhezeiten** der Fahrer über mehrere Fahrten prüft {{app}} hie
 
 **Nach dem Ausgeben** können Sie weiter alles ändern. Betrifft es Fahrzeug, Fahrer, Orte oder Termine, erinnert ein Fenster beim **Speichern** daran, dass der Fahrer den Auftrag schon hat: neu drucken und den Fahrer informieren.
 
-**Zu früh ausgegeben?** Mit **Ausgabe zurücknehmen** (Administrator und Disponent) ist der Auftrag wieder frei änderbar und steht erneut auf **Geplant**. Er **behält seine Nummer** und bekommt sie beim nächsten Ausgeben wieder, so entsteht keine Lücke. Hat der Fahrer den Auftrag schon, informieren Sie ihn: Ein jetzt gedrucktes PDF trägt „AUSGABE ZURÜCKGENOMMEN“. Ein Fahrtauftrag mit Nummer wird nie gelöscht. Das **PDF** wird bei jedem Druck neu aus dem aktuellen Stand erzeugt.
+**Zu früh ausgegeben?** Mit **Ausgabe zurücknehmen** (Administrator und Disponent, bis zum letzten Fahrttag) ist der Auftrag wieder frei änderbar und steht erneut auf **Geplant**. Er **behält seine Nummer** und bekommt sie beim nächsten Ausgeben wieder, so entsteht keine Lücke. Hat der Fahrer den Auftrag schon, informieren Sie ihn: Ein jetzt gedrucktes PDF trägt „AUSGABE ZURÜCKGENOMMEN“. Ein Fahrtauftrag mit Nummer wird nie gelöscht. Das **PDF** wird bei jedem Druck neu aus dem aktuellen Stand erzeugt.
 
 **Der Auftrag des Kunden ändert sich:** Mit dem Festschreiben des [geänderten Auftrags](/hilfe/belege#aendern) ziehen die Fahrtaufträge nach. Bus, Fahrer und Zeiten der übrigen Strecken bleiben. Ist der Fahrtauftrag schon ausgegeben, behält er seine Nummer, und der nächste Schritt sagt, dass Sie ihn neu drucken und den Fahrer informieren müssen. Fehlen für eine neue Strecke die Uhrzeiten, steht er wieder auf **Zu planen**.
 
@@ -344,7 +345,7 @@ Der Fahrer bringt das ausgefüllte **Erfassungsblatt** zurück, Sie tippen es vo
 
 **Speichern** geht beliebig oft. **Rückerfassung abschließen** speichert, zeigt eine Kurzfassung zur Kontrolle und schließt den Auftrag ab. Hatte der Auftrag noch keine Nummer, bekommt er sie jetzt. Ein km-Stand am Ende darf nicht kleiner sein als am Anfang.
 
-Wurde die Fahrt schon **ohne Fahrtwerte abgerechnet** und ist die Rechnung **ganz bezahlt**, ist die Rückerfassung **freiwillig**: {{app}} verlangt sie dann nicht mehr. Nachtragen können Sie sie weiterhin, an der Rechnung ändert das nichts.
+Wurde die Rechnung schon **ohne Rückerfassung festgeschrieben** und ist die Rechnung **ganz bezahlt**, ist die Rückerfassung **freiwillig**: {{app}} verlangt sie dann nicht mehr. Nachtragen können Sie sie weiterhin, an der Rechnung ändert das nichts.
 
 **Pflichtfelder** haben einen Stern:
 
@@ -363,7 +364,7 @@ Die **Rechnung** übernimmt diese Angaben auf Wunsch, auch den [Auslandsanteil](
 
 ## Schritt 7: Rechnung schreiben {#rechnung}
 
-**Wo:** auf der Reise oder in der festgeschriebenen Auftragsbestätigung mit **Rechnung erstellen**. Eine Anzahlung wird dabei abgezogen, siehe [Rechnung mit Anzahlung](/hilfe/belege#schlussrechnung). Nur was zu keinem Auftrag gehört, legen Sie unter **Belege › Rechnung ohne Fahrt** an, siehe [Folgebelege und Rechnung](/hilfe/belege#rechnung-nach-ab).
+**Wo:** nach der Fahrt direkt im **Fahrtauftrag** mit **Rechnung erstellen**: vor der Rückerfassung oben rechts, danach als nächster Schritt. Der Entwurf öffnet sich sofort. Fahren mehrere Busse, gibt es **eine** Rechnung für alle; sie steht dann bei jedem Fahrtauftrag unter **Gehört zu**. Es geht auch auf der Reise oder in der festgeschriebenen Auftragsbestätigung. Eine Anzahlung wird dabei abgezogen, siehe [Rechnung mit Anzahlung](/hilfe/belege#schlussrechnung). Nur was zu keinem Auftrag gehört, legen Sie unter **Belege › Rechnung ohne Fahrt** an, siehe [Folgebelege und Rechnung](/hilfe/belege#rechnung-nach-ab).
 
 1. Prüfen Sie die übernommenen Positionen und ergänzen Sie die tatsächlichen Werte und Zusatzleistungen.
 2. Die **Abreise** ist Pflicht (bei mehrtägigen Fahrten mit **Rückkehr**). Auf der Rechnung steht sie als **Leistung**.

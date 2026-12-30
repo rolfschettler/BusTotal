@@ -1,3 +1,5 @@
+import { TestBed } from '@angular/core/testing';
+import { ConfirmService } from '../../core/confirm.service';
 import { BusDocument } from '../../core/document.service';
 import { Page } from '../../testing/page';
 import { DocumentFormComponent } from './document-form.component';
@@ -90,16 +92,54 @@ describe('Beleg bedienen', () => {
     const invoice = (report_from: string | null) => doc({ type: 'rechnung', journey: { id: 'j1', title: 'Berlin', state: 'geplant', date_from: null, date_to: null, sections: [], trip_order_list: [], trip_orders: null, documents: [] },
       trip_check: { suggestions: [], hints: [], open_orders: [{ id: 't1', number: 'FA-1', title: 'Berlin', bus_no: 1, status: 'ausgegeben', date_from: '2027-01-30', report_from }] } });
 
-    it('vor der Fahrt: nennt den Tag statt der Taste „Fahrt erfassen“', async () => {
+    it('vor der Fahrt: nennt den Tag statt der Taste „Fahrt rückerfassen“', async () => {
       const p = await open(invoice('2027-01-30'));
       expect(p.text()).toContain('Die Fahrt ist erst am 30.01.2027.');
       expect(p.text()).toContain('Erfassen geht ab dem 30.01.2027.');
-      expect(p.text()).not.toContain('Fahrt erfassen');
+      expect(p.text()).not.toContain('Fahrt rückerfassen');
     });
 
     it('ab dem ersten Fahrttag: die Taste ist da', async () => {
       const p = await open(invoice(null));
-      expect(p.text()).toContain('Fahrt erfassen');
+      expect(p.buttons('.next-step')).toEqual(['Fahrt rückerfassen']);
+      expect(p.buttons('.head-actions')).toContain('Festschreiben');
+    });
+
+    it('Festschreiben ohne Rückerfassung: sagt, was fehlt, und schreibt nur auf ausdrücklichen Wunsch fest', async () => {
+      const p = await open(invoice(null));
+      const choose = spyOn(TestBed.inject(ConfirmService), 'choose').and.resolveTo(null);
+      await p.click('Festschreiben');
+      expect(choose.calls.mostRecent().args[0].message).toContain('können in dieser Rechnung nicht berücksichtigt werden');
+      p.http.expectNone('/api/documents/d1/finalize');
+
+      choose.and.resolveTo('alt');
+      await p.click('Festschreiben');
+      const sent = p.http.expectOne('/api/documents/d1/finalize');
+      expect(sent.request.body.without_trip_values).toBeTrue();
+      // Eine Rückfrage genügt
+      expect(p.ask).not.toHaveBeenCalled();
+    });
+
+    it('rückerfasste Leistungen fehlen: eine Taste übernimmt sie, danach wird normal festgeschrieben', async () => {
+      const line = (ref: string, net: string | null) => ({ ref, kind: 'extra', title: ref, detail: '', net, takeable: true, note: null });
+      const base = invoice(null);
+      const withLines = (suggestions: unknown[]) => ({ ...base, trip_check: { open_orders: [], hints: [], suggestions } });
+      const p = await open(withLines([line('Sonderfahrt', '100.00'), line('Parken', '20.00')]) as never);
+      expect(p.text()).toContain('In der Rechnung fehlt noch: Sonderfahrt, Parken.');
+      const choose = spyOn(TestBed.inject(ConfirmService), 'choose').and.resolveTo('main');
+      await p.click('Festschreiben');
+      expect(choose.calls.mostRecent().args[0].message).toMatch(/• Sonderfahrt, 100,00/);
+      expect(await p.answer('POST', '/api/documents/d1/trip-lines', withLines([line('Parken', '20.00')]))).toEqual({ ref: 'Sonderfahrt' });
+      expect(await p.answer('POST', '/api/documents/d1/trip-lines', withLines([]))).toEqual({ ref: 'Parken' });
+      expect(p.text()).toContain('Prüfen Sie die Positionen und den neuen Betrag');
+      expect(p.buttons('.next-step')).toEqual(['Festschreiben']);
+      await p.click('Festschreiben');
+      expect(p.http.expectOne('/api/documents/d1/finalize').request.body.without_trip_values).toBeFalse();
+    });
+
+    it('fehlt der Betrag, sagt die Seite, wo er einzutragen ist', async () => {
+      const p = await open({ ...invoice(null), trip_check: { open_orders: [], hints: [], suggestions: [{ ref: 'x', kind: 'extra', title: 'Wartezeit', detail: '', net: null, takeable: true, note: null }] } } as never);
+      expect(p.text()).toContain('Bitte im Kasten „Aus der Fahrt“ noch ergänzen: Wartezeit.');
     });
   });
 
@@ -204,7 +244,7 @@ describe('Beleg bedienen', () => {
 
   it('Auftrag vor der Fahrt: Anzahlung möglich, Drucken oben rechts', async () => {
     const p = await openOrder([trip({ status: 'entwurf', next_step: { step: 'einteilen', label: 'Disponieren', text: 'Bus fehlt' } })]);
-    expect(p.buttons('.next-step')).toEqual(['Disponieren']);
+    expect(p.buttons('.next-step')).toEqual(['Fahrtauftrag öffnen']);
     expect(p.buttons('.head-actions')).toEqual(['Auftrag ändern', 'Anzahlungsrechnung erstellen', 'Rechnung erstellen', 'Drucken']);
   });
 

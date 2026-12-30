@@ -54,8 +54,10 @@ export interface JourneyRow {
   state: JourneyState;
   sections_count: number;
   document_count: number;
-  /** weitestgehender gültiger Beleg: Rechnung vor Auftragsbestätigung vor Angebot (nicht storniert); null ohne einen solchen */
+  /** weitestgehender festgeschriebener Beleg: Rechnung vor Auftragsbestätigung vor Angebot (nicht storniert), sonst der Entwurf; null ohne einen solchen */
   stage: DocumentTypeValue | null;
+  /** nur ein Entwurf, noch nichts festgeschrieben */
+  stage_draft?: boolean;
   stage_document_id: string | null;
   /** Brutto dieses Belegs */
   amount: string | null;
@@ -64,8 +66,8 @@ export interface JourneyRow {
   created_at: string;
 }
 
-/** Zustand einer Strecke gegenüber dem geltenden Beleg: neu (noch keine Positionen), geändert (Eingaben anders als bei der Berechnung), aktuell, von_hand (Preis von Hand, hängt nicht an der Strecke). */
-export type SectionState = 'neu' | 'geaendert' | 'aktuell' | 'von_hand';
+/** Zustand einer Strecke gegenüber dem geltenden Beleg: neu (noch keine Positionen), geändert (Eingaben anders als bei der Berechnung), aktuell, von_hand (Preis von Hand, hängt nicht an der Strecke), ohne_preis (weder Positionen noch Kilometer: erst planen). */
+export type SectionState = 'neu' | 'geaendert' | 'aktuell' | 'von_hand' | 'ohne_preis';
 
 /** Etwas, das zwischen Beleg, Strecke und Fahrtauftrag nicht zusammenpasst (RouteComparison auf dem Server). */
 export interface RouteCheck {
@@ -144,6 +146,8 @@ export interface JourneyDetail {
   sections: JourneyDetailSection[];
   documents: (JourneyDocument & { document_date: string | null; subject: string | null })[];
   stage: DocumentTypeValue | null;
+  /** nur ein Entwurf, noch nichts festgeschrieben */
+  stage_draft?: boolean;
   stage_document_id: string | null;
   amount: string | null;
   document_count: number;

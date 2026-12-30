@@ -68,7 +68,7 @@ Die Belegart lässt sich nach dem Anlegen nicht mehr ändern. Jeder Beleg besteh
 - **Tasten:** Sobald Sie etwas ändern, erscheint unten die Leiste mit **Speichern** (oder <kbd>Strg</kbd>+<kbd>S</kbd>) und **Verwerfen**. Im Kasten **Nächster Schritt** steht die eine gefüllte Taste, die jetzt dran ist, zum Beispiel **Festschreiben**. **Drucken** und alles Weitere steht oben rechts. **Entwurf löschen**, **Stornieren** und die E-Rechnung stehen in der rechten Spalte.
 - **Fahrtart und Steuersatz:** Wählen Sie je Position (Details aufklappen) die **Fahrtart**, dann stellt sich der Steuersatz passend ein. Mehr unter [Fahrtart und Steuersatz](#fahrtart).
 - **Steuersatz:** Zur Auswahl stehen die Sätze aus den Einstellungen. Bei 0 % verlangt eine Rechnung einen Grund im **Steuerhinweis**, zum Beispiel „steuerfrei“ oder „Ausland“.
-- **Nächster Schritt:** Oben im Beleg steht immer genau eine gefüllte Taste, zum Beispiel **Festschreiben**, **Auftragsbestätigung erstellen**, **Disponieren** oder **Zahlung erfassen**. Sie hängt vom Stand der Reise und von Ihrer Rolle ab. Bei einer Rechnung ohne Reise zeigt der Ablauf nur **Rechnung** und **Bezahlt**.
+- **Nächster Schritt:** Oben im Beleg steht immer genau eine gefüllte Taste, zum Beispiel **Festschreiben**, **Auftragsbestätigung erstellen**, **Fahrtauftrag öffnen** oder **Zahlung erfassen**. Ist im Fahrtauftrag etwas zu tun, steht im Satz daneben, was dort fehlt. Sie hängt vom Stand der Reise und von Ihrer Rolle ab. Bei einer Rechnung ohne Reise zeigt der Ablauf nur **Rechnung** und **Bezahlt**.
 - **Abreise und Rückkehr:** Stehen zusammen mit dem **Kunden** ganz oben im Block **Kunde und Reise**. Die **Abreise** ist bei Angebot, Auftragsbestätigung und Rechnung **Pflicht**, schon beim Speichern; bei Anzahlungsrechnungen nicht. Die **Rückkehr** ist bei Angebot und Auftragsbestätigung ebenfalls Pflicht. Sie folgt von selbst der Abreise: Bei einer Tagesfahrt müssen Sie nichts tun, bei mehreren Tagen ändern Sie sie. Auf dem PDF erscheinen beide als **Leistung** (der Leistungszeitpunkt der Rechnung).
 - **Bereitstellungsort und Ziel:** Bei einem Angebot oder Auftrag **von Hand** (ohne geplante Strecke) tragen Sie beide hier ein, freiwillig. Sie kommen von selbst in den [Fahrtauftrag](/hilfe/fahrten#fahrtauftrag) für den Fahrer. Haben Sie die Strecke geplant, stehen die Orte schon dort und die Felder erscheinen nicht.
 - **Warnung zur Tagespauschale** (nur im Angebot): Ändern Sie Abreise oder Rückkehr und passt die Menge der Position **Tagespauschale** nicht mehr zum Zeitraum, erscheint über den Positionen eine gelbe Warnung. Die Software ändert nichts: Passen Sie die Menge bei Bedarf selbst an, zum Beispiel nicht, wenn der Bus zwischendurch heimfährt. Prüfen Sie dabei auch **Übernachtungen und Zuschläge**. Die Planung auf der Reise bleibt unverändert.
@@ -129,7 +129,7 @@ Unter **Reisen** sehen Sie alle [Reisen](#reise) auf einen Blick. Mit **Neue Rei
 - **Ansichten:** Die Tasten **Laufende** (Vorgabe), **Abgeschlossen**, **Abgesagt** und **Alle** bestimmen, welche Reisen Sie sehen. **Abgeschlossen** ist eine Reise von selbst, wenn ihr Reisedatum vorbei ist, eine Rechnung der Reise festgeschrieben ist und keine ihrer Rechnungen mehr offen ist (kein Entwurf, vollständig bezahlt), oder wenn der Kunde das Angebot abgelehnt hat. Anzahlungen zählen dabei nicht. Eine Reise ohne Reisedatum bleibt unter „Laufende“. Findet die Suche Reisen außerhalb der gewählten Ansicht, steht das über der Liste, mit **Alle anzeigen**.
 - **Die Liste** zeigt je Reise den Namen mit Zahl der Strecken und Belege, den Kunden, den Zeitraum, den **Stand**, den **Betrag brutto** und den **nächsten Schritt**. Die neueste Reise steht oben. Die Suche trifft den Namen der Reise und den Kunden am Wortanfang („Wien“, „Sonnenschein“, „Mustermann,Max“).
 - **Nächster Schritt:** Hier steht, was als Nächstes zu tun ist, mit der Taste dorthin, genau wie bei den [Vorgängen](#vorgaenge). Ist der Auftrag beim Fahrer, steht dort, ab wann Sie die Fahrt rückerfassen können. Sie sehen nur Schritte, die Ihr Benutzerkonto ausführen darf.
-- **Stand und Betrag** sind aus den Belegen abgeleitet und nirgends gespeichert: Es zählt der weitestgehende gültige Beleg (Rechnung vor Auftragsbestätigung vor Angebot, Stornierte zählen nicht). Anzahlungen bestimmen den Stand nicht. Ein Klick auf den Stand öffnet diesen Beleg.
+- **Stand und Betrag** sind aus den Belegen abgeleitet und nirgends gespeichert: Es zählt der weitestgehende festgeschriebene Beleg (Rechnung vor Auftragsbestätigung vor Angebot, Stornierte zählen nicht). Ein Entwurf zählt nur, solange noch nichts festgeschrieben ist, und heißt dann auch so. Anzahlungen bestimmen den Stand nicht. Ein Klick auf den Stand öffnet diesen Beleg.
 - **Die Reise öffnen** (Klick auf die Zeile) ist der Ort, an dem Sie planen: Name und Kunde ändern, **Strecken** hinzufügen, ändern und entfernen, das **Angebot** erstellen und aktualisieren. Dazu stehen dort alle **Belege** mit Betrag und Stand und oben der **nächste Schritt**. Die Spalte **Im Beleg** zeigt, ob der geltende Beleg zu jeder Strecke passt.
 - **Umbenennen:** Mit dem **Stift** neben dem Namen auf der Reise geben Sie ihr einen eigenen Namen, zum Beispiel „Klassenfahrt Realschule Mai“ (Enter oder **Speichern**, Esc oder **Abbrechen**). Der Name gilt sofort in der Liste, in der Suche und im Linienplan oben im Beleg. Er steht **nicht** auf Belegen und PDFs, deshalb ändert ein neuer Name keinen festgeschriebenen Beleg. Umbenennen dürfen Administrator, Disponent und Buchhaltung.
 - **Kunde:** Auf der Reise wählen Sie den Kunden wie im Beleg (Suchfeld, Trefferliste, **Ändern**). Das Angebot übernimmt ihn beim Erstellen; ein schon bestehender Entwurf behält seinen Kunden.
@@ -151,7 +151,8 @@ Die Reise und alle Belege bleiben erhalten. Die Reise steht danach unter **Abges
 
 Eine Reise besteht oft aus mehreren Strecken: Hinfahrt, Fahrten vor Ort, Rückfahrt. Auf einer Strecke fahren manchmal verschiedene Busse (zum Beispiel ein Doppeldecker und ein Kleinbus nach Wien). Beides planen Sie **auf der Reise**, Schritt für Schritt, und erstellen danach das Angebot:
 
-1. Klicken Sie in der Liste **Reisen** bei Ihrer Reise auf **Weitere Strecke** (die erste planen Sie mit **Strecke hinzufügen** in der Spalte **Nächster Schritt**). Oder öffnen Sie die Reise mit einem Klick auf die Zeile, dort steht die Taste oben rechts. Die Streckenplanung öffnet sich. Gibt es schon eine Rechnung oder ist die Fahrt rückerfasst, fehlt die Taste, siehe [Wann sich Strecken nicht mehr ändern lassen](#strecken-gesperrt).
+1. Klicken Sie in der Liste **Reisen** bei Ihrer Reise auf **Weitere Strecke** (die erste planen Sie mit **Strecke hinzufügen** in der Spalte **Nächster Schritt**). Oder öffnen Sie die Reise mit einem Klick auf die Zeile, dort steht die Taste oben rechts. Die Streckenplanung öffnet sich. Ist die Fahrt vorbei, schon rückerfasst oder gibt es eine Rechnung, fehlt die Taste, siehe [Wann sich Strecken nicht mehr ändern lassen](#strecken-gesperrt).
+   Steht schon eine Strecke in der Reise, die **noch nicht geplant** ist, fragt {{app}} zuerst nach: **Diese Strecke planen** (ein von Hand eingetragener Preis bleibt) oder **Weitere Strecke** für eine zusätzliche Fahrt mit eigenem Preis.
 2. Wählen Sie oben die **Art**: Hinfahrt, Fahrt vor Ort oder Rückfahrt (vorgeschlagen wird die passende nächste).
 3. Legen Sie fest, **woher die Strecke kommt**:
    - **Route berechnen:** Orte eingeben, **Strecke berechnen**. Bei der Rückfahrt sind Von und Nach schon mit den vertauschten Orten der Hinfahrt belegt.
@@ -173,9 +174,9 @@ Danach sind die Tasten wieder da. Ausnahme: Eine Strecke mit **Preis von Hand** 
 
 ### Das Angebot aus den Strecken
 
-- Oben auf der Reise ist unter **Nächster Schritt** immer eine Taste hervorgehoben, nach dem Auftrag zum Beispiel **Disponieren**, **An Fahrer ausgeben** oder **Zahlung erfassen**.
+- Oben auf der Reise ist unter **Nächster Schritt** immer eine Taste hervorgehoben, nach dem Auftrag zum Beispiel **Fahrtauftrag öffnen** oder **Zahlung erfassen**. Was dort zu tun ist, steht daneben.
 - **Angebot erstellen** (Karte „Nächster Schritt“ auf der Reise) legt einen Entwurf mit **allen Strecken** an: Für jeden Fahrzeugtyp entstehen Positionen aus Ihren [Preisen](/hilfe/einstellungen#preise), mit den **Preisen des Typs**, wo welche hinterlegt sind. Bei mehreren gleichen Bussen sind die Mengen entsprechend höher. Im Beleg stehen die Positionen **gruppiert** unter einer Überschrift mit Strecke und Fahrzeugen („Rückfahrt: Wien – München · 2 × Doppeldeckerbus“). Alle Positionen lassen sich danach ändern.
-- In der Tabelle der Strecken zeigt die Spalte **Im Beleg**, wie jede Strecke zum geltenden Beleg steht (zum Entwurf, sonst zum Auftrag oder Angebot): **neu** (noch keine Positionen), **geändert** (Datum, Fahrzeuge, Zuschlag oder Strecke haben sich seit der Berechnung geändert) oder **aktuell**. **Preis von Hand** heißt: Der Preis im Beleg ist fest eingetragen und hängt nicht an der Strecke.
+- In der Tabelle der Strecken zeigt die Spalte **Im Beleg**, wie jede Strecke zum geltenden Beleg steht (zum Entwurf, sonst zum Auftrag oder Angebot): **neu** (noch keine Positionen), **geändert** (Datum, Fahrzeuge, Zuschlag oder Strecke haben sich seit der Berechnung geändert) oder **aktuell**. **Preis von Hand** heißt: Der Preis im Beleg ist fest eingetragen und hängt nicht an der Strecke. **ohne Preis** heißt: Die Strecke ist nicht geplant und im Beleg steht kein Preis dazu. Planen Sie sie, dann wird der Preis gerechnet, oder tragen Sie ihn im Beleg ein. Ohne Kilometer rechnet {{app}} nie einen Preis.
 - **Angebot aktualisieren** rechnet nur die Positionen der **neuen und geänderten Strecken** neu. Positionen **unveränderter Strecken bleiben mit allen Ihren Änderungen** unberührt. Bei geänderten Strecken fragt {{app}} vorher nach, weil von Hand geänderte Preise oder Texte genau dieser Positionen verloren gehen. Nach dem Festschreiben heißt die Taste **Neues Angebot** oder **Auftrag ändern**, siehe [Wenn sich etwas ändert](#aendern).
 - Mit dem **Stift** [ändern Sie eine Strecke](#strecke-aendern). **Entfernen** (Papierkorb) nimmt die Strecke und ihre Positionen aus dem Entwurf. Ein festgeschriebener Beleg nennt sie weiter, bis eine neue Fassung ihn ersetzt.
 - Fehlen Preise (Einstellungen › Preise), kommt eine Meldung und es wird nichts angelegt.
@@ -211,7 +212,7 @@ Passt danach etwas nicht zusammen, zeigt die Reise den **Abgleich**. Er ändert 
 | Was | Was Sie tun |
 |---|---|
 | Rückfahrt nicht geplant | **Rückfahrt ergänzen**: Tag und Abfahrt sind schon eingetragen, soweit bekannt. Klicken Sie auf **Strecke berechnen**, prüfen Sie den Zeitplan und speichern Sie. **Von** und **Nach** bleiben, wie sie sind. Oder **Nur Hinfahrt**, wenn es so gewollt ist |
-| Zeit zu knapp | **Zeiten anpassen** im Fahrtauftrag. Dort steht am Feld, wann es frühestens geht. |
+| Zeit zu knapp | **Fahrtauftrag öffnen** und dort die Zeiten anpassen. Dort steht am Feld, wann es frühestens geht. |
 
 Haben Sie **mehr Zeit** eingetragen als nötig, meldet die Reise nichts. Die berechnete Zeit steht im Fahrtauftrag unter dem Feld.
 
@@ -227,7 +228,7 @@ Der Kunde will einen Bus mehr, einen anderen Tag oder noch einen Ausflug? Änder
 | Fahrt ist rückerfasst | erst **Rückerfassung zurücknehmen** | Danach lässt sich der Auftrag wieder ändern. |
 | Rechnung ist festgeschrieben | erst Rechnung **Stornieren** | Danach wie oben. |
 
-- **Bis zum Festschreiben gilt die alte Fassung.** Den Entwurf können Sie jederzeit löschen.
+- **Bis zum Festschreiben gilt die alte Fassung.** Auf der Reise steht beim Entwurf, welchen Beleg er ändert. Den Entwurf können Sie jederzeit löschen.
 - Der ersetzte Beleg bleibt lesbar und nennt oben seinen Nachfolger („Ersetzt durch …“).
 - **Nur der Preis ändert sich?** Beide Tasten gibt es auch ohne geänderte Strecke, auf der Reise und oben rechts im geltenden Beleg.
 - Eine **Anzahlung** bleibt erhalten und wird von der Rechnung abgezogen, auch wenn Sie den Auftrag ändern.
@@ -359,7 +360,7 @@ Zusatzleistungen und Kosten von unterwegs kommen in **beiden** Fällen dazu.
 
 ## Aus der Fahrt {#aus-der-fahrt}
 
-Eine Rechnung zu einem Auftrag mit [Reise](/hilfe/fahrten#fahrtauftrag) zeigt im Entwurf den Kasten **Aus der Fahrt**. Er liest die [Rückerfassung](/hilfe/fahrten#rueckerfassung) und schlägt vor, was noch in die Rechnung gehört. **Nichts ändert sich von selbst:** Erst **Übernehmen** schreibt den Vorschlag in die Rechnung.
+Eine Rechnung zu einem Auftrag mit [Reise](/hilfe/fahrten#fahrtauftrag) zeigt im Entwurf den Kasten **Aus der Fahrt**. Er liest die [Rückerfassung](/hilfe/fahrten#rueckerfassung) und schlägt vor, was noch in die Rechnung gehört. Beim **Nächsten Schritt** übernimmt **In die Rechnung übernehmen** alles auf einmal, im Kasten geht es auch einzeln. Prüfen Sie danach den neuen Betrag. Schreiben Sie fest, obwohl noch etwas fehlt, fragt {{app}} nach und zählt es auf: So geht nichts verloren.
 
 | Vorschlag | Was in der Rechnung entsteht |
 |---|---|
@@ -368,7 +369,7 @@ Eine Rechnung zu einem Auftrag mit [Reise](/hilfe/fahrten#fahrtauftrag) zeigt im
 | Zusatzleistung „bar bezahlt“ | Eine Position und in der Summe die Zeile **abzüglich bereits bar bezahlt**. |
 | Kosten „dem Kunden berechnen“ | Eine Position. Der Kunde zahlt brutto den Betrag des Belegs. |
 
-- **Rechnung schon vor der Fahrt angelegt:** Erfassen geht erst ab dem ersten Fahrttag, der Kasten nennt den Tag. Soll der Kunde die Rechnung vorher bekommen, klicken Administrator oder Buchhaltung auf **Ohne Fahrtwerte abrechnen**. Zusatzkosten der Fahrt lassen sich dann nicht mehr nachberechnen.
+- **Rechnung schon vor der Fahrt angelegt:** Erfassen geht erst ab dem ersten Fahrttag, der Kasten nennt den Tag. Soll der Kunde die Rechnung vorher bekommen, schreiben Administrator oder Buchhaltung sie trotzdem fest, siehe [Fahrt noch nicht erfasst](#fahrt-fehlt).
 - Übernommene Positionen können Sie frei ändern oder löschen. Eine gelöschte Zusatzleistung oder Kostenposition wird nach dem Speichern wieder vorgeschlagen. Übernommene Kilometer werden nicht erneut angeboten; ändern Sie dort die Menge selbst.
 - Bei mehreren Bussen zählen die Kilometer je Strecke und Fahrzeugtyp zusammen. Leerfahrten zählen mit dem Prozentsatz aus den Preisen.
 - Fehlen Angaben (zum Beispiel Kilometerstände), steht statt des Vorschlags ein Hinweis.
@@ -399,10 +400,13 @@ Die Rechenweise ist nicht steuerlich geprüft. Klären Sie sie vor der Nutzung m
 
 ### Fahrt noch nicht erfasst {#fahrt-fehlt}
 
-Den Entwurf können Sie jederzeit anlegen. **Festschreiben** geht erst, wenn alle Fahrtaufträge des Auftrags rückerfasst sind. Zwei Wege, jeweils als Taste:
+Den Entwurf können Sie jederzeit anlegen. Klicken Sie auf **Festschreiben**, bevor die Fahrt rückerfasst ist, sagt {{app}} Ihnen, was in der Rechnung fehlt, und Sie entscheiden:
 
-- **Fahrt erfassen** (empfohlen, wenn die Fahrt vorbei ist).
-- **Ohne Fahrtwerte abrechnen**, zum Beispiel für eine Rechnung vor der Fahrt. Die Fahrtaufträge können Sie trotzdem später erfassen; ist die Rechnung ganz bezahlt, ist das freiwillig. **Ging die Fahrt ins Ausland**, erfassen Sie sie bitte vorher: Sonst berechnet die Rechnung auch die Kilometer im Ausland mit deutscher Umsatzsteuer.
+- **Erst Fahrt rückerfassen** (empfohlen, wenn die Fahrt vorbei ist): Zusatzleistungen und Kosten von unterwegs kommen danach in die Rechnung.
+- **Ohne diese Angaben festschreiben:** Leistungen von unterwegs lassen sich dann nicht mehr ergänzen, nur noch mit Storno und neuer Rechnung. **Ging die Fahrt ins Ausland**, erfassen Sie sie bitte vorher: Sonst berechnet die Rechnung auch die Kilometer im Ausland mit deutscher Umsatzsteuer.
+- **Vor der Fahrt** heißen die Tasten **Noch warten** und **Trotzdem festschreiben**.
+
+Die Fahrt können Sie auch später noch rückerfassen. Ist die Rechnung ganz bezahlt, ist das freiwillig.
 
 ### Abgerechnet {#abgerechnet}
 

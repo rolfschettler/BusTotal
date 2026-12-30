@@ -139,7 +139,7 @@ class DocumentService
             if ($document->type === DocumentType::Auftragsbestaetigung && $this->validOrder($document->journey_id) !== null) {
                 array_push($errors, ...$this->changeProblems($document->journey_id));
             }
-            // Erst erfassen, dann abrechnen; „ohne Fahrtwerte“ ist eine ausdrückliche Entscheidung.
+            // Erst erfassen, dann abrechnen; ohne diese Angaben ist eine ausdrückliche Entscheidung.
             $trips = $this->tripBilling->problems($document);
             if (! $withoutTripValues) {
                 array_push($errors, ...$trips);

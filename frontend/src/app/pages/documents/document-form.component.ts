@@ -161,21 +161,46 @@ export class DocumentFormComponent implements OnInit {
   advanceBlocks = computed(() => !this.readonly() && this.openAdvances().some((a) => a.state !== 'teilweise' || !this.acceptPartial()));
 
   // ---------- Aus der Fahrt (Rückerfassung) ----------
-  /** „Ohne Fahrtwerte abrechnen“; der Server prüft es beim Festschreiben. */
-  skipTrips = signal(false);
   tripCheck = computed(() => {
     const t = this.doc()?.trip_check;
     return t && (t.open_orders.length || t.suggestions.length || t.hints.length) ? t : null;
   });
-  tripBlocks = computed(() => !this.readonly() && !!this.tripCheck()?.open_orders.length && !this.skipTrips());
+  /** Fahrten dieser Rechnung, die noch nicht rückerfasst sind. Festschreiben geht trotzdem, aber erst nach einer Rückfrage. */
+  openTrips = computed(() => (this.readonly() ? [] : (this.tripCheck()?.open_orders ?? [])));
+  /** Rückerfasst, steht aber noch nicht in der Rechnung */
+  openSuggestions = computed(() => (this.readonly() ? [] : (this.tripCheck()?.suggestions ?? [])));
   /** Alle offenen Fahrten kommen erst noch: der Tag, ab dem die erste sich erfassen lässt */
   tripsFrom = computed(() => {
     const days = (this.tripCheck()?.open_orders ?? []).map((o) => o.report_from ?? '');
     return days.length && days.every(Boolean) ? days.sort()[0] : null;
   });
-  finalizeBlocked = computed(() => this.advanceBlocks() || this.tripBlocks());
-  /** Fahrt ins Ausland noch nicht aufgeteilt (nur ein Hinweis, keine Sperre) */
-  abroadOpen = computed(() => !this.readonly() && !!this.tripCheck()?.suggestions.some((s) => s.kind === 'abroad'));
+
+  /** Lässt sich ohne weitere Eingabe übernehmen: Betrag oder Kilometer stehen fest */
+  private complete(s: TripSuggestion): boolean {
+    return s.takeable && (s.kind === 'abroad' ? Number(s.quantity) > 0 : s.kind === 'km' || s.net !== null);
+  }
+
+  /** Alles aus der Rückerfassung in die Rechnung, eins nach dem anderen. Was noch eine Eingabe braucht, bleibt im Kasten stehen. */
+  takeAll() {
+    const next = () => {
+      const s = this.openSuggestions().find((x) => this.complete(x));
+      if (!s) {
+        this.working.set(false);
+        const left = this.openSuggestions();
+        this.notify(!left.length, left.length
+          ? `Bitte im Kasten „Aus der Fahrt“ noch ergänzen: ${left.map((x) => x.title).join(', ')}.`
+          : 'Übernommen. Prüfen Sie die Positionen und den neuen Betrag, dann schreiben Sie die Rechnung fest.');
+        return;
+      }
+      this.working.set(true);
+      this.api.takeTripLine(this.id!, s.ref, s.kind === 'abroad' ? { km: Number(s.quantity) } : {}).subscribe({
+        next: (d) => { this.apply(d); next(); },
+        error: (e: HttpErrorResponse) => { this.working.set(false); this.fail(e, 'Übernehmen fehlgeschlagen.'); },
+      });
+    };
+    if (this.form.dirty) this.save(next);
+    else next();
+  }
 
   openReport(orderId: string, status?: string) {
     // Ohne Bus und Fahrer gibt es noch keine Rückerfassung
@@ -262,7 +287,7 @@ export class DocumentFormComponent implements OnInit {
     if (this.readonly() || !this.canFinalize() || this.blockedByCancellation()) return false;
     if (this.noPrice()) return false;
     if (!this.line().length) return true;
-    return !!this.step() && this.step()!.action?.kind !== 'finalize' && !this.form.dirty && !this.finalizeBlocked() && !!this.doc()?.customer_id;
+    return !!this.step() && this.step()!.action?.kind !== 'finalize' && !this.form.dirty && !this.advanceBlocks() && !!this.doc()?.customer_id;
   }
 
   /** „Neues Angebot“ oder „Auftrag ändern“: nur am geltenden Beleg, und nur, wenn es nicht schon der nächste Schritt ist */
@@ -284,9 +309,18 @@ export class DocumentFormComponent implements OnInit {
       if (hasCustomer && !dirty) {
         if (this.advanceBlocks()) return { text: 'Klären Sie zuerst die Anzahlung (Kasten „Anzahlung klären“ darunter).' };
         const from = this.tripsFrom();
-        if (this.tripBlocks() && from) return { text: `Die Fahrt ist erst am ${from.split('-').reverse().join('.')}. Erfassen Sie sie danach, dann schreiben Sie die Rechnung fest.` };
-        if (this.tripBlocks()) return { text: 'Erfassen Sie zuerst die Fahrt (Kasten „Aus der Fahrt“ darunter).' };
-        if (this.abroadOpen()) return { text: 'Fahrt ins Ausland: Teilen Sie zuerst im Kasten „Aus der Fahrt“ auf, sonst wird die ganze Fahrt versteuert.' };
+        if (from) return { text: `Die Fahrt ist erst am ${from.split('-').reverse().join('.')}. Erfassen Sie sie danach, dann schreiben Sie die Rechnung fest.` };
+        const trip = this.openTrips().find((o) => !o.report_from);
+        if (trip) {
+          const plan = trip.status === 'entwurf';
+          return { text: plan ? 'Die Fahrt ist noch nicht rückerfasst. Dafür fehlen im Fahrtauftrag noch Angaben.' : 'Die Fahrt ist noch nicht rückerfasst. Erfassen Sie sie zuerst, dann kommen Zusatzleistungen und Kosten von unterwegs in die Rechnung.',
+            action: { kind: 'link', label: plan ? 'Fahrtauftrag öffnen' : 'Fahrt rückerfassen', icon: plan ? 'bi-bus-front' : 'bi-clipboard-check', link: ['/fahrtauftraege', trip.id, ...(plan ? [] : ['rueckerfassung'])] } };
+        }
+        const open = this.openSuggestions();
+        if (open.some((s) => this.complete(s))) {
+          return { text: `Die Fahrt ist rückerfasst. In der Rechnung fehlt noch: ${open.map((s) => s.title).join(', ')}.`, action: { kind: 'take', label: 'In die Rechnung übernehmen', icon: 'bi-box-arrow-in-down' } };
+        }
+        if (open.length) return { text: `Die Fahrt ist rückerfasst. Bitte im Kasten „Aus der Fahrt“ noch ergänzen: ${open.map((s) => s.title).join(', ')}.` };
       }
       const q = d.journey?.quote;
       const outdated = q?.draft_id === d.id && q.pending > 0 && this.canPlan();
@@ -300,6 +334,7 @@ export class DocumentFormComponent implements OnInit {
     switch (a.kind) {
       case 'save': return this.save();
       case 'finalize': return void this.finalize();
+      case 'take': return this.takeAll();
       case 'quote': return void this.revise();
       case 'order': return this.convertTo('auftragsbestaetigung', a.documentId);
       case 'invoice': return this.convertTo('rechnung', a.documentId);
@@ -487,7 +522,6 @@ export class DocumentFormComponent implements OnInit {
     this.errors.set({});
     this.datesTouched.set(false);
     this.acceptPartial.set(false);
-    this.skipTrips.set(false);
     this.doc.set(null);
     this.customer.set(null);
     this.customerQuery.set('');
@@ -853,7 +887,10 @@ export class DocumentFormComponent implements OnInit {
       return;
     }
     const type = this.doc()?.type;
-    const ok = await this.confirm.ask({
+    const withoutTrips = await this.decideTrips();
+    if (withoutTrips === null) return;
+    // Wer sich gerade entschieden hat, hat auch die Folgen schon gelesen
+    const ok = withoutTrips || await this.confirm.ask({
       title: `${this.typeInfo()?.label ?? 'Beleg'} festschreiben`,
       message:
         'Der Beleg erhält jetzt seine Nummer und kann danach nicht mehr geändert oder gelöscht werden.\n' +
@@ -866,7 +903,7 @@ export class DocumentFormComponent implements OnInit {
 
     const run = () => {
       this.working.set(true);
-      this.api.finalize(this.id!, { accept_partial_advance: this.acceptPartial(), without_trip_values: this.skipTrips() }).subscribe({
+      this.api.finalize(this.id!, { accept_partial_advance: this.acceptPartial(), without_trip_values: withoutTrips }).subscribe({
         next: (d) => {
           this.working.set(false);
           this.apply(d);
@@ -882,6 +919,38 @@ export class DocumentFormComponent implements OnInit {
     // Ungespeicherte Änderungen werden zuerst gespeichert, damit der Beleg so festgeschrieben wird, wie er auf dem Schirm steht.
     if (this.form.dirty) this.save(run);
     else run();
+  }
+
+  /**
+   * Vor dem Festschreiben einer Rechnung: Ist die Fahrt nicht rückerfasst oder fehlt etwas daraus, entscheidet der Benutzer.
+   * false: nichts offen; true: ausdrücklich ohne diese Angaben festschreiben; null: jetzt nicht festschreiben.
+   */
+  private async decideTrips(): Promise<boolean | null> {
+    const final = 'Nach dem Festschreiben lässt sich das nicht mehr ergänzen, nur noch mit Storno und neuer Rechnung.';
+    const alt = 'Ohne diese Angaben festschreiben';
+    const open = this.openSuggestions();
+    if (open.length) {
+      const way = await this.confirm.choose({ title: 'In der Rechnung fehlt noch etwas aus der Fahrt',
+        message: `Rückerfasst, aber noch nicht in der Rechnung:\n${open.map((s) => `• ${s.title}${s.net !== null ? `, ${this.amount(s.net)} netto` : ''}`).join('\n')}\n\n${final}`,
+        confirmLabel: 'In die Rechnung übernehmen', altLabel: alt });
+      if (way === 'main') this.takeAll();
+      if (way !== 'alt') return null;
+    }
+    const trips = this.openTrips();
+    if (trips.length) {
+      const lost = 'Zusatzleistungen und Kosten von unterwegs können in dieser Rechnung nicht berücksichtigt werden, ebenso wenig Kilometer im Ausland, für die keine deutsche Umsatzsteuer anfällt.\n\n' + final;
+      const from = this.tripsFrom();
+      if (from) {
+        return (await this.confirm.ask({ title: 'Die Fahrt hat noch nicht stattgefunden', confirmLabel: 'Trotzdem festschreiben', cancelLabel: 'Noch warten',
+          message: `Die Fahrt ist erst am ${from.split('-').reverse().join('.')}. ${lost}` })) || null;
+      }
+      const trip = trips.find((o) => !o.report_from)!;
+      const way = await this.confirm.choose({ title: trips.length > 1 ? `${trips.length} Fahrten sind noch nicht rückerfasst` : 'Die Fahrt ist noch nicht rückerfasst',
+        message: lost, confirmLabel: trip.status === 'entwurf' ? 'Fahrtauftrag öffnen' : 'Erst Fahrt rückerfassen', altLabel: alt });
+      if (way === 'main') this.openReport(trip.id, trip.status);
+      return way === 'alt' ? true : null;
+    }
+    return open.length > 0;
   }
 
   async deleteDraft() {

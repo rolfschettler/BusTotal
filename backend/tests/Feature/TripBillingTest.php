@@ -275,6 +275,43 @@ class TripBillingTest extends TestCase
         $this->assertDatabaseHas('audit_logs', ['event' => 'billed_without_trip_values', 'auditable_id' => $invoice['id']]);
     }
 
+    /** Rückerfasste Leistungen gehen nicht verloren: übernehmen oder ausdrücklich weglassen. */
+    public function test_fehlt_etwas_aus_der_rueckerfassung_haelt_das_festschreiben_an(): void
+    {
+        $confirmation = $this->order();
+        $this->drive(560, [[]]);
+        $invoice = $this->invoice($confirmation);
+        $this->assertCount(1, $invoice['trip_check']['suggestions']);
+
+        $errors = $this->finalize($invoice['id'])->assertUnprocessable()->json('errors.trips');
+        $this->assertStringContainsString('fehlt noch in der Rechnung: Sonderfahrt', $errors[0]);
+
+        $this->take($invoice['id'], $invoice['trip_check']['suggestions'][0])->assertOk();
+        $done = $this->finalize($invoice['id'])->assertOk()->json();
+        $this->assertCount(2, $done['lines']);
+    }
+
+    public function test_der_fahrtauftrag_fuehrt_direkt_zur_rechnung(): void
+    {
+        $confirmation = $this->order();
+        $trip = TripOrder::firstOrFail();
+        $trip->forceFill(['document_id' => $confirmation, 'date_from' => '2020-05-10', 'date_to' => '2020-05-10'])->save();
+        $show = fn () => $this->as(Role::Disponent)->getJson("/api/trip-orders/$trip->id")->assertOk();
+
+        $show()->assertJsonPath('invoice', null)->assertJsonPath('invoice_from', $confirmation);
+
+        // Steht die Fahrt noch bevor, führt der Weg weiter über die Auftragsbestätigung
+        $trip->forceFill(['date_from' => now()->addDays(5), 'date_to' => now()->addDays(5)])->save();
+        $show()->assertJsonPath('invoice_from', null);
+        $trip->forceFill(['date_from' => '2020-05-10', 'date_to' => '2020-05-10'])->save();
+
+        // Die angebotene Taste funktioniert, danach steht dort der Entwurf
+        $draft = $this->postJson("/api/documents/$confirmation/convert", ['type' => 'rechnung'])->assertSuccessful()->json('id');
+        $show()->assertJsonPath('invoice.id', $draft)->assertJsonPath('invoice.number', null)->assertJsonPath('invoice_from', null)->assertJsonPath('invoice_buses', 1);
+        $this->tripOrder(2);
+        $show()->assertJsonPath('invoice_buses', 2);
+    }
+
     public function test_fehlende_betraege_und_sammelrechnung(): void
     {
         $confirmation = $this->order();

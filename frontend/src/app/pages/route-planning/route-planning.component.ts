@@ -324,13 +324,19 @@ export class RoutePlanningComponent implements OnInit {
   }
 
   /** Eine neue Strecke: Art vorschlagen, Fahrzeuge der ersten Strecke übernehmen, bei der Rückfahrt Von und Nach vertauscht belegen. */
-  private openNewSection(journeyId: string) {
+  private openNewSection(journeyId: string, another = false) {
     this.loadingTrip.set(true);
     this.journeyApi.get(journeyId).subscribe({
       next: (j) => {
         this.loadingTrip.set(false);
         if (j.quote.locked) {
           this.sectionLocked.set(j.quote.locked);
+          return;
+        }
+        // Eine Fahrt von Hand ist nur noch nicht geplant: Sie noch einmal anzulegen, stünde doppelt im Auftrag
+        const unplanned = j.sections.find((s) => !s.trip && !s.own);
+        if (unplanned && !another) {
+          void this.planExisting(journeyId, unplanned, j.quote.sections.find((s) => s.id === unplanned.id)?.state === 'von_hand');
           return;
         }
         const asked = this.sectionKinds.find((k) => k.value === this.route.snapshot.queryParamMap.get('kind'))?.value;
@@ -361,6 +367,24 @@ export class RoutePlanningComponent implements OnInit {
         this.tripError.set(httpErrorText(err, 'Die Reise konnte nicht geladen werden.'));
       },
     });
+  }
+
+  /** Zur Reise gehört schon eine Strecke ohne Planung: Meist ist genau sie gemeint. */
+  private async planExisting(journeyId: string, s: { id: string; title: string }, priceStays: boolean) {
+    const choice = await this.confirm.choose({
+      title: 'Diese Strecke planen?',
+      message: `„${s.title}“ steht schon in der Reise und ist noch nicht geplant.${priceStays ? ' Planen Sie diese Strecke, bleibt der Preis im Beleg.' : ''}\n\nEine weitere Strecke brauchen Sie nur für eine zusätzliche Fahrt, zum Beispiel einen Ausflug. Sie kommt mit eigenem Preis dazu.`,
+      confirmLabel: 'Diese Strecke planen',
+      altLabel: 'Weitere Strecke',
+      enterConfirms: true,
+    });
+    if (choice === 'main') {
+      this.sectionId.set(s.id);
+      // Adresse mitführen, damit Neuladen dieselbe Strecke öffnet
+      void this.router.navigate([], { relativeTo: this.route, queryParams: { journey: journeyId, section: s.id }, replaceUrl: true });
+      this.openSection(journeyId, s.id);
+    } else if (choice === 'alt') this.openNewSection(journeyId, true);
+    else void this.router.navigate(['/reisen', journeyId]);
   }
 
   kindLabel(kind: SectionKindValue): string {

@@ -24,7 +24,7 @@
           <i class="bi me-1" [class.bi-x-circle]="!o.cancelled_at" [class.bi-arrow-counterclockwise]="o.cancelled_at" aria-hidden="true"></i>{{ o.cancelled_at ? 'Fahrt findet doch statt' : 'Fahrt entfällt …' }}
         </button>
       }
-      @if (canEdit() && o.status === 'ausgegeben' && !o.cancelled_at) {
+      @if (canEdit() && o.status === 'ausgegeben' && !o.cancelled_at && !over()) {
         <button type="button" class="btn btn-outline-secondary" [disabled]="form.dirty" [attr.title]="form.dirty ? 'Bitte zuerst speichern' : null" (click)="revoke()">
           <i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i>Ausgabe zurücknehmen …
         </button>
@@ -35,9 +35,15 @@
         </a>
       }
       <!-- Neu geplant werden muss, ausgeben geht aber trotzdem -->
-      @if (canEdit() && o.status === 'disponiert' && !o.cancelled_at && !form.dirty && nextAction()?.kind !== 'issue') {
+      @if (canEdit() && o.status === 'disponiert' && !o.cancelled_at && !over() && !form.dirty && nextAction()?.kind !== 'issue') {
         <button type="button" class="btn btn-outline-secondary" [disabled]="issuing()" (click)="issue()">
           <i class="bi bi-check2-circle me-1" aria-hidden="true"></i>An Fahrer ausgeben …
+        </button>
+      }
+      <!-- Der direkte Weg zur Rechnung, solange im Kasten noch die Rückerfassung steht -->
+      @if (o.invoice_from && !o.next_step?.create_from) {
+        <button type="button" class="btn btn-outline-secondary" [disabled]="form.dirty || invoicing()" [attr.title]="form.dirty ? 'Bitte zuerst speichern' : 'Legt die Rechnung' + invoiceFor(o) + ' als Entwurf an und öffnet sie'" (click)="createInvoice(o.invoice_from)">
+          <i class="bi bi-receipt me-1" aria-hidden="true"></i>Rechnung erstellen
         </button>
       }
       <!-- Immer hier, nie im Kasten. Erst ab „Geplant“: Ein Blatt ohne Ziel, Zeiten oder Bus nützt dem Fahrer nichts -->
@@ -54,7 +60,7 @@
   <div class="d-flex justify-content-center py-5"><div class="spinner-border text-primary"></div></div>
 } @else {
 
-  @if (order(); as o) { <app-trip-order-steps [order]="o" [action]="nextAction()" [busy]="saving() || issuing()" (act)="doNext($event)" /> }
+  @if (order(); as o) { <app-trip-order-steps [order]="o" [action]="nextAction()" [busy]="saving() || issuing() || invoicing()" (act)="doNext($event)" /> }
 
 <div class="form-cols">
 <div>
@@ -74,7 +80,7 @@
 
   @if (order()?.billing_document; as b) {
     <div class="alert alert-info py-2" role="status">
-      {{ order()?.billing_status === 'abgerechnet' ? 'Abgerechnet mit Rechnung' : order()?.unit_price ? 'Steht im' : 'Ohne Fahrtwerte abgerechnet mit Rechnung' }} <a [routerLink]="['/belege', b.id]">{{ b.number ?? 'Rechnungsentwurf' }}</a>.
+      {{ order()?.billing_status === 'abgerechnet' ? 'Abgerechnet mit Rechnung' : order()?.unit_price ? 'Steht im' : 'Ohne Rückerfassung abgerechnet mit Rechnung' }} <a [routerLink]="['/belege', b.id]">{{ b.number ?? 'Rechnungsentwurf' }}</a>.
     </div>
   }
 
@@ -384,6 +390,7 @@
             <i class="bi bi-clipboard-check me-1" aria-hidden="true"></i>Rückerfassung
           </a>
         }
+        @if (o.invoice; as r) { <a class="btn btn-outline-secondary" [routerLink]="['/belege', r.id]"><i class="bi bi-receipt me-1" aria-hidden="true"></i>Rechnung{{ invoiceFor(o) }}{{ r.number ? '' : ' (Entwurf)' }}</a> }
       </div>
     </div>
     @if (o.siblings?.length) {

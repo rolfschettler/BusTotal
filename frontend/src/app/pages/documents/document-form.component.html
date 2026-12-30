@@ -48,7 +48,7 @@
       </button>
       @if (finalizeInHead()) {
         <button type="button" class="btn" [class.btn-primary]="!line().length && !form.dirty" [class.btn-outline-secondary]="line().length || form.dirty"
-                [disabled]="saving() || working() || finalizeBlocked()" [attr.title]="advanceBlocks() ? 'Zuerst die Anzahlung klären' : tripBlocks() ? 'Zuerst die Fahrt erfassen' : null" (click)="finalize()">
+                [disabled]="saving() || working() || advanceBlocks()" [attr.title]="advanceBlocks() ? 'Zuerst die Anzahlung klären' : null" (click)="finalize()">
           <i class="bi bi-lock me-1" aria-hidden="true"></i>Festschreiben
         </button>
       }
@@ -169,21 +169,13 @@
 
 @if (!readonly() && tripCheck(); as t) {
   <!-- Aus der Rückerfassung: Vorschläge, nichts wird von selbst berechnet -->
-  <div class="alert py-2" [class.alert-warning]="tripBlocks()" [class.alert-info]="!tripBlocks()" role="status">
+  <div class="alert py-2" [class.alert-warning]="openTrips().length" [class.alert-info]="!openTrips().length" role="status">
     <strong>Aus der Fahrt</strong>
     <app-help-link topic="belege" anchor="aus-der-fahrt" label="Aus der Fahrt" />
 
     @if (t.open_orders.length) {
       <div class="mt-2">
-        @if (skipTrips()) {
-          <strong>Die Rechnung wird ohne die Werte dieser Fahrten festgeschrieben.</strong> Später lässt sich dazu nichts mehr nachberechnen.
-          <div class="mt-1"><strong>Ging die Fahrt ins Ausland?</strong> Dann bitte zuerst erfassen: Für die Kilometer im Ausland fällt keine deutsche Umsatzsteuer an, die Rechnung würde sie sonst voll berechnen.</div>
-        } @else if (tripsFrom()) {
-          Die Rechnung kann erst nach der Fahrt festgeschrieben werden, wenn die Fahrt erfasst ist.
-          @if (canBook()) { Soll der Kunde sie schon vorher bekommen, wählen Sie „Ohne Fahrtwerte abrechnen“. }
-        } @else {
-          Noch nicht erfasst. Deshalb kann die Rechnung noch nicht festgeschrieben werden.
-        }
+        {{ tripsFrom() ? 'Zusatzleistungen und Kosten kommen erst nach der Rückerfassung in die Rechnung.' : 'Noch nicht rückerfasst. Zusatzleistungen und Kosten von unterwegs fehlen deshalb in der Rechnung.' }}
       </div>
       @for (o of t.open_orders; track o.id) {
         <div class="d-flex flex-wrap align-items-center gap-3 mt-2">
@@ -191,12 +183,9 @@
           @if (o.report_from && o.status !== 'entwurf') {
             <span>Erfassen geht ab dem {{ o.report_from | date: 'dd.MM.yyyy' }}.</span>
           } @else {
-            <button type="button" class="btn btn-sm btn-outline-secondary" (click)="openReport(o.id, o.status)">{{ o.status === 'entwurf' ? 'Fahrtauftrag öffnen' : 'Fahrt erfassen' }}</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary" (click)="openReport(o.id, o.status)">{{ o.status === 'entwurf' ? 'Fahrtauftrag öffnen' : 'Fahrt rückerfassen' }}</button>
           }
         </div>
-      }
-      @if (canBook()) {
-        <button type="button" class="btn btn-sm btn-outline-secondary mt-2" (click)="skipTrips.set(!skipTrips())">{{ skipTrips() ? 'Zurücknehmen' : 'Ohne Fahrtwerte abrechnen' }}</button>
       }
     }
 

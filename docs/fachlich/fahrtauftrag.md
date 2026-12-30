@@ -38,8 +38,12 @@ Preise stehen nie auf dem Fahrerblatt.
 Fremdunternehmern), Land und beide km-Stände je Grenze, Betrag bei Barzahlung und bei Kosten. Fehlt etwas davon ab dem letzten Fahrttag, ist das ein deutlicher
 Fehler (Feld rot, Liste oben). Alles andere ist höchstens ein Hinweis. Einzige Stelle der Regel: `TripReportService::missingFields()`.
 
-**Freiwillig nach der Zahlung (Entscheidung des Nutzers, 2026-12-29):** Wurde „Ohne Fahrtwerte abgerechnet“ und ist die Rechnung ganz bezahlt, wird die
-Rückerfassung nicht mehr verlangt, bleibt aber möglich.
+**Freiwillig nach der Zahlung (Entscheidung des Nutzers, 2026-12-29):** Wurde die Rechnung ohne Rückerfassung festgeschrieben und ist sie ganz bezahlt,
+wird die Rückerfassung nicht mehr verlangt, bleibt aber möglich.
+
+**Beim Festschreiben der Rechnung (Vorgabe des Nutzers, 2026-12-29):** Ist die Fahrt nicht rückerfasst, sagt eine Rückfrage, dass Leistungen von unterwegs nicht
+berücksichtigt werden können. Ist sie rückerfasst und fehlt etwas davon in der Rechnung, bietet dieselbe Rückfrage an, es zu übernehmen. Ohne ausdrückliche
+Entscheidung lehnt der Server ab (`TripBillingService::problems()`).
 
 | Angabe | Wofür | Im Programm |
 |---|---|---|

@@ -12,6 +12,7 @@ import { catchError, debounceTime, distinctUntilChanged, map, merge, of, Subject
 import { BackNavigation } from '../../core/back-navigation.service';
 import { AuthService } from '../../core/auth.service';
 import { ConfirmService } from '../../core/confirm.service';
+import { DocumentService } from '../../core/document.service';
 import { Depot, DepotService } from '../../core/depot.service';
 import { DriverChoice, DriverService } from '../../core/driver.service';
 import { useFormPage } from '../../core/form-page';
@@ -22,6 +23,7 @@ import { AvailabilityResult, CreatedTrip, TripOrder, TripOrderBoarding, TripOrde
 import { VehicleChoice, VehicleService } from '../../core/vehicle.service';
 import { HelpLinkComponent } from '../../help/help-link.component';
 
+import { isOver } from '../journeys/journey-step';
 import { Choice } from './assignment-choices';
 import { AssignmentSelectComponent } from './assignment-select.component';
 import { askSplit } from './split-legs-modal.component';
@@ -49,6 +51,8 @@ type BoardingForm = { leg_id: string; kind: string; place: string; time: string;
 export class TripOrderFormComponent implements OnInit {
   private host = inject<ElementRef<HTMLElement>>(ElementRef);
   private api = inject(TripOrderService);
+  private documents = inject(DocumentService);
+  invoicing = signal(false);
   private vehicles = inject(VehicleService);
   private drivers = inject(DriverService);
   private fb = inject(FormBuilder);
@@ -525,9 +529,37 @@ export class TripOrderFormComponent implements OnInit {
   }
 
   /** Die eine Taste im Kasten „Nächster Schritt“ */
+  /** Nach der Fahrt gibt es nichts mehr auszugeben oder zurückzunehmen */
+  over = computed(() => {
+    const o = this.order();
+    return !!o && isOver(o);
+  });
+
+  /** „ für beide Busse“, damit klar ist, warum die Rechnung auch bei den anderen Bussen steht; leer bei einem Bus */
+  invoiceFor(o: TripOrder): string {
+    const n = o.invoice_buses ?? 1;
+    return n < 2 ? '' : n === 2 ? ' für beide Busse' : ` für alle ${n} Busse`;
+  }
+
   nextAction(): NextAction | null {
     const o = this.order();
     return o ? nextStepAction(o, { dirty: this.form.dirty, readOnly: this.readOnly() }) : null;
+  }
+
+  /** Rechnung als Entwurf anlegen und gleich öffnen. Der Umweg über die Auftragsbestätigung entfällt. */
+  createInvoice(from: string) {
+    if (this.invoicing()) return;
+    this.invoicing.set(true);
+    this.documents.convert(from, 'rechnung').subscribe({
+      next: (d) => {
+        this.invoicing.set(false);
+        void this.router.navigate(['/belege', d.id]);
+      },
+      error: (e: HttpErrorResponse) => {
+        this.invoicing.set(false);
+        this.message.set({ ok: false, text: httpErrorText(e, 'Die Rechnung konnte nicht erstellt werden.') });
+      },
+    });
   }
 
   doNext(kind: NextAction['kind']) {
@@ -536,6 +568,7 @@ export class TripOrderFormComponent implements OnInit {
     else if (kind === 'issue') void this.issue();
     // Auch während der Fahrt (Schritt „abwarten“) führt die Taste ins Erfassungsblatt
     else if (kind === 'report') void this.router.navigate(['/fahrtauftraege', o.id, 'rueckerfassung']);
+    else if (kind === 'open' && o.next_step?.create_from) this.createInvoice(o.next_step.create_from);
     else if (kind === 'open') void this.router.navigate(tripStepLink(o), { fragment: o.next_step?.step === 'zahlung' ? 'zahlungen' : undefined });
     else {
       const root = this.host.nativeElement;

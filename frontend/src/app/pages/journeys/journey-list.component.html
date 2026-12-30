@@ -88,8 +88,8 @@
                   </span>
                 </div>
               }
-              @if (j.stage; as st) {
-                <a [routerLink]="['/belege', j.stage_document_id]" class="text-decoration-none"><span class="badge text-bg-light border">{{ stageLabels[st] }}</span></a>
+              @if (j.stage) {
+                <a [routerLink]="['/belege', j.stage_document_id]" class="text-decoration-none"><span class="badge text-bg-light border">{{ stageLabel(j) }}</span></a>
               } @else {
                 <span class="text-body-secondary small">Kein gültiger Beleg</span>
               }

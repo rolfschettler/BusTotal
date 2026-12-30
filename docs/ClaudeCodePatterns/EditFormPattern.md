@@ -53,7 +53,8 @@ Die Felder, auf die es bei einem Vorgang ankommt, stehen **ganz oben** in einem 
 - Nur die Kernfelder, höchstens zwei Zeilen. Alles Weitere folgt in den normalen Abschnitten.
 - Ein Formular hat höchstens einen Kernblock. Stammdaten-Formulare brauchen ihn nur, wenn der Nutzer Kernfelder benennt.
 - Welche Felder Kernfelder sind, entscheidet der Nutzer. Bisher: Beleg „Kunde und Reise“ (Kunde, Abreise, Rückkehr);
-  Fahrtauftrag „Einteilung“ (Beginn, Ende, Abfahrt, Fahrzeug, Fahrer 1, Personen).
+  Fahrtauftrag „Einteilung“ (Beginn, Ende, Abfahrt, Fahrzeug, Fahrer 1, Personen);
+  Rückerfassung (Datum, Bus, Fahrer, Kunde): nur Anzeige, deshalb als `.sheet-facts` statt mit Feldern.
 
 ## Nächster Schritt
 

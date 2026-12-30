@@ -156,7 +156,7 @@ class TripAttentionTest extends TestCase
         $this->as(Role::Admin);
         $doc = $this->invoice('180.00', ['status' => 'entwurf', 'number' => null]);
         $trip = $this->planned('Werk', '2027-05-08', ['unit_price' => '180.00', 'billing_document_id' => $doc->id]);
-        $this->assertSame(['berechnen', 'Rechnung festschreiben', $doc->id], [$this->next($trip)['step'], $this->next($trip)['label'], $this->next($trip)['document_id']]);
+        $this->assertSame(['berechnen', 'Rechnung öffnen', $doc->id], [$this->next($trip)['step'], $this->next($trip)['label'], $this->next($trip)['document_id']]);
 
         DB::table('documents')->where('id', $doc->id)->update(['status' => 'festgeschrieben', 'number' => 'RE-9']);
         DB::table('trip_orders')->where('id', $trip->id)->update(['billing_status' => 'abgerechnet']);
@@ -187,7 +187,7 @@ class TripAttentionTest extends TestCase
         $this->assertSame(['berechnen', 'Rechnung erstellen'], [$this->next($trip)['step'], $this->next($trip)['label']]);
 
         $doc = $this->invoice('500.00', ['status' => 'entwurf', 'number' => null, 'journey_id' => $journey]);
-        $this->assertSame('Rechnung ist noch Entwurf', $this->next($trip)['text']);
+        $this->assertSame('Rechnung ist noch Entwurf: prüfen und festschreiben', $this->next($trip)['text']);
         DB::table('documents')->where('id', $doc->id)->update(['status' => 'festgeschrieben', 'number' => 'RE-10']);
         $this->assertSame(['zahlung', $doc->id], [$this->next($trip)['step'], $this->next($trip)['document_id']]);
         $this->pay($doc, '500.00');
@@ -307,7 +307,7 @@ class TripAttentionTest extends TestCase
             $this->order('Werk', ['date_from' => $day, 'date_to' => $day, 'unit_price' => '30.00', 'billing_document_id' => $doc->id]);
         }
         $rows = fn () => array_map(fn ($r) => [$r['kind'], $r['id'], $r['action'], $r['tone']], $this->getJson('/api/worklist')->assertOk()->json('data'));
-        $this->assertSame([['document', $doc->id, 'Rechnung festschreiben', null]], $rows());
+        $this->assertSame([['document', $doc->id, 'Rechnung öffnen', null]], $rows());
 
         // Gestellt und noch nicht fällig: Sie bleibt sichtbar. Überfällig: nachfassen
         DB::table('documents')->where('id', $doc->id)->update(['status' => 'festgeschrieben', 'number' => 'RE-7']);
@@ -334,7 +334,7 @@ class TripAttentionTest extends TestCase
             'number' => $status === 'entwurf' ? null : strtoupper(substr($type, 0, 2)).'-'.str()->random(6)]);
 
         $expected = [
-            'Dresden' => ['Angebot ist noch Entwurf', 'Angebot festschreiben'],
+            'Dresden' => ['Angebot ist noch Entwurf', 'Angebot öffnen'],
             'geplant bald' => ['Reise geplant, noch kein Angebot', 'Angebot erstellen'],
             'geplant in 12 Monaten' => ['Reise geplant, noch kein Angebot', 'Angebot erstellen'],
             'geplant ohne Datum' => ['Reise geplant, noch kein Angebot', 'Angebot erstellen'],

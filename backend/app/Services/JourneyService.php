@@ -366,33 +366,31 @@ class JourneyService
     }
 
     /**
-     * Der Stand der Reise, aus ihren Belegen abgeleitet (nichts davon ist gespeichert): der weitestgehende gültige Beleg
-     * (Rechnung vor Auftragsbestätigung vor Angebot, nicht storniert, bei gleicher Art der neueste) mit seinem Betrag.
+     * Der Stand der Reise, aus ihren Belegen abgeleitet (nichts davon ist gespeichert): der weitestgehende festgeschriebene Beleg
+     * (Rechnung vor Auftragsbestätigung vor Angebot, nicht storniert, bei gleicher Art der neueste) mit seinem Betrag. Ein Entwurf gilt
+     * noch nicht: Er zählt nur, solange nichts festgeschrieben ist (`stage_draft`).
      *
      * @param  iterable<Document>  $documents  die Belege EINER Reise
-     * @return array{stage: ?string, stage_document_id: ?string, amount: ?string, document_count: int}
+     * @return array{stage: ?string, stage_draft: bool, stage_document_id: ?string, amount: ?string, document_count: int}
      */
     public function overview(iterable $documents): array
     {
         $rank = ['angebot' => 1, 'auftragsbestaetigung' => 2, 'rechnung' => 3];
+        $documents = collect($documents);
+        $order = fn (Document $d) => [$d->isDraft() ? 0 : 1, $rank[$d->type->value], $d->created_at];
         $best = null;
-        $count = 0;
         foreach ($documents as $d) {
-            $count++;
-            $r = $rank[$d->type->value] ?? 0;
-            if ($r === 0 || $d->isVoid()) {
-                continue;
-            }
-            if ($best === null || $r > $rank[$best->type->value] || ($r === $rank[$best->type->value] && $d->created_at >= $best->created_at)) {
+            if (isset($rank[$d->type->value]) && ! $d->isVoid() && ($best === null || $order($d) >= $order($best))) {
                 $best = $d;
             }
         }
 
         return [
             'stage' => $best?->type->value,
+            'stage_draft' => (bool) $best?->isDraft(),
             'stage_document_id' => $best?->id,
             'amount' => $best?->gross_total,
-            'document_count' => $count,
+            'document_count' => $documents->count(),
         ];
     }
 

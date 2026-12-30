@@ -122,7 +122,7 @@
                     }
                     <button type="button" class="btn btn-sm btn-outline-secondary" [disabled]="busy()" (click)="confirmOneWay(c.section_id)">Nur Hinfahrt</button>
                   } @else {
-                    <a class="btn btn-sm btn-outline-secondary" [routerLink]="['/fahrtauftraege', c.order_id]">Zeiten anpassen</a>
+                    <a class="btn btn-sm btn-outline-secondary" [routerLink]="['/fahrtauftraege', c.order_id]">Fahrtauftrag öffnen</a>
                   }
                   </div>
                 }
@@ -183,6 +183,7 @@
                       : 'Diese Strecke wurde nach dem Festschreiben geändert. Der festgeschriebene Beleg behält seinen Stand, bis eine neue Fassung ihn ersetzt.'">geändert</span>
                   }
                   @case ('von_hand') { <span class="badge text-bg-light border" title="Der Preis im Beleg ist von Hand eingetragen. Änderungen an der Strecke ändern ihn nicht.">Preis von Hand</span> }
+                  @case ('ohne_preis') { <span class="badge text-bg-warning" title="Im Beleg steht zu dieser Strecke kein Preis. Planen Sie die Strecke, dann wird er gerechnet, oder tragen Sie im Beleg eine Position von Hand ein.">ohne Preis</span> }
                   @case ('aktuell') { <span class="badge text-bg-light border" title="Der Beleg passt zu dieser Strecke.">aktuell</span> }
                 }
               </td>
@@ -274,6 +275,7 @@
               <td>
                 <a [routerLink]="['/belege', d.id]">{{ typeLabel(d.type) }} @if (d.number) { <code>{{ d.number }}</code> } @else { (Entwurf) }</a>
                 @if (d.subject) { <div class="small text-body-secondary">{{ d.subject }}</div> }
+                @if (replaces(d); as number) { <div class="small">Änderung zu {{ number }}. Bis zum Festschreiben gilt {{ number }}.</div> }
               </td>
               <td class="text-nowrap">{{ d.document_date ? (d.document_date | date: 'dd.MM.yyyy') : '' }}</td>
               <td>
@@ -288,8 +290,8 @@
         </tbody>
       </table>
     </div>
-    @if (j.stage; as st) {
-      <div class="form-text">Stand der Reise: {{ stageLabels[st] }}@if (j.amount) { über {{ amount(j.amount) }} brutto }. Der Stand folgt dem weitestgehenden gültigen Beleg, gespeichert wird er nicht.</div>
+    @if (j.stage) {
+      <div class="form-text">Stand der Reise: {{ stageLabel(j) }}@if (j.amount) { über {{ amount(j.amount) }} brutto}.</div>
     }
   </div>
 

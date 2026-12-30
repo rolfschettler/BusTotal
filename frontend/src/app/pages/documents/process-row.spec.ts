@@ -66,7 +66,7 @@ describe('Vorgangszeile', () => {
   });
 
   it('führt vom Entwurf über die Disposition zur Rückerfassung', () => {
-    expect(nextStep(process({ documents: [doc({ status: 'entwurf' })] }), all, today)?.label).toBe('Angebot festschreiben');
+    expect(nextStep(process({ documents: [doc({ status: 'entwurf' })] }), all, today)).toEqual(jasmine.objectContaining({ text: 'Noch Entwurf: prüfen und festschreiben', label: 'Angebot öffnen' }));
     expect(nextStep(process({ documents: [doc()] }), all, today)?.label).toBe('Auftrag bestätigen');
 
     const confirmed = [doc(), doc({ id: 'ab', type: 'auftragsbestaetigung' })];
@@ -103,6 +103,16 @@ describe('Vorgangszeile', () => {
     expect(nextStep(process({ documents, date_from: '2027-03-01' }), all, today)?.label).toBe('Rechnung erstellen');
   });
 
+  it('Fahrt vorbei, aber nie ausgegeben: rückerfassen statt ausgeben', () => {
+    const past = { status: 'disponiert' as const, vehicle: 'B-01', drivers: ['Bauer'], date_from: '2027-03-10', date_to: '2027-03-10' };
+    const p = (over: object = {}) => process({ documents: [doc({ type: 'auftragsbestaetigung' })], trip_orders: [order({ id: 'a', ...past, ...over }), order({ id: 'b', ...past, ...over })] });
+    expect(nextStep(p(), all, today)).toEqual({ text: 'Die Fahrt ist vorbei', label: 'Fahrt rückerfassen', link: ['/fahrtauftraege', 'a', 'rueckerfassung'] });
+    expect(tripCell(p(), today)[0]).toEqual({ text: '0 von 2 rückerfasst', tone: 'todo' });
+    // Am letzten Fahrttag lässt sich noch ausgeben, und ohne Bus und Fahrer ist zuerst die Einteilung dran
+    expect(nextStep(p({ date_to: today }), all, today)?.label).toBe('Fahrtaufträge ausgeben');
+    expect(nextStep(p({ status: 'entwurf', vehicle: null }), all, today)?.label).toBe('Fahrtaufträge planen');
+  });
+
   it('nennt bei einem Guthaben die Rückzahlung und eine verrechnete Anzahlung', () => {
     const credit = { payable: '-50.00', paid: '0.00', open: '0.00', credit: '50.00', state: 'guthaben' as const, overdue: false };
     const invoice = process({ kind: 'document', documents: [doc({ type: 'rechnung', number: 'RE-2', payment: credit })] });
@@ -121,7 +131,7 @@ describe('Vorgangszeile', () => {
     expect(at({ status: 'ausgegeben', date_from: '2027-03-10', date_to: '2027-03-10' })?.label).toBe('Fahrt rückerfassen');
     expect(at({ status: 'entwurf' })?.label).toBe('Fahrtauftrag planen');
     expect(at({ status: 'entwurf' }, { plan: false, book: true })).toEqual(jasmine.objectContaining({ text: 'Die Rechnung wartet auf die Rückerfassung', label: 'Rechnung öffnen' }));
-    expect(at({ status: 'erledigt' })?.label).toBe('Rechnung festschreiben');
+    expect(at({ status: 'erledigt' })?.label).toBe('Rechnung öffnen');
   });
 
   it('alles erledigt: sagt es und nennt den Tag, ab dem der Vorgang unter „Abgeschlossen“ steht', () => {

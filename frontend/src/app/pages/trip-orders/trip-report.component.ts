@@ -9,6 +9,7 @@ import { BackNavigation } from '../../core/back-navigation.service';
 import { ConfirmService } from '../../core/confirm.service';
 import { useFormPage } from '../../core/form-page';
 import { fieldErrors, httpErrorText } from '../../core/http-error';
+import { DocumentService } from '../../core/document.service';
 import { ReportBorder, ReportCost, ReportExtra, ReportInput, ReportTime, TripReportData, TripReportService } from '../../core/trip-report.service';
 import { statusBadge, tripStepLink } from '../../core/trip-order.service';
 import { HelpLinkComponent } from '../../help/help-link.component';
@@ -29,6 +30,8 @@ import { completeSummary, drivenKm, drivenTotal, kmBetween, plannedText, planned
 export class TripReportComponent implements OnInit {
   private host = inject<ElementRef<HTMLElement>>(ElementRef);
   private api = inject(TripReportService);
+  private documents = inject(DocumentService);
+  invoicing = signal(false);
   private fb = inject(FormBuilder);
   private route = inject(ActivatedRoute);
   private router = inject(Router);
@@ -320,11 +323,28 @@ export class TripReportComponent implements OnInit {
     return d ? reportAction({ readOnly: this.readOnly(), dirty: this.form.dirty, missing: d.report.missing.length }) : null;
   }
 
+  /** Rechnung als Entwurf anlegen und gleich öffnen. Der Umweg über die Auftragsbestätigung entfällt. */
+  createInvoice(from: string) {
+    if (this.invoicing()) return;
+    this.invoicing.set(true);
+    this.documents.convert(from, 'rechnung').subscribe({
+      next: (d) => {
+        this.invoicing.set(false);
+        void this.router.navigate(['/belege', d.id]);
+      },
+      error: (e: HttpErrorResponse) => {
+        this.invoicing.set(false);
+        this.notify(false, httpErrorText(e, 'Die Rechnung konnte nicht erstellt werden.'));
+      },
+    });
+  }
+
   doNext(kind: NextAction['kind']) {
     if (kind === 'save') this.save();
     else if (kind === 'complete') this.complete();
     else if (kind === 'open') {
       const o = this.data()!.order;
+      if (o.next_step?.create_from) return this.createInvoice(o.next_step.create_from);
       void this.router.navigate(tripStepLink(o), { fragment: o.next_step?.step === 'zahlung' ? 'zahlungen' : undefined });
     }
     else this.showMissing(); // springt zum ersten roten Feld (appFormErrors)

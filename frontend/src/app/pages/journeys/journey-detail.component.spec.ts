@@ -22,6 +22,11 @@ describe('Tasten der Reise', () => {
     expect(p.buttons('.head-actions')).toEqual(['Ohne Angebot bestätigen', 'Weitere Strecke']);
   });
 
+  it('Fahrt vorbei: keine weitere Strecke mehr', async () => {
+    const p = await open({ date_from: '2020-01-01', date_to: '2020-01-02' });
+    expect(p.buttons('.head-actions')).not.toContain('Weitere Strecke');
+  });
+
   const actions = (p: Page<JourneyDetailComponent>) => Array.from(p.root.querySelectorAll('[aria-label^="Ehingen"]')).map((e) => e.getAttribute('aria-label'));
   const why = 'Der Auftrag ist schon abgerechnet (Rechnung RE-1). Für eine Änderung bitte zuerst die Rechnung stornieren.';
 
@@ -52,6 +57,24 @@ describe('Tasten der Reise', () => {
     const trip = { id: 't1', title: 'Villach', bus_no: 1, status: 'erledigt', status_label: 'Rückerfasst', legs: [], drivers: [], cancelled_at: null, next_step: null };
     const p = await open({ trip_order_list: [trip] });
     expect(p.text()).not.toContain('Reise absagen');
+  });
+
+  it('geänderter Auftrag als Entwurf: Bis zum Festschreiben gilt der alte, mit seinem Betrag', async () => {
+    const doc = (id: string, over: object) => ({ id, type: 'auftragsbestaetigung', number: null, status: 'entwurf', cancelled: false, replaced: false, document_date: null, gross_total: '1428.83', subject: null, payment_state: null, ...over });
+    const p = await open({
+      stage: 'auftragsbestaetigung', stage_draft: false, amount: '952.00',
+      documents: [doc('d1', { number: 'AB-18', status: 'festgeschrieben', gross_total: '952.00' }), doc('d2', {})],
+      quote: { ...quote, action: null, draft_id: 'd2', issued_id: 'd1', sections: [{ id: 's1', state: 'ohne_preis', editable: true }] },
+    });
+    expect(p.text()).toContain('Änderung zu AB-18. Bis zum Festschreiben gilt AB-18.');
+    expect(p.text()).toContain('Die Änderung zu AB-18 ist noch nicht festgeschrieben.');
+    expect(p.text()).toMatch(/Auftrag bestätigt über 952,00 € brutto\./);
+    expect(p.text()).toContain('ohne Preis');
+  });
+
+  it('noch kein Beleg und Strecke ohne Kilometer: erst planen', async () => {
+    const p = await open({ quote: { ...quote, action: null, sections: [{ id: 's1', state: 'ohne_preis', editable: true }] } });
+    expect(p.buttons('.next-step')).toEqual(['Strecke planen']);
   });
 
   it('abgesagt: Zurücknehmen oben rechts', async () => {

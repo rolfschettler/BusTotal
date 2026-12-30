@@ -19,8 +19,8 @@ import { formatDuration } from '../route-planning/route-planning-view';
 import { formatAmount } from '../documents/document-calc';
 import { JourneyCancelModalComponent } from './journey-cancel-modal.component';
 import { journeyLine } from './journey-line';
-import { StepAction, journeyStep } from './journey-step';
-import { STAGE_LABELS } from './journey-list.component';
+import { isOver, StepAction, journeyStep, replacedBy } from './journey-step';
+import { stageLabel } from './journey-list.component';
 
 /** Bezeichnungen der Belegarten für die Kette. */
 const TYPE_LABELS: Record<string, string> = {
@@ -31,7 +31,7 @@ const TYPE_LABELS: Record<string, string> = {
   gutschrift: 'Stornorechnung',
 };
 
-const STATE_LABELS: Record<SectionState, string> = { neu: 'neu', geaendert: 'geändert', aktuell: 'aktuell', von_hand: 'Preis von Hand' };
+const STATE_LABELS: Record<SectionState, string> = { neu: 'neu', geaendert: 'geändert', aktuell: 'aktuell', von_hand: 'Preis von Hand', ohne_preis: 'ohne Preis' };
 
 /**
  * Die Reise: Hier plant man sie Schritt für Schritt. Name und Kunde ändern, Strecken hinzufügen, ändern und entfernen
@@ -359,6 +359,11 @@ export class JourneyDetailComponent implements OnInit {
     });
   }
 
+  /** Entwurf einer geänderten Fassung: Nummer des Belegs, der bis zum Festschreiben gilt */
+  replaces(d: JourneyDetail['documents'][number]): string | null {
+    return replacedBy(d, this.journey()!.documents)?.number ?? null;
+  }
+
   /** Die Taste im Kasten „Nächster Schritt“ */
   doStep(a: StepAction) {
     if (a.kind === 'quote') void this.quote();
@@ -369,7 +374,7 @@ export class JourneyDetailComponent implements OnInit {
 
   readonly amount = formatAmount;
   readonly duration = formatDuration;
-  readonly stageLabels = STAGE_LABELS;
+  readonly stageLabel = stageLabel;
   readonly badge = statusBadge;
   readonly documentState = documentState;
   typeLabel = (t: string) => TYPE_LABELS[t] ?? t;
@@ -382,8 +387,8 @@ export class JourneyDetailComponent implements OnInit {
     return j ? journeyStep(j, { plan: this.canPlan(), book: this.canBook() }) : null;
   });
 
-  /** „Weitere Strecke“ oben rechts. Fehlt noch die erste, ist sie der nächste Schritt und steht im Kasten. */
-  canAddSection = computed(() => this.canChange() && !this.journey()?.quote.locked && (!!this.journey()?.sections.length || !!this.journey()?.documents.length));
+  /** „Weitere Strecke“ oben rechts. Fehlt noch die erste, ist sie der nächste Schritt und steht im Kasten. Nach der Fahrt entfällt sie. */
+  canAddSection = computed(() => this.canChange() && !isOver(this.journey()!) && !this.journey()?.quote.locked && (!!this.journey()?.sections.length || !!this.journey()?.documents.length));
 
   /** Eine neue Fassung ist möglich, ohne dass sich Strecken geändert haben (etwa für einen anderen Preis). */
   canRevise = computed(() => {

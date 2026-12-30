@@ -13,6 +13,7 @@ import { RevealCurrentDirective } from '../../shared/reveal-current.directive';
 import { ListSearchDirective, RowNavDirective } from '../../shared/row-nav.directive';
 import { formatAmount } from '../documents/document-calc';
 import { doneText, nextStep, waitText } from '../documents/process-row';
+import { isOver } from './journey-step';
 
 const KEY = 'reisen';
 type JourneyListParams = { q: string; view?: JourneyView; page: number };
@@ -25,12 +26,17 @@ const EMPTY_TEXTS: Record<JourneyView, string> = {
   alle: 'Noch keine Reise.',
 };
 
-/** Der Stand einer Reise in Worten: der weitestgehende gültige Beleg. */
-export const STAGE_LABELS: Record<string, string> = {
+const STAGE_LABELS: Record<string, string> = {
   angebot: 'Angebot',
   auftragsbestaetigung: 'Auftrag bestätigt',
   rechnung: 'Rechnung',
 };
+const DRAFT_LABELS: Record<string, string> = { angebot: 'Angebot (Entwurf)', auftragsbestaetigung: 'Auftrag (Entwurf)', rechnung: 'Rechnung (Entwurf)' };
+
+/** Der Stand einer Reise in Worten: der weitestgehende festgeschriebene Beleg, ein Entwurf nur, solange es sonst nichts gibt. */
+export function stageLabel(j: { stage: string | null; stage_draft?: boolean }): string {
+  return (j.stage_draft ? DRAFT_LABELS : STAGE_LABELS)[j.stage ?? ''] ?? '';
+}
 
 /**
  * Reisen nach dem Tabellen-Muster (docs/ClaudeCodePatterns/TableViewPattern.md). Der SERVER sucht und blättert.
@@ -52,9 +58,9 @@ export class JourneyListComponent implements OnInit {
   /** Reisen planen dürfen Admin und Disponent (der Server prüft es ebenfalls). */
   canPlan = computed(() => ['admin', 'disponent'].includes(this.auth.user()?.role ?? ''));
 
-  /** Nach Rechnung oder Rückerfassung käme eine neue Strecke weder in den Auftrag noch in den Fahrtauftrag (JourneyPlanner::lock) */
+  /** Nach der Fahrt gibt es nichts mehr zu planen. Nach Rechnung oder Rückerfassung käme eine neue Strecke weder in den Auftrag noch in den Fahrtauftrag (JourneyPlanner::lock) */
   canAddSection(j: JourneyRow): boolean {
-    return j.state === 'laufend' && j.sections_count > 0
+    return j.state === 'laufend' && j.sections_count > 0 && !isOver(j)
       && !j.process.documents.some((d) => d.type === 'rechnung' && !d.cancelled)
       && !j.process.trip_orders.some((o) => o.status === 'erledigt' && !o.cancelled);
   }
@@ -88,7 +94,7 @@ export class JourneyListComponent implements OnInit {
   shownQuery = signal('');
 
   readonly amount = formatAmount;
-  readonly stageLabels = STAGE_LABELS;
+  readonly stageLabel = stageLabel;
 
   private requestNo = 0;
   private timer?: ReturnType<typeof setTimeout>;

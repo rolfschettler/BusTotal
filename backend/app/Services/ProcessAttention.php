@@ -80,15 +80,18 @@ class ProcessAttention
 
         // Nach der Auftragsbestätigung: Fahrten und Rechnung
         if ($hasOrder && $invoices->filter($final)->isEmpty()) {
-            if ($trips->contains(fn ($o) => $o['status'] === 'entwurf')) {
+            // Vorbei und eingeteilt: Jetzt zählt nur noch die Rückerfassung, auch wenn der Auftrag nie ausgegeben wurde (wie TripAttention)
+            $driven = fn ($o) => $o['status'] !== 'erledigt' && ($o['date_to'] ?? $o['date_from'] ?? '9999') < $today->toDateString()
+                && ($o['status'] === 'ausgegeben' || ! empty($o['external_company']) || (! empty($o['vehicle']) && ! empty($o['drivers'])));
+            if ($trips->contains(fn ($o) => $o['status'] === 'entwurf' && ! $driven($o))) {
                 $todo[] = 'Fahrtauftrag fertig planen';
             }
-            if ($trips->contains(fn ($o) => $o['status'] === 'disponiert')) {
+            if ($trips->contains(fn ($o) => $o['status'] === 'disponiert' && ! $driven($o))) {
                 $todo[] = 'Fahrtauftrag ausgeben';
             }
             $end = $row['date_to'] ?? $row['date_from'] ?? null;
             $travelled = $end !== null && Carbon::parse($end)->startOfDay()->lt($today);
-            if ($trips->contains(fn ($o) => $o['status'] === 'ausgegeben' && ($o['date_to'] ?? $o['date_from'] ?? '9999') < $today->toDateString())) {
+            if ($trips->contains($driven)) {
                 $todo[] = 'Fahrt erfassen';
             }
             if ($travelled && $invoices->isEmpty()) {

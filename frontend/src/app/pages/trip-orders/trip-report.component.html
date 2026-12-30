@@ -8,11 +8,7 @@
     <span class="badge" [class]="badge(o)">{{ o.status_label }}</span>
     <app-help-link topic="fahrten" anchor="rueckerfassung" label="Rückerfassung" />
     <p class="form-meta">
-      <a [routerLink]="['/fahrtauftraege', o.id]">Fahrtauftrag {{ o.title }}</a>, Bus {{ o.bus_no }}
-      @if (o.date_from) { · {{ o.date_from | date: 'dd.MM.yyyy' }}@if (o.date_to && o.date_to !== o.date_from) { – {{ o.date_to | date: 'dd.MM.yyyy' }} } }
-      @if (o.vehicle ?? o.external_company; as bus) { · {{ bus }} }
-      @if (o.drivers.length) { · {{ o.drivers.join(', ') }} }
-      @if (o.customer) { · {{ o.customer }} }
+      <a [routerLink]="['/fahrtauftraege', o.id]">Fahrtauftrag {{ o.title }}</a>
       @if (o.journey_id) { · <a [routerLink]="['/reisen', o.journey_id]">zur Reise</a> }
     </p>
   }
@@ -31,14 +27,41 @@
   @let d = data()!;
   @let o = d.order;
 
-  <app-trip-order-steps [order]="o" [missing]="d.report.editable ? d.report.missing : null" [action]="nextAction()" [busy]="saving()" (act)="doNext($event)" />
+  <app-trip-order-steps [order]="o" [missing]="d.report.editable ? d.report.missing : null" [action]="nextAction()" [busy]="saving() || invoicing()" (act)="doNext($event)" />
+
+  <!-- Kernangaben: Daran erkennt man, ob das Blatt des Fahrers zu dieser Fahrt gehört. Nur Anzeige, geändert wird im Fahrtauftrag. -->
+  <section class="sheet-facts sheet-facts-trip" aria-label="Fahrt">
+    @if (o.date_from) {
+      <div>
+        <div class="sheet-label">Datum</div>
+        <div class="sheet-value">{{ o.date_from | date: 'dd.MM.yyyy' }}@if (o.date_to && o.date_to !== o.date_from) { – {{ o.date_to | date: 'dd.MM.yyyy' }} }</div>
+      </div>
+    }
+    <div>
+      <div class="sheet-label">{{ o.external_company ? 'Fremdunternehmer' : 'Bus' }}</div>
+      <div class="sheet-value">{{ o.external_company || o.vehicle || 'Noch nicht eingeteilt' }}</div>
+      @if (o.journey_id) { <div class="sheet-note">Bus {{ o.bus_no }} dieser Reise</div> }
+    </div>
+    @if (o.drivers.length) {
+      <div>
+        <div class="sheet-label">Fahrer</div>
+        @for (d of o.drivers; track $index) { <div class="sheet-value">{{ d }}</div> }
+      </div>
+    }
+    @if (o.customer) {
+      <div>
+        <div class="sheet-label">Kunde</div>
+        <div class="sheet-value">{{ o.customer }}</div>
+      </div>
+    }
+  </section>
 
   @if (shownMessage(); as m) {
     <div class="alert py-2" [class.alert-success]="m.ok" [class.alert-danger]="!m.ok" role="status">{{ m.text }}</div>
   }
   @if (o.billing_document; as b) {
     <div class="alert alert-info py-2" role="status">
-      {{ o.billing_status === 'abgerechnet' ? 'Abgerechnet mit Rechnung' : 'Ohne Fahrtwerte abgerechnet mit Rechnung' }} <a [routerLink]="['/belege', b.id]">{{ b.number }}</a>.
+      {{ o.billing_status === 'abgerechnet' ? 'Abgerechnet mit Rechnung' : 'Ohne Rückerfassung abgerechnet mit Rechnung' }} <a [routerLink]="['/belege', b.id]">{{ b.number }}</a>.
     </div>
   }
   @if (d.report.warnings.length) {

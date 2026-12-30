@@ -35,6 +35,8 @@ export interface TripNextStep {
   soon: boolean;
   /** Rechnung, um die es geht; gibt es noch keine, der Auftrag dazu */
   document_id?: string | null;
+  /** Noch keine Rechnung: der Auftrag, aus dem sie entsteht */
+  create_from?: string | null;
 }
 
 /** Bezeichnungen für Beginn und Ende einer Strecke: Am Ziel der Reise startet der Bus nicht vom Betriebshof. */
@@ -146,6 +148,11 @@ export interface TripOrder {
   /** weitere Aufträge desselben Busses in dieser Reise (abgetrennte Strecken) */
   siblings?: { id: string; number: string | null; title: string; date_from: string | null; status_label: string; issued: boolean }[];
   document_number?: string | null;
+  /** nur im Einzelabruf: Rechnung zur Fahrt (ohne Nummer: Entwurf) oder der Auftrag, aus dem sie jetzt entstehen kann */
+  invoice?: { id: string; number: string | null } | null;
+  invoice_from?: string | null;
+  /** Eine Rechnung gilt für alle Busse der Reise: so viele sind es */
+  invoice_buses?: number;
 }
 
 /** Warum ein Bus oder Fahrer im Zeitraum nicht einfach frei ist (immer ein Hinweis, nie eine Sperre). */

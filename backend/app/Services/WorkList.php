@@ -130,7 +130,7 @@ class WorkList
             }
             foreach ($docs->where('status', 'entwurf')->where('type', '!=', 'gutschrift') as $d) {
                 if ($d['type'] !== 'rechnung' || $billable) {
-                    $add($d, ProcessAttention::label($d['type']).' ist noch Entwurf', $books || in_array($d['type'], ['angebot', 'auftragsbestaetigung'], true) ? ProcessAttention::label($d['type']).' festschreiben' : ProcessAttention::label($d['type']).' öffnen', $d['type'] === 'rechnung' ? ($end ?? $today) : $today);
+                    $add($d, ProcessAttention::label($d['type']).' ist noch Entwurf', ProcessAttention::label($d['type']).' öffnen', $d['type'] === 'rechnung' ? ($end ?? $today) : $today);
                 }
             }
             $todo = $p['attention']['todo'];

@@ -41,6 +41,36 @@ describe('Streckenplanung bedienen', () => {
     });
   }
 
+  const byHand = { id: 's1', kind: 'hinfahrt', title: 'Fahrt nach Ulm', vehicles: [], trip: null, own: null, destination: 'Ulm' };
+  const dialog = async (p: Page<RoutePlanningComponent>, label: string) => {
+    Array.from(document.querySelectorAll<HTMLButtonElement>('.modal-footer button')).find((b) => b.textContent!.trim() === label)!.click();
+    // Der Dialog blendet aus: warten, bis er wirklich weg ist
+    for (let i = 0; i < 40 && document.querySelector('.modal-body'); i++) await p.settle(20);
+    await p.settle();
+  };
+
+  it('weitere Strecke, die vorhandene ist noch nicht geplant: Sie wird geplant statt doppelt angelegt', async () => {
+    const p = await open({ journey: 'j1' });
+    await p.answer('GET', '/api/journeys/j1', { id: 'j1', title: 'Ulm', quote: { locked: null, sections: [{ id: 's1', state: 'von_hand' }] }, sections: [byHand] });
+    expect(document.querySelector('.modal-body')!.textContent).toContain('bleibt der Preis im Beleg');
+    await dialog(p, 'Diese Strecke planen');
+    await p.answer('GET', '/api/journeys/j1/sections/s1', {
+      journey: { id: 'j1', title: 'Ulm' }, id: 's1', kind: 'hinfahrt', kind_label: 'Hinfahrt', title: 'Fahrt nach Ulm', pickup_place: null, destination: 'Ulm',
+      start_on: null, surcharge_percent: 0, vehicles: [], figures: { loaded_km: 0, empty_km: 0, drive_s: 0, days: 1 }, tour: null, plan: null, locked: null, frozen_by: null,
+    });
+    expect(p.field('#placeTo').value).toBe('Ulm');
+  });
+
+  it('weitere Strecke ausdrücklich gewollt: Es entsteht eine neue', async () => {
+    const p = await open({ journey: 'j1' });
+    const answer = { id: 'j1', title: 'Ulm', quote: { locked: null, sections: [{ id: 's1', state: 'von_hand' }] }, sections: [byHand] };
+    await p.answer('GET', '/api/journeys/j1', answer);
+    await dialog(p, 'Weitere Strecke');
+    await p.answer('GET', '/api/journeys/j1', answer);
+    expect(document.querySelector('.modal-body')).toBeNull();
+    expect(p.fixture.componentInstance.section()!.isNew).toBeTrue();
+  });
+
   it('ohne Orte ist „Strecke berechnen“ gesperrt und gesagt, was fehlt', async () => {
     const p = await open();
     expect(p.text()).toContain('Bitte Von und Nach eingeben.');

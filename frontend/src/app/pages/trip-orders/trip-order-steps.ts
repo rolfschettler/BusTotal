@@ -12,7 +12,7 @@ export const TRIP_ORDER_STEPS = [
 ] as const;
 
 type StepOrder = Pick<TripOrder, 'status' | 'number' | 'cancelled_at'>;
-type ActionOrder = StepOrder & Pick<TripOrder, 'id' | 'date_from' | 'next_step'> & Partial<Pick<TripOrder, 'missing_text' | 'changed_at' | 'date_to'>>;
+type ActionOrder = StepOrder & Pick<TripOrder, 'id' | 'date_from' | 'next_step'> & Partial<Pick<TripOrder, 'missing_text' | 'changed_at' | 'date_to' | 'invoice' | 'invoice_from'>>;
 
 /** Was als Nächstes zu tun ist, in einem Satz. `missing`: auf der Rückerfassung das, was zum Abschließen noch fehlt. */
 export function nextStepText(o: StepOrder, missing: string[] | null = null): string {
@@ -119,7 +119,9 @@ export function nextStepAction(o: ActionOrder, state: { dirty: boolean; readOnly
     case 'ausgeben':
       return { kind: 'issue', label: `${n.label} …`, icon: 'bi-check2-circle', text: nextStepText(o), hint: 'Vergibt die Nummer. Vorher sehen Sie alle Angaben zur Kontrolle.' };
     case 'erfassen':
-      return { kind: 'report', label: n.label, icon: 'bi-clipboard-check', text };
+      return { kind: 'report', label: n.label, icon: 'bi-clipboard-check',
+        text: o.invoice_from ? 'Die Fahrt ist vorbei. Tragen Sie zuerst ein, was der Fahrer aufgeschrieben hat. Danach kommt die Rechnung.'
+          : o.invoice && !o.invoice.number ? 'Die Fahrt ist vorbei. Tragen Sie ein, was der Fahrer aufgeschrieben hat. Danach schreiben Sie die Rechnung fest.' : text };
     default:
       return { kind: 'open', label: n.label, icon: 'bi-receipt', text };
   }

@@ -216,7 +216,7 @@ class DocumentController extends Controller
     public function finalize(Request $request, Document $document): JsonResponse
     {
         abort_if($document->type->isInvoice() && $request->user()->role === Role::Disponent, 403, 'Rechnungen schreibt nur die Buchhaltung oder der Administrator fest.');
-        // Antworten „Nur den bezahlten Betrag abziehen“ (Anzahlung) und „Ohne Fahrtwerte abrechnen“
+        // Antworten „Nur den bezahlten Betrag abziehen“ (Anzahlung) und „Ohne diese Angaben festschreiben“ (Rückerfassung)
         $data = $request->validate(['accept_partial_advance' => ['nullable', 'boolean'], 'without_trip_values' => ['nullable', 'boolean']]);
         $document = $this->documents->finalize($document, (bool) ($data['accept_partial_advance'] ?? false), (bool) ($data['without_trip_values'] ?? false));
 

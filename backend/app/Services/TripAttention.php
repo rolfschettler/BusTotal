@@ -21,8 +21,8 @@ use Illuminate\Support\Facades\DB;
  * Reihenfolge, das Dringendste gewinnt:
  *  - `abrechnen`: regelmäßige Fahrt ist vorbei und steht noch auf keiner Rechnung (Rückerfassung ist dafür nicht nötig)
  *  - `einteilen`: Datum, Ziel, eine Uhrzeit, Bus oder Fahrer 1 fehlt (Fahrer 2 ist freiwillig)
- *  - `erfassen`: Fahrt einer Reise ist vorbei, aber noch nicht rückerfasst. Ist ihre Rechnung schon ganz bezahlt („Ohne Fahrtwerte
- *    abrechnen“), ist die Rückerfassung freiwillig (Entscheidung des Nutzers, 2026-12-29)
+ *  - `erfassen`: Fahrt einer Reise ist vorbei, aber noch nicht rückerfasst. Ist ihre Rechnung schon ganz bezahlt (ohne
+ *    Rückerfassung festgeschrieben), ist die Rückerfassung freiwillig (Entscheidung des Nutzers, 2026-12-29)
  *  - `umplanen`: Bus oder Fahrer doppelt verplant, oder Fahrer abwesend
  *  - `ausgeben`: alles geplant, der Fahrer hat den Auftrag noch nicht
  *  - `abwarten`: Der Auftrag ist beim Fahrer, die Fahrt steht bevor oder läuft
@@ -179,10 +179,11 @@ class TripAttention
         $out = ['step' => $step, 'soon' => true, 'document_id' => $invoice?->id ?? $order->document_id];
 
         if ($invoice === null) {
-            return $out + ['label' => 'Rechnung erstellen', 'text' => 'Noch keine Rechnung'];
+            return $out + ['label' => 'Rechnung erstellen', 'text' => 'Noch keine Rechnung', 'create_from' => $this->invoiceLink($order)['invoice_from']];
         }
         if ($step === 'berechnen') {
-            return $out + ['label' => $books ? 'Rechnung festschreiben' : 'Rechnung öffnen', 'text' => 'Rechnung ist noch Entwurf'];
+            // Die Taste öffnet nur: „Festschreiben“ stünde für etwas Endgültiges, das erst in der Rechnung geschieht
+            return $out + ['label' => 'Rechnung öffnen', 'text' => 'Rechnung ist noch Entwurf'.($books ? ': prüfen und festschreiben' : '')];
         }
 
         $pay = $this->payments->summary($invoice);
@@ -195,6 +196,30 @@ class TripAttention
         };
 
         return array_merge($out, ['label' => $books ? $label : null, 'text' => $text, 'soon' => $pay['overdue']]);
+    }
+
+    /**
+     * Der direkte Weg vom Fahrtauftrag zur Rechnung: `invoice` ist die Rechnung der Fahrt (auch als Entwurf), `invoice_from` der Auftrag,
+     * aus dem sie jetzt entstehen kann. Vor dem letzten Fahrttag bleibt es beim Weg über die Auftragsbestätigung.
+     *
+     * Eine Rechnung gilt für alle Busse der Reise: `invoice_buses` sagt, für wie viele.
+     *
+     * @return array{invoice: ?array{id: string, number: ?string}, invoice_from: ?string, invoice_buses: int}
+     */
+    public function invoiceLink(TripOrder $order): array
+    {
+        $documents = app(DocumentService::class);
+        $source = $order->document;
+        $invoice = $order->billingDocument ?? ($source ? $documents->activeFollowUp($source, DocumentType::Rechnung) : null);
+        $end = $order->date_to ?? $order->date_from;
+        $driven = $order->status === TripOrderStatus::Erledigt || ($end !== null && $end->toDateString() <= $this->today()->toDateString());
+        // Dieselben Bedingungen wie DocumentService::convert(), damit die Taste nie in eine Ablehnung führt
+        $possible = $invoice === null && $driven && ! $order->isCancelled() && $source !== null && ! $source->isDraft()
+            && $source->cancelled_by_id === null && $source->replaced_by_id === null
+            && ! Document::where('journey_id', $source->journey_id)->where('type', $source->type)->where('status', DocumentStatus::Entwurf)->exists();
+
+        return ['invoice' => $invoice?->only(['id', 'number']), 'invoice_from' => $possible ? $source->id : null,
+            'invoice_buses' => $order->journey_id === null ? 1 : TripOrder::where('journey_id', $order->journey_id)->whereNull('cancelled_at')->distinct()->count(DB::raw('concat(coalesce(vehicle_type, \'\'), bus_no)'))];
     }
 
     /** @return array{string, string} Taste und Grund */

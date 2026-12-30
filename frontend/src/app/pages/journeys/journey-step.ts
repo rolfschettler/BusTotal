@@ -1,13 +1,19 @@
 import { DocumentTypeValue, JourneyDocument } from '../../core/document.service';
 import { JourneyState, JourneyTripOrderRow, QuoteStatus, RouteCheck } from '../../core/journey.service';
 
+/** Ist der letzte Reisetag vorbei? Dann ergibt eine weitere Strecke keinen Sinn mehr. */
+export function isOver(j: { date_from: string | null; date_to: string | null }): boolean {
+  const last = j.date_to ?? j.date_from;
+  return !!last && last < new Date().toLocaleDateString('sv-SE');
+}
+
 /** Die eine Taste im Kasten „Nächster Schritt“ von Reise und Beleg. */
 export interface StepAction {
   /**
    * `quote`: Angebot oder Auftrag aus den Strecken erstellen, aktualisieren oder neu fassen; `order` und `invoice`: Folgebeleg aus
-   * `documentId`; `link`: dorthin wechseln; die übrigen gibt es nur im Entwurf eines Belegs.
+   * `documentId`; `link`: dorthin wechseln; `take`: Angaben aus der Rückerfassung in die Rechnung übernehmen; die übrigen gibt es nur im Entwurf eines Belegs.
    */
-  kind: 'customer' | 'price' | 'save' | 'finalize' | 'quote' | 'order' | 'invoice' | 'link';
+  kind: 'customer' | 'price' | 'save' | 'finalize' | 'quote' | 'order' | 'invoice' | 'link' | 'take';
   label: string;
   icon: string;
   documentId?: string;
@@ -51,6 +57,12 @@ const NAMES: Partial<Record<DocumentTypeValue, string>> = {
 
 const isOpen = (d: JourneyDocument) => d.payment_state === 'offen' || d.payment_state === 'teilweise';
 
+/** Der festgeschriebene Beleg, den ein Entwurf von Angebot oder Auftrag ersetzen wird; bis dahin gilt er weiter. */
+export function replacedBy(draft: JourneyDocument, documents: JourneyDocument[]): JourneyDocument | undefined {
+  return draft.status === 'entwurf' && ['angebot', 'auftragsbestaetigung'].includes(draft.type)
+    ? [...documents].reverse().find((d) => d.type === draft.type && d.status === 'festgeschrieben' && !d.cancelled) : undefined;
+}
+
 /** Zahlung zu einer festgeschriebenen Rechnung oder Anzahlungsrechnung */
 export function paymentStep(d: Pick<JourneyDocument, 'id' | 'type' | 'number' | 'payment_state'>, book: boolean): Step {
   const action = (label: string): StepAction | undefined =>
@@ -73,8 +85,8 @@ export function conflictStep(journey: string, c: RouteCheck): Step {
   return c.kind === 'rueckfahrt_fehlt'
     ? { text: 'Im Auftrag geht die Reise hin und zurück, geplant ist nur die Hinfahrt.',
         action: { kind: 'link', label: 'Rückfahrt ergänzen', icon: 'bi-arrow-left-right', link: ['/streckenplanung'], queryParams: { journey, section: c.section_id, return: '1' } } }
-    : { text: `${c.label}: Eingetragen ist ${c.entered} Uhr, nach der Strecke ist es frühestens ${c.planned} Uhr.`,
-        action: { kind: 'link', label: 'Zeiten anpassen', icon: 'bi-clock', link: ['/fahrtauftraege', c.order_id!] } };
+    : { text: `${c.label}: Eingetragen ist ${c.entered} Uhr, nach der Strecke ist es frühestens ${c.planned} Uhr. Passen Sie die Zeiten im Fahrtauftrag an.`,
+        action: { kind: 'link', label: 'Fahrtauftrag öffnen', icon: 'bi-bus-front', link: ['/fahrtauftraege', c.order_id!] } };
 }
 
 /**
@@ -97,6 +109,10 @@ export function journeyStep(j: StepData, rights: StepRights): Step | null {
     if (!j.sections.length) {
       return { text: 'Fügen Sie die erste Strecke hinzu.', action: { kind: 'link', label: 'Strecke hinzufügen', icon: 'bi-plus-lg', link: ['/streckenplanung'], queryParams: { journey: j.id } } };
     }
+    const unplanned = q.sections.find((s) => s.state === 'ohne_preis');
+    if (unplanned) {
+      return { text: 'Planen Sie zuerst die Strecke, dann lässt sich der Preis rechnen.', action: { kind: 'link', label: 'Strecke planen', icon: 'bi-signpost-split', link: ['/streckenplanung'], queryParams: { journey: j.id, section: unplanned.id } } };
+    }
     return { text: 'Erstellen Sie das Angebot. Fehlt noch eine Strecke, zum Beispiel die Rückfahrt, fügen Sie sie vorher hinzu.', action: { kind: 'quote', label: 'Angebot erstellen', icon: 'bi-file-earmark-text' } };
   }
 
@@ -110,10 +126,11 @@ export function journeyStep(j: StepData, rights: StepRights): Step | null {
       return { text: `Sie haben Strecken geändert. ${NAMES[draft.type]} zeigt das noch nicht.`, action: { kind: 'quote', label: `${name} aktualisieren`, icon: 'bi-arrow-repeat' } };
     }
     const it = draft.type === 'angebot' ? 'es' : 'sie';
+    const valid = replacedBy(draft, docs);
     // Rechnungen schreiben nur Administrator und Buchhaltung fest
     const own = rights.book || (rights.plan && ['angebot', 'auftragsbestaetigung'].includes(draft.type));
     return {
-      text: `${NAMES[draft.type]} ist noch nicht festgeschrieben. ${own ? `Öffnen Sie ${it}, prüfen Sie die Positionen und schreiben Sie ${it} fest.` : 'Das machen Administrator oder Buchhaltung.'}`,
+      text: `${valid ? `Die Änderung zu ${valid.number}` : NAMES[draft.type]} ist noch nicht festgeschrieben. ${own ? `Öffnen Sie ${it}, prüfen Sie die Positionen und schreiben Sie ${it} fest.` : 'Das machen Administrator oder Buchhaltung.'}`,
       action: { kind: 'link', label: `${NOUNS[draft.type] ?? 'Beleg'} öffnen`, icon: 'bi-arrow-right-circle', link: ['/belege', draft.id] },
     };
   }
@@ -140,9 +157,11 @@ export function journeyStep(j: StepData, rights: StepRights): Step | null {
     }
     if (todo.length) {
       const { step, text, label } = todo[0].next_step!;
+      // Die Taste nennt, was sie öffnet. Was dort zu tun ist, steht im Satz.
+      const then = step === 'ausgeben' ? ' Geben Sie ihn an den Fahrer aus.' : step === 'umplanen' ? ' Planen Sie Bus oder Fahrer um.' : '';
       const which = trips.length > 1 ? `Fahrtauftrag „${todo[0].title}“ (Bus ${todo[0].bus_no}): ` : 'Fahrtauftrag: ';
       const more = todo.length > 1 ? ` Danach ${todo.length === 2 ? 'ein weiterer' : `${todo.length - 1} weitere`}.` : '';
-      return { text: `${which}${text.replace(/\.?$/, '.')}${more}`, action: { kind: 'link', label: label!, icon: 'bi-bus-front', link: ['/fahrtauftraege', todo[0].id, ...(step === 'erfassen' ? ['rueckerfassung'] : [])] } };
+      return { text: `${which}${text.replace(/\.?$/, '.')}${then}${more}`, action: { kind: 'link', label: step === 'erfassen' ? label! : 'Fahrtauftrag öffnen', icon: 'bi-bus-front', link: ['/fahrtauftraege', todo[0].id, ...(step === 'erfassen' ? ['rueckerfassung'] : [])] } };
     }
     const advance = last('anzahlung');
     if (advance && isOpen(advance)) return paymentStep(advance, rights.book);

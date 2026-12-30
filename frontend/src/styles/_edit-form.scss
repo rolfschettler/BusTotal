@@ -301,6 +301,8 @@
   border-radius: 14px;
   background: var(--brand-wash);
 }
+// Rückerfassung: Datum, Bus, Fahrer, Kunde
+.sheet-facts-trip { grid-template-columns: 1fr 1fr 1fr 1.6fr; margin-top: 0.5rem; }
 .sheet-label, .sheet-note { color: var(--ui-muted); font-size: 0.875rem; }
 .sheet-value { font-size: 1.125rem; font-weight: 650; }
 .sheet-amount { text-align: right; }

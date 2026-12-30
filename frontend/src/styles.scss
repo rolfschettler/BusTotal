@@ -72,6 +72,14 @@ $form-text-margin-top: 0.25rem;
   --ui-field-line: #cfd4dc;
   --ui-text: #14181f;
   --ui-muted: #5f6979;
+  // Dunkle Seitenleiste: Flächen und Schrift für alle Firmen gleich, nur der Akzent folgt der Firmenfarbe
+  --side-ground: #1a1718;
+  --side-active: #363334;
+  --side-hover: #2c292a;
+  --side-line: #2c292a;
+  --side-text: #e4dfe1;
+  --side-muted: #a9a3a5;
+  --side-accent: color-mix(in srgb, var(--brand) 55%, #fff);
   // Zustände (immer zusammen mit Symbol oder Wort)
   --ui-warn: #7a5200;
   --ui-warn-ground: #fdf1d6;
@@ -90,7 +98,10 @@ $form-text-margin-top: 0.25rem;
 
 // Genauer, wo der Browser es kann: Farbton und Sättigung bleiben, nur die Helligkeit wird begrenzt.
 @supports (color: oklch(from red l c h)) {
-  :root { --brand-ink: oklch(from var(--brand) min(l, 0.47) c h); }
+  :root {
+    --brand-ink: oklch(from var(--brand) min(l, 0.47) c h);
+    --side-accent: oklch(from var(--brand) max(l, 0.65) c h);
+  }
 }
 
 body { font-variant-numeric: tabular-nums; }

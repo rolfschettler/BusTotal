@@ -99,6 +99,9 @@ class QuoteService
      */
     public function linesForSection(JourneySection $section): array
     {
+        if ($section->isByHand()) {
+            throw ValidationException::withMessages(['journey' => ["Die Strecke „{$section->title}“ hat noch keine Kilometer. Bitte zuerst die Strecke planen, dann lässt sich der Preis rechnen."]]);
+        }
         $section->loadMissing('vehicles');
         $figures = $this->sectionFigures($section);
         $vehicles = $section->vehicles->isEmpty() ? collect([null]) : $section->vehicles;

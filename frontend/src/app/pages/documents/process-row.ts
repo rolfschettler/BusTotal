@@ -99,7 +99,13 @@ export function orderCell(p: Process): CellLine[] {
   return base;
 }
 
-export function tripCell(p: Process): CellLine[] {
+/** Die Fahrt ist vorbei und eingeteilt: Jetzt zählt nur noch die Rückerfassung, auch wenn der Auftrag nie ausgegeben wurde (Regel im Server: TripAttention) */
+function driven(o: ProcessTripOrder, today: string): boolean {
+  const end = o.date_to ?? o.date_from;
+  return o.status !== 'erledigt' && !!end && end < today && (!!o.external_company || (!!o.vehicle && o.drivers.length > 0));
+}
+
+export function tripCell(p: Process, today = new Date().toLocaleDateString('sv-SE')): CellLine[] {
   const orders = p.trip_orders.filter((o) => !o.cancelled);
   if (!orders.length) {
     return p.trip_orders.length ? [{ text: 'abgesagt', tone: 'muted' }] : OPEN;
@@ -117,8 +123,11 @@ export function tripCell(p: Process): CellLine[] {
 
   // Mehrere Busse: zuerst der Stand aller zusammen, dann die ersten beiden mit Bus und Fahrer
   const count = (status: ProcessTripOrder['status']) => orders.filter((o) => o.status === status).length;
-  const todo = count('entwurf');
-  const summary: CellLine = todo
+  const todo = orders.filter((o) => o.status === 'entwurf' && !driven(o, today)).length;
+  const past = orders.filter((o) => driven(o, today)).length;
+  const summary: CellLine = past && past + count('erledigt') === orders.length
+    ? { text: `${count('erledigt')} von ${orders.length} rückerfasst`, tone: 'todo' }
+    : todo
     ? { text: `${orders.length - todo} von ${orders.length} geplant`, tone: 'todo' }
     : count('disponiert')
       ? { text: `${orders.length} geplant, ${count('disponiert')} nicht ausgegeben`, tone: 'todo' }
@@ -163,7 +172,8 @@ export function nextStep(p: Process, rights: Rights, today: string): NextStep | 
   if (draft) {
     const type = TYPE_LABELS[draft.type];
     const own = rights.book || (rights.plan && ['angebot', 'auftragsbestaetigung'].includes(draft.type));
-    return { label: own ? `${type} festschreiben` : `${type} öffnen`, link: docLink(draft) };
+    // Die Taste öffnet nur, festgeschrieben wird erst im Beleg
+    return { text: `Noch Entwurf${own ? ': prüfen und festschreiben' : ''}`, label: `${type} öffnen`, link: docLink(draft) };
   }
   if (!docs.length) {
     if (p.kind !== 'journey' || !rights.plan) return null;
@@ -181,14 +191,14 @@ export function nextStep(p: Process, rights: Rights, today: string): NextStep | 
   const confirmed = docs.some((d) => d.type === 'auftragsbestaetigung');
   if (confirmed && rights.plan) {
     const target = (list: ProcessTripOrder[]) => (list.length === 1 ? { link: ['/fahrtauftraege', list[0].id] } : { link: ['/fahrtauftraege'], queryParams: { journey_id: p.id } });
-    const todo = orders.filter((o) => o.status === 'entwurf');
+    const todo = orders.filter((o) => o.status === 'entwurf' && !driven(o, today));
     if (todo.length) return { label: todo.length === 1 ? 'Fahrtauftrag planen' : 'Fahrtaufträge planen', ...target(todo) };
-    const planned = orders.filter((o) => o.status === 'disponiert');
+    const planned = orders.filter((o) => o.status === 'disponiert' && !driven(o, today));
     if (planned.length) return { label: planned.length === 1 ? 'Fahrtauftrag ausgeben' : 'Fahrtaufträge ausgeben', ...target(planned) };
   }
   // Rückerfassen darf auch die Buchhaltung
   const away = confirmed && (rights.plan || rights.book)
-    ? orders.filter((o) => o.status === 'ausgegeben').sort((a, b) => (a.date_from ?? '').localeCompare(b.date_from ?? '')) : [];
+    ? orders.filter((o) => o.status === 'ausgegeben' || driven(o, today)).sort((a, b) => (a.date_from ?? '').localeCompare(b.date_from ?? '')) : [];
   const report = (o: ProcessTripOrder, text: string): NextStep => ({ text, label: 'Fahrt rückerfassen', link: ['/fahrtauftraege', o.id, 'rueckerfassung'] });
   const back = away.find((o) => (o.date_to ?? o.date_from ?? today) < today);
   if (back) return report(back, 'Die Fahrt ist vorbei');

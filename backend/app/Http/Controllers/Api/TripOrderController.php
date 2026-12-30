@@ -329,6 +329,7 @@ class TripOrderController extends Controller
             ])->values()->all();
             $out['document_number'] = $order->document?->number;
             $out['billing_document'] = $order->billingDocument?->only(['id', 'number']);
+            $out += $this->attention->invoiceLink($order);
             unset($out['billing_document_id']);
         }
 

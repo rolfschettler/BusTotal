@@ -199,9 +199,10 @@ class ProcessAttentionTest extends TestCase
     {
         $todo = fn (string $status) => ProcessAttention::of(['state' => 'laufend', 'date_from' => '2027-05-10', 'date_to' => '2027-05-10', 'documents' => [
             ['type' => 'auftragsbestaetigung', 'status' => 'festgeschrieben', 'cancelled' => false], ['type' => 'rechnung', 'status' => 'entwurf', 'cancelled' => false],
-        ], 'trip_orders' => [['status' => $status, 'cancelled' => false, 'date_from' => '2027-05-10', 'date_to' => '2027-05-10']]], '2027-05-11')['todo'];
+        ], 'trip_orders' => [['status' => $status, 'cancelled' => false, 'vehicle' => 'B-01', 'drivers' => ['Bauer'], 'date_from' => '2027-05-10', 'date_to' => '2027-05-10']]], '2027-05-11')['todo'];
 
         $this->assertSame(['Fahrt erfassen'], $todo('ausgegeben'));
+        $this->assertSame(['Fahrt erfassen'], $todo('disponiert')); // nie ausgegeben, aber schon gefahren
         $this->assertSame(['Rechnung ist noch Entwurf: festschreiben'], $todo('erledigt'));
     }
 

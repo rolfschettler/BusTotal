@@ -27,9 +27,11 @@ describe('Nächster Schritt der Reise', () => {
     expect(at({ documents: [doc('angebot')], quote: { ...quote, action: 'new_offer' } })?.action?.kind).toBe('order');
   });
 
-  it('nennt beim Fahrtauftrag denselben Schritt wie die Fahrt selbst', () => {
-    expect(at({ documents: ordered, trip_order_list: [trip()] })).toEqual(jasmine.objectContaining({ text: 'Fahrtauftrag: Bus fehlt.', action: jasmine.objectContaining({ label: 'Disponieren', link: ['/fahrtauftraege', 't'] }) }));
+  it('nennt beim Fahrtauftrag denselben Schritt wie die Fahrt selbst, die Taste sagt, wohin sie führt', () => {
+    expect(at({ documents: ordered, trip_order_list: [trip()] })).toEqual(jasmine.objectContaining({ text: 'Fahrtauftrag: Bus fehlt.', action: jasmine.objectContaining({ label: 'Fahrtauftrag öffnen', link: ['/fahrtauftraege', 't'] }) }));
     expect(at({ documents: ordered, trip_order_list: [trip(), trip({ id: 'u', bus_no: 2 })] })?.text).toBe('Fahrtauftrag „Dresden“ (Bus 1): Bus fehlt. Danach ein weiterer.');
+    const issue = trip({ status: 'disponiert', next_step: { step: 'ausgeben', label: 'An Fahrer ausgeben', text: 'Alles geplant' } });
+    expect(at({ documents: ordered, trip_order_list: [issue] })).toEqual(jasmine.objectContaining({ text: 'Fahrtauftrag: Alles geplant. Geben Sie ihn an den Fahrer aus.', action: jasmine.objectContaining({ label: 'Fahrtauftrag öffnen' }) }));
     const back = trip({ status: 'ausgegeben', next_step: { step: 'erfassen', label: 'Rückerfassen', text: 'Die Fahrt ist vorbei' } });
     expect(at({ documents: ordered, trip_order_list: [back] })?.action?.link).toEqual(['/fahrtauftraege', 't', 'rueckerfassung']);
     const away = trip({ status: 'ausgegeben', next_step: { step: 'abwarten', label: null, text: 'Beim Fahrer' } });
@@ -55,7 +57,7 @@ describe('Nächster Schritt der Reise', () => {
     expect(step([short, missing])?.action?.queryParams).toEqual({ journey: 'j', section: 's', return: '1' });
     expect(step([short])?.action?.link).toEqual(['/fahrtauftraege', 't']);
     expect(step([short])?.text).toContain('frühestens 25.12., 15:05 Uhr');
-    expect(step([])?.action?.label).toBe('Disponieren');
+    expect(step([])?.action?.label).toBe('Fahrtauftrag öffnen');
     const back = trip({ status: 'ausgegeben', next_step: { step: 'erfassen', label: 'Rückerfassen', text: 'Die Fahrt ist vorbei' } });
     expect(step([missing], [back])?.action?.label).toBe('Rückerfassen');
   });

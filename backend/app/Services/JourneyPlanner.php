@@ -25,7 +25,9 @@ use Illuminate\Validation\ValidationException;
  * Zustand einer Strecke gegenüber diesem Beleg (Signatur: QuoteService::signature, gespeichert am Beleg):
  *  - neu       keine Positionen im Beleg (oder es gibt noch keinen)
  *  - geaendert Positionen vorhanden, aber die Eingaben haben sich seit der Berechnung geändert
- *  - aktuell   sonst (auch bei Preisen von Hand, die nie ungefragt überschrieben werden)
+ *  - von_hand  Preis von Hand im Beleg, wird nie ungefragt überschrieben
+ *  - ohne_preis  keine Positionen im Beleg und keine Kilometer: Es gibt nichts zu rechnen, bis die Strecke geplant ist
+ *  - aktuell   sonst
  */
 class JourneyPlanner
 {
@@ -108,7 +110,7 @@ class JourneyPlanner
                 $draft !== null => $pending > 0 ? 'sync' : null,
                 $order => 'change_order',
                 $issued !== null => 'new_offer',
-                default => $sections === [] ? null : 'create',
+                default => $sections === [] || in_array('ohne_preis', array_column($sections, 'state'), true) ? null : 'create',
             },
             'pending' => $pending,
             'blocked' => $blocked,
@@ -175,9 +177,10 @@ class JourneyPlanner
             ->map(function (JourneySection $s) use ($withLines, $offer) {
                 $priced = $offer?->section_signatures[$s->id] ?? null;
                 $state = match (true) {
-                    ! $withLines->has($s->id) => 'neu',
+                    // Ohne Kilometer käme nur ein sinnloser Mindestpreis heraus: Solche Strecken werden nie gerechnet
+                    ! $withLines->has($s->id) => $s->isByHand() ? 'ohne_preis' : 'neu',
                     $priced === null => 'von_hand',
-                    $priced !== $this->quotes->signature($s) => 'geaendert',
+                    $priced !== $this->quotes->signature($s) => $s->isByHand() ? 'von_hand' : 'geaendert',
                     default => 'aktuell',
                 };
 

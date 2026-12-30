@@ -58,7 +58,7 @@ describe('Fahrtaufträge: was ist zu tun', () => {
     press('Zu tun');
     const todo = list();
     expect(todo.request.params.get('step')).toBe('zu_tun');
-    todo.flush({ ...page([{ ...row('g', 'disponiert', { step: 'berechnen', label: 'Rechnung festschreiben', text: 'Rechnung ist noch Entwurf', soon: true, document_id: 'r2' }), group: { count: 25, to: '2027-05-31' } }]), trips: 25, waiting: 1 });
+    todo.flush({ ...page([{ ...row('g', 'disponiert', { step: 'berechnen', label: 'Rechnung öffnen', text: 'Rechnung ist noch Entwurf', soon: true, document_id: 'r2' }), group: { count: 25, to: '2027-05-31' } }]), trips: 25, waiting: 1 });
     f.detectChanges();
     // Regelmäßige Fahrten derselben Rechnung sind eine Zeile, und „Zu tun“ nennt, was es weglässt
     expect(el.querySelector('tbody')!.textContent).toMatch(/Fahrt g[\s\S]*25 regelmäßige Fahrten[\s\S]*10\.05\.2027\s+– 31\.05\.2027/);

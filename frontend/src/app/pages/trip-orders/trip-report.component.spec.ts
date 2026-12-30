@@ -39,6 +39,12 @@ describe('Rückerfassung bedienen', () => {
     expect(document.activeElement).toBe(km(p, 0));
   });
 
+  it('zeigt Datum, Bus, Fahrer und Kunde oben als eigenen Block', async () => {
+    const p = await open(data({}, { journey_id: 'j1', bus_no: 2 }));
+    const facts = Array.from(p.root.querySelectorAll('.sheet-facts > div')).map((d) => Array.from(d.children).map((c) => c.textContent!.trim()));
+    expect(facts).toEqual([['Datum', '25.12.2026 – 27.12.2026'], ['Bus', 'B-02', 'Bus 2 dieser Reise'], ['Fahrer', 'Brandl, Peter'], ['Kunde', 'Gymnasium']]);
+  });
+
   it('noch nie gespeichert oder Fahrt läuft noch: nichts ist rot', async () => {
     const p = await open(data({ saved: false }));
     expect(p.red()).toEqual([]);

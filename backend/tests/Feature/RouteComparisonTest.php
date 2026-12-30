@@ -8,6 +8,7 @@ use App\Models\CompanySetting;
 use App\Models\Customer;
 use App\Models\Document;
 use App\Models\Journey;
+use App\Models\PricingSetting;
 use App\Models\TripOrder;
 use App\Models\TripOrderLeg;
 use App\Models\User;
@@ -195,6 +196,39 @@ class RouteComparisonTest extends TestCase
         $quote = $this->getJson("/api/journeys/{$journey->id}")->assertOk()->json('quote');
         $this->assertSame([1, null], [$quote['pending'], $quote['action']]);
         $this->assertStringContainsString('Rückerfassung zurücknehmen', $quote['blocked']);
+    }
+
+    public function test_ohne_kilometer_wird_nie_gerechnet_und_der_entwurf_aendert_den_stand_nicht(): void
+    {
+        $journey = $this->byHand();
+        $this->seedPrices();
+        $this->postJson("/api/journeys/{$journey->id}/sections", $this->excursion())->assertCreated();
+        $draft = $this->postJson("/api/journeys/{$journey->id}/quote")->assertSuccessful()->json('id');
+
+        // Bis zum Festschreiben gilt der bestätigte Auftrag mit seinem Betrag
+        $order = Document::where('type', 'auftragsbestaetigung')->where('status', 'festgeschrieben')->sole();
+        $detail = fn () => $this->getJson("/api/journeys/{$journey->id}")->assertOk()->json();
+        $this->assertSame([$order->id, '714.00', false], [$detail()['stage_document_id'], $detail()['amount'], $detail()['stage_draft']]);
+
+        // Festpreis im Entwurf gelöscht: Aktualisieren erfindet keinen neuen
+        $byHand = $journey->sections()->orderBy('position')->first();
+        app(DocumentService::class)->removeSectionLines(Document::findOrFail($draft), $byHand->id);
+        $before = Document::findOrFail($draft)->net_total;
+        $this->assertSame(['ohne_preis', 'aktuell'], array_column($detail()['quote']['sections'], 'state'));
+        $this->assertSame([0, null], [$detail()['quote']['pending'], $detail()['quote']['action']]);
+        $this->postJson("/api/journeys/{$journey->id}/quote")->assertSuccessful();
+        $this->assertSame($before, Document::findOrFail($draft)->net_total);
+
+        // Geplant: jetzt lässt sie sich rechnen
+        $this->plan($journey, true);
+        $this->assertSame(['neu', 'sync'], [$detail()['quote']['sections'][0]['state'], $detail()['quote']['action']]);
+        $this->postJson("/api/journeys/{$journey->id}/quote")->assertSuccessful();
+        $this->assertSame(0, $detail()['quote']['pending']);
+    }
+
+    private function seedPrices(): void
+    {
+        PricingSetting::current()->update(['price_per_km' => 2, 'empty_km_percent' => 100, 'tax_rate' => 19, 'minimum_price' => 100]);
     }
 
     private function excursion(): array
