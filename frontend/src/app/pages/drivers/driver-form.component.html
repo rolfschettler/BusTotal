@@ -39,7 +39,7 @@
 
 @switch (tab()) {
   @case ('stamm') {
-    <form id="driverForm" class="form-area" [formGroup]="form" (ngSubmit)="save()" [(appFormErrors)]="fieldErrors" [submitted]="formSubmitted()" novalidate>
+    <form id="driverForm" class="form-area" [formGroup]="form" (ngSubmit)="save()" [(appFormErrors)]="fieldErrors" [(notice)]="message" [submitted]="formSubmitted()" novalidate>
       <div class="form-columns">
       <div class="form-col">
         <section class="form-section">

@@ -93,7 +93,7 @@
     <div class="section-title">Abgleich <app-help-link topic="belege" anchor="abgleich" label="Abgleich" /></div>
     @for (c of unplanned(); track c.section_id) {
       <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
-        <span>@if (unplanned().length > 1) { „{{ c.label }}“: } Die Strecke ist noch nicht geplant. Planen Sie sie vor den Uhrzeiten, dann schlägt der Fahrtauftrag Zeiten und Kilometer vor.</span>
+        <span>@if (j.sections.length > 1) { „{{ c.label }}“: } Die Strecke ist noch nicht geplant. Planen Sie sie vor den Uhrzeiten, dann schlägt der Fahrtauftrag Zeiten und Kilometer vor.</span>
         @if (canEditSection(c.section_id)) {
           <a class="btn btn-sm btn-outline-secondary" routerLink="/streckenplanung" [queryParams]="{ journey: j.id, section: c.section_id }"><i class="bi bi-signpost-split me-1" aria-hidden="true"></i>Strecke planen</a>
         }
@@ -168,7 +168,7 @@
                 }
               </td>
               <td>
-                @for (v of s.vehicles; track $index; let last = $last) {{{ v.count }} × {{ v.label ?? 'Fahrzeug' }}{{ last ? '' : ', ' }}}
+                @for (v of s.vehicles; track $index; let last = $last) {{{ v.label ? v.count + ' × ' + v.label : v.count === 1 ? '1 Bus' : v.count + ' Busse' }}{{ last ? '' : ', ' }}}
                 @if (!s.vehicles.length) { <span class="text-body-secondary">–</span> }
               </td>
               <td class="text-end text-nowrap">@if (s.trip; as t) { {{ t.loaded_km + t.empty_km | number: '1.0-1' : 'de-DE' }} km } @else if (s.own) { {{ s.own.loaded_km | number: '1.0-1' : 'de-DE' }} km }</td>
@@ -232,7 +232,7 @@
             <tr>
               <td>
                 <a [routerLink]="['/fahrtauftraege', t.id]">{{ t.title }}</a>
-                <div class="small text-body-secondary">@if (t.number) { <code>{{ t.number }}</code> · }{{ t.vehicle_type_label ?? 'Fahrzeug' }}, Bus {{ t.bus_no }}</div>
+                <div class="small text-body-secondary">@if (t.number) { <code>{{ t.number }}</code> · }{{ t.vehicle_type_label ? t.vehicle_type_label + ', ' : '' }}Bus {{ t.bus_no }}</div>
                 @if (t.legs.length > 1) { <div class="small text-body-secondary">{{ t.legs.join(', ') }}</div> }
               </td>
               <td class="text-nowrap">

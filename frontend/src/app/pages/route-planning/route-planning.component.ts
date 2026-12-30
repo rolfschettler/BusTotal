@@ -341,12 +341,15 @@ export class RoutePlanningComponent implements OnInit {
         }
         const asked = this.sectionKinds.find((k) => k.value === this.route.snapshot.queryParamMap.get('kind'))?.value;
         const have = new Set(j.sections.map((s) => s.kind));
-        const kind: SectionKindValue = asked ?? (!have.has('hinfahrt') ? 'hinfahrt' : !have.has('rueckfahrt') ? 'rueckfahrt' : 'vor_ort');
+        // Führt die Hinfahrt schon wieder zurück (geplant oder von Hand), gibt es keine eigene Rückfahrt mehr
+        const back = have.has('rueckfahrt') || j.sections.some((s) => s.kind === 'hinfahrt' && (s.trip ? s.trip.round_trip : !s.own));
+        const kind: SectionKindValue = asked ?? (!have.has('hinfahrt') ? 'hinfahrt' : !back ? 'rueckfahrt' : 'vor_ort');
         const first = j.sections.find((s) => s.kind === 'hinfahrt') ?? j.sections[0];
-        const vehicles = (first?.vehicles ?? []).filter((v) => !!v.type).map((v) => ({ type: v.type, count: v.count }));
+        // Ohne Fahrzeugtyp („Neue Fahrt“) ist nur die Zahl der Busse bekannt
+        const vehicles = (first?.vehicles ?? []).map((v) => ({ type: v.type, count: v.count }));
         this.applyKindDefaults(kind);
         if (vehicles[0] && !this.vehicleType()) {
-          this.vehicleType.set(vehicles[0].type!);
+          this.vehicleType.set(vehicles[0].type ?? '');
           this.vehicleCount.set(vehicles[0].count);
         }
         // Rückfahrt: die vertauschten Orte der Hinfahrt, nur als Text; gesucht wird beim Berechnen.
@@ -357,7 +360,9 @@ export class RoutePlanningComponent implements OnInit {
         this.tripDirty.set(false);
         this.section.set(
           new SectionEdit({
-            journey: { id: j.id, title: j.title }, id: '', kind, kind_label: this.kindLabel(kind), title: '', start_on: null, surcharge_percent: 0,
+            journey: { id: j.id, title: j.title }, id: '', kind, kind_label: this.kindLabel(kind), title: '',
+            // Eine Reise an einem Tag: Die Strecke kann nur an diesem Tag sein
+            start_on: j.date_from && j.date_from === (j.date_to ?? j.date_from) ? j.date_from : null, surcharge_percent: 0,
             vehicles, figures: { loaded_km: 0, empty_km: 0, drive_s: 0, days: 1 }, tour: null, plan: null, frozen_by: null,
           }),
         );
@@ -465,7 +470,7 @@ export class RoutePlanningComponent implements OnInit {
     this.tripKind.set(tour?.trip_kind ?? 'gelegenheit');
     const bus = data.vehicles.find((v) => !!v.type);
     this.vehicleType.set(bus?.type ?? '');
-    this.vehicleCount.set(bus?.count ?? 1);
+    this.vehicleCount.set((bus ?? data.vehicles[0])?.count ?? 1);
     this.vehicleId.set('');
 
     const edit = new SectionEdit(data);
@@ -883,7 +888,7 @@ export class RoutePlanningComponent implements OnInit {
     if (!edit.title().trim()) edit.title.set(trip.title);
     this.tripTitle.set(edit.title());
     this.rememberTitleBasis();
-    if (trip.vehicle_type && edit.vehicles().every((v) => !v.type)) edit.vehicles.set([{ type: trip.vehicle_type, count: trip.vehicle_count }]);
+    if (trip.vehicle_type && edit.vehicles().every((v) => !v.type)) edit.vehicles.set([{ type: trip.vehicle_type, count: Math.max(trip.vehicle_count, edit.vehicles()[0]?.count ?? 1) }]);
     edit.routeChanged.set(true);
     this.stale.set(false);
     this.tripLoadedMessage.set(`Die Vorlage „${trip.title}“ ist übernommen. Mit „Speichern“ gilt sie für diese Strecke.`);

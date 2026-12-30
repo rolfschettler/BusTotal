@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\SectionKind;
 use App\Enums\TripKind;
 use App\Enums\TripOrderStatus;
 use App\Enums\VehicleType;
@@ -81,6 +82,22 @@ class TripOrder extends Model
     public function destinationText(): string
     {
         return (string) $this->legs->first()?->destinationText();
+    }
+
+    /**
+     * Wohin die Gäste am Ende der Reise zurückfahren, wenn das keine Strecke sagt: Eine Fahrt von Hand geht hin und zurück. Kommt eine Fahrt
+     * vor Ort dazu, endet ihre Strecke am Ziel, und die Heimfahrt folgt nach der letzten. Sonst leer.
+     */
+    public function homewardText(): string
+    {
+        $first = $this->legs->first();
+        if ($this->legs->count() < 2 || $first->to_depot || ! $this->legs->last()->to_depot || ($first->route['kind'] ?? null) !== SectionKind::Hinfahrt->value
+            || ! empty($first->route['trip']) || ! empty($first->route['own'])
+            || $this->legs->contains(fn (TripOrderLeg $l) => ($l->route['kind'] ?? null) === SectionKind::Rueckfahrt->value)) {
+            return '';
+        }
+
+        return $first->returnText();
     }
 
     /** Betriebshof, an dem der Bus losfährt und zu dem er zurückkehrt: von Hand eingetragen, sonst der geplante, sonst der Standard der Firma. */

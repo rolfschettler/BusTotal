@@ -10,7 +10,7 @@
   <div class="alert alert-danger py-2" role="alert">{{ e }}</div>
 }
 
-<form id="journeyForm" class="form-area" (ngSubmit)="save()" [(appFormErrors)]="errors" novalidate>
+<form id="journeyForm" class="form-area" (ngSubmit)="save()" [(appFormErrors)]="errors" [(notice)]="error" novalidate>
   <div class="row g-2">
 
     <div class="col-12"><div class="section-title">Reise</div></div>

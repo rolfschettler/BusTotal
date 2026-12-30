@@ -28,7 +28,7 @@
     $reduced = ! empty($deductions) || $cash > 0;
     $hasCredit = $doc->type === DocumentType::Rechnung && $due < 0;
     // Eine von Hand geschriebene Fahrt hat keine geplante Strecke zu beschreiben
-    $tourSections = array_values(array_filter($doc->tour_snapshot['sections'] ?? [], fn ($s) => ! empty($s['trip']) || ! empty($s['own'])));
+    $tourSections = array_values(array_filter($doc->tour_snapshot['sections'] ?? [], fn ($s) => ! empty($s['trip']) || ! empty($s['own']) || filled($s['pickup_place'] ?? null) || filled($s['destination'] ?? null)));
     // Was nach den Summen kommt, bleibt mit ihnen zusammen und steht nie allein auf einer Seite (siehe Stilblatt)
     $hasTour = $tourSections !== [];
     $hasNotes = $notes->isNotEmpty();
@@ -236,7 +236,10 @@
                 $t = $sec['trip'] ?? null;
                 $own = $sec['own'] ?? null;
                 $ownText = $own ? $km($own['loaded_km']).' · Fahrzeit '.$dur($own['drive_s']).' · '.$own['days'].($own['days'] == 1 ? ' Tag' : ' Tage') : '';
-                $buses = collect($sec['vehicles'] ?? [])->map(fn ($v) => (($v['count'] ?? 1) > 1 ? $v['count'].' × ' : '').($v['label'] ?? 'Fahrzeug'))->implode(', ');
+                $buses = collect($sec['vehicles'] ?? [])->map(fn ($v) => empty($v['label'])
+                    ? (($v['count'] ?? 1) > 1 ? $v['count'].' Busse' : '1 Bus') : (($v['count'] ?? 1) > 1 ? $v['count'].' × ' : '').$v['label'])->implode(', ');
+                // Ohne Route: Abholort und Ziel, wie sie eingetragen sind
+                $places = implode(' · ', array_filter([filled($sec['pickup_place'] ?? null) ? 'Abholort: '.$sec['pickup_place'] : '', filled($sec['destination'] ?? null) ? 'Ziel: '.$sec['destination'] : '']));
                 if ($t) {
                     $stopText = collect($t['stops'])->map(fn ($st) => $st['label'].(($st['dwell_minutes'] ?? 0) > 0 ? ' ('.$st['dwell_minutes'].' Min.)' : ''))->implode(' → ').(! empty($t['round_trip']) ? ' → zurück zum Start' : '');
                     $emptyText = $t['empty_km'] > 0 ? ', '.$km($t['empty_km']).' Leerfahrt' : '';
@@ -255,8 +258,9 @@
                         @foreach ($t['legs'] ?? [] as $leg)
                             <div class="small muted">{{ $leg['from'] }} → {{ $leg['to'] }}: {{ $km($leg['distance_m'] / 1000) }}, {{ $dur($leg['duration_s']) }}{{ $leg['empty'] ? ' (Leerfahrt)' : '' }}</div>
                         @endforeach
-                    @elseif ($own)
-                        <div class="small muted">{{ $ownText }}</div>
+                    @else
+                        @if ($places !== '')<div class="small">{{ $places }}</div>@endif
+                        @if ($own)<div class="small muted">{{ $ownText }}</div>@endif
                     @endif
                 </td>
             </tr>

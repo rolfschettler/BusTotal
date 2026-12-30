@@ -46,7 +46,7 @@ export class SectionEdit {
     // Steht die Abfahrt schon im Fahrtauftrag, muss sie niemand ein zweites Mal eintragen
     this.time = signal(timeOf(data.plan?.start_at) || (data.plan ? '' : (data.order?.depot_time ?? data.order?.customer_time ?? '')));
     this.surcharge = signal<number | null>(data.surcharge_percent || null);
-    const rows = data.vehicles.filter((v) => !!v.type).map((v) => ({ type: v.type!, count: v.count }));
+    const rows = data.vehicles.map((v) => ({ type: v.type ?? '', count: v.count }));
     this.vehicles = signal(rows.length ? rows : [{ type: '', count: 1 }]);
     const base = data.plan?.calculated ?? (data.tour ? data.figures : null);
     this.base = signal<SectionFigures | null>(base);

@@ -1,3 +1,5 @@
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { BusDocument } from '../../core/document.service';
@@ -5,7 +7,7 @@ import { DocumentSheetComponent } from './document-sheet.component';
 import { lineGroupTitle } from './line-group';
 
 function sheet(over: Partial<BusDocument> = {}): string {
-  TestBed.configureTestingModule({ providers: [provideRouter([])] });
+  TestBed.configureTestingModule({ providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()] });
   const fixture = TestBed.createComponent(DocumentSheetComponent);
   fixture.componentRef.setInput('doc', {
     id: 'd1', type: 'auftragsbestaetigung', status: 'festgeschrieben', number: 'AB-1', subject: 'Fahrt nach Sylt',
@@ -32,6 +34,13 @@ describe('Belegblatt', () => {
     for (const part of ['Zahlungsziel', 'Fällig', 'Interne Notiz', 'Fahrtbeschreibung', 'Zu zahlen']) {
       expect(text).not.toContain(part);
     }
+  });
+
+  it('nennt bei einer Fahrt ohne Route Abholort, Ziel und Zahl der Busse', () => {
+    const section = { section_id: 's1', kind: 'hinfahrt', kind_label: 'Hin und zurück', title: 'Fahrt nach Ulm', vehicles: [{ type: null, label: null, count: 2 }], own: null, trip: null, pickup_place: 'Schulhof', destination: 'Ulm' };
+    const text = sheet({ tour_snapshot: { created_at: '', sections: [section] } } as unknown as Partial<BusDocument>);
+    for (const part of ['2 Busse', 'Abholort: Schulhof', 'Ziel: Ulm']) expect(text).toContain(part);
+    expect(text).not.toContain('2 ×');
   });
 
   it('überschreibt Positionen je Strecke und Bus nur einmal', () => {

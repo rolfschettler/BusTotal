@@ -285,6 +285,12 @@ describe('Streckenplanung: neue Strecke einer Reise', () => {
     expect(c.section()!.dirty()).toBe(false);
   });
 
+  it('Fahrt hin und zurück: Ausflug statt zweiter Rückfahrt, mit Zahl der Busse', () => {
+    const back = adder('', [{ ...outward, trip: { ...outward.trip, round_trip: true } }]);
+    expect(back.section()!.kind()).toBe('vor_ort');
+    expect(back.section()!.vehicles()).toEqual([{ type: 'reisebus', count: 2 }]);
+  });
+
   it('Art wechseln ändert den Betriebshof, aber nie eine eigene Wahl', () => {
     const c = adder('hinfahrt');
     expect(c.depotChoice()).toBe('d1');

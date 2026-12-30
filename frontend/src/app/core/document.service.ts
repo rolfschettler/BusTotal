@@ -425,6 +425,9 @@ export interface TourSnapshot {
     vehicles: { type: string | null; label: string | null; count: number }[];
     /** Strecke ohne Tour: die eingegebenen Zahlen */
     own?: OwnFigures | null;
+    /** Abholort und Ziel einer Strecke ohne Route; mit Route stehen sie in den Halten */
+    pickup_place?: string | null;
+    destination?: string | null;
     trip: {
       title: string;
       trip_kind_label: string;

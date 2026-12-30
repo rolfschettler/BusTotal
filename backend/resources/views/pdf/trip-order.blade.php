@@ -124,6 +124,9 @@
 </table>
 </div>
 @endforeach
+@if ($order->homewardText() !== '')
+<table class="facts"><tr><td class="k">Danach</td><td class="v">Rückfahrt der Gäste nach {{ $order->homewardText() }}</td></tr></table>
+@endif
 
 {{-- Gehört zur Fahrt: Zustiege, Halte und Strecke stehen vor dem Auftraggeber --}}
 @foreach ($order->legs as $leg)

@@ -63,12 +63,21 @@ describe('Streckenplanung bedienen', () => {
 
   it('weitere Strecke ausdrücklich gewollt: Es entsteht eine neue', async () => {
     const p = await open({ journey: 'j1' });
-    const answer = { id: 'j1', title: 'Ulm', quote: { locked: null, sections: [{ id: 's1', state: 'von_hand' }] }, sections: [byHand] };
+    const answer = {
+      id: 'j1', title: 'Ulm', date_from: '2027-02-10', date_to: '2027-02-10', quote: { locked: null, sections: [{ id: 's1', state: 'von_hand' }] },
+      sections: [{ ...byHand, vehicles: [{ type: null, label: null, count: 2 }] }],
+    };
     await p.answer('GET', '/api/journeys/j1', answer);
     await dialog(p, 'Weitere Strecke');
     await p.answer('GET', '/api/journeys/j1', answer);
     expect(document.querySelector('.modal-body')).toBeNull();
-    expect(p.fixture.componentInstance.section()!.isNew).toBeTrue();
+    const section = p.fixture.componentInstance.section()!;
+    expect(section.isNew).toBeTrue();
+    // Die Fahrt geht schon hin und zurück, an einem Tag, mit zwei Bussen
+    expect(section.kind()).toBe('vor_ort');
+    expect(section.date()).toBe('2027-02-10');
+    expect(section.vehicles()).toEqual([{ type: '', count: 2 }]);
+    expect(section.dirty()).toBeFalse();
   });
 
   it('ohne Orte ist „Strecke berechnen“ gesperrt und gesagt, was fehlt', async () => {

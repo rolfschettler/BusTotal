@@ -95,7 +95,7 @@
               @if (o.destination) { <div class="small">Ziel: {{ o.destination }}</div> }
               <div class="small text-body-secondary">
                 @if (o.number) { <app-highlight [text]="o.number" [query]="shownQuery()" mode="start" />{{ ' · ' }} }
-                {{ o.unit_price ? 'Regelmäßige Fahrt' : (o.vehicle_type_label ?? 'Fahrzeug') + ', Bus ' + o.bus_no + (o.legs.length > 1 ? ', ' + o.legs.length + ' Strecken' : '') }}
+                {{ o.unit_price ? 'Regelmäßige Fahrt' : (o.vehicle_type_label ? o.vehicle_type_label + ', ' : '') + 'Bus ' + o.bus_no + (o.legs.length > 1 ? ', ' + o.legs.length + ' Strecken' : '') }}
               </div>
               }
             </td>

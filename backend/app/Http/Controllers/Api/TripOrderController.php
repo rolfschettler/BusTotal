@@ -318,6 +318,7 @@ class TripOrderController extends Controller
 
         if ($detail) {
             $contact = $order->contact();
+            $out['homeward'] = $order->homewardText();
             $out = ['depot_place' => $order->depotText(), 'contact_name' => $contact['name'], 'contact_phone' => $contact['phone']] + $out;
             unset($out['customer']['contacts']);
             $out['warnings'] = $this->orders->warnings($order);

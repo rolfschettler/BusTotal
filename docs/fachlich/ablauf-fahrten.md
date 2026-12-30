@@ -1,0 +1,174 @@
+# Ablauf: wiederkehrende Fahrten, einzelne Fahrten, Reisen
+
+Stand 2026-12-30. Festgelegt mit dem Auftraggeber. **Noch nicht umgebaut:** Was im Programm davon abweicht, steht in Abschnitt 7.
+Umbauplan: `../PLAN-ABLAUF.md`.
+Weicht eine andere Unterlage ab (`workflow-reisevorhaben.md`, `../PLAN-FAHRTAUFTRAG.md`), gilt diese hier. Pflichtangaben für den Fahrer: `fahrtauftrag.md`.
+
+**[entschieden]** = Vorgabe des Auftraggebers. **[Vorschlag]** = von Claude ergänzt, noch nicht bestätigt.
+
+## 1. Grundsätze
+1. **[entschieden]** Die Art einer Fahrt steht von Anfang an fest und wechselt nie.
+2. **[entschieden]** Nach der Zusage ist nur erlaubt, was den Ablauf nicht bricht. Im Zweifel: **Storno und neu**.
+3. **[Vorschlag]** Das Programm vermutet nichts, was die Zusage oder die Sperrzeiten betrifft. Fehlt eine Angabe, fragt es vor der Zusage danach.
+4. **[entschieden]** Eine geplante Strecke gehört **immer zu genau einem Fahrtauftrag**, ein Fahrtauftrag zu genau einem Bus.
+
+Zusage = festgeschriebene Auftragsbestätigung.
+
+### Fahrt, Fahrtauftrag, Strecke
+- **[entschieden]** Eine Fahrt mit zwei Bussen hat zwei Fahrtaufträge und zwei Strecken. Eine Strecke lässt sich auf den weiteren Bus **kopieren**.
+- **[Vorschlag]** Die Kopie ist danach eigenständig: Eine Änderung an einem Bus ändert den anderen nie.
+- **[Vorschlag]** Der Fahrtauftrag entsteht schon beim Planen, nicht erst mit der Zusage, denn das Angebot braucht die Strecke für den Preis. Bis zur Zusage ist er vorläufig: Er sperrt nichts, steht nicht in der Dispo und lässt sich nicht ausgeben.
+- **[Vorschlag]** Angebot, Auftrag und Rechnung entstehen aus den Fahrtaufträgen. Bei Strecke hat jeder Bus seine eigenen Kilometer. Bei Festpreis gilt der Preis für die Fahrt, gleich wie viele Busse fahren.
+
+## 2. Wiederkehrende Fahrten
+`Serie anlegen → je Termin ein Fahrtauftrag → fahren → Monatsrechnung → bezahlt`
+
+- **[entschieden]** Ein fester Preis je Fahrt.
+- Kein Angebot, keine Auftragsbestätigung, keine Pflicht zur Rückerfassung.
+- Fällt ein Termin aus, wird er gestrichen und nicht berechnet.
+
+## 3. Einzelne Fahrt
+`Angebot (freiwillig) → Auftrag → je Bus ein Fahrtauftrag → fahren → Rückerfassung → Rechnung → bezahlt`
+
+**[entschieden]** Festpreis **oder** Strecke, gewählt am Anfang. Eine Kombination ist ausgeschlossen.
+
+| | Festpreis | Strecke |
+|---|---|---|
+| Eingabe | Abholort, Ziel, Tage, Busse, Preis | geplante Strecke, Tage, Busse |
+| Weg planen | gibt es nicht, Uhrzeiten trägt die Dispo ein | gehört dazu |
+| Preis im Auftrag | verbindlich | vorläufig |
+| Rechnung | Festpreis, dazu Zusatzleistungen und Kosten | immer gefahrene Kilometer, dazu Zusatzleistungen und Kosten |
+| Rückerfassung | freiwillig, bei Auslandsfahrten Pflicht | Pflicht |
+
+Zu einer einzelnen Fahrt kommt nie eine weitere Strecke hinzu.
+
+## 4. Reise
+`Fahrten sammeln → Angebot (freiwillig) → ein Auftrag → Fahrtaufträge → fahren → Rückerfassung → eine Rechnung → bezahlt`
+
+- **[entschieden]** Eine Reise ist eine Sammlung einzelner Fahrten mit **einer** Rechnung.
+- Jede Fahrt behält ihre Art und ihren Preis (Ausnahme: Ausflug mit demselben Bus, siehe unten). Die Rechnung zählt sie zusammen, einen Gesamtpreis daneben gibt es nicht.
+- **[Vorschlag]** Bis zur Zusage lassen sich Fahrten frei hinzufügen, ändern und entfernen, danach nicht mehr.
+- **[entschieden]** Wie viele Fahrtaufträge ein Bus bekommt, folgt aus der geplanten Strecke:
+
+| Geplant | Fahrtaufträge je Bus |
+|---|---|
+| Hinfahrt mit anschließender Rückfahrt zum Betriebshof | **einer** für Hin- und Rückfahrt |
+| Hinfahrt und Rückfahrt als getrennte Strecken | zwei |
+| Ausflug (Fahrt vor Ort) | **immer ein eigener**, zusätzlich |
+
+- **[Vorschlag]** Alle Fahrtaufträge desselben Busses lassen sich zusammen einteilen und zusammen drucken.
+- **[Vorschlag]** Bei Festpreis gibt es keine Strecke. Dort wählt das Büro beim Anlegen „Hin und zurück“ oder „Nur hin“.
+
+### Zeitfelder im Fahrtauftrag
+
+| Fahrtauftrag | Beginn | Ende |
+|---|---|---|
+| Hin- und Rückfahrt | Abfahrt Betriebshof | Rückkehr Betriebshof |
+| Fahrt vor Ort **[entschieden]** | **Abfahrt vor Ort** | **Rückkehr vor Ort** |
+| nur Hinfahrt, Bus bleibt am Ziel **[Vorschlag]** | Abfahrt Betriebshof | Ankunft am Ziel |
+| nur Rückfahrt, Bus steht am Ziel **[Vorschlag]** | Abfahrt am Ziel | Rückkehr Betriebshof |
+
+Die Beschriftung gilt überall gleich: Formular, Plantafel, Fahrerblatt, Rückerfassung. Bei Hin- und Rückfahrt bleiben „Abfahrt zur Rückfahrt“, „Ankunft nach der
+Rückfahrt“ und „Ausstieg nach der Rückfahrt“ immer im selben Auftrag, auch wenn ein Ausflug dazukommt.
+
+### Abrechnung des Ausflugs
+**[entschieden]** Fährt **derselbe Bus** den Ausflug, wird er zusammen mit der Hin- und Rückfahrt abgerechnet. Sein km-Stand läuft von Betriebshof bis Betriebshof durch, die Ausflugskilometer sind darin enthalten.
+
+| | Hin- und Rückfahrt | Ausflug, derselbe Bus | Ausflug, anderer Bus |
+|---|---|---|---|
+| Fahrtauftrag | ja | ja, nur als Anweisung für den Fahrer | ja |
+| Kilometer und Grenzen eintragen | ja, für alles zusammen | nein | ja |
+| Eigene Position in der Rechnung | ja | nein | ja |
+
+- **Angebot nach Strecke:** Die geplanten Ausflugskilometer stehen im vorläufigen Preis der Hin- und Rückfahrt.
+- **Festpreis:** Der Ausflug ist im Preis enthalten.
+- **Ausnahme:** Sind Hin- und Rückfahrt getrennt geplant, gibt es keinen durchgehenden km-Stand. Dann hat der Ausflug eigene Kilometer und eine eigene Position.
+- Ob es derselbe Bus ist, legt das Büro beim Planen fest („Bus 1“, „Bus 2“). Das Programm vermutet es nicht.
+
+## 5. Nach der Zusage
+
+| Was sich ändert | Weg |
+|---|---|
+| Bus, Fahrer, Fremdunternehmer | direkt im Fahrtauftrag |
+| Uhrzeiten, solange der vereinbarte Reisetag bleibt | direkt im Fahrtauftrag |
+| Ansprechpartner, Zu- und Ausstiege, Hinweise für den Fahrer | direkt im Fahrtauftrag |
+| Etwas kommt unterwegs dazu | Zusatzleistung in der Rückerfassung |
+| Abholort, Ziel, Reisetag, Zahl oder Typ der Busse, Preis, Strecke | **Storno und neu** |
+| Eine Fahrt kommt zur Reise dazu oder entfällt | **Storno und neu** |
+
+**„Stornieren und neu“ ist eine einzige Taste [Vorschlag]:**
+1. Der alte Auftrag und seine Fahrtaufträge gelten als storniert, mit Grund. Bus und Fahrer sind sofort frei.
+2. Es entsteht ein neuer Entwurf mit denselben Angaben. Alles ist wieder frei änderbar.
+3. Beide verweisen aufeinander. Der Kunde bekommt eine neue Auftragsbestätigung, die die alte ausdrücklich ersetzt.
+4. Bus und Fahrer werden neu eingeteilt.
+
+Nicht möglich, sobald ein Fahrtauftrag rückerfasst ist oder eine Rechnung besteht. Beides muss zuerst zurückgenommen werden.
+
+## 6. Disposition: Wann sind Bus und Fahrer gesperrt?
+
+**[entschieden]**
+
+| Art | Gesperrt |
+|---|---|
+| Einzelne Fahrt | von der Abfahrt am Betriebshof bis zur Rückkehr am Betriebshof |
+| Reise | von der **frühesten** Abfahrt am Betriebshof bis zur **spätesten** Rückkehr, über **alle** Fahrtaufträge der Reise |
+
+Wiederkehrende Fahrten zählen je Termin wie eine einzelne Fahrt.
+
+Beispiel Reise: Hinfahrt Montag 8 Uhr, Ausflug Mittwoch, Rückfahrt bis Freitag 16 Uhr. Gesperrt ist Montag 8 Uhr bis Freitag 16 Uhr, durchgehend.
+
+Was daraus folgt:
+- Die Sperre gilt für **jeden** Bus und **jeden** Fahrer der Reise, auch wenn er nur den Ausflug fährt oder zwischendurch zu Hause ist. Wo der Bus dazwischen steht, spielt keine Rolle.
+- Soll ein Bus dazwischen frei sein, werden Hin- und Rückfahrt als zwei einzelne Fahrten angelegt, mit je eigener Rechnung. Dasselbe gilt für einen Bus nur für den Ausflug.
+- Es zählen nur Abfahrt und Rückkehr am **Betriebshof**. „Abfahrt vor Ort“ und „Rückkehr vor Ort“ verlängern oder verkürzen die Sperre nicht.
+- Innerhalb einer Reise steht ein Ausflug der Hin- und Rückfahrt desselben Busses nicht im Weg. **[Vorschlag]** Gewarnt wird nur, wenn er vor der Ankunft am Ziel beginnt, nach der Abfahrt zur Rückfahrt endet oder sich zwei Ausflüge desselben Busses oder Fahrers überschneiden.
+
+Weitere Regeln:
+- **Uhrzeiten fehlen noch:** Es zählen die ganzen Tage.
+- **Angebot:** sperrt nichts. Gesperrt wird ab der Zusage und Einteilung.
+- **Storniert oder gestrichen:** gibt sofort frei.
+- **Fremdunternehmer:** sperrt keinen eigenen Bus und keinen eigenen Fahrer.
+- **Doppelt verplant oder Fahrer abwesend [Vorschlag]:** Einteilen geht mit Warnung, damit die Dispo umplanen kann. **An Fahrer ausgeben geht erst, wenn der Widerspruch gelöst ist.**
+- **Zwischen zwei Einsätzen:** unter 30 Minuten Hinweis „knapp“ (Annahme, wie bisher). Liegt eine Nacht dazwischen, zusätzlich ein Hinweis, wenn der Fahrer weniger als 11 Stunden Ruhe hat **[Vorschlag]** (`lenk-ruhezeiten.md`; verkürzt sind 9 Stunden zulässig, deshalb nur ein Hinweis).
+
+## 7. Was im Programm heute abweicht
+Geprüft am Code, 2026-12-30.
+
+| Nr. | Heute | Soll |
+|---|---|---|
+| 1 | Auf der Reise geht „Weitere Strecke“ auch nach der Zusage | nur vor der Zusage, nie bei einzelnen Fahrten |
+| 2 | „Auftrag ändern“ ersetzt den Auftrag und passt vorhandene Fahrtaufträge an (`JourneyPlanner::quote`, `TripOrderBuilder::apply`) | entfällt, dafür „Stornieren und neu“ |
+| 3 | Eine Auftragsbestätigung lässt sich nicht stornieren, nur die ganze Reise absagen. Einen neuen Entwurf aus dem alten Auftrag gibt es nicht | „Stornieren und neu“ |
+| 4 | Die Preisart gilt für den ganzen Beleg und ist im Entwurf frei umschaltbar, auch noch in der Rechnung | gehört zur Fahrt und steht fest |
+| 5 | Auch Belege aus der Streckenplanung sind zunächst „Festpreis“ | Strecke immer nach gefahrenen Kilometern |
+| 6 | Eine Fahrt mit Festpreis bietet „Strecke planen“ an | entfällt |
+| 7 | „Neue Fahrt“ kennt nur den Festpreis und fragt keinen Fahrzeugtyp ab | Art am Anfang wählen, Fahrzeugtyp angeben |
+| 8 | Jede Rechnung geht nach Rückfrage auch ohne Rückerfassung | nur bei Festpreis im Inland |
+| 9 | Ob eine Fahrt mit Festpreis ins Ausland geht, weiß das Programm nicht | Angabe bei der Fahrt nötig |
+| 10 | Abholort, Ziel und Reisetag sind im Fahrtauftrag frei änderbar | fest, nur Uhrzeiten änderbar |
+| 11 | Eine Strecke gehört zur Reise und gilt für alle ihre Busse; Fahrtaufträge werden erst mit der Zusage daraus abgeleitet (`journey_sections`, `TripOrderBuilder`) | Strecke gehört zum Fahrtauftrag, je Bus eine, kopierbar |
+| 12 | Ein Fahrtauftrag je Bus und Reise mit mehreren Strecken, dazu „Strecken abtrennen“ und „Wieder zusammenlegen“ | Hin- und Rückfahrt ein Auftrag, wenn so geplant; Fahrt vor Ort immer ein eigener. Beide Funktionen entfallen |
+| 13 | Gesperrt wird je Fahrtauftrag. Bei geplanter Leerfahrt nach Hause ist der Bus dazwischen frei, ein Bus für den Ausflug nur an diesem Tag gesperrt | bei Reisen über alle Fahrtaufträge |
+| 14 | Doppelt verplant oder Fahrer abwesend ist nur ein Hinweis, Ausgeben geht trotzdem | Ausgeben gesperrt |
+| 15 | Zwei Teile derselben Reise und desselben Busses werden nie gegeneinander geprüft, auch wenn sich ihre Zeiten überschneiden (`TripAvailability::compare`) | prüfen |
+| 16 | Die Ruhezeit des Fahrers zwischen zwei Einsätzen wird nicht geprüft | Hinweis |
+| 17 | Ein Bus in der Werkstatt lässt sich nicht als gesperrt eintragen | offen, siehe Abschnitt 8 |
+| 18 | Ein Ausflug heißt im Fahrtauftrag „Abfahrt“ und „Ende der Fahrt“, als letzte Strecke „Rückkehr Betriebshof“ (`TripOrderLeg::labels`) | „Abfahrt vor Ort“ und „Rückkehr vor Ort“ |
+
+## 8. Offen
+1. **Anzahlung bei „Stornieren und neu“ [Vorschlag]:** Der Vorgang bleibt derselbe, storniert werden nur Auftrag und Fahrtaufträge. Die Anzahlung gehört zum Vorgang und wird in der neuen Rechnung einmal abgezogen.
+2. **Bus in der Werkstatt:** Soll man einen Bus für einen Zeitraum sperren können, so wie den Urlaub eines Fahrers?
+
+## 9. Nachweis
+Jeder Fall läuft als fester Test vom Anlegen bis zur bezahlten Rechnung. Geprüft werden Busse, Zeiten, Orte, Sperrzeiten und Beträge.
+
+- wiederkehrende Fahrt mit einem gestrichenen Termin
+- einzelne Fahrt mit Festpreis, ein Bus und mehrere Busse
+- einzelne Fahrt nach Strecke
+- Mehrtagesfahrt
+- Reise mit Hin- und Rückfahrt in einem Auftrag und einem Ausflug desselben Busses: eine Position, Ausflugskilometer enthalten
+- Reise mit getrennter Hinfahrt, Ausflug und getrennter Rückfahrt, Festpreis und Strecke gemischt
+- Reise mit zwei Bussen, einer nur für den Ausflug: beide über die ganze Reise gesperrt
+- zwei Busse mit kopierter Strecke, danach eine davon geändert
+- „Stornieren und neu“, auch mit Anzahlung
+- Auslandsfahrt mit Festpreis

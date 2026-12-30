@@ -93,6 +93,9 @@ nirgends ab. So entstand „Schulexkursion“ ohne Ziel, und trotzdem stand da �
 
 **„Neue Fahrt“ (2026-12-29):** Der eine Einstieg für eine einzelne Fahrt (`NewTripService`, `/fahrtauftraege/neu`). Fragt Kunde, Abholort, Ziel, Tage, Anzahl Busse und Preis ab.
 Nach einer Zusage entstehen festgeschriebene Auftragsbestätigung und je Bus ein Fahrtauftrag, sonst ein Angebot. Uhrzeiten, Bus und Fahrer gehören in den Fahrtauftrag.
+Kommt später eine
+weitere Strecke mit Fahrzeugtyp dazu, fährt sie derselbe Bus: Bus 1 ohne Typ wird zum ersten Bus mit Typ (`TripOrderBuilder::nameBuses()`), es entstehen keine doppelten Aufträge.
+Liegt die Heimfahrt der Gäste dann nach der letzten Strecke, nennt der Fahrtauftrag sie (`TripOrder::homewardText()`).
 Angebot und Auftrag ohne Preis lassen sich nicht festschreiben. „Neuer Beleg“ heißt „Rechnung ohne Fahrt“ und legt nur noch solche an.
 
 ## 5. Anordnung der Termine

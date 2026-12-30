@@ -26,7 +26,7 @@
   @case ('firma') {
     <!-- Formular-Muster (docs/ClaudeCodePatterns/EditFormPattern.md): .form-page begrenzt die Breite und hält die Tastenleiste -->
     <div class="form-page form-page-record">
-      <form id="companyForm" class="form-area" [formGroup]="company" (ngSubmit)="saveCompany()" [(appFormErrors)]="fieldErrors" [submitted]="formSubmitted()" novalidate>
+      <form id="companyForm" class="form-area" [formGroup]="company" (ngSubmit)="saveCompany()" [(appFormErrors)]="fieldErrors" [(notice)]="message" [submitted]="formSubmitted()" novalidate>
       <div class="form-columns">
       <div class="form-col">
         <section class="form-section">
@@ -346,7 +346,7 @@
   @case ('dienste') {
     <!-- Formular-Muster (docs/ClaudeCodePatterns/EditFormPattern.md), Drittelraster -->
     <div class="form-page">
-      <form id="servicesForm" class="form-area" (ngSubmit)="saveServiceKey()" [(appFormErrors)]="fieldErrors" novalidate>
+      <form id="servicesForm" class="form-area" (ngSubmit)="saveServiceKey()" [(appFormErrors)]="fieldErrors" [(notice)]="message" novalidate>
         <div class="row g-3">
 
           <div class="col-12"><div class="section-title">Routing und Adresssuche <app-help-link topic="einstellungen" anchor="dienste" label="Dienste" /></div></div>
@@ -415,7 +415,7 @@
   @case ('preise') {
     <!-- Formular-Muster, siehe docs/ClaudeCodePatterns/EditFormPattern.md -->
     <div class="form-page">
-      <form id="pricingForm" class="form-area" [formGroup]="pricing" (ngSubmit)="savePricing()" [(appFormErrors)]="fieldErrors" [submitted]="pricingSubmitted()" novalidate>
+      <form id="pricingForm" class="form-area" [formGroup]="pricing" (ngSubmit)="savePricing()" [(appFormErrors)]="fieldErrors" [(notice)]="message" [submitted]="pricingSubmitted()" novalidate>
         <div class="row g-3">
 
           <div class="col-12">

@@ -40,6 +40,8 @@ export interface PickedCustomer extends NameParts {
             </button>
           }
         </div>
+      } @else if (nothing()) {
+        <div class="mt-1" role="status">Keine Kunden zu dieser Suche gefunden.</div>
       }
     }
   `,
@@ -59,10 +61,13 @@ export class CustomerPickerComponent {
 
   query = signal('');
   hits = signal<PickedCustomer[]>([]);
+  /** Die Suche ist fertig und hat nichts gefunden */
+  nothing = signal(false);
   private timer?: ReturnType<typeof setTimeout>;
 
   onSearch(q: string) {
     this.query.set(q);
+    this.nothing.set(false);
     clearTimeout(this.timer);
     if (q.trim().length < 2) {
       this.hits.set([]);
@@ -72,6 +77,7 @@ export class CustomerPickerComponent {
       this.customers.list({ q: q.trim(), type: '', archived: false, page: 1, sort: 'name', dir: 'asc' }).subscribe((p) => {
         // Eine ältere Antwort darf eine neuere Eingabe nicht überschreiben.
         if (q !== this.query()) return;
+        this.nothing.set(!p.data.length);
         this.hits.set(
           p.data.slice(0, 8).map((c) => ({
             id: c.id, display_name: c.display_name, customer_number: c.customer_number, company_name: c.company_name,

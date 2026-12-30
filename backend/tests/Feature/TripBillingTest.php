@@ -155,8 +155,8 @@ class TripBillingTest extends TestCase
         $line->forceFill(['unit' => 'pauschal'])->save();
         $this->assertSame([], $this->show($id)['trip_check']['hints']);
 
-        // Es gibt Kilometer, aber nicht für diese Strecke: Das kann das Feld nicht wissen
-        $line->forceFill(['unit' => 'km', 'vehicle_type' => null])->save();
+        // Es gibt Kilometer, aber nur für einen anderen Bus: Das kann das Feld nicht wissen
+        $line->forceFill(['unit' => 'km', 'vehicle_type' => 'minibus'])->save();
         $this->assertStringContainsString('nicht genau eine Position', $this->show($id)['trip_check']['hints'][0]);
     }
 

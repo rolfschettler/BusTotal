@@ -35,6 +35,28 @@ describe('Neue Fahrt bedienen', () => {
     p.http.expectNone((r) => r.method === 'POST');
   });
 
+  it('Kunde nicht gefunden: Das steht da', async () => {
+    const p = await open();
+    await p.type('#nCustomer', 'Ansbach');
+    await p.settle(320);
+    await p.answer('GET', '/api/customers', { data: [], total: 0 });
+    expect(p.text()).toContain('Keine Kunden zu dieser Suche gefunden.');
+    await p.type('#nCustomer', 'Ansbacher');
+    expect(p.text()).not.toContain('Keine Kunden zu dieser Suche gefunden.');
+  });
+
+  it('die Meldung oben verschwindet erst, wenn alle Felder berichtigt sind', async () => {
+    const p = await open();
+    await p.click('Angebot erstellen');
+    expect(p.text()).toContain('Bitte die markierten Felder korrigieren.');
+    await p.type('#nDestination', 'Ulm');
+    await p.type('#nFrom', '2027-02-12');
+    expect(p.text()).toContain('Bitte die markierten Felder korrigieren.');
+    await pickCustomer(p);
+    expect(p.red()).toEqual([]);
+    expect(p.text()).not.toContain('Bitte die markierten Felder korrigieren.');
+  });
+
   it('die Rückkehr folgt der Abreise, bis man sie selbst einträgt', async () => {
     const p = await open();
     await p.type('#nFrom', '2027-02-12');

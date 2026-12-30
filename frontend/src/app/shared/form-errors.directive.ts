@@ -31,7 +31,7 @@ export function errorKeys(path: readonly string[] | null, field: { id: string; d
  * als beim Server, steht der Name des Servers in `data-field`. Mit `submitted` kommen die Prüfungen im Browser dazu.
  * Sobald sich der Wert des Felds ändert, ist sein Fehler weg, auch wenn ihn die Seite ändert (Bis folgt Von). Wird eine Zeile
  * entfernt oder eingefügt, bleibt der Fehler an seinem Feld. Fällt eine Pflicht aus anderem Grund weg: `#errors="appFormErrors"` und
- * `errors.clear('name')`. Regel: docs/ClaudeCodePatterns/EditFormPattern.md.
+ * `errors.clear('name')`. Mit `[(notice)]="message"` verschwindet auch die Meldung oben, sobald alle Felder berichtigt sind. Regel: docs/ClaudeCodePatterns/EditFormPattern.md.
  */
 @Directive({
   selector: 'form[appFormErrors]',
@@ -41,6 +41,11 @@ export function errorKeys(path: readonly string[] | null, field: { id: string; d
 export class FormErrorsDirective {
   errors = model<Record<string, string>>({}, { alias: 'appFormErrors' });
   submitted = input(false);
+  /** Meldung über dem Formular (Text oder `{ ok, text }`), die auf die markierten Felder verweist */
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  notice = model<any>(null);
+  /** Die Meldung, die zu den jetzigen Fehlern gehört */
+  private raised: unknown = null;
 
   private form = inject<ElementRef<HTMLFormElement>>(ElementRef).nativeElement;
   private controls = contentChildren(NgControl, { descendants: true });
@@ -144,6 +149,8 @@ export class FormErrorsDirective {
       if (!this.marks.has(field)) this.mark(field, text, server);
     }
 
+    this.settleNotice(wanted.size > 0 || Object.keys(errors).length > 0);
+
     if (!this.jump) return;
     this.jump = false;
     const first = this.form.querySelector<HTMLElement>('.is-invalid:not(:disabled)');
@@ -152,6 +159,16 @@ export class FormErrorsDirective {
       first.focus({ preventScroll: true });
       first.scrollIntoView({ behavior: 'smooth', block: 'center' });
     });
+  }
+
+  /** Alles berichtigt: Die Meldung dazu stimmt nicht mehr. Erfolgsmeldungen und spätere Meldungen bleiben. */
+  private settleNotice(faulty: boolean) {
+    const notice = this.notice();
+    if (faulty) this.raised = typeof notice === 'string' || notice?.ok === false ? notice : null;
+    else if (this.raised !== null) {
+      if (notice === this.raised) this.notice.set(null);
+      this.raised = null;
+    }
   }
 
   private mark(field: Field, text: string, server: boolean) {

@@ -472,8 +472,10 @@ class TripBillingService
 
                 continue;
             }
+            // Eine Position ohne Fahrzeugtyp (Preis von Hand) gilt für alle Busse der Strecke, solange sie vom selben Typ sind
+            $oneType = $all->keys()->filter(fn (string $g) => str_starts_with($g, $first->journey_section_id.':'))->count() === 1;
             $matching = $lines->filter(fn (DocumentLine $l) => $l->journey_section_id === $first->journey_section_id
-                && $l->vehicle_type === $type && $l->unit === 'km');
+                && ($l->vehicle_type === $type || ($oneType && $l->vehicle_type === null)) && $l->unit === 'km');
             if ($matching->count() !== 1) {
                 $hints[] = "{$name}: Es gibt nicht genau eine Position mit der Einheit „km“. Bitte den Preis von Hand anpassen.";
 

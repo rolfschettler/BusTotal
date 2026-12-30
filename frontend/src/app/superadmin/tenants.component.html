@@ -58,7 +58,7 @@
        (docs/ClaudeCodePatterns/EditFormPattern.md): .form-area, Labels oben, Tastenleiste ohne sticky (.form-bar-static). -->
   @if (draft(); as d) {
     <div class="list-box form-page">
-      <form id="tenantForm" class="form-area" #tf="ngForm" (ngSubmit)="save(tf)" [(appFormErrors)]="fieldErrors" [submitted]="formSubmitted()" novalidate>
+      <form id="tenantForm" class="form-area" #tf="ngForm" (ngSubmit)="save(tf)" [(appFormErrors)]="fieldErrors" [(notice)]="message" [submitted]="formSubmitted()" novalidate>
         <div class="row g-3">
           <div class="col-12"><div class="section-title">{{ d.id === null ? 'Neue Firma' : 'Firma bearbeiten' }}</div></div>
 
@@ -144,7 +144,7 @@
   <!-- Formular: Administrator einer vorhandenen Firma nachlegen (z. B. wenn der Zugang verloren ist) -->
   @if (adminDraft(); as a) {
     <div class="list-box form-page">
-      <form id="adminForm" class="form-area" #af="ngForm" (ngSubmit)="saveAdmin(af)" [(appFormErrors)]="fieldErrors" [submitted]="formSubmitted()" novalidate>
+      <form id="adminForm" class="form-area" #af="ngForm" (ngSubmit)="saveAdmin(af)" [(appFormErrors)]="fieldErrors" [(notice)]="message" [submitted]="formSubmitted()" novalidate>
         <div class="row g-3">
           <div class="col-12"><div class="section-title">Administrator anlegen für {{ a.tenant.name }}</div></div>
           <div class="col-12 small text-body-secondary">Das System erzeugt ein vorläufiges Passwort, das Sie nach dem Speichern einmalig sehen.</div>

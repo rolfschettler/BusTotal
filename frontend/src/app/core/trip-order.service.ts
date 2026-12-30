@@ -104,6 +104,8 @@ export interface TripOrder {
   /** Alle Strecken dieses Busses, in Fahrtreihenfolge */
   /** Ziel der ersten Strecke; leer: noch nicht bekannt */
   destination?: string;
+  /** Wohin die Gäste nach der letzten Strecke zurückfahren, wenn das keine Strecke sagt */
+  homeward?: string;
   legs: TripLeg[];
   /** Beginn der ersten und Ende der letzten Strecke (UTC) */
   starts_at: string | null;

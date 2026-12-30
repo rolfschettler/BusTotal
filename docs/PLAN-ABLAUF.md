@@ -1,0 +1,84 @@
+# Umbauplan: verbindlicher Ablauf der Fahrten
+
+Stand 2026-12-30. **Freigegeben am 2026-12-30.** Fertige Schritte sind in Abschnitt 3 gekennzeichnet. Fachliche Vorgabe: `fachlich/ablauf-fahrten.md` (Regeln und 18 Abweichungen, unten als „Nr.“ genannt).
+Ersetzt aus `PLAN-FAHRTAUFTRAG.md`: „ein Auftrag je Bus und Reise“, „Strecken abtrennen“ und „Auftrag ändern“.
+
+## 1. Vorgehen
+- **Je Schritt läuft eine Fahrtart ganz durch**, vom Anlegen bis zur bezahlten Rechnung. Erst wenn sie besteht, folgt die nächste.
+- Zu jedem Schritt gehören ein fester Test über den ganzen Weg und eine Prüfung im Browser. Danach folgt die Freigabe durch den Nutzer.
+- Was eine Fahrtart noch nicht kann, wird in der Oberfläche nicht angeboten. Es gibt keine halben Wege.
+- Keine Rücksicht auf Altbestände: Alle Daten sind Demodaten.
+
+## 2. Neues Grundgerüst
+
+```
+Vorgang (journeys)          einzelne Fahrt oder Reise, Kunde, Belege, Anzahlung
+  └─ Fahrt                  Hin und zurück, nur hin, nur zurück, vor Ort
+       │                    Festpreis oder Strecke, Preis, Tage, Abholort, Ziel, Ausland
+       └─ Fahrtauftrag      genau ein Bus („Bus 1“): Fahrzeugtyp, geplante Strecke, Zeiten, Fahrer, Rückerfassung
+```
+
+| Heute | Künftig |
+|---|---|
+| `journey_sections`: Strecke, Kalkulation und Buszahl für alle Busse | Fahrt mit Preisart und Preis, ohne Strecke |
+| `journey_section_vehicles`: Typ und Anzahl | entfällt, die Zahl der Busse ist die Zahl der Fahrtaufträge |
+| `trip_orders` mit mehreren `trip_order_legs` | ein Fahrtauftrag, eine Strecke; Strecke und Zeiten stehen am Fahrtauftrag, `trip_order_legs` entfällt |
+| `documents.price_mode` für den ganzen Beleg | Preisart an der Fahrt, der Beleg zeigt sie nur |
+| `document_lines` zeigt auf Strecke und Fahrzeugtyp | zeigt auf Fahrt, bei Strecke zusätzlich auf den Fahrtauftrag |
+| `TripOrderBuilder` leitet Aufträge aus Strecken ab und ordnet Busse zu | entfällt, Fahrtaufträge entstehen beim Planen |
+
+Vorläufige Fahrtaufträge (vor der Zusage) erscheinen weder in der Liste der Fahrtaufträge noch auf der Plantafel.
+
+## 3. Schritte
+
+### Schritt 0: Stand sichern
+- Die Änderungen vom 2026-12-30 festschreiben (Commit), neuer Branch `ablauf-neu`.
+
+### Schritt 1: Einzelne Fahrt mit Festpreis, wiederkehrende Fahrten
+- Neues Grundgerüst als Migration, die alten Tabellen entfallen. **Dabei werden vorhandene Reisen, Belege und Fahrtaufträge gelöscht.**
+- „Neue Fahrt“: Festpreis oder Strecke (Strecke noch ausgeblendet), Hin und zurück oder nur hin, Fahrzeugtyp und Anzahl, Ausland ja/nein. (Nr. 6, 7, 9)
+- Angebot, Auftrag, Fahrtaufträge, Rückerfassung, Rechnung. Im Inland geht die Rechnung ohne Rückerfassung, bei Ausland nicht. (Nr. 8)
+- Im Fahrtauftrag sind Abholort, Ziel und Reisetag fest, Uhrzeiten frei. (Nr. 10)
+- Wiederkehrende Fahrten laufen auf dem neuen Gerüst wie bisher.
+- „Neue Reise planen“ und „Angebot erstellen“ in der Streckenplanung sind bis Schritt 3 und 4 ausgeblendet.
+- **Fertig, wenn:** ein Bus, mehrere Busse, Mehrtagesfahrt, Auslandsfahrt und Serie mit gestrichenem Termin bis zur bezahlten Rechnung laufen.
+
+### Schritt 2: Nach der Zusage
+- Sperre im Server: Nach der Zusage ändert sich nichts mehr an Fahrt, Bussen, Tagen und Preis. (Nr. 1)
+- Taste „Stornieren und neu“ mit Grund, „Auftrag ändern“ entfällt. (Nr. 2, 3)
+- Der **Vorgang bleibt derselbe**, nur Auftrag und Fahrtaufträge werden storniert. Die Anzahlung hängt schon heute am Vorgang (`AdvanceService`) und wird deshalb in der neuen Rechnung einmal abgezogen.
+- **Fertig, wenn:** Storno und neu ohne Anzahlung, mit bezahlter und mit offener Anzahlung zur richtigen Rechnung führt und nach Rückerfassung oder Rechnung gesperrt ist.
+
+### Schritt 3: Einzelne Fahrt nach Strecke
+- Die Streckenplanung plant für einen Fahrtauftrag. „Auf weiteren Bus kopieren“ übernimmt die Strecke ohne neue Anfrage beim Kartendienst.
+- Der Preis im Auftrag ist vorläufig. Die Rechnung rechnet je Bus mit gefahrenen Kilometern, Rückerfassung ist Pflicht. (Nr. 4, 5, 8, 11)
+- Fremdunternehmer ohne km-Stand: Das Büro trägt die Kilometer ein, bevor die Rechnung geht.
+- **Fertig, wenn:** ein Bus, zwei Busse mit kopierter und danach geänderter Strecke und eine Auslandsfahrt richtig abgerechnet werden.
+
+### Schritt 4: Reise
+- Fahrten sammeln, bis zur Zusage frei änderbar, ein Auftrag und eine Rechnung. (Nr. 12)
+- Hin- und Rückfahrt zusammen geplant ist ein Fahrtauftrag, getrennt geplant sind es zwei.
+- Fahrt vor Ort: immer ein eigener Fahrtauftrag mit „Abfahrt vor Ort“ und „Rückkehr vor Ort“. (Nr. 18)
+- Ausflug mit demselben Bus: ohne eigene Kilometer und ohne eigene Position. Seine geplanten Kilometer stehen im Angebot bei der Hin- und Rückfahrt.
+- **Fertig, wenn:** die Fälle „Ausflug mit demselben Bus“, „mit anderem Bus“, „Hin- und Rückfahrt getrennt“ und „Festpreis und Strecke gemischt“ stimmen.
+
+### Schritt 5: Disposition
+- Sperrzeit bei Reisen von der frühesten Abfahrt bis zur spätesten Rückkehr am Betriebshof, für alle Busse und Fahrer. Auswahl, Hinweise und Plantafel nutzen dieselbe Regel. (Nr. 13, 15)
+- Alle Fahrtaufträge eines Busses gemeinsam einteilen und drucken.
+- Doppelt verplant oder abwesend sperrt das Ausgeben, nicht das Einteilen. (Nr. 14)
+- Hinweis bei weniger als 11 Stunden Ruhe über Nacht. (Nr. 16)
+- **Fertig, wenn:** Plantafel, Auswahlliste und Ausgeben bei jedem Fall aus Schritt 1 bis 4 dasselbe sagen.
+
+### Schritt 6: Aufräumen und Abnahme
+- Reste des alten Ablaufs entfernen, darunter Abtrennen und Zusammenlegen und die Zuordnung der Busse vom 2026-12-30.
+- Hilfe, `fahrtauftrag.md`, `workflow-reisevorhaben.md`, Demodaten und Verkaufsargumente anpassen.
+- Alle Fälle aus `fachlich/ablauf-fahrten.md` Abschnitt 9 im Browser durchspielen, alle Ausdrucke ansehen, alle Tests ausführen.
+
+## 4. Vor dem Start zu entscheiden
+1. **Vorhandene Testfahrten löschen:** Schritt 1 ändert die Tabellen grundlegend. Betroffen sind die Fahrten in der Testfirma, in `dev` und `firma2` gibt es keine. Kunden, Fahrzeuge, Fahrer und Einstellungen bleiben.
+2. **Bus in der Werkstatt (Nr. 17):** Falls gewünscht, kommt es in Schritt 5 dazu, nach dem Muster der Abwesenheit eines Fahrers.
+
+## 5. Risiken
+- **Größter Schritt ist Schritt 1**, weil Belege, Rückerfassung, Plantafel und Ausdruck am heutigen Gerüst hängen. Deshalb beginnt er mit der einfachsten Fahrtart.
+- **Bis Schritt 4 ist der Branch nicht vollständig nutzbar.** Der heutige Stand bleibt auf `neue-fahrt` erhalten.
+- **Steuer:** Auslandsanteil und Abzug der Anzahlung behalten ihre Rechenweise. Die vorhandenen Tests dazu werden übernommen, nicht neu erfunden.

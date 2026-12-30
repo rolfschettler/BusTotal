@@ -12,7 +12,7 @@
       @if (o.unit_price) {
         {{ o.title }}, regelmäßige Fahrt, {{ o.unit_price | currency: 'EUR' }} netto
       } @else {
-        {{ o.title }}, {{ o.vehicle_type_label ?? 'Fahrzeug' }}, Bus {{ o.bus_no }}
+        {{ o.title }}, {{ o.vehicle_type_label ? o.vehicle_type_label + ', ' : '' }}Bus {{ o.bus_no }}
       }
     </p>
   }
@@ -105,7 +105,7 @@
   }
 
   @if (order(); as o) {
-  <form id="tripOrderForm" class="form-area" [formGroup]="form" (ngSubmit)="save()" [(appFormErrors)]="fieldErrors" [submitted]="formSubmitted()" novalidate>
+  <form id="tripOrderForm" class="form-area" [formGroup]="form" (ngSubmit)="save()" [(appFormErrors)]="fieldErrors" [(notice)]="message" [submitted]="formSubmitted()" novalidate>
       <!-- Kernfelder (Formular-Muster, „Kernblock“), in der Reihenfolge des Ablaufs: erst die Eckdaten der Fahrt, dann die Einteilung -->
       <section class="form-section form-core" formArrayName="legs">
         <h2 class="section-title">{{ o.legs.length > 1 ? 'Ziele und Termine' : 'Ziel und Termine' }}</h2>
@@ -221,6 +221,7 @@
             </div>
           </div>
         }
+        @if (o.homeward) { <div class="mt-3">Danach: Rückfahrt der Gäste nach {{ o.homeward }}</div> }
         </div>
       </section>
 

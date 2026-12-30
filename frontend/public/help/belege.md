@@ -152,7 +152,7 @@ Die Reise und alle Belege bleiben erhalten. Die Reise steht danach unter **Abges
 Eine Reise besteht oft aus mehreren Strecken: Hinfahrt, Fahrten vor Ort, Rückfahrt. Auf einer Strecke fahren manchmal verschiedene Busse (zum Beispiel ein Doppeldecker und ein Kleinbus nach Wien). Beides planen Sie **auf der Reise**, Schritt für Schritt, und erstellen danach das Angebot:
 
 1. Klicken Sie in der Liste **Reisen** bei Ihrer Reise auf **Weitere Strecke** (die erste planen Sie mit **Strecke hinzufügen** in der Spalte **Nächster Schritt**). Oder öffnen Sie die Reise mit einem Klick auf die Zeile, dort steht die Taste oben rechts. Die Streckenplanung öffnet sich. Ist die Fahrt vorbei, schon rückerfasst oder gibt es eine Rechnung, fehlt die Taste, siehe [Wann sich Strecken nicht mehr ändern lassen](#strecken-gesperrt).
-   Steht schon eine Strecke in der Reise, die **noch nicht geplant** ist, fragt {{app}} zuerst nach: **Diese Strecke planen** (ein von Hand eingetragener Preis bleibt) oder **Weitere Strecke** für eine zusätzliche Fahrt mit eigenem Preis.
+   Steht schon eine Strecke in der Reise, die **noch nicht geplant** ist, fragt {{app}} zuerst nach: **Diese Strecke planen** (ein von Hand eingetragener Preis bleibt) oder **Weitere Strecke** für eine zusätzliche Fahrt mit eigenem Preis. Die zusätzliche Strecke fahren dieselben Busse, es entstehen keine weiteren Fahrtaufträge. Mehr Busse als bisher bekommen einen eigenen Fahrtauftrag.
 2. Wählen Sie oben die **Art**: Hinfahrt, Fahrt vor Ort oder Rückfahrt (vorgeschlagen wird die passende nächste).
 3. Legen Sie fest, **woher die Strecke kommt**:
    - **Route berechnen:** Orte eingeben, **Strecke berechnen**. Bei der Rückfahrt sind Von und Nach schon mit den vertauschten Orten der Hinfahrt belegt.
@@ -240,7 +240,7 @@ Am Reiseziel bieten Sie oft noch eine Fahrt an, zum Beispiel einen Ausflug. Daf�
 **Beispiel:** Die Reise fährt von Mietingen nach Villach. Dort bieten Sie einen Ausflug zum Ossiacher See an.
 
 1. Die Reise mit einem Klick auf die Zeile öffnen.
-2. **Weitere Strecke** klicken. Sind Hin- und Rückfahrt schon geplant, ist die Art **Fahrt vor Ort** vorgewählt, sonst wählen Sie sie oben aus. Der Ausflug steht danach vor der Rückfahrt.
+2. **Weitere Strecke** klicken. Geht die Fahrt schon hin und zurück, ist die Art **Fahrt vor Ort** vorgewählt, sonst wählen Sie sie oben aus. Der Ausflug steht danach vor der Rückfahrt.
 3. Ohne Orte einzugeben, eintragen: Bezeichnung „Ausflug Ossiacher See“, **60** Kilometer, Fahrzeit **2** Std. **30** Minuten, **1** Tag, den Fahrzeugtyp.
 4. **Speichern** klicken, danach auf der Reise **Angebot aktualisieren**.
 
@@ -253,7 +253,7 @@ Beim **Festschreiben** hält {{app}} die Fahrtbeschreibung der Strecken im Beleg
 - **Unveränderlich:** Der Stand gilt, wie er beim Festschreiben war. Ändern Sie später die Tour im Tour-Archiv, ändert sich der Beleg nicht, und das PDF zeigt weiter, was Sie dem Kunden angeboten haben.
 - **Folgebelege:** Die Auftragsbestätigung und die Rechnung übernehmen den Stand des Angebots. Nur eine Strecke, die erst im Folgebeleg dazukommt, wird zu diesem Zeitpunkt aus dem Archiv gelesen.
 - **Wo:** Angebot, Auftragsbestätigung und Rechnung. Anzahlungsrechnung und Storno haben keine Fahrtbeschreibung.
-- **Nicht dabei:** Abfahrtszeiten und die Linie auf der Karte. Belege ohne Strecke (von Hand angelegt) und ältere Belege haben keine Fahrtbeschreibung.
+- **Nicht dabei:** Abfahrtszeiten und die Linie auf der Karte. Bei einer Fahrt ohne geplante Strecke stehen dort Abholort, Ziel und die Zahl der Busse. Rechnungen ohne Fahrt und ältere Belege haben keine Fahrtbeschreibung.
 - Im Entwurf sehen Sie einen Hinweis; die Fahrtbeschreibung selbst entsteht erst beim Festschreiben.
 
 ## Stornieren {#stornieren}

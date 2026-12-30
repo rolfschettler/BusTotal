@@ -100,6 +100,8 @@ export class DocumentFormComponent implements OnInit {
   customer = signal<PickedCustomer | null>(null);
   customerQuery = signal('');
   customerHits = signal<PickedCustomer[]>([]);
+  /** Die Suche ist fertig und hat nichts gefunden */
+  customerNothing = signal(false);
   private customerTimer?: ReturnType<typeof setTimeout>;
 
   readonly formatCents = formatCents;
@@ -324,7 +326,8 @@ export class DocumentFormComponent implements OnInit {
       }
       const q = d.journey?.quote;
       const outdated = q?.draft_id === d.id && q.pending > 0 && this.canPlan();
-      return draftStep({ type: d.type, dirty, hasCustomer, canFinalize: this.canFinalize(), outdatedJourney: outdated ? d.journey!.id : null, noPrice: this.noPrice() });
+      return draftStep({ type: d.type, dirty, hasCustomer, canFinalize: this.canFinalize(), outdatedJourney: outdated ? d.journey!.id : null, noPrice: this.noPrice(),
+        changesOrder: d.type === 'auftragsbestaetigung' && !!d.journey?.documents.some((x) => x.type === d.type && x.status === 'festgeschrieben' && !x.cancelled) });
     }
     if (d.journey) return journeyStep(d.journey, { plan: this.canPlan(), book: this.canBook() });
     return paymentStep({ id: d.id, type: d.type, number: d.number, payment_state: d.payment?.state ?? null }, this.canBook());
@@ -629,18 +632,22 @@ export class DocumentFormComponent implements OnInit {
 
   onCustomerSearch(q: string) {
     this.customerQuery.set(q);
+    this.customerNothing.set(false);
     clearTimeout(this.customerTimer);
     if (q.trim().length < 2) {
       this.customerHits.set([]);
       return;
     }
     this.customerTimer = setTimeout(() => {
-      this.customers.list({ q: q.trim(), type: '', archived: false, page: 1, sort: 'name', dir: 'asc' }).subscribe((p) =>
+      this.customers.list({ q: q.trim(), type: '', archived: false, page: 1, sort: 'name', dir: 'asc' }).subscribe((p) => {
+        // Eine ältere Antwort darf eine neuere Eingabe nicht überschreiben
+        if (q !== this.customerQuery()) return;
+        this.customerNothing.set(!p.data.length);
         this.customerHits.set(p.data.slice(0, 8).map((c) => ({
           id: c.id, display_name: c.display_name, customer_number: c.customer_number, company_name: c.company_name,
           first_name: c.first_name, last_name: c.last_name, postal_code: c.postal_code, city: c.city,
-        }))),
-      );
+        })));
+      });
     }, 300);
   }
 

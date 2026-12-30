@@ -104,7 +104,7 @@
           @if (sec.vehicles.length) {
             <span class="fw-normal text-body-secondary">
               ·
-              @for (v of sec.vehicles; track $index; let last = $last) {{{ v.count > 1 ? v.count + ' × ' : '' }}{{ v.label }}{{ last ? '' : ', ' }}}
+              @for (v of sec.vehicles; track $index; let last = $last) {{{ v.label ? (v.count > 1 ? v.count + ' × ' : '') + v.label : v.count === 1 ? '1 Bus' : v.count + ' Busse' }}{{ last ? '' : ', ' }}}
             </span>
           }
         </div>
@@ -120,7 +120,12 @@
           @for (l of t.legs; track $index) {
             <div class="sheet-note">{{ l.from }} → {{ l.to }}: {{ km(l.distance_m / 1000) }}, {{ duration(l.duration_s) }}@if (l.empty) { (Leerfahrt)}</div>
           }
-        } @else if (sec.own) {
+        } @else {
+          <!-- Ohne Route: Abholort und Ziel, wie sie eingetragen sind -->
+          @if (sec.pickup_place) { <div><span class="text-body-secondary">Abholort:{{ ' ' }}</span>{{ sec.pickup_place }}</div> }
+          @if (sec.destination) { <div><span class="text-body-secondary">Ziel:{{ ' ' }}</span>{{ sec.destination }}</div> }
+        }
+        @if (!sec.trip && sec.own) {
           <div class="sheet-note">{{ km(sec.own.loaded_km) }} · Fahrzeit {{ duration(sec.own.drive_s) }} · {{ sec.own.days }} {{ sec.own.days === 1 ? 'Tag' : 'Tage' }}</div>
         }
       </div>

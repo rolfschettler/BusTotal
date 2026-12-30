@@ -10,6 +10,8 @@ export interface DraftSituation {
   outdatedJourney: string | null;
   /** In keiner Position steht ein Preis */
   noPrice: boolean;
+  /** Der Entwurf ersetzt einen festgeschriebenen Auftrag: Die Fahrtaufträge gibt es schon */
+  changesOrder?: boolean;
 }
 
 /** Was erst nach dem Festschreiben geht: Ein vergessener Entwurf soll auffallen. */
@@ -30,5 +32,6 @@ export function draftStep(s: DraftSituation): Step {
   }
   if (s.noPrice) return { text: 'Tragen Sie bei den Positionen den Preis ein.', action: { kind: 'price', label: 'Preis eintragen', icon: 'bi-arrow-down' } };
   if (!s.canFinalize) return { text: 'Der Beleg ist fertig zum Festschreiben. Das machen Administrator oder Buchhaltung.' };
-  return { text: `Prüfen Sie die Positionen und schreiben Sie den Beleg fest. ${AFTER[s.type] ?? ''}`.trim(), action: { kind: 'finalize', label: 'Festschreiben', icon: 'bi-lock' } };
+  const after = s.changesOrder ? 'Damit werden die Fahrtaufträge an die Änderung angepasst.' : AFTER[s.type];
+  return { text: `Prüfen Sie die Positionen und schreiben Sie den Beleg fest. ${after ?? ''}`.trim(), action: { kind: 'finalize', label: 'Festschreiben', icon: 'bi-lock' } };
 }

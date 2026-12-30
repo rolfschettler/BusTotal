@@ -151,7 +151,7 @@ class TripOrderBuilder
         $sections = JourneySection::where('journey_id', $journey->id)->with('vehicles')->get()->keyBy('id');
         $snapshot = collect($document->tour_snapshot['sections'] ?? [])->filter(fn (array $s) => $sections->has($s['section_id'] ?? null))->values();
         $slots = [];
-        foreach ($snapshot as $s) {
+        foreach ($snapshot as $i => $s) {
             $section = $sections[$s['section_id']];
             if ($section->tour_data !== null && ($document->section_signatures[$section->id] ?? null) === null) {
                 // Preis von Hand: Die Strecke wurde ohne Einfluss auf den Beleg geplant und gilt, wie sie jetzt ist
@@ -160,7 +160,7 @@ class TripOrderBuilder
             }
             foreach ($s['vehicles'] ?? [] as $vehicle) {
                 for ($bus = 1; $bus <= max(1, (int) ($vehicle['count'] ?? 1)); $bus++) {
-                    $slots[$this->slot($vehicle['type'] ?? null, $bus)][] = $s + [
+                    $slots[$this->slot($vehicle['type'] ?? null, $bus)][$i] = $s + [
                         'type' => $vehicle['type'] ?? null, 'bus' => $bus, 'start_at' => $section->plan['start_at'] ?? null,
                         // Die Bezeichnung, wie sie jetzt in der Reise steht (vielleicht von Hand geändert)
                         'name' => $section->title ?: ($s['title'] ?? $s['kind_label'] ?? 'Fahrt'),
@@ -171,7 +171,47 @@ class TripOrderBuilder
             }
         }
 
-        return collect($slots);
+        return collect($this->nameBuses($journey, $slots))->map(function (array $wanted) {
+            ksort($wanted);
+
+            return array_values($wanted);
+        });
+    }
+
+    /**
+     * „Neue Fahrt“ kennt nur die Zahl der Busse, eine weitere Strecke nennt auch den Fahrzeugtyp. Es sind dieselben Busse: Bus 1 ohne Typ ist
+     * der erste Bus mit Typ. Wer die Strecke schon fährt, behält sie; was übrig ist, bleibt ein eigener Bus ohne Typ.
+     *
+     * @param  array<string, array<int, array<string, mixed>>>  $slots  je Bus seine Strecken nach ihrer Stelle in der Reise
+     * @return array<string, array<int, array<string, mixed>>>
+     */
+    private function nameBuses(Journey $journey, array $slots): array
+    {
+        $open = array_values(array_filter(array_keys($slots), fn (string $slot) => str_starts_with($slot, '|')));
+        if ($open === []) {
+            return $slots;
+        }
+        sort($open, SORT_NATURAL);
+        $sections = collect($open)->flatMap(fn (string $slot) => array_column($slots[$slot], 'section_id'))->unique();
+        $driving = $this->legsOf($journey)->whereIn('journey_section_id', $sections)->whereNotNull('vehicle_type')
+            ->map(fn (TripOrderLeg $l) => $this->slot($l->vehicle_type, $l->bus_no))->unique()->sort(SORT_NATURAL)->values()->all();
+        $named = array_values(array_unique([...$driving, ...array_diff(array_keys($slots), $open)]));
+
+        foreach ($open as $old) {
+            // Fährt ein Bus mit Typ dieselbe Strecke, ist er ein anderer
+            $new = collect($named)->first(fn (string $slot) => array_intersect_key($slots[$slot] ?? [], $slots[$old]) === []);
+            if ($new === null) {
+                continue;
+            }
+            $named = array_diff($named, [$new]);
+            [$type, $bus] = explode('|', $new);
+            foreach ($slots[$old] as $position => $wanted) {
+                $slots[$new][$position] = ['type' => $type, 'bus' => (int) $bus] + $wanted;
+            }
+            unset($slots[$old]);
+        }
+
+        return $slots;
     }
 
     /**
@@ -183,7 +223,7 @@ class TripOrderBuilder
     {
         $legs = $this->legsOf($journey);
         $taken = $legs->map(fn (TripOrderLeg $l) => $this->slot($l->vehicle_type, $l->bus_no))->unique()->values()->toBase();
-        foreach ($taken->filter(fn (string $slot) => str_starts_with($slot, '|') && ! $slots->has($slot))->sort() as $old) {
+        foreach ($taken->filter(fn (string $slot) => str_starts_with($slot, '|') && ! $slots->has($slot))->sort(SORT_NATURAL) as $old) {
             $new = $slots->keys()->first(fn (string $slot) => ! $taken->contains($slot));
             if ($new === null) {
                 return;

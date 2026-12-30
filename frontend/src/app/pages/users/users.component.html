@@ -54,7 +54,7 @@
        (docs/ClaudeCodePatterns/EditFormPattern.md): .form-area, Labels oben, Tastenleiste ohne sticky (.form-bar-static). -->
   @if (draft(); as d) {
     <div class="list-box form-page">
-      <form id="userForm" class="form-area" #uf="ngForm" (ngSubmit)="save(uf)" [(appFormErrors)]="fieldErrors" [submitted]="draftSubmitted()" novalidate>
+      <form id="userForm" class="form-area" #uf="ngForm" (ngSubmit)="save(uf)" [(appFormErrors)]="fieldErrors" [(notice)]="message" [submitted]="draftSubmitted()" novalidate>
         <div class="row g-2">
           <div class="col-12"><div class="section-title">{{ d.id === null ? 'Neuer Benutzer' : 'Benutzer bearbeiten' }}</div></div>
           @if (d.id === null) {
