@@ -35,7 +35,7 @@ Vorläufige Fahrtaufträge (vor der Zusage) erscheinen weder in der Liste der Fa
 ### Schritt 0: Stand sichern (fertig 2026-12-30)
 - Die Änderungen vom 2026-12-30 festschreiben (Commit), neuer Branch `ablauf-neu`.
 
-### Schritt 1: Einzelne Fahrt mit Festpreis, wiederkehrende Fahrten (gebaut 2026-12-30, Abnahme durch den Nutzer offen)
+### Schritt 1: Einzelne Fahrt mit Festpreis, wiederkehrende Fahrten (fertig 2026-12-30)
 - Migration ergänzt die Fahrt um Preisart, Hin und zurück, Ausland. Noch wird nichts gelöscht.
 - „Neue Fahrt“: Festpreis oder Strecke (Strecke noch ausgeblendet), Hin und zurück oder nur hin, Fahrzeugtyp und Anzahl, Ausland ja/nein. (Nr. 6, 7, 9)
 - Angebot, Auftrag, Fahrtaufträge, Rückerfassung, Rechnung. Im Inland geht die Rechnung ohne Rückerfassung, bei Ausland nicht. (Nr. 8)
@@ -44,9 +44,9 @@ Vorläufige Fahrtaufträge (vor der Zusage) erscheinen weder in der Liste der Fa
 - „Neue Reise planen“ und „Angebot erstellen“ in der Streckenplanung sind bis Schritt 3 und 4 ausgeblendet.
 - **Fertig, wenn:** ein Bus, mehrere Busse, Mehrtagesfahrt, Auslandsfahrt und Serie mit gestrichenem Termin bis zur bezahlten Rechnung laufen.
 - **Beim Bauen dazugekommen:** Fahrt ins Ausland verlangt in der Rückerfassung auch den km-Stand beim Ein- und Ausstieg der Gäste. Fehlte ein Stand dazwischen, zählten vorher alle leeren Kilometer mit, und der Auslandsanteil war falsch.
-- **Übergang:** Die ausgeblendeten Einstiege stehen in `frontend/src/app/core/rebuild.ts`. „Auftrag ändern“ gibt es noch bis Schritt 2.
+- **Übergang:** Die ausgeblendeten Einstiege stehen in `frontend/src/app/core/rebuild.ts`.
 
-### Schritt 2: Nach der Zusage
+### Schritt 2: Nach der Zusage (gebaut 2026-12-30, Abnahme durch den Nutzer offen)
 - Sperre im Server: Nach der Zusage ändert sich nichts mehr an Fahrt, Bussen, Tagen und Preis. (Nr. 1)
 - Taste „Stornieren und neu“ mit Grund, „Auftrag ändern“ entfällt. (Nr. 2, 3)
 - Der **Vorgang bleibt derselbe**, nur Auftrag und Fahrtaufträge werden storniert. Die Anzahlung hängt schon heute am Vorgang (`AdvanceService`) und wird deshalb in der neuen Rechnung einmal abgezogen.

@@ -261,7 +261,7 @@ describe('Beleg bedienen', () => {
     journey: {
       id: 'j1', title: 'Villach', state: 'laufend', date_from: null, date_to: null, sections: [{ id: 's1', vehicles: [] }], trip_order_list: trips, trip_orders: null,
       documents: [{ id: 'd1', type: 'auftragsbestaetigung', number: 'AB-1', status: 'festgeschrieben', cancelled: false, replaced: false, gross_total: '100.00', payment_state: null }],
-      quote: { draft_id: null, draft_type: null, issued_id: 'd1', issued_type: 'auftragsbestaetigung', sections: [], action: 'change_order', pending: 0, blocked: null },
+      quote: { draft_id: null, draft_type: null, issued_id: 'd1', issued_type: 'auftragsbestaetigung', sections: [], action: trips.some((t) => (t as { status: string }).status === 'erledigt') ? null : 'restart', pending: 0, locked: null },
     },
   });
   const openOrder = (trips: object[]) => Page.open(DocumentFormComponent, { id: 'd1', answers: {
@@ -272,23 +272,26 @@ describe('Beleg bedienen', () => {
   it('Auftrag vor der Fahrt: Anzahlung möglich, Drucken oben rechts', async () => {
     const p = await openOrder([trip({ status: 'entwurf', next_step: { step: 'einteilen', label: 'Disponieren', text: 'Bus fehlt' } })]);
     expect(p.buttons('.next-step')).toEqual(['Fahrtauftrag öffnen']);
-    expect(p.buttons('.head-actions')).toEqual(['Auftrag ändern', 'Anzahlungsrechnung erstellen', 'Rechnung erstellen', 'Drucken']);
+    expect(p.buttons('.head-actions')).toEqual(['Stornieren und neu', 'Anzahlungsrechnung erstellen', 'Rechnung erstellen', 'Drucken']);
   });
 
   it('Auftrag nach der Rückerfassung: Rechnung im Kasten, keine Anzahlung mehr', async () => {
     const p = await openOrder([trip()]);
     expect(p.buttons('.next-step')).toEqual(['Rechnung erstellen']);
-    expect(p.buttons('.head-actions')).toEqual(['Auftrag ändern', 'Drucken']);
+    expect(p.buttons('.head-actions')).toEqual(['Drucken']);
     expect(p.root.querySelectorAll('.form-head app-help-link').length).toBe(1);
   });
 
-  it('Auftrag mit neuer Fassung als Entwurf: Folgebelege entstehen erst aus ihr', async () => {
-    const d = order([trip({ status: 'entwurf' })]) as unknown as { journey: { documents: object[] } };
-    d.journey.documents.push({ id: 'd2', type: 'auftragsbestaetigung', number: null, status: 'entwurf', cancelled: false, replaced: false, gross_total: '100.00', payment_state: null });
+  it('Auftrag storniert und neu: Grund und Nachfolger stehen oben, Folgebelege gibt es nicht mehr', async () => {
+    const d = { ...order([]), cancel_reason: 'Ein Bus mehr', replaced_by: { id: 'd2', number: null } } as unknown as { journey: { documents: object[]; quote: object } };
+    d.journey.documents = [{ ...d.journey.documents[0], cancelled: true }, { ...d.journey.documents[0], id: 'd2', number: null, status: 'entwurf' }];
+    d.journey.quote = { ...d.journey.quote, draft_id: 'd2', draft_type: 'auftragsbestaetigung', issued_id: null, issued_type: null, action: null };
     const p = await Page.open(DocumentFormComponent, { id: 'd1', answers: { ...lists,
       '/api/documents/types': [{ value: 'auftragsbestaetigung', label: 'Auftragsbestätigung', invoice: false, convertible_to: ['anzahlung', 'rechnung'] }], '/api/documents/d1': d } });
+    expect(p.root.querySelector('.form-head .flag')!.textContent).toBe('Storniert');
+    expect(p.text()).toContain('Storniert, Grund: Ein Bus mehr. Ersetzt durch den neuen Entwurf.');
     expect(p.buttons('.next-step')).toEqual(['Auftragsbestätigung öffnen']);
-    expect(p.buttons('.head-actions').filter((b) => b.includes('erstellen'))).toEqual([]);
+    expect(p.buttons('.head-actions')).toEqual(['Drucken']);
   });
 
   it('Entwurf ohne Reise: kein Kasten, Festschreiben ist oben rechts die gefüllte Taste, bis etwas zu speichern ist', async () => {

@@ -135,6 +135,8 @@ export interface TripOrder {
   billing_document?: { id: string; number: string | null } | null;
   /** gesetzt, wenn die Reise abgesagt oder die regelmäßige Fahrt gestrichen wurde; der Stand darunter bleibt für die Rücknahme erhalten */
   cancelled_at?: string | null;
+  /** Der Auftrag wurde mit „Stornieren und neu“ storniert: Nummer und Grund; null: gilt oder die Reise ist abgesagt */
+  voided?: { number: string; reason: string } | null;
   /** null: Rechnung bezahlt oder Fahrt abgesagt */
   next_step?: TripNextStep | null;
   /** nur in der Liste: kommende (auch laufende), undatierte oder vergangene Fahrt */

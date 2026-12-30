@@ -29,6 +29,9 @@
         @if (canChange() && j.quote.action === 'create') {
           <button type="button" class="btn btn-outline-secondary" [disabled]="busy()" (click)="quote('auftragsbestaetigung')" title="Der Kunde hat schon zugesagt, zum Beispiel am Telefon">Ohne Angebot bestätigen</button>
         }
+        @if (canRestart()) {
+          <button type="button" class="btn btn-outline-secondary" [disabled]="busy()" (click)="restart()" title="Der Kunde hat zugesagt, der Auftrag ist fest. So ändern Sie Ort, Tag, Busse oder Preis.">Stornieren und neu</button>
+        }
         @if (canRevise()) {
           <button type="button" class="btn btn-outline-secondary" [disabled]="busy()" (click)="quote()">{{ quoteLabel() }}</button>
         }
@@ -78,9 +81,6 @@
       }
     </div>
   }
-  @if (j.quote.pending > 0 && j.quote.blocked; as why) {
-    <div class="step-todo mt-2">Die geänderten Strecken stehen nicht im Auftrag. {{ why }}</div>
-  }
   }
 
   </app-route-line>
@@ -94,7 +94,7 @@
     @for (c of unplanned(); track c.section_id) {
       <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
         <span>@if (j.sections.length > 1) { „{{ c.label }}“: } Die Strecke ist noch nicht geplant. Planen Sie sie vor den Uhrzeiten, dann schlägt der Fahrtauftrag Zeiten und Kilometer vor.</span>
-        @if (canEditSection(c.section_id)) {
+        @if (canEditSection()) {
           <a class="btn btn-sm btn-outline-secondary" routerLink="/streckenplanung" [queryParams]="{ journey: j.id, section: c.section_id }"><i class="bi bi-signpost-split me-1" aria-hidden="true"></i>Strecke planen</a>
         }
       </div>
@@ -117,7 +117,7 @@
                 @if (canChange()) {
                   <div class="d-flex flex-wrap gap-2">
                   @if (c.kind === 'rueckfahrt_fehlt') {
-                    @if (canEditSection(c.section_id)) {
+                    @if (canEditSection()) {
                       <a class="btn btn-sm btn-outline-secondary" routerLink="/streckenplanung" [queryParams]="{ journey: j.id, section: c.section_id, return: 1 }">Rückfahrt ergänzen</a>
                     }
                     <button type="button" class="btn btn-sm btn-outline-secondary" [disabled]="busy()" (click)="confirmOneWay(c.section_id)">Nur Hinfahrt</button>
@@ -154,7 +154,7 @@
               <td>
                 {{ s.title }}
                 @if (s.start_on) { <div class="small text-body-secondary">{{ s.start_on | date: 'dd.MM.yyyy' }}</div> }
-                @else if (canEditSection(s.id)) {
+                @else if (canEditSection()) {
                   <a class="d-block small" routerLink="/streckenplanung" [queryParams]="{ journey: j.id, section: s.id, focus: 'date' }">Datum eintragen</a>
                 } @else { <div class="small text-body-secondary">Kein Datum</div> }
                 @if (!s.trip && (s.pickup_place || s.destination)) {
@@ -189,7 +189,7 @@
               </td>
               @if (canChange()) {
                 <td class="text-end text-nowrap">
-                  @if (canEditSection(s.id)) {
+                  @if (canEditSection()) {
                     <a class="btn-action edit" title="Strecke ändern" [attr.aria-label]="s.title + ' ändern'"
                        routerLink="/streckenplanung" [queryParams]="{ journey: j.id, section: s.id }"><i class="bi bi-pencil"></i></a>
                   }
@@ -209,8 +209,7 @@
 
     <div class="form-text">
       @if (locked(); as why) {
-        <!-- Stehen geänderte Strecken aus, nennt der Kasten oben denselben Grund -->
-        @if (!(j.quote.pending > 0 && j.quote.blocked)) { {{ why }} }
+        {{ why }}
       } @else {
         Strecken planen Sie hier, nicht im Beleg. Angebot und Auftrag entstehen aus den Strecken; ändern Sie eine, wird nur sie neu gerechnet.
       }
@@ -275,7 +274,7 @@
               <td>
                 <a [routerLink]="['/belege', d.id]">{{ typeLabel(d.type) }} @if (d.number) { <code>{{ d.number }}</code> } @else { (Entwurf) }</a>
                 @if (d.subject) { <div class="small text-body-secondary">{{ d.subject }}</div> }
-                @if (replaces(d); as number) { <div class="small">Änderung zu {{ number }}. Bis zum Festschreiben gilt {{ number }}.</div> }
+                @if (replaces(d); as number) { <div class="small">Neues Angebot zu {{ number }}. Bis zum Festschreiben gilt {{ number }}.</div> }
               </td>
               <td class="text-nowrap">{{ d.document_date ? (d.document_date | date: 'dd.MM.yyyy') : '' }}</td>
               <td>
@@ -304,7 +303,7 @@
     @if (j.customer && !customerEditing()) {
       <p class="mb-0 small text-body-secondary">
         Kunde: <a [routerLink]="['/kunden', j.customer.id]">{{ j.customer.display_name }}</a>
-        @if (canPlan()) { <button type="button" class="btn btn-link btn-sm p-0 ms-1 align-baseline" (click)="customerEditing.set(true)">Ändern</button> }
+        @if (canPlan() && j.quote.issued_type !== 'auftragsbestaetigung') { <button type="button" class="btn btn-link btn-sm p-0 ms-1 align-baseline" (click)="customerEditing.set(true)">Ändern</button> }
       </p>
     } @else if (canPlan()) {
       <div>

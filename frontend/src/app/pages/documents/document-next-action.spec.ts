@@ -8,9 +8,12 @@ describe('Nächster Schritt im Entwurf', () => {
     expect(at({ dirty: true }).action?.kind).toBe('save');
     expect(at().action?.kind).toBe('finalize');
     expect(at({ type: 'auftragsbestaetigung' }).text).toContain('entstehen die Fahrtaufträge');
-    const changed = at({ type: 'auftragsbestaetigung', changesOrder: true }).text;
-    expect(changed).toContain('werden die Fahrtaufträge an die Änderung angepasst');
-    expect(changed).not.toContain('entstehen');
+  });
+
+  it('fordert nach „Stornieren und neu“ zum Ändern auf', () => {
+    const step = at({ type: 'auftragsbestaetigung', restarted: true });
+    expect(step.text).toContain('Ändern Sie, was anders werden soll');
+    expect(step.action?.kind).toBe('finalize');
   });
 
   it('sagt, wer festschreibt, wenn man es selbst nicht darf', () => {

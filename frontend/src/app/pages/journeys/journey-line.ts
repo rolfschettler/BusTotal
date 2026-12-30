@@ -26,7 +26,8 @@ export function journeyLine(j: LineData): LineStep[] {
 
   const reached = [
     j.sections.length > 0,
-    has('angebot'),
+    // Ein Entwurf des Auftrags heißt: Das Angebot liegt hinter uns, auch nach „Stornieren und neu“
+    has('angebot') || j.documents.some((d) => d.type === 'auftragsbestaetigung' && d.status === 'entwurf'),
     has('auftragsbestaetigung'),
     // Bus und Fahrer stehen fest, und jeder Fahrer hat seinen Auftrag
     trips.length > 0 && trips.every((t) => t.status === 'ausgegeben' || t.status === 'erledigt'),

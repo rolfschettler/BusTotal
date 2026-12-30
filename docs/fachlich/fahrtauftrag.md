@@ -80,7 +80,7 @@ Gebaut am 2026-12-28: Der Zeitplan wird nicht mitgespeichert, sondern aus den ge
 
 
 
-**Änderungen:** Wird die Strecke auf der Reise neu geplant, ziehen Orte und Zeiten mit „Auftrag ändern“ nach. Von Hand Geändertes bleibt.
+**Änderungen:** Uhrzeiten, Bus, Fahrer, Ansprechpartner, Zu- und Ausstiege und Hinweise direkt im Fahrtauftrag. Alles Vereinbarte (Orte, Reisetag, Busse, Preis, Strecke) nur mit „Stornieren und neu“: Es entstehen neue Fahrtaufträge, die alten bleiben als storniert stehen.
 
 **Preis von Hand, Strecke später geplant:** Jede Angabe gilt an genau einer Stelle: Preis und Reisetage im Beleg, Weg, Kilometer und Fahrzeit in der Strecke, Uhrzeiten, Bus und
 Fahrer im Fahrtauftrag. Die Strecke geht beim Speichern direkt in den Fahrtauftrag und überschreibt nichts. Abweichungen zeigt der Abgleich (`RouteComparison`): Rückfahrt nicht

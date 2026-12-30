@@ -4,7 +4,7 @@ describe('Nächster Schritt der Reise', () => {
   const all = { plan: true, book: true };
   const doc = (type: string, over: object = {}) => ({ id: type, type, number: 'X-1', status: 'festgeschrieben', cancelled: false, replaced: false, payment_state: null, ...over });
   const trip = (over: object = {}) => ({ id: 't', title: 'Dresden', bus_no: 1, status: 'entwurf', cancelled_at: null, next_step: { step: 'einteilen', label: 'Disponieren', text: 'Bus fehlt' }, ...over });
-  const quote = { draft_id: null, issued_id: null, sections: [], action: null, pending: 0, blocked: null };
+  const quote = { draft_id: null, issued_id: null, sections: [], action: null, pending: 0, locked: null };
   const at = (over: object, rights = all) => journeyStep({ id: 'j', state: 'laufend', sections: [{}], documents: [], trip_order_list: [], quote, ...over } as unknown as StepData, rights);
   const ordered = [doc('angebot'), doc('auftragsbestaetigung')];
 
@@ -22,9 +22,15 @@ describe('Nächster Schritt der Reise', () => {
     const draft = [doc('angebot', { status: 'entwurf' })];
     expect(at({ documents: draft, quote: { ...quote, draft_id: 'angebot', action: 'sync', pending: 1 } })?.action?.label).toBe('Angebot aktualisieren');
     expect(at({ documents: [doc('angebot')], quote: { ...quote, action: 'new_offer', pending: 1 } })?.action?.label).toBe('Neues Angebot');
-    expect(at({ documents: ordered, quote: { ...quote, action: 'change_order', pending: 2 } })?.action?.label).toBe('Auftrag ändern');
     // Ohne Änderung bleibt es beim normalen Weg
     expect(at({ documents: [doc('angebot')], quote: { ...quote, action: 'new_offer' } })?.action?.kind).toBe('order');
+  });
+
+  it('Stornieren und neu: Bis der neue Auftrag fest ist, gilt keiner', () => {
+    const old = doc('auftragsbestaetigung', { id: 'alt', number: 'AB-1', cancelled: true });
+    const step = at({ documents: [doc('angebot'), old, doc('auftragsbestaetigung', { id: 'neu', number: null, status: 'entwurf' })], trip_order_list: [trip({ cancelled_at: '2027-01-01' })], quote: { ...quote, draft_id: 'neu' } });
+    expect(step?.text).toContain('AB-1 ist storniert, es gibt noch keinen gültigen Auftrag.');
+    expect(step?.action).toEqual(jasmine.objectContaining({ label: 'Auftragsbestätigung öffnen', link: ['/belege', 'neu'] }));
   });
 
   it('nennt beim Fahrtauftrag denselben Schritt wie die Fahrt selbst, die Taste sagt, wohin sie führt', () => {

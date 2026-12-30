@@ -41,7 +41,7 @@ class TourSnapshotService
                 // Welche Fahrzeugtypen dieser Strecke stehen wirklich in den Positionen dieses Belegs?
                 $types = $document->lines->where('journey_section_id', $section->id)->pluck('vehicle_type')->unique()->all();
 
-                // Neu berechnet (etwa nach „Auftrag ändern“): die Strecke, wie sie jetzt ist. Sonst gilt, was der Vorgänger beschrieben hat.
+                // Neu berechnet (etwa beim neuen Angebot): die Strecke, wie sie jetzt ist. Sonst gilt, was der Vorgänger beschrieben hat.
                 $priced = $document->section_signatures[$section->id] ?? null;
                 $fresh = $priced !== null && $priced === app(QuoteService::class)->signature($section);
                 $entry = ($fresh ? null : $known->get($section->id)) ?? $this->fromArchive($section);

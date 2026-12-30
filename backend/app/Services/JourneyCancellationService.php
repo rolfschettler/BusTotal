@@ -87,7 +87,7 @@ class JourneyCancellationService
             $previous = ['date' => $journey->cancelled_on->toDateString(), 'reason' => $journey->cancel_reason];
             $journey->forceFill(['cancelled_on' => null, 'cancel_reason' => null, 'cancelled_by' => null])->save();
 
-            $orders = $this->all($journey)->whereNotNull('cancelled_at')->lockForUpdate()->get();
+            $orders = $this->all($journey)->whereNotNull('cancelled_at')->notVoided()->lockForUpdate()->get();
             foreach ($orders as $order) {
                 $order->forceFill(['cancelled_at' => null])->save();
             }

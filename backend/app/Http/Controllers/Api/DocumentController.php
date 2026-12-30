@@ -79,6 +79,8 @@ class DocumentController extends Controller
         $document->setAttribute('existing_followups', $this->documents->existingFollowUps($document));
         $document->setAttribute('replaced_by', $document->replaced_by_id ? $document->replacedBy()->first(['id', 'number']) : null);
 
+        $document->setAttribute('restarts', $document->restarts()->first(['id', 'number']));
+
         return $document->setAttribute('warnings', $this->hints->forDocument($document));
     }
 
@@ -248,6 +250,16 @@ class DocumentController extends Controller
     public function cancel(Document $document): JsonResponse
     {
         return response()->json($this->withHints($this->documents->cancel($document)), 201);
+    }
+
+    /** „Stornieren und neu“: Auftrag und Fahrtaufträge stornieren, zurück kommt der neue Entwurf */
+    public function restart(Request $request, Document $document): JsonResponse
+    {
+        $data = $request->validate(['reason' => ['required', 'string', 'max:255']], [
+            'reason.required' => 'Bitte einen Grund angeben.', 'reason.max' => 'Der Grund darf höchstens 255 Zeichen lang sein.',
+        ]);
+
+        return response()->json($this->withHints($this->documents->restart($document, $data['reason'])), 201);
     }
 
     /** Folgebeleg als Entwurf (Angebot → Auftragsbestätigung → Rechnung). */

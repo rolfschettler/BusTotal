@@ -49,7 +49,7 @@ Diese Ansicht zeigt je Beleg eine Zeile, etwa wenn Sie eine bestimmte Rechnungsn
 - **Suche:** Das Suchfeld durchsucht die Belegnummer, den Betreff und den Kunden (Name und Kundennummer). Treffer sind gelb markiert. Steckt der Treffer in einem Feld, das die Liste nicht zeigt (die Kundennummer), erscheint unter dem Namen der Hinweis „Treffer in Kundennr.“.
 - **Belegart und Stand:** Die Filter zeigen zum Beispiel nur Rechnungen oder nur Entwürfe.
 - **Herkunft:** Unter der Belegart steht „aus Angebot AN-…“, sobald ein Beleg aus einem anderen entstanden ist. Den ganzen Zusammenhang zeigt die Ansicht [Vorgänge](#vorgaenge).
-- **Stand:** *Entwurf* ist noch änderbar und hat keine Nummer. *Festgeschrieben* hat eine Nummer und ist gesperrt. *Storniert* ist ein festgeschriebener Beleg, der durch einen Storno-Beleg ausgeglichen wurde. *Ersetzt* ist ein Angebot oder eine Auftragsbestätigung, für die es eine neuere Fassung gibt.
+- **Stand:** *Entwurf* ist noch änderbar und hat keine Nummer. *Festgeschrieben* hat eine Nummer und ist gesperrt. *Storniert* ist ein festgeschriebener Beleg, der durch einen Storno-Beleg ausgeglichen wurde. Ein Auftrag steht auf *Storniert*, wenn Sie ihn mit [Stornieren und neu](#aendern) neu angelegt haben. *Ersetzt* ist ein Angebot, für das es ein neueres gibt.
 
 ## Beleg anlegen {#beleg-anlegen}
 
@@ -106,7 +106,7 @@ Ein **Entwurf** ist frei änderbar und hat noch keine Nummer. Sie können ihn je
 - Absender und Empfänger werden **als Kopie** im Beleg gespeichert. Ändern Sie später den Kunden oder Ihre Firmendaten, bleibt der Beleg, wie er war.
 - Die Nummer kommt aus dem [Nummernkreis](/hilfe/einstellungen#nummernkreise) der Belegart. Rechnungen und Anzahlungsrechnungen teilen sich einen Kreis, damit die Rechnungsnummern fortlaufend bleiben.
 
-Ein festgeschriebener Beleg lässt sich nicht mehr ändern oder löschen, weder in der Oberfläche noch im Hintergrund. Das verlangen die Grundsätze ordnungsmäßiger Buchführung (GoBD). Eine falsche Rechnung [stornieren](#stornieren) Sie und erstellen eine neue. Angebot und Auftragsbestätigung ersetzen Sie durch eine neue Fassung, siehe [Wenn sich etwas ändert](#aendern).
+Ein festgeschriebener Beleg lässt sich nicht mehr ändern oder löschen, weder in der Oberfläche noch im Hintergrund. Das verlangen die Grundsätze ordnungsmäßiger Buchführung (GoBD). Eine falsche Rechnung [stornieren](#stornieren) Sie und erstellen eine neue. Für ein Angebot gibt es **Neues Angebot**, für einen Auftrag **Stornieren und neu**, siehe [Wenn sich etwas ändert](#aendern).
 
 **So sieht ein festgeschriebener Beleg aus:** Weil nichts mehr zu ändern ist, zeigt {{app}} ihn als Belegblatt: oben Kunde (wie beim Festschreiben gespeichert), Reisetermin, Belegdatum und Betrag, darunter Betreff, Positionen und direkt darunter die Summen. Leere Angaben erscheinen nicht. Der Absender steht klein am Ende. Zahlungen stehen bei Rechnungen und Anzahlungsrechnungen oben.
 
@@ -177,8 +177,8 @@ Danach sind die Tasten wieder da. Ausnahme: Eine Strecke mit **Preis von Hand** 
 - Oben auf der Reise ist unter **Nächster Schritt** immer eine Taste hervorgehoben, nach dem Auftrag zum Beispiel **Fahrtauftrag öffnen** oder **Zahlung erfassen**. Was dort zu tun ist, steht daneben.
 - **Angebot erstellen** (Karte „Nächster Schritt“ auf der Reise) legt einen Entwurf mit **allen Strecken** an: Für jeden Fahrzeugtyp entstehen Positionen aus Ihren [Preisen](/hilfe/einstellungen#preise), mit den **Preisen des Typs**, wo welche hinterlegt sind. Bei mehreren gleichen Bussen sind die Mengen entsprechend höher. Im Beleg stehen die Positionen **gruppiert** unter einer Überschrift mit Strecke und Fahrzeugen („Rückfahrt: Wien – München · 2 × Doppeldeckerbus“). Alle Positionen lassen sich danach ändern.
 - In der Tabelle der Strecken zeigt die Spalte **Im Beleg**, wie jede Strecke zum geltenden Beleg steht (zum Entwurf, sonst zum Auftrag oder Angebot): **neu** (noch keine Positionen), **geändert** (Datum, Fahrzeuge, Zuschlag oder Strecke haben sich seit der Berechnung geändert) oder **aktuell**. **Preis von Hand** heißt: Der Preis im Beleg ist fest eingetragen und hängt nicht an der Strecke. **ohne Preis** heißt: Die Strecke ist nicht geplant und im Beleg steht kein Preis dazu. Planen Sie sie, dann wird der Preis gerechnet, oder tragen Sie ihn im Beleg ein. Ohne Kilometer rechnet {{app}} nie einen Preis.
-- **Angebot aktualisieren** rechnet nur die Positionen der **neuen und geänderten Strecken** neu. Positionen **unveränderter Strecken bleiben mit allen Ihren Änderungen** unberührt. Bei geänderten Strecken fragt {{app}} vorher nach, weil von Hand geänderte Preise oder Texte genau dieser Positionen verloren gehen. Nach dem Festschreiben heißt die Taste **Neues Angebot** oder **Auftrag ändern**, siehe [Wenn sich etwas ändert](#aendern).
-- Mit dem **Stift** [ändern Sie eine Strecke](#strecke-aendern). **Entfernen** (Papierkorb) nimmt die Strecke und ihre Positionen aus dem Entwurf. Ein festgeschriebener Beleg nennt sie weiter, bis eine neue Fassung ihn ersetzt.
+- **Angebot aktualisieren** rechnet nur die Positionen der **neuen und geänderten Strecken** neu. Positionen **unveränderter Strecken bleiben mit allen Ihren Änderungen** unberührt. Bei geänderten Strecken fragt {{app}} vorher nach, weil von Hand geänderte Preise oder Texte genau dieser Positionen verloren gehen. Ist das Angebot festgeschrieben, heißt die Taste **Neues Angebot**. Hat der Kunde zugesagt, sind die Strecken fest, siehe [Wenn sich etwas ändert](#aendern).
+- Mit dem **Stift** [ändern Sie eine Strecke](#strecke-aendern). **Entfernen** (Papierkorb) nimmt die Strecke und ihre Positionen aus dem Entwurf. Ein festgeschriebenes Angebot nennt sie weiter, bis ein neues es ersetzt.
 - Fehlen Preise (Einstellungen › Preise), kommt eine Meldung und es wird nichts angelegt.
 - Auftragsbestätigung, Anzahlung, Rechnung und Storno übernehmen die Gruppen. Das Fahrzeug wählt später der Disponent. Hier geht es nur um Typ und Anzahl.
 
@@ -194,7 +194,7 @@ Klicken Sie auf der Reise bei der Strecke auf den **Stift** (oder auf **Datum ei
 - **Werte für den Preis:** Kilometer mit Gästen, Leerkilometer, Fahrzeit und Tage können Sie **überschreiben**. Geänderte Felder sind markiert, darunter steht der berechnete Wert. **Berechnete Werte nehmen** stellt ihn wieder her. Berechnen Sie die Strecke später neu, fragt {{app}}, ob Ihre Werte bleiben sollen.
 - **Speichern** gilt für die Reise und führt dorthin zurück. **Abbrechen** verwirft die Änderungen. **Als Vorlage speichern** legt die Route zusätzlich im Tour-Archiv ab.
 
-Danach steht die Strecke als **geändert**, bis Sie **Angebot aktualisieren** klicken. Ein festgeschriebener Beleg behält seinen Stand, bis ihn eine neue Fassung ersetzt.
+Danach steht die Strecke als **geändert**, bis Sie **Angebot aktualisieren** klicken. Ein festgeschriebenes Angebot behält seinen Stand, bis ein neues es ersetzt. Nach der Zusage lässt sich die Strecke nicht mehr ändern, siehe [Wenn sich etwas ändert](#aendern).
 
 Bei Strecken, die Sie **vor dieser Funktion** angelegt haben, ist keine Karte gespeichert. Datum, Fahrzeuge und Werte ändern Sie ohne Berechnung. Wollen Sie die Route ändern, prüfen Sie Orte und Betriebshof und berechnen neu.
 
@@ -202,9 +202,9 @@ Eine **Strecke ohne Route** (von Hand eingetragen) öffnet sich in derselben Mas
 
 ### Strecke nach dem Angebot planen {#abgleich}
 
-Der Kunde will sofort einen Preis? Dann schreiben Sie das Angebot von Hand und planen die Strecke später. Auf der Reise steht dafür **Strecke planen**. Am besten planen Sie vor den Uhrzeiten, dann schlägt der Fahrtauftrag Zeiten und Kilometer vor.
+Der Kunde will sofort einen Preis? Dann schreiben Sie das Angebot von Hand und planen die Strecke später. Auf der Reise steht dafür **Strecke planen**. Das geht, bis der Auftrag festgeschrieben ist. Danach schlägt der Fahrtauftrag Zeiten und Kilometer aus der Strecke vor.
 
-- **Preis und Reisetage bleiben**, wie sie im Beleg stehen. Die Strecke kommt beim Speichern von selbst in den [Fahrtauftrag](/hilfe/fahrten#fahrtauftrag), ohne „Auftrag ändern“. Eingetragene Uhrzeiten bleiben ebenfalls. Ist der Auftrag schon beim Fahrer, drucken Sie ihn neu. Eine rückerfasste Fahrt ändert sich nicht mehr.
+- **Preis und Reisetage bleiben**, wie sie im Beleg stehen. Die Strecke steht dann im [Fahrtauftrag](/hilfe/fahrten#fahrtauftrag), sobald der Auftrag festgeschrieben ist.
 - **Hin und zurück** ist vorgewählt. Unter **Nach** stehen dann **Hinfahrt** und **Rückfahrt** einzeln, mit Start, Ziel, **Tag** und **Abfahrt**. Stehen die Zeiten schon im Fahrtauftrag, sind sie eingetragen, sonst tragen Sie die Abfahrt der Rückfahrt ein. Bei mehreren Reisetagen ist sie Pflicht, bei einer Tagesfahrt fährt der Bus ohne Angabe gleich wieder zurück. Wie lange der Bus am Ziel steht, rechnet {{app}} selbst aus. Fahren die Gäste nur hin, nehmen Sie den Haken heraus.
 
 Passt danach etwas nicht zusammen, zeigt die Reise den **Abgleich**. Er ändert nichts von selbst:
@@ -218,20 +218,30 @@ Haben Sie **mehr Zeit** eingetragen als nötig, meldet die Reise nichts. Die ber
 
 ### Wenn sich etwas ändert {#aendern}
 
-Der Kunde will einen Bus mehr, einen anderen Tag oder noch einen Ausflug? Ändern Sie **zuerst die Strecken auf der Reise**. Der nächste Schritt bringt die Änderung dann in den Beleg:
+Der Kunde will einen Bus mehr, einen anderen Tag oder ein anderes Ziel? Was Sie tun, hängt davon ab, wie weit Sie sind:
 
 | Stand | Taste | Was geschieht |
 |---|---|---|
 | Angebot ist noch ein Entwurf | **Angebot aktualisieren** | Neue und geänderte Strecken werden neu gerechnet, der Rest bleibt. |
 | Angebot ist festgeschrieben | **Neues Angebot** | Ein neuer Entwurf mit allen Positionen. Mit dem Festschreiben bekommt er eine eigene Nummer und **ersetzt** das alte Angebot. |
-| Auftrag ist bestätigt | **Auftrag ändern** | Ein neuer Entwurf der Auftragsbestätigung. Mit dem Festschreiben ersetzt er die alte, und die [Fahrtaufträge](/hilfe/fahrten#fahrtauftrag) ziehen nach. Bus und Fahrer bleiben eingeteilt. |
-| Fahrt ist rückerfasst | erst **Rückerfassung zurücknehmen** | Danach lässt sich der Auftrag wieder ändern. |
+| Auftrag ist bestätigt | **Stornieren und neu** | Der Auftrag und seine Fahrtaufträge sind storniert. Sie bekommen einen neuen Entwurf mit denselben Angaben. |
+| Fahrt ist rückerfasst | erst **Rückerfassung zurücknehmen** | Danach wie oben. |
+| Rechnung ist noch ein Entwurf | erst **Entwurf löschen** | Danach wie oben. |
 | Rechnung ist festgeschrieben | erst Rechnung **Stornieren** | Danach wie oben. |
 
-- **Bis zum Festschreiben gilt die alte Fassung.** Auf der Reise steht beim Entwurf, welchen Beleg er ändert. Den Entwurf können Sie jederzeit löschen.
-- Der ersetzte Beleg bleibt lesbar und nennt oben seinen Nachfolger („Ersetzt durch …“).
-- **Nur der Preis ändert sich?** Beide Tasten gibt es auch ohne geänderte Strecke, auf der Reise und oben rechts im geltenden Beleg.
-- Eine **Anzahlung** bleibt erhalten und wird von der Rechnung abgezogen, auch wenn Sie den Auftrag ändern.
+**Neues Angebot:** Bis zum Festschreiben gilt das alte Angebot weiter. Den Entwurf können Sie jederzeit löschen.
+
+**Stornieren und neu:** Was der Kunde zugesagt hat, steht fest: Ort, Ziel, Tag, Busse und Preis. Die Taste finden Sie auf der Reise und oben rechts im Auftrag.
+
+1. Sie geben den **Grund** an und sehen, welche Fahrtaufträge wegfallen. **Busse und Fahrer sind sofort frei.** Hat ein Fahrer seinen Auftrag schon, sagen Sie ihm Bescheid.
+2. Der neue Entwurf öffnet sich. Ändern Sie, was sich geändert hat.
+3. Schreiben Sie ihn fest und schicken Sie ihn dem Kunden. Darauf steht, welchen Auftrag er ersetzt.
+4. Es entstehen neue Fahrtaufträge. Tragen Sie Uhrzeiten, Bus und Fahrer neu ein.
+
+- **Ohne den alten Auftrag geht es nicht zurück:** Der neue Entwurf lässt sich nicht löschen. Findet die Fahrt gar nicht statt, nehmen Sie [Reise absagen](#reise-absagen).
+- Eine **Anzahlung** bleibt erhalten und wird von der späteren Rechnung abgezogen.
+- Nicht nötig ist das für **Uhrzeiten, Bus, Fahrer, Ansprechpartner und Hinweise**. Die ändern Sie direkt im [Fahrtauftrag](/hilfe/fahrten#fahrtauftrag).
+- Stornierte und ersetzte Belege bleiben lesbar und nennen oben ihren Nachfolger.
 
 ### Fahrt vor Ort {#fahrt-vor-ort}
 
@@ -327,7 +337,7 @@ Aus einem **festgeschriebenen** Beleg erstellen Sie den nächsten Schritt der Be
 
 Die Software legt einen neuen **Entwurf** an und übernimmt Kunde, Texte und Positionen. Sie prüfen und ändern ihn und schreiben ihn dann fest. Der Verweis auf den Ursprungsbeleg bleibt sichtbar.
 
-**Je Reise gilt eine Auftragsbestätigung.** Sie ist die Zusage des Kunden, auf ihr bauen die Fahrtaufträge auf. Ändert sich etwas, ersetzt eine neue Fassung die alte, siehe [Wenn sich etwas ändert](#aendern).
+**Je Reise gilt eine Auftragsbestätigung.** Sie ist die Zusage des Kunden, auf ihr bauen die Fahrtaufträge auf. Ändert sich etwas, stornieren Sie sie und legen sie neu an, siehe [Wenn sich etwas ändert](#aendern).
 
 ### Folgebelege und Rechnung {#rechnung-nach-ab}
 

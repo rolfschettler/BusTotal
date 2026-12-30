@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use LogicException;
 
 /**
@@ -28,7 +29,7 @@ class Document extends Model
 
     /** Felder, die auch nach dem Festschreiben noch gesetzt werden dürfen. */
     private const MUTABLE_AFTER_FINALIZE = [
-        'cancelled_by_id', 'replaced_by_id', 'updated_at', 'archive_path', 'archive_sha256', 'archived_at',
+        'cancelled_by_id', 'replaced_by_id', 'cancel_reason', 'updated_at', 'archive_path', 'archive_sha256', 'archived_at',
         'einvoice_path', 'einvoice_sha256', 'einvoice_format', 'einvoice_at',
     ];
 
@@ -96,6 +97,18 @@ class Document extends Model
     public function isVoid(): bool
     {
         return $this->cancelled_by_id !== null || $this->replaced_by_id !== null;
+    }
+
+    /** Der stornierte Auftrag, an dessen Stelle dieser mit „Stornieren und neu“ getreten ist */
+    public function restarts(): HasOne
+    {
+        return $this->hasOne(self::class, 'replaced_by_id')->whereNotNull('cancel_reason');
+    }
+
+    /** Ersetzt durch eine neuere Fassung. Ein Auftrag aus „Stornieren und neu“ ist dagegen storniert. */
+    public function isReplaced(): bool
+    {
+        return $this->replaced_by_id !== null && $this->cancel_reason === null;
     }
 
     public function scopeValid(Builder $query): void

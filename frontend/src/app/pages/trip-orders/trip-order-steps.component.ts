@@ -14,7 +14,7 @@ import { NextAction, TRIP_ORDER_STEPS, nextStepText } from './trip-order-steps';
     <app-route-line [steps]="line">
       <div class="next-step">
         <p>
-          @if (order.cancelled_at) { <span class="flag flag-danger me-2">Abgesagt</span> }
+          @if (order.cancelled_at) { <span class="flag flag-danger me-2">{{ order.voided ? 'Storniert' : 'Abgesagt' }}</span> }
           <strong>Nächster Schritt:</strong> {{ action?.text ?? text }}
         </p>
         @if (action; as a) {
@@ -35,7 +35,7 @@ import { NextAction, TRIP_ORDER_STEPS, nextStepText } from './trip-order-steps';
   `,
 })
 export class TripOrderStepsComponent {
-  @Input({ required: true }) order!: Pick<TripOrder, 'status' | 'number' | 'cancelled_at'>;
+  @Input({ required: true }) order!: Pick<TripOrder, 'status' | 'number' | 'cancelled_at' | 'voided'>;
   @Input() missing: string[] | null = null;
   @Input() action: NextAction | null = null;
   @Input() busy = false;

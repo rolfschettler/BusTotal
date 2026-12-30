@@ -112,7 +112,7 @@
     <h2>Das passiert danach</h2>
     <ul class="d-flex flex-column gap-2">
       @if (confirmed()) {
-        <li>Die Auftragsbestätigung für den Kunden wird erstellt und gleich festgeschrieben. Sie bekommt ihre Nummer und lässt sich danach nur noch mit „Auftrag ändern“ ändern.</li>
+        <li>Die Auftragsbestätigung für den Kunden wird erstellt und gleich festgeschrieben. Sie bekommt ihre Nummer und lässt sich danach nur noch mit „Stornieren und neu“ ändern.</li>
         <li>
           {{ buses() > 1 ? 'Es entstehen ' + buses() + ' Fahrtaufträge, je Bus einer.' : 'Der Fahrtauftrag öffnet sich.' }}
           {{ canPlan() ? 'Dort tragen Sie Uhrzeiten, Bus und Fahrer ein.' : 'Uhrzeiten, Bus und Fahrer trägt dort der Disponent ein.' }}

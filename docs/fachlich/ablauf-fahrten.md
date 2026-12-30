@@ -132,13 +132,13 @@ Weitere Regeln:
 - **Zwischen zwei Einsätzen:** unter 30 Minuten Hinweis „knapp“ (Annahme, wie bisher). Liegt eine Nacht dazwischen, zusätzlich ein Hinweis, wenn der Fahrer weniger als 11 Stunden Ruhe hat **[Vorschlag]** (`lenk-ruhezeiten.md`; verkürzt sind 9 Stunden zulässig, deshalb nur ein Hinweis).
 
 ## 7. Was im Programm heute abweicht
-Geprüft am Code, 2026-12-30.
+Geprüft am Code, 2026-12-30. „Erledigt“ heißt: seitdem umgebaut, die Spalte „Heute“ beschreibt den alten Stand.
 
 | Nr. | Heute | Soll |
 |---|---|---|
-| 1 | Auf der Reise geht „Weitere Strecke“ auch nach der Zusage | nur vor der Zusage, nie bei einzelnen Fahrten |
-| 2 | „Auftrag ändern“ ersetzt den Auftrag und passt vorhandene Fahrtaufträge an (`JourneyPlanner::quote`, `TripOrderBuilder::apply`) | entfällt, dafür „Stornieren und neu“ |
-| 3 | Eine Auftragsbestätigung lässt sich nicht stornieren, nur die ganze Reise absagen. Einen neuen Entwurf aus dem alten Auftrag gibt es nicht | „Stornieren und neu“ |
+| 1 (erledigt) | Auf der Reise geht „Weitere Strecke“ auch nach der Zusage | nur vor der Zusage, nie bei einzelnen Fahrten |
+| 2 (erledigt) | „Auftrag ändern“ ersetzt den Auftrag und passt vorhandene Fahrtaufträge an (`JourneyPlanner::quote`, `TripOrderBuilder::apply`) | entfällt, dafür „Stornieren und neu“ |
+| 3 (erledigt) | Eine Auftragsbestätigung lässt sich nicht stornieren, nur die ganze Reise absagen. Einen neuen Entwurf aus dem alten Auftrag gibt es nicht | „Stornieren und neu“ |
 | 4 | Die Preisart gilt für den ganzen Beleg und ist im Entwurf frei umschaltbar, auch noch in der Rechnung | gehört zur Fahrt und steht fest |
 | 5 | Auch Belege aus der Streckenplanung sind zunächst „Festpreis“ | Strecke immer nach gefahrenen Kilometern |
 | 6 | Eine Fahrt mit Festpreis bietet „Strecke planen“ an | entfällt |
@@ -156,7 +156,7 @@ Geprüft am Code, 2026-12-30.
 | 18 | Ein Ausflug heißt im Fahrtauftrag „Abfahrt“ und „Ende der Fahrt“, als letzte Strecke „Rückkehr Betriebshof“ (`TripOrderLeg::labels`) | „Abfahrt vor Ort“ und „Rückkehr vor Ort“ |
 
 ## 8. Offen
-1. **Anzahlung bei „Stornieren und neu“ [Vorschlag]:** Der Vorgang bleibt derselbe, storniert werden nur Auftrag und Fahrtaufträge. Die Anzahlung gehört zum Vorgang und wird in der neuen Rechnung einmal abgezogen.
+1. **Anzahlung bei „Stornieren und neu“ [so gebaut am 2026-12-30]:** Der Vorgang bleibt derselbe, storniert werden nur Auftrag und Fahrtaufträge. Die Anzahlung gehört zum Vorgang und wird in der neuen Rechnung einmal abgezogen.
 2. **Bus in der Werkstatt:** Soll man einen Bus für einen Zeitraum sperren können, so wie den Urlaub eines Fahrers?
 
 ## 9. Nachweis

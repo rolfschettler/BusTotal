@@ -400,7 +400,7 @@ class TripReportService
         $order = TripOrder::lockForUpdate()->findOrFail($order->id);
         if (! $this->editable($order)) {
             $this->fail(match (true) {
-                $order->isCancelled() => $order->isRegular() ? 'Diese Fahrt ist gestrichen.' : 'Dieser Fahrtauftrag ist mit der Reise abgesagt.',
+                $order->isCancelled() => $order->isRegular() ? 'Diese Fahrt ist gestrichen.' : ($order->isVoided() ? 'Dieser Fahrtauftrag ist storniert.' : 'Dieser Fahrtauftrag ist mit der Reise abgesagt.'),
                 $order->status === TripOrderStatus::Erledigt || $order->billing_status === 'abgerechnet' => 'Dieser Fahrtauftrag ist rückerfasst. Nehmen Sie zuerst die Rückerfassung zurück.',
                 ! $this->hasBegun($order) => 'Die Fahrt hat noch nicht begonnen und lässt sich noch nicht rückerfassen.',
                 default => 'Bitte zuerst Bus und Fahrer einteilen.',

@@ -10,7 +10,7 @@
     } @else if (cancelled()) {
       <span class="flag">Storniert</span>
     } @else if (replaced()) {
-      <span class="flag">Ersetzt</span>
+      <span class="flag">{{ d.cancel_reason ? 'Storniert' : 'Ersetzt' }}</span>
     } @else {
       <span class="flag flag-ok">Festgeschrieben</span>
       @if (d.einvoice_format) { <span class="flag">E-Rechnung</span> }
@@ -21,9 +21,11 @@
     } @else {
       <app-help-link topic="belege" anchor="entwurf-und-festschreiben" label="Entwurf und Festschreiben" />
     }
-    @if (d.source || d.cancelled_by || d.replaced_by) {
+    @if (d.source || d.cancelled_by || d.replaced_by || d.restarts) {
       <p class="form-meta">
-        @if (d.replaced_by; as r) { Ersetzt durch <a [href]="'/belege/' + r.id" (click)="openDocument(r.id, $event)">{{ r.number }}</a>. }
+        @if (d.cancel_reason) { Storniert, Grund: {{ d.cancel_reason }}. }
+        @if (d.replaced_by; as r) { Ersetzt durch <a [href]="'/belege/' + r.id" (click)="openDocument(r.id, $event)">{{ r.number ?? 'den neuen Entwurf' }}</a>. }
+        @if (d.restarts; as r) { Ersetzt den stornierten Auftrag <a [href]="'/belege/' + r.id" (click)="openDocument(r.id, $event)">{{ r.number }}</a>. }
         @if (cancelled() && d.cancelled_by; as c) { Storniert durch <a [href]="'/belege/' + c.id" (click)="openDocument(c.id, $event)">{{ c.number }}</a>. }
         @if (d.source; as s) {
           {{ d.cancels_id ? 'Storno zu' : 'Entstanden aus' }} <a [href]="'/belege/' + s.id" (click)="openDocument(s.id, $event)">{{ typeLabel(s.type) }} {{ s.number }}</a>
@@ -674,7 +676,9 @@
             <i class="bi bi-x-octagon me-1" aria-hidden="true"></i>Stornieren
           </button>
         }
-        @if (!readonly() && id) {
+        @if (!readonly() && doc()?.restarts; as r) {
+          <div class="form-text">Dieser Entwurf tritt an die Stelle von {{ r.number }} und lässt sich nicht löschen. Findet die Fahrt nicht statt, nehmen Sie auf der <a [routerLink]="['/reisen', doc()!.journey!.id]">Reise</a> „Reise absagen“.</div>
+        } @else if (!readonly() && id) {
           <button type="button" class="btn btn-outline-danger" [disabled]="saving() || working()" (click)="deleteDraft()">
             <i class="bi bi-trash me-1" aria-hidden="true"></i>Entwurf löschen
           </button>

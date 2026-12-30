@@ -163,7 +163,7 @@ class JourneyService
             $this->assertActive($section->journey_id);
             // „Nur Hinfahrt“ beantwortet nur den Abgleich und ändert nichts an Beleg oder Fahrtauftrag
             if (array_diff(array_keys($data), ['one_way']) !== [] || $vehicles !== null || $tour !== null || $figures !== null) {
-                app(JourneyPlanner::class)->assertEditable(Journey::findOrFail($section->journey_id), $section);
+                app(JourneyPlanner::class)->assertEditable(Journey::findOrFail($section->journey_id));
             }
             $byHand = app(JourneyPlanner::class)->pricedByHand($section);
             if ($byHand && (app(RouteComparison::class)->planningHints($section)['date_fixed'] ?? false)) {
@@ -204,25 +204,9 @@ class JourneyService
                 app(SectionDates::class)->toDraft($section->fresh());
             }
             $this->refreshDates(Journey::findOrFail($section->journey_id));
-            if ($byHand) {
-                $this->passToOrders($section);
-            }
 
             return $section->fresh('vehicles');
         });
-    }
-
-    /**
-     * Strecke mit Preis von Hand: Sie kommt gleich in den Fahrtauftrag, der Beleg und sein Preis ändern sich ja nicht. Eingetragene Zeiten
-     * bleiben. Ein rückerfasster oder abgerechneter Auftrag behält seinen Stand.
-     */
-    private function passToOrders(JourneySection $section): void
-    {
-        $order = app(DocumentService::class)->validOrder($section->journey_id);
-        $closed = TripOrder::where('journey_id', $section->journey_id)->get()->contains(fn (TripOrder $o) => app(RouteComparison::class)->closed($o));
-        if ($order !== null && ! $closed) {
-            app(TripOrderBuilder::class)->apply($order);
-        }
     }
 
     /**
@@ -237,7 +221,6 @@ class JourneyService
         $td = $section->tour_data;
         $status = app(JourneyPlanner::class)->status($journey);
         $issued = $status['issued_id'];
-        $editable = array_column($status['sections'], 'editable', 'id')[$section->id] ?? true;
 
         return [
             'journey' => ['id' => $journey->id, 'title' => $journey->title],
@@ -255,7 +238,7 @@ class JourneyService
             'frozen_by' => $issued === null ? null : Document::whereKey($issued)->value('number'),
             'one_way' => $section->one_way,
             // Warum sich die Strecke nicht mehr ändern lässt; null: Sie lässt sich ändern
-            'locked' => $editable ? null : $status['locked'],
+            'locked' => $status['locked'],
             'order' => app(RouteComparison::class)->planningHints($section),
         ];
     }
@@ -372,7 +355,7 @@ class JourneyService
             ])->all(),
             'documents' => $documents->map(fn (Document $d) => [
                 'id' => $d->id, 'type' => $d->type->value, 'number' => $d->number, 'status' => $d->status->value,
-                'cancelled' => $d->isVoid(), 'replaced' => $d->replaced_by_id !== null,
+                'cancelled' => $d->isVoid(), 'replaced' => $d->isReplaced(),
                 'gross_total' => $d->gross_total, 'payment_state' => $this->payments->summary($d, $paid[$d->id] ?? 0, $settled)['state'] ?? null,
             ])->all(),
             'trip_orders' => $this->tripOrderSummary($journey),
@@ -449,7 +432,7 @@ class JourneyService
                 ] : null,
             ])->all(),
             'documents' => $documents->map(fn (Document $d) => [
-                'id' => $d->id, 'type' => $d->type->value, 'number' => $d->number, 'status' => $d->status->value, 'cancelled' => $d->isVoid(), 'replaced' => $d->replaced_by_id !== null,
+                'id' => $d->id, 'type' => $d->type->value, 'number' => $d->number, 'status' => $d->status->value, 'cancelled' => $d->isVoid(), 'replaced' => $d->isReplaced(),
                 'document_date' => $d->document_date?->toDateString(), 'gross_total' => $d->gross_total, 'subject' => $d->subject,
                 'payment_state' => $this->payments->summary($d, $paid[$d->id] ?? 0, $settled)['state'] ?? null,
             ])->all(),
@@ -471,11 +454,13 @@ class JourneyService
         $attention->select($query);
         $role = auth()->user()?->role ?? Role::Buchhaltung;
 
-        return $query->with(['vehicle', 'driver', 'driver2', 'legs'])->orderBy('date_from')->orderBy('vehicle_type')->orderBy('bus_no')->get()
+        return $query->with(['vehicle', 'driver', 'driver2', 'legs', 'document'])
+            // Stornierte stehen unter den geltenden
+            ->orderByRaw('trip_orders.cancelled_at is not null')->orderBy('date_from')->orderBy('vehicle_type')->orderBy('bus_no')->get()
             ->map(fn (TripOrder $o) => [
                 'id' => $o->id, 'number' => $o->number, 'title' => $o->title, 'bus_no' => $o->bus_no,
                 'vehicle_type_label' => $o->vehicle_type?->label(),
-                'status' => $o->status->value, 'status_label' => $o->isCancelled() ? 'Abgesagt' : $o->status->label(),
+                'status' => $o->status->value, 'status_label' => $o->statusLabel(),
                 'cancelled_at' => $o->cancelled_at?->toIso8601String(), 'changed_at' => $o->changed_at?->toIso8601String(),
                 'date_from' => $o->date_from?->toDateString(), 'date_to' => $o->date_to?->toDateString(),
                 'vehicle' => $o->vehicle?->display_name, 'external_company' => $o->external_company,
@@ -492,7 +477,7 @@ class JourneyService
      */
     public function tripOrderSummary(Journey $journey): array
     {
-        $orders = TripOrder::where('journey_id', $journey->id)->get(['status', 'cancelled_at']);
+        $orders = TripOrder::where('journey_id', $journey->id)->notVoided()->get(['status', 'cancelled_at']);
         [$cancelled, $active] = $orders->partition(fn (TripOrder $o) => $o->isCancelled());
         $n = fn (TripOrderStatus $s) => $active->where('status', $s)->count();
 

@@ -57,9 +57,9 @@ const NAMES: Partial<Record<DocumentTypeValue, string>> = {
 
 const isOpen = (d: JourneyDocument) => d.payment_state === 'offen' || d.payment_state === 'teilweise';
 
-/** Der festgeschriebene Beleg, den ein Entwurf von Angebot oder Auftrag ersetzen wird; bis dahin gilt er weiter. */
+/** Das festgeschriebene Angebot, das ein neuer Entwurf ersetzen wird; bis dahin gilt es weiter. */
 export function replacedBy(draft: JourneyDocument, documents: JourneyDocument[]): JourneyDocument | undefined {
-  return draft.status === 'entwurf' && ['angebot', 'auftragsbestaetigung'].includes(draft.type)
+  return draft.status === 'entwurf' && draft.type === 'angebot'
     ? [...documents].reverse().find((d) => d.type === draft.type && d.status === 'festgeschrieben' && !d.cancelled) : undefined;
 }
 
@@ -127,19 +127,19 @@ export function journeyStep(j: StepData, rights: StepRights): Step | null {
     }
     const it = draft.type === 'angebot' ? 'es' : 'sie';
     const valid = replacedBy(draft, docs);
+    // „Stornieren und neu“: Bis der neue Auftrag fest ist, gilt keiner
+    const old = draft.type === 'auftragsbestaetigung' ? [...j.documents].reverse().find((d) => d.type === draft.type && d.cancelled) : undefined;
     // Rechnungen schreiben nur Administrator und Buchhaltung fest
     const own = rights.book || (rights.plan && ['angebot', 'auftragsbestaetigung'].includes(draft.type));
     return {
-      text: `${valid ? `Die Änderung zu ${valid.number}` : NAMES[draft.type]} ist noch nicht festgeschrieben. ${own ? `Öffnen Sie ${it}, prüfen Sie die Positionen und schreiben Sie ${it} fest.` : 'Das machen Administrator oder Buchhaltung.'}`,
+      text: `${old ? `${old.number} ist storniert, es gibt noch keinen gültigen Auftrag. ` : ''}${valid ? `Das neue Angebot zu ${valid.number}` : NAMES[draft.type]} ist noch nicht festgeschrieben. ${own ? `Öffnen Sie ${it}, prüfen Sie die Positionen und schreiben Sie ${it} fest.` : 'Das machen Administrator oder Buchhaltung.'}`,
       action: { kind: 'link', label: `${NOUNS[draft.type] ?? 'Beleg'} öffnen`, icon: 'bi-arrow-right-circle', link: ['/belege', draft.id] },
     };
   }
 
   // Strecken nach dem Festschreiben geändert: Der Kunde muss die neue Fassung bekommen
-  if (q.pending > 0 && rights.plan && (q.action === 'new_offer' || q.action === 'change_order')) {
-    return q.action === 'new_offer'
-      ? { text: 'Sie haben Strecken geändert. Das festgeschriebene Angebot nennt noch den alten Stand; ein neues ersetzt es.', action: { kind: 'quote', label: 'Neues Angebot', icon: 'bi-file-earmark-plus' } }
-      : { text: 'Sie haben Strecken geändert. Der Auftrag und die Fahrtaufträge haben noch den alten Stand; mit dem geänderten Auftrag ziehen sie nach.', action: { kind: 'quote', label: 'Auftrag ändern', icon: 'bi-file-earmark-plus' } };
+  if (q.pending > 0 && rights.plan && q.action === 'new_offer') {
+    return { text: 'Sie haben Strecken geändert. Das festgeschriebene Angebot nennt noch den alten Stand; ein neues ersetzt es.', action: { kind: 'quote', label: 'Neues Angebot', icon: 'bi-file-earmark-plus' } };
   }
 
   const invoice = last('rechnung');
@@ -151,8 +151,7 @@ export function journeyStep(j: StepData, rights: StepRights): Step | null {
     const todo = trips.filter((t) => t.next_step?.label && ['umplanen', 'einteilen', 'ausgeben', 'erfassen'].includes(t.next_step.step));
     // Vor der Fahrt gehen Widersprüche zwischen Auftrag, Strecke und Uhrzeiten vor, danach zählt, was gefahren wurde
     if (rights.plan && trips.length && todo[0]?.next_step?.step !== 'erfassen') {
-      const plannable = (id: string) => q.sections.find((s) => s.id === id)?.editable !== false;
-      const conflict = j.route_check?.find((c) => c.kind === 'rueckfahrt_fehlt' && plannable(c.section_id)) ?? j.route_check?.find((c) => c.kind === 'zu_knapp');
+      const conflict = j.route_check?.find((c) => c.kind === 'rueckfahrt_fehlt' && !q.locked) ?? j.route_check?.find((c) => c.kind === 'zu_knapp');
       if (conflict) return conflictStep(j.id, conflict);
     }
     if (todo.length) {

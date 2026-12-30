@@ -222,6 +222,27 @@ class TripOrder extends Model
         return $this->cancelled_at !== null;
     }
 
+    /** Mit seinem Auftrag storniert („Stornieren und neu“), nicht mit der Reise abgesagt */
+    public function isVoided(): bool
+    {
+        return $this->isCancelled() && $this->document?->cancel_reason !== null;
+    }
+
+    /** Ohne die Fahrtaufträge stornierter Aufträge: An ihre Stelle sind neue getreten */
+    public function scopeNotVoided(\Illuminate\Database\Eloquent\Builder $query): void
+    {
+        $query->whereNot(fn ($w) => $w->whereNotNull('trip_orders.cancelled_at')->whereHas('document', fn ($d) => $d->whereNotNull('cancel_reason')));
+    }
+
+    public function statusLabel(): string
+    {
+        return match (true) {
+            ! $this->isCancelled() => $this->status->label(),
+            $this->isVoided() => 'Storniert',
+            default => 'Abgesagt',
+        };
+    }
+
     /** Ist der Auftrag gerade an den Fahrer ausgegeben? Maßgeblich ist der Stand: Eine zurückgenommene Ausgabe behält ihre Nummer. */
     public function isIssued(): bool
     {

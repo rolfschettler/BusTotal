@@ -93,7 +93,7 @@ Bevor Sie das erste Angebot schreiben, richtet der **Administrator** diese Dinge
 | 6 | Fahrt rückerfassen | **Rückerfassung** im Fahrtauftrag: Zeiten, Kilometerstände, Zusatzleistungen, Kosten | Verfügbar |
 | 7 | Rechnung schreiben | **Rechnung erstellen** aus dem Auftrag | Verfügbar |
 | 8 | Zahlung erfassen | Abschnitt **Zahlungen** in der Rechnung | Verfügbar |
-| 9 | Ändern und korrigieren | **Neues Angebot**, **Auftrag ändern**, Rechnung **Stornieren** | Verfügbar |
+| 9 | Ändern und korrigieren | **Neues Angebot**, Auftrag **Stornieren und neu**, Rechnung **Stornieren** | Verfügbar |
 
 ## Neue Fahrt: der schnellste Weg {#neue-fahrt}
 
@@ -189,7 +189,7 @@ Mehr dazu: [Mehrere Strecken und Fahrzeugtypen](/hilfe/belege#mehrere-strecken).
 1. Klicken Sie **Auftragsbestätigung erstellen**. Es entsteht ein **Entwurf** mit denselben Positionen, Kunde und Fahrtdatum werden übernommen. Der Beleg bleibt in derselben **Reise** und übernimmt die Strecken samt Fahrtbeschreibung des Angebots.
 2. Prüfen Sie ihn, **speichern** und **festschreiben** Sie ihn. Das darf auch der Disponent. Dabei entstehen die Fahrtaufträge.
 
-**Kommt später etwas dazu**, zum Beispiel ein Ausflug, fügen Sie die Strecke auf der Reise hinzu und klicken auf **Auftrag ändern**, siehe [Wenn sich etwas ändert](/hilfe/belege#aendern).
+**Kommt später etwas dazu**, zum Beispiel ein Ausflug, klicken Sie auf **Stornieren und neu** und fügen die Strecke auf der Reise hinzu, solange der neue Auftrag noch ein Entwurf ist, siehe [Wenn sich etwas ändert](/hilfe/belege#aendern).
 
 **Wichtig:** Der Preis ist ein **Vorschlag**. Ihr Ablauf kann einen vorläufigen Preis vorsehen, der nach der Fahrt durch die tatsächlichen Werte ersetzt wird.
 
@@ -396,7 +396,7 @@ Die **Rechnung** übernimmt diese Angaben auf Wunsch, auch den [Auslandsanteil](
 ## Schritt 9: Korrigieren {#korrigieren}
 
 - **Entwurf falsch:** einfach ändern oder **Entwurf löschen**.
-- **Angebot oder Auftrag ändert sich:** **Neues Angebot** oder **Auftrag ändern**, siehe [Wenn sich etwas ändert](/hilfe/belege#aendern).
+- **Angebot oder Auftrag ändert sich:** **Neues Angebot** oder **Stornieren und neu**, siehe [Wenn sich etwas ändert](/hilfe/belege#aendern).
 - **Festgeschriebene Rechnung falsch:** **Stornieren**. Es entsteht eine **Stornorechnung** mit negativen Beträgen und dem Verweis auf die Rechnung. Danach schreiben Sie die richtige Rechnung neu. Eine festgeschriebene Rechnung lässt sich nie ändern (GoBD).
 - **Bereits Geld erhalten:** Nach dem Storno **Rückzahlung** buchen, wenn Sie das Geld zurückgeben.
 

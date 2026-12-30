@@ -67,7 +67,7 @@
 </footer>
 
 @if ($order->isCancelled())
-    <div class="draft">ABGESAGT – diese Fahrt findet nicht statt</div>
+    <div class="draft">{{ $order->isVoided() ? 'STORNIERT – dieser Fahrtauftrag gilt nicht mehr' : 'ABGESAGT – diese Fahrt findet nicht statt' }}</div>
 @elseif ($order->isRevoked())
     <div class="draft">AUSGABE ZURÜCKGENOMMEN – wird geändert, nicht mehr gültig</div>
 @elseif (! $issued)

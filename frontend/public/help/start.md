@@ -49,7 +49,7 @@ Drei Sätze genügen: **Jede Fahrt ist eine Reise. Jeder Bus der Reise hat einen
 |---|---|---|
 | **1. Reise** | **Neue Reise planen**, **Angebot erstellen** in der Streckenplanung oder ein Angebot von Hand (die Reise entsteht dann im Hintergrund) | eine je Fahrt |
 | **2. Angebot** | aus den Strecken der Reise | eines gilt, ein neues ersetzt das alte |
-| **3. Auftragsbestätigung** | aus dem Angebot. Hat der Kunde schon am Telefon zugesagt, auch gleich aus der Reise | eine gilt, eine geänderte ersetzt die alte |
+| **3. Auftragsbestätigung** | aus dem Angebot. Hat der Kunde schon am Telefon zugesagt, auch gleich aus der Reise | eine gilt; ändert sich etwas, wird sie storniert und neu angelegt |
 | **4. Fahrtauftrag** | von selbst, sobald Sie die Auftragsbestätigung festschreiben | einer je Bus, mit allen seinen Strecken |
 | **5. Anzahlungsrechnung** | aus der Auftragsbestätigung, freiwillig | eine |
 | **6. Rechnung** | aus der Auftragsbestätigung, nach der Rückerfassung | eine, eine bezahlte Anzahlung wird abgezogen |
@@ -61,7 +61,7 @@ Drei Sätze genügen: **Jede Fahrt ist eine Reise. Jeder Bus der Reise hat einen
 
 Der Balken hat zwei farbige Bereiche: **Vor der Fahrt** (bis zum Fahrtauftrag) und **Nach der Fahrt** (ab der Rückerfassung).
 
-**Ändert sich etwas?** Ändern Sie die Strecke auf der Reise. Danach heißt die Taste **Angebot aktualisieren**, **Neues Angebot** oder **Auftrag ändern**, je nachdem, wie weit Sie sind. Siehe [Wenn sich etwas ändert](/hilfe/belege#aendern).
+**Ändert sich etwas?** Im Entwurf ändern Sie es direkt. Danach heißt die Taste **Neues Angebot** oder, wenn der Kunde schon zugesagt hat, **Stornieren und neu**. Siehe [Wenn sich etwas ändert](/hilfe/belege#aendern).
 
 **Zwei Wege brauchen keine Reise:** [regelmäßige Fahrten](/hilfe/fahrten#regelmaessige-fahrten) mit ihrer Monatsrechnung und eine Rechnung ohne Fahrt, zum Beispiel eine Stornogebühr.
 

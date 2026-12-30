@@ -23,7 +23,7 @@ use Tests\TestCase;
 
 /**
  * Mit der festgeschriebenen Auftragsbestätigung entsteht je Bus ein Fahrtauftrag mit allen seinen Strecken. Abtrennen, Zusammenlegen und
- * eine geänderte Auftragsbestätigung passen die vorhandenen Aufträge an.
+ * „Stornieren und neu“.
  */
 class TripOrderCreateTest extends TestCase
 {
@@ -142,8 +142,8 @@ class TripOrderCreateTest extends TestCase
         // Orte einer Strecke ohne Route kommen aus der Streckenplanung
         $this->assertSame(['Hotel Post', 'Ossiacher See'], [$order->legs[1]->pickupText(), $order->legs[1]->destinationText()]);
         $section = $this->as(Role::Disponent)->getJson("/api/journeys/{$order->journey_id}/sections/{$order->legs[1]->journey_section_id}")->assertOk()->assertJsonPath('pickup_place', 'Hotel Post')->json();
-        $this->putJson("/api/journeys/{$order->journey_id}/sections/{$section['id']}", ['title' => $section['title'], 'destination' => 'Faaker See'])->assertOk()
-            ->assertJsonPath('sections.1.destination', 'Faaker See')->assertJsonPath('sections.1.pickup_place', 'Hotel Post');
+        $this->putJson("/api/journeys/{$order->journey_id}/sections/{$section['id']}", ['title' => $section['title'], 'destination' => 'Faaker See'])->assertUnprocessable()
+            ->assertJsonPath('errors.journey.0', fn ($m) => str_contains($m, '„Stornieren und neu“'));
     }
 
     public function test_erneutes_erzeugen_aendert_nichts(): void
@@ -192,38 +192,31 @@ class TripOrderCreateTest extends TestCase
         $this->postJson("$url/merge")->assertUnprocessable();
     }
 
-    /** Der Kunde bucht nach der Auftragsbestätigung eine Rückfahrt dazu, die Kleinbusse fallen weg. */
-    public function test_auftrag_aendern_passt_die_fahrtauftraege_an_und_behaelt_bus_und_fahrer(): void
+    /** Der Kunde bucht nach der Zusage eine Rückfahrt dazu, die Kleinbusse fallen weg. */
+    public function test_stornieren_und_neu_gibt_die_busse_frei_und_legt_neue_fahrtauftraege_an(): void
     {
         $ab = $this->confirmation($this->quote());
         $order = $this->plan($this->coach());
         $journey = "/api/journeys/{$ab['journey_id']}";
         $this->as(Role::Disponent)->postJson("/api/trip-orders/{$order->id}/issue")->assertOk();
 
-        $this->assertSame('change_order', $this->getJson("$journey/quote-status")->json('action'));
+        $this->assertSame('restart', $this->getJson("$journey/quote-status")->json('action'));
+        $draft = $this->postJson("/api/documents/{$ab['id']}/restart", ['reason' => 'Rückfahrt dazu'])->assertCreated()->json('id');
+        $this->assertSame(3, TripOrder::whereNotNull('cancelled_at')->count());
+
+        // Im neuen Entwurf ist alles frei
         $this->postJson("$journey/sections", ['kind' => 'rueckfahrt', 'start_on' => '2027-05-12', 'own' => ['title' => 'Wien – München', 'loaded_km' => 400, 'drive_minutes' => 300, 'days' => 1],
             'vehicles' => [['type' => 'doppeldecker', 'count' => 1]]])->assertCreated();
         $trip = $order->legs[1]->journey_section_id;
         $this->putJson("$journey/sections/$trip", ['vehicles' => [['type' => 'doppeldecker', 'count' => 1]]])->assertOk();
-        // Bis die geänderte Auftragsbestätigung fest ist, gilt die alte
-        $this->assertCount(2, $order->fresh()->legs);
-
-        $draft = $this->postJson("$journey/quote")->assertSuccessful()->json('id');
-        $this->assertNotSame($ab['id'], $draft);
+        $this->assertSame($draft, $this->postJson("$journey/quote")->assertSuccessful()->json('id'));
         $this->postJson("/api/documents/$draft/finalize")->assertOk();
 
-        $order = $order->fresh('legs');
-        $this->assertSame(['München – Wien', 'Ausflug Ossiacher See', 'Wien – München'], $order->legs->pluck('title')->all());
-        $this->assertSame([false, false, true], $order->legs->pluck('to_depot')->all());
-        $this->assertNotNull($order->vehicle_id);
-        $this->assertNotNull($order->changed_at);        // der Fahrer hat noch den alten Ausdruck
-        $this->assertSame('entwurf', $order->status->value);        // die Uhrzeiten der Rückfahrt fehlen
-        $this->assertSame($draft, $order->document_id);
-        $this->assertSame(1, TripOrder::count());
-
-        // Die alte Auftragsbestätigung ist ersetzt und nennt die neue
-        $this->getJson("/api/documents/{$ab['id']}")->assertJsonPath('replaced_by.id', $draft);
-        $this->assertSame([$ab['id']], collect($this->getJson($journey)->json('documents'))->where('replaced', true)->pluck('id')->values()->all());
+        // Der alte Fahrtauftrag bleibt, wie er war, der neue wird neu eingeteilt
+        $this->assertCount(2, $order->fresh('legs')->legs);
+        $new = TripOrder::whereNull('cancelled_at')->with('legs')->sole();
+        $this->assertSame(['München – Wien', 'Ausflug Ossiacher See', 'Wien – München'], $new->legs->pluck('title')->all());
+        $this->assertSame([null, 'entwurf', $draft], [$new->vehicle_id, $new->status->value, $new->document_id]);
     }
 
     public function test_neues_angebot_ersetzt_das_alte(): void

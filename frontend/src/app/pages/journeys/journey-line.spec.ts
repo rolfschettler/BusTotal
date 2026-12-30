@@ -23,6 +23,11 @@ describe('Linienplan der Reise', () => {
     expect(states({ sections, documents: [doc('angebot'), doc('auftragsbestaetigung', { cancelled: true })] })).toEqual(['done', 'done', 'current', 'open', 'open', 'open', 'open']);
   });
 
+  it('steht beim Auftrag, solange der neue Auftrag nach „Stornieren und neu“ ein Entwurf ist', () => {
+    const documents = [doc('auftragsbestaetigung', { cancelled: true }), doc('auftragsbestaetigung', { status: 'entwurf' })];
+    expect(states({ sections: [{}], documents }).indexOf('current')).toBe(2);
+  });
+
   it('steht beim Fahrtauftrag, bis jeder Fahrer seinen Auftrag hat', () => {
     const at = (...status: string[]) => states({ documents: [doc('auftragsbestaetigung')], trip_order_list: status.map((s) => ({ status: s, cancelled_at: null })) }).indexOf('current');
     expect([at('entwurf', 'entwurf'), at('disponiert', 'ausgegeben'), at('ausgegeben', 'ausgegeben')]).toEqual([3, 3, 4]);

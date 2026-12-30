@@ -3,6 +3,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, ElementRef, OnInit, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { AbstractControl, FormArray, FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { NgbModal } from '@ng-bootstrap/ng-bootstrap';
 import { FormErrorsDirective } from '../../shared/form-errors.directive';
 import { EmptyDateDirective } from '../../shared/empty-date.directive';
 import { BackNavigation } from '../../core/back-navigation.service';
@@ -28,6 +29,7 @@ import { journeyLine } from '../journeys/journey-line';
 import { Step, StepAction, journeyStep, paymentStep } from '../journeys/journey-step';
 import { DocumentContactsComponent } from './document-contacts.component';
 import { DocumentPaymentsComponent } from './document-payments.component';
+import { OrderRestartModalComponent } from './order-restart-modal.component';
 import { DocumentSheetComponent } from './document-sheet.component';
 import { lineGroupTitle } from './line-group';
 
@@ -73,6 +75,7 @@ export class DocumentFormComponent implements OnInit {
   private backNav = inject(BackNavigation);
   private auth = inject(AuthService);
   private confirm = inject(ConfirmService);
+  private modals = inject(NgbModal);
   private memory = inject(ListMemory);
   private printPreview = inject(PrintPreviewService);
 
@@ -297,12 +300,12 @@ export class DocumentFormComponent implements OnInit {
     return !!this.step() && this.step()!.action?.kind !== 'finalize' && !this.form.dirty && !this.advanceBlocks() && !!this.doc()?.customer_id;
   }
 
-  /** „Neues Angebot“ oder „Auftrag ändern“: nur am geltenden Beleg, und nur, wenn es nicht schon der nächste Schritt ist */
+  /** „Neues Angebot“ oder „Stornieren und neu“: nur am geltenden Beleg, und nur, wenn es nicht schon der nächste Schritt ist */
   reviseLabel(): string | null {
     const d = this.doc();
     const q = d?.journey?.quote;
     if (!d || !q || q.issued_id !== d.id || !this.canPlan() || this.step()?.action?.kind === 'quote') return null;
-    return q.action === 'new_offer' ? 'Neues Angebot' : q.action === 'change_order' ? 'Auftrag ändern' : null;
+    return q.action === 'new_offer' ? 'Neues Angebot' : q.action === 'restart' ? 'Stornieren und neu' : null;
   }
 
   /** Nächster Schritt: im Entwurf dieser Beleg, danach derselbe wie auf der Reise, ohne Reise die Zahlung. */
@@ -331,8 +334,7 @@ export class DocumentFormComponent implements OnInit {
       }
       const q = d.journey?.quote;
       const outdated = q?.draft_id === d.id && q.pending > 0 && this.canPlan();
-      return draftStep({ type: d.type, dirty, hasCustomer, canFinalize: this.canFinalize(), outdatedJourney: outdated ? d.journey!.id : null, noPrice: this.noPrice(),
-        changesOrder: d.type === 'auftragsbestaetigung' && !!d.journey?.documents.some((x) => x.type === d.type && x.status === 'festgeschrieben' && !x.cancelled) });
+      return draftStep({ type: d.type, dirty, hasCustomer, canFinalize: this.canFinalize(), outdatedJourney: outdated ? d.journey!.id : null, noPrice: this.noPrice(), restarted: !!d.restarts });
     }
     if (d.journey) return journeyStep(d.journey, { plan: this.canPlan(), book: this.canBook() });
     return paymentStep({ id: d.id, type: d.type, number: d.number, payment_state: d.payment?.state ?? null }, this.canBook());
@@ -357,18 +359,19 @@ export class DocumentFormComponent implements OnInit {
     }
   }
 
-  /** Neue Fassung von Angebot oder Auftrag. Bis sie festgeschrieben ist, gilt die alte weiter. */
+  /** Neues Angebot: Bis es festgeschrieben ist, gilt das alte weiter. Ein zugesagter Auftrag wird dagegen storniert und neu angelegt. */
   async revise() {
     const j = this.doc()?.journey;
     if (!j || this.working()) return;
-    const order = j.quote.action === 'change_order';
+    if (j.quote.action === 'restart') {
+      const id = await OrderRestartModalComponent.ask(this.modals, this.id!, j);
+      if (id) void this.router.navigate(['/belege', id]);
+      return;
+    }
     const ok = await this.confirm.ask({
-      title: order ? 'Auftrag ändern' : 'Neues Angebot',
-      message: 'Es entsteht ein Entwurf mit denselben Positionen, geänderte Strecken werden neu gerechnet. '
-        + (order
-          ? 'Mit dem Festschreiben ersetzt er die bisherige Auftragsbestätigung, und die Fahrtaufträge ziehen nach. Bus und Fahrer bleiben eingeteilt.'
-          : 'Mit dem Festschreiben ersetzt es das bisherige Angebot.'),
-      confirmLabel: order ? 'Geänderten Auftrag anlegen' : 'Neues Angebot anlegen',
+      title: 'Neues Angebot',
+      message: 'Es entsteht ein Entwurf mit denselben Positionen, geänderte Strecken werden neu gerechnet. Mit dem Festschreiben ersetzt es das bisherige Angebot.',
+      confirmLabel: 'Neues Angebot anlegen',
     });
     if (!ok) return;
     this.working.set(true);
@@ -917,7 +920,7 @@ export class DocumentFormComponent implements OnInit {
       message:
         'Der Beleg erhält jetzt seine Nummer und kann danach nicht mehr geändert oder gelöscht werden.\n' +
         (type === 'auftragsbestaetigung'
-          ? 'Die Fahrtaufträge entstehen oder ziehen nach, je Bus einer. Ändert sich später etwas, gibt es „Auftrag ändern“.'
+          ? 'Die Fahrtaufträge entstehen, je Bus einer. Der Auftrag ist damit fest; ändert sich später etwas, gibt es „Stornieren und neu“.'
           : type === 'angebot' ? 'Ändert sich später etwas, gibt es „Neues Angebot“.' : 'Korrekturen sind nur noch über eine Stornierung möglich.'),
       confirmLabel: 'Festschreiben',
     });

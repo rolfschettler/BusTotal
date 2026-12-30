@@ -212,6 +212,10 @@ export interface BusDocument {
   journey?: DocumentJourney | null;
   /** Neuere Fassung, die dieses Angebot oder diese Auftragsbestätigung ersetzt */
   replaced_by?: { id: string; number: string | null } | null;
+  /** Auftrag mit „Stornieren und neu“ storniert: der Grund */
+  cancel_reason?: string | null;
+  /** Entwurf aus „Stornieren und neu“: der stornierte Auftrag, an dessen Stelle er tritt */
+  restarts?: { id: string; number: string } | null;
   customer?: {
     id: string; customer_number: string; display_name: string;
     company_name?: string | null; first_name?: string | null; last_name?: string | null; postal_code?: string | null; city?: string | null;
@@ -347,6 +351,11 @@ export class DocumentService {
     return this.http.post<PaymentsResponse>(`${this.base}/${id}/payments`, data);
   }
   /** Buchung stornieren (nie löschen); der Grund ist Pflicht. */
+  /** „Stornieren und neu“: storniert den Auftrag mit seinen Fahrtaufträgen; zurück kommt der neue Entwurf */
+  restart(id: string, reason: string) {
+    return this.http.post<{ id: string }>(`${this.base}/${id}/restart`, { reason });
+  }
+
   cancelPayment(id: string, paymentId: string, reason: string) {
     return this.http.post<PaymentsResponse>(`${this.base}/${id}/payments/${paymentId}/cancel`, { reason });
   }

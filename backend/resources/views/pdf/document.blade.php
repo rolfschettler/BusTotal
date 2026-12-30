@@ -170,6 +170,9 @@
 @if (filled($doc->subject))
     <div style="font-weight: bold; margin-bottom: 3mm">{{ $doc->subject }}</div>
 @endif
+@if ($doc->restarts)
+    <div style="margin-bottom: 3mm">Diese {{ $type->label() }} ersetzt {{ $doc->restarts->number }} vom {{ $date($doc->restarts->document_date) }}. {{ $doc->restarts->number }} gilt nicht mehr.</div>
+@endif
 @if (filled($doc->intro_text))
     <div>{!! nl2br(e($doc->intro_text)) !!}</div>
 @endif

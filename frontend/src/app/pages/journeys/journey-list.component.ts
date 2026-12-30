@@ -64,7 +64,7 @@ export class JourneyListComponent implements OnInit {
 
   canAddSection(j: JourneyRow): boolean {
     return !j.process.fixed_price && j.state === 'laufend' && j.sections_count > 0 && !isOver(j)
-      && !j.process.documents.some((d) => d.type === 'rechnung' && !d.cancelled)
+      && !j.process.documents.some((d) => !d.cancelled && (d.type === 'rechnung' || (d.type === 'auftragsbestaetigung' && d.status === 'festgeschrieben')))
       && !j.process.trip_orders.some((o) => o.status === 'erledigt' && !o.cancelled);
   }
 

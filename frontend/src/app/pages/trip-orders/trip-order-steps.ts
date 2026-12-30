@@ -11,11 +11,12 @@ export const TRIP_ORDER_STEPS = [
   { value: 'erledigt', label: 'Rückerfasst' },
 ] as const;
 
-type StepOrder = Pick<TripOrder, 'status' | 'number' | 'cancelled_at'>;
+type StepOrder = Pick<TripOrder, 'status' | 'number' | 'cancelled_at' | 'voided'>;
 type ActionOrder = StepOrder & Pick<TripOrder, 'id' | 'date_from' | 'next_step'> & Partial<Pick<TripOrder, 'missing_text' | 'changed_at' | 'date_to' | 'invoice' | 'invoice_from'>>;
 
 /** Was als Nächstes zu tun ist, in einem Satz. `missing`: auf der Rückerfassung das, was zum Abschließen noch fehlt. */
 export function nextStepText(o: StepOrder, missing: string[] | null = null): string {
+  if (o.voided) return 'Hier ist nichts mehr zu tun. Die neuen Fahrtaufträge stehen auf der Reise.';
   if (o.cancelled_at) return 'Die Fahrt findet nicht statt.';
   if (missing) {
     return missing.length

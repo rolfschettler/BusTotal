@@ -268,6 +268,7 @@ Route::middleware(['no-maintenance', 'auth:sanctum', 'account.ok'])->group(funct
         Route::delete('/{document}', [DocumentController::class, 'destroy']);
         // Rechnungen nur Admin und Buchhaltung (geprüft im Controller)
         Route::post('/{document}/finalize', [DocumentController::class, 'finalize']);
+        Route::post('/{document}/restart', [DocumentController::class, 'restart'])->middleware('role:admin,disponent');
         Route::post('/{document}/convert', [DocumentController::class, 'convert']);
         Route::post('/{document}/trip-lines', [DocumentController::class, 'takeTripLine']);
         Route::get('/{document}/payments', [DocumentPaymentController::class, 'index']);

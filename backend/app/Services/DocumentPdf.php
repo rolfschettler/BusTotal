@@ -54,7 +54,7 @@ class DocumentPdf
     /** Das HTML, aus dem das PDF entsteht (getrennt, damit es sich ohne PDF-Lesegerät prüfen lässt). */
     public function html(Document $document): string
     {
-        $document->load(['lines', 'customer', 'source:id,type,number', 'cancelledBy:id,number']);
+        $document->load(['lines', 'customer', 'source:id,type,number', 'cancelledBy:id,number', 'restarts']);
         $company = CompanySetting::current();
         $isDraft = $document->isDraft();
 

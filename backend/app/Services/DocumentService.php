@@ -4,11 +4,13 @@ namespace App\Services;
 
 use App\Enums\DocumentStatus;
 use App\Enums\DocumentType;
+use App\Enums\TripOrderStatus;
 use App\Models\AuditLog;
 use App\Models\CompanySetting;
 use App\Models\Customer;
 use App\Models\Document;
 use App\Models\JourneySection;
+use App\Models\TripOrder;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -141,6 +143,9 @@ class DocumentService
         DB::transaction(function () use ($document) {
             // Das Protokoll schreibt das Modell selbst (Auditable).
             $locked = $this->lockDraft($document);
+            if ($old = $locked->restarts) {
+                $this->fail("Dieser Entwurf tritt an die Stelle von {$old->number}, der Auftrag ist schon storniert. Findet die Fahrt nicht statt, nehmen Sie auf der Reise „Reise absagen“.");
+            }
             $this->regularTrips->releaseDraft($locked);
             $locked->delete();
             // Ein gelöschter erster Entwurf nimmt seine Reise mit, wenn sonst kein Beleg dazugehört.
@@ -179,8 +184,9 @@ class DocumentService
             if ($document->type === DocumentType::Anzahlung && ($invoice = $this->finalizedInvoice($document))) {
                 $errors[] = "Der Auftrag ist schon abgerechnet (Rechnung {$invoice->number}). Bitte diesen Entwurf löschen.";
             }
-            if ($document->type === DocumentType::Auftragsbestaetigung && $this->validOrder($document->journey_id) !== null) {
-                array_push($errors, ...$this->changeProblems($document->journey_id));
+            // Was zugesagt ist, steht fest: Ein zweiter Auftrag entsteht nur, wenn der erste storniert ist.
+            if ($document->type === DocumentType::Auftragsbestaetigung && ($valid = $this->validOrder($document->journey_id))) {
+                $errors[] = "Zu dieser Reise gilt schon der Auftrag {$valid->number}. Soll sich etwas ändern, nehmen Sie dort „Stornieren und neu“ und löschen diesen Entwurf.";
             }
             // Erst erfassen, dann abrechnen; ohne diese Angaben ist eine ausdrückliche Entscheidung.
             array_push($errors, ...$this->tripBilling->required($document));
@@ -228,13 +234,13 @@ class DocumentService
             $this->tripBilling->bill($document);
             $this->regularTrips->bill($document);
 
-            // Je Reise gilt ein Angebot und eine Auftragsbestätigung: Der neue Beleg ersetzt den alten.
-            if (in_array($document->type, self::CARRIES_JOURNEY, true)) {
+            // Je Reise gilt ein Angebot: Das neue ersetzt das alte.
+            if ($document->type === DocumentType::Angebot) {
                 Document::where('journey_id', $document->journey_id)->where('type', $document->type)->where('id', '!=', $document->id)
                     ->where('status', DocumentStatus::Festgeschrieben)->valid()->get()
                     ->each(fn (Document $old) => $old->forceFill(['replaced_by_id' => $document->id])->save());
             }
-            // Mit der Auftragsbestätigung entstehen die Fahrtaufträge (einer je Bus) oder werden angepasst; scheitert das, bleibt der Beleg Entwurf.
+            // Mit der Auftragsbestätigung entstehen die Fahrtaufträge (einer je Bus); scheitert das, bleibt der Beleg Entwurf.
             $this->tripOrders->apply($document);
 
             return $document;
@@ -374,7 +380,8 @@ class DocumentService
                 $this->fail("Aus {$source->type->label()} kann kein(e) {$target->label()} erstellt werden.");
             }
             if ($source->replaced_by_id !== null) {
-                $this->fail("{$source->number} wurde durch {$source->replacedBy->number} ersetzt. Bitte dort weitermachen.");
+                $new = $source->replacedBy->number ?? 'einen neuen Entwurf';
+                $this->fail("{$source->number} gilt nicht mehr und wurde durch $new ersetzt. Bitte dort weitermachen.");
             }
             if (Document::where('journey_id', $source->journey_id)->where('type', $source->type)->where('status', DocumentStatus::Entwurf)->exists()) {
                 $this->fail("Zu dieser Reise gibt es eine neuere Fassung von {$source->type->label()} als Entwurf. Bitte diesen Entwurf zuerst festschreiben oder löschen.");
@@ -398,21 +405,71 @@ class DocumentService
     }
 
     /**
-     * „Neues Angebot“ oder „Auftrag ändern“: derselbe Beleg noch einmal als Entwurf. Er ersetzt den alten erst mit dem Festschreiben.
+     * „Neues Angebot“: dasselbe Angebot noch einmal als Entwurf. Es ersetzt das alte erst mit dem Festschreiben.
      * Positionen entfernter Strecken fallen weg.
      */
     public function revise(Document $source): Document
     {
         return DB::transaction(function () use ($source) {
             $source = Document::lockForUpdate()->findOrFail($source->id);
-            if ($source->type === DocumentType::Auftragsbestaetigung && ($problems = $this->changeProblems($source->journey_id)) !== []) {
-                $this->fail($problems[0]);
+            if ($source->type !== DocumentType::Angebot) {
+                $this->fail(self::promised($source));
             }
             $gone = JourneySection::onlyTrashed()->where('journey_id', $source->journey_id)->pluck('id')->all();
             $lines = array_values(array_filter($this->copyLines($source), fn (array $l) => ! in_array($l['journey_section_id'], $gone, true)));
 
             return $this->copy($source, $source->type, $source->source_id, $lines);
         });
+    }
+
+    /** Warum sich an einem zugesagten Auftrag nichts mehr ändern lässt, mit dem Weg zur Lösung */
+    public static function promised(Document $order): string
+    {
+        return "Der Kunde hat zugesagt, der Auftrag {$order->number} ist fest. Ändert sich Ort, Tag, Bus oder Preis, nehmen Sie „Stornieren und neu“.";
+    }
+
+    /**
+     * „Stornieren und neu“, der einzige Weg, Zugesagtes zu ändern: Der Auftrag und seine Fahrtaufträge gelten sofort nicht mehr, Busse und
+     * Fahrer sind frei. An seine Stelle tritt ein Entwurf mit denselben Angaben. Der Vorgang bleibt derselbe, deshalb zieht die spätere
+     * Rechnung auch eine Anzahlung ab, die zum alten Auftrag gestellt wurde.
+     */
+    public function restart(Document $order, string $reason): Document
+    {
+        return DB::transaction(function () use ($order, $reason) {
+            // Erst die Reise sperren, wie beim Absagen: Beides zugleich geht nicht
+            $this->journeys->assertActive($order->journey_id, 'document');
+            $order = Document::lockForUpdate()->findOrFail($order->id);
+            if ($order->type !== DocumentType::Auftragsbestaetigung || $order->isDraft()) {
+                $this->fail('Nur ein festgeschriebener Auftrag lässt sich stornieren und neu anlegen.');
+            }
+            if ($order->isVoid()) {
+                $this->fail("{$order->number} ist schon storniert.");
+            }
+            if ($problem = $this->restartProblem($order->journey_id)) {
+                $this->fail($problem);
+            }
+
+            $new = $this->copy($order, $order->type, $order->source_id, $this->copyLines($order));
+            $order->forceFill(['replaced_by_id' => $new->id, 'cancel_reason' => trim($reason)])->save();
+            $trips = TripOrder::where('journey_id', $order->journey_id)->whereNull('cancelled_at')->lockForUpdate()->get();
+            foreach ($trips as $trip) {
+                // Der stornierte Auftrag steht am Fahrtauftrag, damit er mit einer zurückgenommenen Absage nicht wieder auflebt
+                $trip->forceFill(['cancelled_at' => now(), 'document_id' => $order->id])->save();
+            }
+            AuditLog::record('cancelled', $order, null, ['reason' => trim($reason), 'replaced_by_id' => $new->id, 'trip_orders' => $trips->pluck('id')->all()]);
+
+            return $new;
+        });
+    }
+
+    /** Was „Stornieren und neu“ entgegensteht: eine Rechnung oder eine rückerfasste Fahrt. Beides muss zuerst zurückgenommen werden. */
+    public function restartProblem(string $journeyId): ?string
+    {
+        $done = fn () => TripOrder::where('journey_id', $journeyId)->whereNull('cancelled_at')
+            ->where(fn ($w) => $w->where('status', TripOrderStatus::Erledigt->value)->orWhere('billing_status', 'abgerechnet'))->exists();
+
+        return $this->changeProblems($journeyId)[0]
+            ?? ($done() ? 'Die Fahrt ist schon rückerfasst. Für eine Änderung am Auftrag bitte zuerst im Fahrtauftrag die Rückerfassung zurücknehmen.' : null);
     }
 
     /**

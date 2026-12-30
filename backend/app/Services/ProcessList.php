@@ -232,7 +232,7 @@ class ProcessList
             ->orderBy('contacted_on')->orderBy('created_at')->orderBy('id')->get()->keyBy('document_id');
         $byProcess = $documents->groupBy(fn (Document $d) => $d->journey_id ?? $members[$d->id]);
 
-        $orders = TripOrder::with(['vehicle', 'driver', 'driver2'])->whereIn('journey_id', $journeyIds)
+        $orders = TripOrder::with(['vehicle', 'driver', 'driver2'])->notVoided()->whereIn('journey_id', $journeyIds)
             ->orderBy('date_from')->orderBy('bus_no')->orderBy('number')->get()->groupBy('journey_id');
 
         $customers = Customer::withTrashed()->whereIn('id', $heads->pluck('customer_id')->filter())
@@ -268,7 +268,7 @@ class ProcessList
                 'fixed_price' => (bool) $journey?->sections->contains(fn ($s) => $s->isFixedPrice()),
                 'documents' => $docs->map(fn (Document $d) => [
                     'id' => $d->id, 'type' => $d->type->value, 'number' => $d->number, 'status' => $d->status->value,
-                    'cancelled' => $d->isVoid(), 'replaced' => $d->replaced_by_id !== null, 'subject' => $d->subject,
+                    'cancelled' => $d->isVoid(), 'replaced' => $d->isReplaced(), 'subject' => $d->subject,
                     'document_date' => $d->document_date?->toDateString(), 'gross_total' => $d->gross_total,
                     'due_date' => $d->due_date?->toDateString(),
                     'payment' => $this->payments->summary($d, $paid[$d->id] ?? 0, $settled),

@@ -50,7 +50,7 @@ Diese Seite zeigt, was {{app}} für Ihr Busunternehmen leistet: **von der Streck
 - **Vorgangsliste:** Eine Zeile je Fahrt mit Angebot, Auftrag, Fahrtauftrag, Rechnung und dem nächsten Schritt nebeneinander. Suche nach Kunde, Fahrtziel (auch Zwischenhalte) und Nummer, Filter nach Abfahrtsdatum, nächste Abfahrt zuerst. Siehe [Vorgänge](/hilfe/belege#vorgaenge).
 - **Reisen und Tour-Archiv als Listen:** Alle Reisen mit Stand und Betrag, abgeleitet aus den Belegen, und alle gespeicherten Touren mit Suche, Öffnen in der Streckenplanung und Löschen. Siehe [Die Liste der Reisen](/hilfe/belege#reisen) und [Das Tour-Archiv als Liste](/hilfe/strecken#tour-archiv-liste).
 - **Ein klarer Ablauf für jede Fahrt:** Reise und Belege zeigen dieselbe Leiste von den Strecken bis zur Zahlung und genau einen nächsten Schritt. Siehe [So entstehen die Belege](/hilfe/start#belegkette).
-- **Neues Angebot und geänderter Auftrag:** Ein Bus mehr, ein anderer Tag, ein Ausflug dazu: Die neue Fassung ersetzt die alte, die Fahrtaufträge ziehen nach, Bus und Fahrer bleiben eingeteilt. Siehe [Wenn sich etwas ändert](/hilfe/belege#aendern).
+- **Neues Angebot, Auftrag stornieren und neu:** Ein Bus mehr, ein anderer Tag, ein anderes Ziel: Ein neues Angebot ersetzt das alte. Ein zugesagter Auftrag wird mit einer Taste storniert und mit denselben Angaben neu angelegt, Busse und Fahrer sind sofort frei, die Anzahlung bleibt erhalten. Siehe [Wenn sich etwas ändert](/hilfe/belege#aendern).
 - **Fahrzeugtyp und Anzahl statt Fahrzeug:** Sie planen mit „Doppeldecker“ oder „Kleinbus“ und der Zahl der Busse. Das konkrete Fahrzeug wählt der Disponent kurz vor der Fahrt. Der Typ bestimmt die Preise im Angebot.
 
 

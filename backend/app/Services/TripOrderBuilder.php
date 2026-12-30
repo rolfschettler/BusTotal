@@ -400,7 +400,7 @@ class TripOrderBuilder
     /** @return Collection<int, TripOrderLeg> */
     private function legsOf(Journey $journey): Collection
     {
-        return TripOrderLeg::whereHas('order', fn ($q) => $q->where('journey_id', $journey->id))->get();
+        return TripOrderLeg::whereHas('order', fn ($q) => $q->where('journey_id', $journey->id)->whereNull('cancelled_at'))->get();
     }
 
     private function slot(mixed $type, int $bus): string

@@ -204,4 +204,113 @@ class FixedPriceTripTest extends TestCase
         $this->putJson("/api/documents/$quote", ['pickup_place' => ''] + $body)->assertOk();
         $this->postJson("/api/documents/$quote/finalize")->assertUnprocessable()->assertJsonValidationErrors('pickup_place');
     }
+
+    /** „Stornieren und neu“: statt einem Bus zwei, einen Tag später, 1.800 statt 1.000 Euro. Liefert den neuen Auftrag. */
+    private function restart(string $order): string
+    {
+        $new = $this->postJson("/api/documents/$order/restart", ['reason' => 'Kunde braucht zwei Busse'])->assertCreated()->json();
+        $lines = [['title' => $new['lines'][0]['title'], 'description' => $new['lines'][0]['description'], 'quantity' => 1, 'unit' => 'Stk', 'unit_price' => 1800, 'tax_rate' => 19, 'trip_kind' => 'gelegenheit',
+            'journey_section_id' => $new['lines'][0]['journey_section_id']]];
+        $this->putJson("/api/documents/{$new['id']}", ['customer_id' => $this->customer->id, 'subject' => $new['subject'], 'service_date_from' => '2027-02-11', 'service_date_to' => '2027-02-11', 'lines' => $lines,
+            'pickup_place' => 'Schulhof', 'destination' => 'Ulm', 'one_way' => false, 'abroad' => false, 'vehicle_type' => 'reisebus', 'buses' => 2])->assertOk();
+        $this->postJson("/api/documents/{$new['id']}/finalize")->assertOk();
+
+        return $new['id'];
+    }
+
+    private function advance(string $order): string
+    {
+        $id = $this->postJson("/api/documents/$order/convert", ['type' => 'anzahlung', 'percent' => 30])->assertCreated()->json('id');
+        $this->postJson("/api/documents/$id/finalize")->assertOk();
+
+        return $id;
+    }
+
+    public function test_stornieren_und_neu_ohne_anzahlung_bis_zur_bezahlten_rechnung(): void
+    {
+        $trip = $this->start();
+        $this->dispatchOrder($trip['trip_order_ids'][0]);
+        $this->postJson("/api/documents/{$trip['document_id']}/restart", ['reason' => ''])->assertUnprocessable()->assertJsonValidationErrors('reason');
+        $old = Document::findOrFail($trip['document_id']);
+        $new = $this->restart($old->id);
+
+        // Beide verweisen aufeinander, der alte Fahrtauftrag gilt nicht mehr
+        $this->getJson("/api/documents/{$old->id}")->assertJsonPath('replaced_by.id', $new)->assertJsonPath('cancel_reason', 'Kunde braucht zwei Busse');
+        $this->getJson("/api/documents/$new")->assertJsonPath('restarts.number', $old->number);
+        $html = app(\App\Services\DocumentPdf::class)->html(Document::findOrFail($new));
+        $this->assertStringContainsString("ersetzt {$old->number}", $html);
+        $this->getJson("/api/trip-orders/{$trip['trip_order_ids'][0]}")->assertJsonPath('status_label', 'Storniert')->assertJsonPath('voided.number', $old->number);
+        $this->assertStringContainsString('STORNIERT', app(TripOrderPdf::class)->html(TripOrder::findOrFail($trip['trip_order_ids'][0])));
+        $detail = $this->getJson("/api/journeys/{$old->journey_id}")->json();
+        $this->assertSame([2, 0], [$detail['trip_orders']['count'], $detail['trip_orders']['cancelled']]);
+        $this->postJson("/api/documents/{$old->id}/convert", ['type' => 'rechnung'])->assertUnprocessable();
+        $this->postJson("/api/documents/{$old->id}/restart", ['reason' => 'Noch einmal'])->assertUnprocessable();
+
+        // Bus und Fahrer des alten Auftrags sind an seinem Tag frei
+        $free = $this->getJson('/api/trip-orders/availability?from=2027-02-10')->assertOk()->json();
+        $this->assertSame([[], []], [$free['vehicles'], $free['drivers']]);
+
+        $orders = TripOrder::whereNull('cancelled_at')->orderBy('bus_no')->get();
+        $this->assertSame([[1, '2027-02-11'], [2, '2027-02-11']], $orders->map(fn ($o) => [$o->bus_no, $o->date_from->toDateString()])->all());
+        $orders->each(fn ($o) => $this->dispatchOrder($o->id));
+        $this->travelTo(Carbon::parse('2027-02-12 10:00', 'Europe/Berlin'));
+        $orders->each(fn ($o) => $this->report($o->id)->assertOk());
+        $invoice = $this->invoice($new);
+        $this->postJson("/api/documents/$invoice/finalize")->assertOk()->assertJsonPath('net_total', '1800.00')->assertJsonPath('payable_total', '2142.00');
+        $this->pay($invoice);
+    }
+
+    public function test_stornieren_und_neu_zieht_die_bezahlte_anzahlung_einmal_ab(): void
+    {
+        $order = $this->start()['document_id'];
+        $advance = $this->advance($order);
+        $this->pay($advance);
+        $new = $this->restart($order);
+        // Eine zweite Anzahlung gibt es nicht
+        $this->postJson("/api/documents/$new/convert", ['type' => 'anzahlung', 'percent' => 30])->assertUnprocessable();
+
+        $this->travelTo(Carbon::parse('2027-02-12 10:00', 'Europe/Berlin'));
+        $invoice = $this->invoice($new);
+        // 2.142,00 brutto minus 30 % von 1.190,00
+        $this->postJson("/api/documents/$invoice/finalize", ['without_trip_values' => true])->assertOk()
+            ->assertJsonPath('gross_total', '2142.00')->assertJsonPath('deduction_gross', '357.00')->assertJsonPath('payable_total', '1785.00');
+        $this->pay($invoice);
+    }
+
+    public function test_stornieren_und_neu_mit_offener_anzahlung(): void
+    {
+        $order = $this->start()['document_id'];
+        $advance = $this->advance($order);
+        $new = $this->restart($order);
+
+        $this->travelTo(Carbon::parse('2027-02-12 10:00', 'Europe/Berlin'));
+        $invoice = $this->invoice($new);
+        $this->assertCount(1, $this->getJson("/api/documents/$invoice")->json('advance_check.open'));
+        $this->postJson("/api/documents/$invoice/finalize", ['without_trip_values' => true])->assertUnprocessable()->assertJsonValidationErrors('advance');
+        // Nicht mehr gewollt: Anzahlung storniert, die Rechnung geht über alles
+        $this->postJson("/api/documents/$advance/cancel")->assertCreated();
+        $this->postJson("/api/documents/$invoice/finalize", ['without_trip_values' => true])->assertOk()->assertJsonPath('payable_total', '2142.00');
+        $this->pay($invoice);
+    }
+
+    public function test_der_neue_entwurf_bleibt_und_die_absage_belebt_stornierte_fahrtauftraege_nicht_wieder(): void
+    {
+        $trip = $this->start();
+        $journey = Document::findOrFail($trip['document_id'])->journey_id;
+        $new = $this->postJson("/api/documents/{$trip['document_id']}/restart", ['reason' => 'Anderer Tag'])->assertCreated()->json('id');
+        $this->deleteJson("/api/documents/$new")->assertUnprocessable()->assertJsonPath('errors.document.0', fn ($m) => str_contains($m, 'Reise absagen'));
+        $this->postJson("/api/documents/$new/finalize")->assertOk();
+
+        $this->postJson("/api/journeys/$journey/cancel", ['date' => '2027-02-01', 'reason' => 'Findet nicht statt'])->assertOk();
+        $this->postJson("/api/journeys/$journey/reactivate")->assertOk()->assertJsonPath('trip_orders.count', 1);
+        $this->assertNotNull(TripOrder::findOrFail($trip['trip_order_ids'][0])->cancelled_at);
+        $this->assertSame(1, TripOrder::whereNull('cancelled_at')->count());
+    }
+
+    public function test_stornieren_und_neu_nur_fuer_die_planung(): void
+    {
+        $order = $this->start()['document_id'];
+        $this->actingAs(User::factory()->create(['role' => Role::Buchhaltung]), 'sanctum');
+        $this->postJson("/api/documents/$order/restart", ['reason' => 'Anderer Tag'])->assertForbidden();
+    }
 }

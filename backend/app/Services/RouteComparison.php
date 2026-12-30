@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\DocumentType;
 use App\Enums\SectionKind;
 use App\Enums\TripOrderStatus;
 use App\Models\Document;
@@ -50,7 +51,10 @@ class RouteComparison
                 continue;
             }
             if ($section->isByHand()) {
-                $out[] = $item('nicht_geplant', $section->title);
+                // Nach der Zusage lässt sich keine Strecke mehr planen
+                if ($document->isDraft() || $document->type === DocumentType::Angebot) {
+                    $out[] = $item('nicht_geplant', $section->title);
+                }
 
                 continue;
             }

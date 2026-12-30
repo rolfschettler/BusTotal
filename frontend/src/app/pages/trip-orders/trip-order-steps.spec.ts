@@ -13,6 +13,7 @@ describe('Ablauf des Fahrtauftrags', () => {
     expect(nextStepText(order({ status: 'ausgegeben', number: 'FA-2026-00001' }))).toContain('Rückerfassung');
     expect(nextStepText(order({}), ['km-Stand am Ende (letzte Zeile)'])).toContain('Stern');
     expect(nextStepText(order({ cancelled_at: '2026-11-26T10:00:00Z' }))).toContain('findet nicht statt');
+    expect(nextStepText(order({ cancelled_at: '2026-11-26T10:00:00Z', voided: { number: 'AB-1', reason: 'Anderer Tag' } }))).toContain('auf der Reise');
   });
 
   it('folgt dem Schritt, den der Server nennt, und speichert vorher', () => {

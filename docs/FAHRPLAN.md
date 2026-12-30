@@ -343,7 +343,7 @@ Ersetzt die Umbauten vom selben Tag (Aufträge je Strecke, gemeinsame Einteilung
 - [x] Fahrerblatt und Rückerfassung mit einem Abschnitt je Strecke. Kilometer zwischen zwei Strecken zählen nicht zur Beförderung.
 - [x] Angebot und Auftragsbestätigung von Hand bekommen eine Reise mit einer Strecke. Ohne Reise gibt es nur Rechnungen ohne Fahrt und Monatsrechnungen.
 - [x] Ein Ablaufbalken (`journey-line.ts`) und ein nächster Schritt (`journey-step.ts`) für Reise und Belege; `document-chain.ts` und `document-line.ts` entfallen.
-- [x] „Neues Angebot“ und „Auftrag ändern“ (`DocumentService::revise`, `JourneyPlanner`): Die neue Fassung ersetzt mit dem Festschreiben die alte, die Fahrtaufträge ziehen nach.
+- [x] „Neues Angebot“ und „Auftrag ändern“ (`DocumentService::revise`, `JourneyPlanner`): Die neue Fassung ersetzt mit dem Festschreiben die alte, die Fahrtaufträge ziehen nach. (Beim Auftrag am 2026-12-30 ersetzt durch „Stornieren und neu“, siehe `PLAN-ABLAUF.md` Schritt 2.)
 - [x] Der Disponent darf Angebot und Auftragsbestätigung festschreiben, Rechnungen weiterhin nur Administrator und Buchhaltung.
 - [x] Lehnt der Kunde das Angebot ab, ist die Reise abgeschlossen; ein neuer Kontakt öffnet sie wieder.
 - [x] Ortsnamen in Bezeichnungen: `App\Support\PlaceName` und `cityOf` in `route-planning-view.ts` gleich halten.

@@ -113,6 +113,10 @@ class JourneyController extends Controller
             'customer_id' => ['nullable', 'uuid', 'exists:customers,id'],
         ], $this->titleMessages());
 
+        // Der Auftrag ist diesem Kunden zugesagt
+        if (array_key_exists('customer_id', $data) && $data['customer_id'] !== $journey->customer_id && ($order = $this->documents->validOrder($journey->id))) {
+            throw ValidationException::withMessages(['customer_id' => ["Der Auftrag {$order->number} ist festgeschrieben, der Kunde steht damit fest. Für einen anderen Kunden nehmen Sie „Stornieren und neu“."]]);
+        }
         $journey->update(['title' => trim($data['title'])] + (array_key_exists('customer_id', $data) ? ['customer_id' => $data['customer_id']] : []));
 
         return response()->json($this->payload($journey->fresh()));

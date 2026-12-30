@@ -47,7 +47,7 @@ class TripOrderController extends Controller
 
         $query = TripOrder::query()
             ->select('trip_orders.*')
-            ->with(['customer:id,customer_number,company_name,first_name,last_name,postal_code,city', 'vehicle', 'driver', 'driver2', 'legs'])
+            ->with(['customer:id,customer_number,company_name,first_name,last_name,postal_code,city', 'vehicle', 'driver', 'driver2', 'legs', 'document'])
             ->leftJoin('customers as c', 'c.id', '=', 'trip_orders.customer_id');
 
         $role = $request->user()->role;
@@ -302,9 +302,11 @@ class TripOrderController extends Controller
     /** @return array<string, mixed> */
     private function present(TripOrder $order, bool $detail): array
     {
-        $order->loadMissing(['customer', 'vehicle', 'driver', 'driver2', ...($detail ? ['legs.boardings'] : ['legs'])]);
+        $order->loadMissing(['customer', 'vehicle', 'driver', 'driver2', 'document', ...($detail ? ['legs.boardings'] : ['legs'])]);
         $out = $order->toArray();
-        $out['status_label'] = $order->isCancelled() ? 'Abgesagt' : $order->status->label();
+        unset($out['document']);
+        $out['status_label'] = $order->statusLabel();
+        $out['voided'] = $order->isVoided() ? ['number' => $order->document->number, 'reason' => $order->document->cancel_reason] : null;
         $out['destination'] = $order->destinationText();
         $out['vehicle_type_label'] = $order->vehicle_type?->label();
         $out['legs'] = $order->legs->map(fn (TripOrderLeg $l) => $detail

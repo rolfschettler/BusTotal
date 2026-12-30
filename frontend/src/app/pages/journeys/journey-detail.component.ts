@@ -17,6 +17,7 @@ import { CustomerPickerComponent, PickedCustomer } from '../../shared/customer-p
 import { RouteLineComponent } from '../../shared/route-line.component';
 import { formatDuration } from '../route-planning/route-planning-view';
 import { formatAmount } from '../documents/document-calc';
+import { OrderRestartModalComponent } from '../documents/order-restart-modal.component';
 import { JourneyCancelModalComponent } from './journey-cancel-modal.component';
 import { journeyLine } from './journey-line';
 import { isOver, StepAction, journeyStep, replacedBy } from './journey-step';
@@ -36,7 +37,7 @@ const STATE_LABELS: Record<SectionState, string> = { neu: 'neu', geaendert: 'ge�
 /**
  * Die Reise: Hier plant man sie Schritt für Schritt. Name und Kunde ändern, Strecken hinzufügen, ändern und entfernen
  * (Hinfahrt, Fahrten vor Ort, Rückfahrt) und aus ihnen das Angebot erstellen. Ändert man später eine Strecke, gleicht
- * „Angebot aktualisieren“ die Positionen dieser Strecke im Entwurf ab; nach dem Festschreiben heißt es „Neues Angebot“ oder „Auftrag ändern“. Dazu die Belege und der nächste Schritt.
+ * „Angebot aktualisieren“ die Positionen dieser Strecke im Entwurf ab; nach dem Festschreiben heißt es „Neues Angebot“, nach der Zusage „Stornieren und neu“. Dazu die Belege und der nächste Schritt.
  */
 @Component({
   selector: 'app-journey-detail',
@@ -70,13 +71,10 @@ export class JourneyDetailComponent implements OnInit {
   /** Strecken und Angebot ändern: nur mit Berechtigung und solange die Reise nicht abgesagt ist. */
   canChange = computed(() => this.canPlan() && !this.cancelled());
 
-  /** Warum sich die Strecken nicht mehr ändern lassen (Rechnung, Rückerfassung); steht einmal da, die Tasten dazu fehlen dann. */
+  /** Warum sich die Strecken nicht mehr ändern lassen (Zusage, Rechnung, Rückerfassung); steht einmal da, die Tasten dazu fehlen dann. */
   locked = computed(() => (this.canChange() ? (this.journey()?.quote.locked ?? null) : null));
 
-  /** Nach Rechnung oder Rückerfassung käme eine Änderung nirgends an: Der Server sagt je Strecke, ob sie noch geht. */
-  canEditSection(id: string): boolean {
-    return this.canChange() && this.journey()?.quote.sections.find((s) => s.id === id)?.editable !== false;
-  }
+  canEditSection = computed(() => this.canChange() && !this.locked());
 
   /** Die einzige Strecke eines festgeschriebenen Belegs bleibt: Findet die Reise nicht statt, wird sie abgesagt. */
   canRemoveSection(id: string): boolean {
@@ -290,7 +288,7 @@ export class JourneyDetailComponent implements OnInit {
     const ok = await this.confirm.ask({
       title: 'Strecke entfernen',
       message: j.quote.issued_id && !j.quote.draft_id && this.stateOf(s.id) !== 'neu'
-        ? `Die Strecke „${s.title}“ aus der Reise entfernen? Der festgeschriebene Beleg nennt sie weiter, bis Sie ${j.quote.issued_type === 'angebot' ? 'ein neues Angebot erstellen' : 'den Auftrag ändern'}.`
+        ? `Die Strecke „${s.title}“ aus der Reise entfernen? Der festgeschriebene Beleg nennt sie weiter, bis Sie ein neues Angebot erstellen.`
         : inDraft
         ? `Die Strecke „${s.title}“ aus der Reise und aus dem Entwurf entfernen?`
         : `Die Strecke „${s.title}“ aus der Reise entfernen?`,
@@ -340,7 +338,6 @@ export class JourneyDetailComponent implements OnInit {
   quoteLabel(): string {
     const q = this.journey()?.quote;
     if (q?.action === 'new_offer') return 'Neues Angebot';
-    if (q?.action === 'change_order') return 'Auftrag ändern';
     return q?.draft_type === 'auftragsbestaetigung' ? 'Auftrag aktualisieren' : 'Angebot aktualisieren';
   }
 
@@ -390,10 +387,20 @@ export class JourneyDetailComponent implements OnInit {
   /** „Weitere Strecke“ oben rechts. Fehlt noch die erste, ist sie der nächste Schritt und steht im Kasten. Nach der Fahrt entfällt sie. */
   canAddSection = computed(() => this.canChange() && !isOver(this.journey()!) && !this.journey()?.quote.locked && (!!this.journey()?.sections.length || !!this.journey()?.documents.length));
 
-  /** Eine neue Fassung ist möglich, ohne dass sich Strecken geändert haben (etwa für einen anderen Preis). */
+  /** „Stornieren und neu“: der Weg, einen zugesagten Auftrag zu ändern */
+  canRestart = computed(() => this.canPlan() && this.journey()?.quote.action === 'restart');
+
+  async restart() {
+    const j = this.journey();
+    if (!j || this.busy()) return;
+    const id = await OrderRestartModalComponent.ask(this.modals, j.quote.issued_id!, j);
+    if (id) void this.router.navigate(['/belege', id]);
+  }
+
+  /** Ein neues Angebot ist möglich, ohne dass sich Strecken geändert haben (etwa für einen anderen Preis). */
   canRevise = computed(() => {
     const q = this.journey()?.quote;
-    return this.canPlan() && (q?.action === 'new_offer' || q?.action === 'change_order') && this.step()?.action?.kind !== 'quote';
+    return this.canPlan() && q?.action === 'new_offer' && this.step()?.action?.kind !== 'quote';
   });
 
   private notify(ok: boolean, text: string) {
