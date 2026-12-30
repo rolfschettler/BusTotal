@@ -100,7 +100,7 @@
     @for (sec of snap.sections; track sec.section_id) {
       <div class="mb-3">
         <div class="fw-semibold">
-          {{ sec.kind_label }}: {{ sec.title }}
+          {{ sec.bus_no && snap.sections.length > 1 ? 'Bus ' + sec.bus_no + ', ' : '' }}{{ sec.kind_label }}: {{ sec.title }}
           @if (sec.vehicles.length) {
             <span class="fw-normal text-body-secondary">
               ·
@@ -111,7 +111,7 @@
         @if (sec.trip; as t) {
           <div>
             <span class="text-body-secondary">Halte:{{ ' ' }}</span>
-            @for (st of t.stops; track $index; let last = $last) {{{ st.label }}@if (st.dwell_minutes > 0) { ({{ st.dwell_minutes }} Min.) }@if (!last) { → }}
+            @for (st of t.stops; track $index; let last = $last) {{{ st.label }}@if (st.dwell_minutes > 0) { ({{ duration(st.dwell_minutes * 60) }}) }@if (!last) { → }}
             @if (t.round_trip) { → zurück zum Start }
           </div>
           <div class="sheet-note">

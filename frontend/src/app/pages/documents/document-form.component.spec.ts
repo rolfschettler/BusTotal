@@ -147,6 +147,18 @@ describe('Beleg bedienen', () => {
       p.http.expectNone('/api/documents/d1/finalize');
     });
 
+    it('Fahrt nach Strecke: Preisart steht fest, ohne gefahrene Kilometer kein Festschreiben', async () => {
+      const base = invoice(null);
+      const p = await open({ ...base, by_route: true, price_mode: 'km', trip_check: { ...base.trip_check!, required: true, by_route: true } } as never);
+      expect(p.root.querySelector('#price_mode')).toBeNull();
+      expect(p.text()).toContain('Nach gefahrenen Kilometern');
+      expect(p.text()).not.toContain('Strecken und Busse ändern Sie');
+      p.ask.and.resolveTo(false);
+      await p.click('Festschreiben');
+      expect(p.ask.calls.mostRecent().args[0].message).toContain('gefahrenen Kilometern');
+      p.http.expectNone('/api/documents/d1/finalize');
+    });
+
     it('rückerfasste Leistungen fehlen: eine Taste übernimmt sie, danach wird normal festgeschrieben', async () => {
       const line = (ref: string, net: string | null) => ({ ref, kind: 'extra', title: ref, detail: '', net, takeable: true, note: null });
       const base = invoice(null);

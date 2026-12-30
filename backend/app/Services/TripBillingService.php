@@ -76,6 +76,15 @@ class TripBillingService
         if ($this->isSplit($taken->keys()->all())) {
             $taken->put('abroad', true);
         }
+        $byRoute = $this->byRoute($invoice);
+        if ($byRoute) {
+            // Es zählt, was gefahren wurde: Steht eine andere Zahl in der Rechnung, fehlt die richtige noch
+            foreach ($items as $item) {
+                if ($item['kind'] === 'km' && abs((float) $lines->firstWhere('id', $item['line_id'])?->quantity - (float) $item['quantity']) >= 0.05) {
+                    $taken->forget($item['ref']);
+                }
+            }
+        }
 
         // Eine Position, deren Eintrag in der Rückerfassung inzwischen geändert wurde, muss das Büro ansehen.
         $known = collect($items)->pluck('ref')->flip();
@@ -87,7 +96,8 @@ class TripBillingService
 
         return [
             // Ohne Rückerfassung lässt sich diese Rechnung nicht festschreiben (siehe required)
-            'required' => JourneySection::where('journey_id', $invoice->journey_id)->where('abroad', true)->exists(),
+            'required' => $byRoute || $this->goesAbroad($invoice),
+            'by_route' => $byRoute,
             'open_orders' => $orders->where('status', '!=', TripOrderStatus::Erledigt)->map(fn (TripOrder $o) => [
                 'id' => $o->id, 'number' => $o->number, 'title' => $o->title, 'bus_no' => $o->bus_no,
                 'status' => $o->status->value, 'date_from' => $o->date_from?->toDateString(),
@@ -99,23 +109,45 @@ class TripBillingService
         ];
     }
 
+    /** Einzelne Fahrt nach Strecke: Abgerechnet wird immer nach gefahrenen Kilometern. */
+    private function byRoute(Document $invoice): bool
+    {
+        return JourneySection::where('journey_id', $invoice->journey_id)->where('pricing', 'strecke')->exists();
+    }
+
+    private function goesAbroad(Document $invoice): bool
+    {
+        return JourneySection::where('journey_id', $invoice->journey_id)->where('abroad', true)->exists();
+    }
+
     /**
-     * Fahrt ins Ausland: Ohne Rückerfassung fehlt der Anteil ohne deutsche Umsatzsteuer. Darüber entscheidet niemand mit einer Rückfrage.
+     * Ohne Rückerfassung fehlen nach Strecke die gefahrenen Kilometer und im Ausland der Anteil ohne deutsche Umsatzsteuer. Darüber
+     * entscheidet niemand mit einer Rückfrage.
      *
      * @return list<string>
      */
     public function required(Document $invoice): array
     {
-        if (! $this->applies($invoice) || ! JourneySection::where('journey_id', $invoice->journey_id)->where('abroad', true)->exists()) {
+        if (! $this->applies($invoice)) {
+            return [];
+        }
+        $byRoute = $this->byRoute($invoice);
+        if (! $byRoute && ! $this->goesAbroad($invoice)) {
             return [];
         }
         $open = $this->orders($invoice)->where('status', '!=', TripOrderStatus::Erledigt)->count();
+        if ($open > 0 && $byRoute) {
+            return [($open === 1 ? 'Ein Fahrtauftrag ist' : "{$open} Fahrtaufträge sind").' noch nicht rückerfasst. Abgerechnet wird nach gefahrenen Kilometern, sie fehlen noch.'];
+        }
         if ($open > 0) {
             return [($open === 1 ? 'Diese Fahrt geht ins Ausland und ist' : "Diese Fahrt geht ins Ausland. {$open} Fahrtaufträge sind").' noch nicht rückerfasst. Ohne die Rückerfassung fehlt der Auslandsanteil für die Umsatzsteuer.'];
         }
-        $split = collect($this->check($invoice)['suggestions'] ?? [])->contains('kind', 'abroad');
+        $kinds = array_column($this->check($invoice)['suggestions'] ?? [], 'kind');
+        if ($byRoute && in_array('km', $kinds, true)) {
+            return ['Die gefahrenen Kilometer stehen noch nicht in der Rechnung. Bitte übernehmen.'];
+        }
 
-        return $split ? ['Der Auslandsanteil steht noch nicht in der Rechnung. Bitte „Fahrt ins Ausland“ übernehmen.'] : [];
+        return in_array('abroad', $kinds, true) ? ['Der Auslandsanteil steht noch nicht in der Rechnung. Bitte „Fahrt ins Ausland“ übernehmen.'] : [];
     }
 
     /**
@@ -150,7 +182,8 @@ class TripBillingService
         if ($item === null) {
             $this->fail('Diesen Vorschlag gibt es nicht mehr. Bitte die Seite neu laden.');
         }
-        if (collect($lines)->contains(fn (array $l) => ($l['source_ref'] ?? null) === $ref)) {
+        $byRoute = $this->byRoute($invoice);
+        if (! ($byRoute && $item['kind'] === 'km') && collect($lines)->contains(fn (array $l) => ($l['source_ref'] ?? null) === $ref)) {
             $this->fail('Das ist schon übernommen.');
         }
         if (! $item['takeable']) {
@@ -163,12 +196,14 @@ class TripBillingService
         if ($item['kind'] === 'km') {
             foreach ($lines as $i => $line) {
                 if ($line['id'] === $item['line_id']) {
+                    // Nochmals übernommen: Der alte Vermerk entfällt
+                    $line['description'] = preg_replace('/( · )?Nach gefahrenen Kilometern: .*$/u', '', (string) $line['description']);
                     $lines[$i] = ['quantity' => $item['quantity'], 'source_ref' => $ref,
                         'description' => trim(($line['description'] ? $line['description'].' · ' : '').$item['line_note'])] + $line;
                 }
             }
 
-            return $lines;
+            return $byRoute ? $this->fillMinimum($lines, $item) : $lines;
         }
 
         $gross = $item['gross'];
@@ -185,6 +220,28 @@ class TripBillingService
             'trip_kind' => $item['trip_kind'], 'journey_section_id' => $item['journey_section_id'],
             'vehicle_type' => $item['vehicle_type'], 'source_ref' => $ref,
         ]];
+    }
+
+    /**
+     * Der Ausgleich zum Mindestpreis füllt nur auf, was die Fahrt nicht selbst einbringt: Sind mehr Kilometer gefahren, wird er kleiner.
+     *
+     * @param  list<array<string, mixed>>  $lines
+     * @return list<array<string, mixed>>
+     */
+    private function fillMinimum(array $lines, array $item): array
+    {
+        foreach ($lines as $i => $line) {
+            if ($line['id'] !== $item['minimum_line_id']) {
+                continue;
+            }
+            if ((float) $item['minimum'] > 0) {
+                $lines[$i]['unit_price'] = $item['minimum'];
+            } else {
+                unset($lines[$i]);
+            }
+        }
+
+        return array_values($lines);
     }
 
     /** Was von den übernommenen Positionen schon bar an den Fahrer bezahlt wurde, als Betrag mit zwei Stellen. */
@@ -394,7 +451,10 @@ class TripBillingService
     {
         $rows = $this->measuredRows($leg);
         if ($rows->count() < 2 || $rows->first()->km === null || $rows->last()->km === null) {
-            return null;
+            // Der Fremdunternehmer nennt nur die Kilometer, leer war dann, was leer geplant ist
+            $driven = $leg->isByRoute() && filled($leg->order->external_company) ? $leg->order->driven_km : null;
+
+            return $driven === null ? null : ['total' => (float) $driven, 'empty' => min((float) ($leg->route['trip']['empty_km'] ?? 0), (float) $driven), 'known' => true];
         }
         $total = (float) ($rows->last()->km - $rows->first()->km);
         $marked = true;
@@ -537,14 +597,21 @@ class TripBillingService
             if ($line->source_ref !== $ref && abs($driven - (float) $line->quantity) < 0.05) {
                 continue;
             }
-            $planned = (float) $line->quantity;
+            // Schon einmal übernommen: Die vereinbarte Menge steht nur noch im Auftrag
+            $agreed = $line->source_ref === $ref ? $invoice->source?->lines()->where('journey_section_id', $first->journey_section_id)->where('unit', 'km')->value('quantity') : null;
+            $planned = (float) ($agreed ?? $line->quantity);
             $difference = round($driven - $planned, 1);
+            // Wie viel sich gegenüber der Rechnung ändert, der Ausgleich zum Mindestpreis eingerechnet
+            $change = ($driven - (float) $line->quantity) * (float) $line->unit_price;
+            $minimum = $first->isByRoute() ? $lines->first(fn (DocumentLine $l) => $l->journey_section_id === $first->journey_section_id && $l->title === 'Mindestpreis-Ausgleich') : null;
+            $fill = $minimum === null ? null : max(0.0, round((float) $minimum->unit_price - $change, 2));
             $items[] = [
+                'minimum_line_id' => $minimum?->id, 'minimum' => $fill === null ? null : number_format($fill, 2, '.', ''),
                 'ref' => $ref, 'kind' => 'km', 'title' => 'Gefahrene Kilometer: '.$first->title,
                 'detail' => "Im Auftrag {$number($planned)} km, gefahren {$number($driven)} km (abrechenbar), Unterschied ".($difference > 0 ? '+' : '').$number($difference).' km',
                 'line_note' => "Nach gefahrenen Kilometern: {$number($driven)} km statt {$number($planned)} km",
                 'line_id' => $line->id, 'quantity' => (string) $driven,
-                'net' => number_format($difference * (float) $line->unit_price, 2, '.', ''), 'gross' => null,
+                'net' => number_format($change + ($fill === null ? 0 : $fill - (float) $minimum->unit_price), 2, '.', ''), 'gross' => null,
                 'tax_rate' => (string) $line->tax_rate, 'cash' => false, 'takeable' => true, 'note' => null,
             ];
         }

@@ -31,6 +31,19 @@ class TripFrameTimesTest extends TestCase
         $this->assertEquals(['starts_at' => '06:00', 'staging_at' => '06:30', 'departure_at' => '06:45', 'arrival_at' => '08:15', 'return_at' => '12:15', 'return_arrival_at' => '13:45', 'ends_at' => '14:15'], $this->times($this->trip()));
     }
 
+    public function test_angefangene_minuten_schieben_die_uhrzeit_nicht_auf_die_naechsten_fuenf(): void
+    {
+        // Der Kartendienst nennt Sekunden: 23 Sekunden mehr Fahrzeit dürfen aus 08:15 nicht 08:20 machen
+        $trip = $this->trip();
+        $trip['legs'][1]['duration_s'] += 23;
+        $trip['elapsed_s'] += 23;
+        $this->assertSame('08:15', $this->times($trip)['arrival_at']);
+        $this->assertSame('12:15', $this->times($trip)['return_at']);
+        $trip['legs'][1]['duration_s'] += 60;
+        $trip['elapsed_s'] += 60;
+        $this->assertSame('08:20', $this->times($trip)['arrival_at']);
+    }
+
     public function test_ohne_aufenthalt_am_ziel_bleibt_die_rueckfahrt_offen(): void
     {
         $trip = $this->trip();

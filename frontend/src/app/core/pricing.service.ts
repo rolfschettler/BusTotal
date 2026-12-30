@@ -59,6 +59,8 @@ export interface TourPayload {
 }
 
 export interface TourFigures {
+  /** Fahrt ins Ausland */
+  abroad?: boolean;
   loaded_km: number;
   empty_km: number;
   drive_s: number;

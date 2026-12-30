@@ -265,7 +265,8 @@ class ProcessList
                     ->flatMap(fn ($s) => [(string) $s->title, ...array_column($s->tour_data['stops'] ?? [], 'label')])
                     ->filter()->unique()->values()->all() : [],
                 'sections_count' => $journey?->sections->count() ?? 0,
-                'fixed_price' => (bool) $journey?->sections->contains(fn ($s) => $s->isFixedPrice()),
+                // Eine einzelne Fahrt bekommt nie eine weitere Strecke
+                'single_trip' => (bool) $journey?->sections->contains(fn ($s) => $s->pricing !== null),
                 'documents' => $docs->map(fn (Document $d) => [
                     'id' => $d->id, 'type' => $d->type->value, 'number' => $d->number, 'status' => $d->status->value,
                     'cancelled' => $d->isVoid(), 'replaced' => $d->isReplaced(), 'subject' => $d->subject,

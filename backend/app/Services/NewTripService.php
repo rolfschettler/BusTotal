@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Enums\DocumentType;
 use App\Enums\TripKind;
 use App\Models\Document;
+use App\Models\Journey;
 use App\Models\PricingSetting;
 use Illuminate\Support\Facades\DB;
 
@@ -14,7 +15,13 @@ use Illuminate\Support\Facades\DB;
  */
 class NewTripService
 {
-    public function __construct(private readonly DocumentService $documents) {}
+    public function __construct(private readonly DocumentService $documents, private readonly JourneyService $journeys) {}
+
+    /** Nach Strecke: Zuerst wird je Bus der Weg geplant, daraus entstehen Preis und Belege. */
+    public function createByRoute(array $data): Journey
+    {
+        return $this->journeys->startByRoute($data);
+    }
 
     /**
      * @param  array{customer_id: string, pickup_place: string, destination: string, date_from: string, date_to: string, one_way: bool, abroad: bool, vehicle_type: string, buses: int, price?: ?string, trip_kind: string, confirmed: bool}  $data

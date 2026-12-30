@@ -69,7 +69,7 @@ class TripKindTest extends TestCase
 
     private function tour(array $override = []): array
     {
-        return array_merge(['loaded_km' => 40, 'empty_km' => 0, 'drive_s' => 3600, 'days' => 1, 'label' => 'Biberach – Ulm'], $override);
+        return array_merge(['loaded_km' => 40, 'empty_km' => 0, 'drive_s' => 3600, 'days' => 1, 'label' => 'Biberach – Ulm', 'vehicle_type' => 'reisebus'], $override);
     }
 
     // ---------- Fahrtart an der Position ----------

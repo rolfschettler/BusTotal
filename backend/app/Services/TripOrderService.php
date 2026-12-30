@@ -203,7 +203,7 @@ class TripOrderService
      */
     private function assertAgreed(TripOrderLeg $leg, int $i): void
     {
-        if (! $leg->isFixedPrice()) {
+        if (! $leg->isAgreed()) {
             return;
         }
         $errors = [];
@@ -222,7 +222,8 @@ class TripOrderService
         if ($to !== null && $end !== null && ($end < $to || $end > Carbon::parse($to)->addDay()->toDateString())) {
             $errors["legs.$i.date_to"] = 'Die Rückkehr am '.Carbon::parse($to)->format('d.m.Y').' ist mit dem Auftrag vereinbart. Der Bus darf an diesem Tag oder am Tag danach zurück sein.';
         }
-        if ($from !== null && $leg->departure_at !== null && $day($leg->departure_at) !== $from) {
+        // Nach Strecke ist der Tag die Abfahrt am Betriebshof: Die Gäste können nach Mitternacht einsteigen
+        if ($leg->isFixedPrice() && $from !== null && $leg->departure_at !== null && $day($leg->departure_at) !== $from) {
             $errors["legs.$i.departure_at"] = 'Die Gäste fahren laut Auftrag am '.Carbon::parse($from)->format('d.m.Y').' ab.';
         }
         if ($errors !== []) {

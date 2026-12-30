@@ -29,6 +29,7 @@ class TripReportController extends Controller
         $money = ['nullable', 'numeric', 'min:0', 'max:999999'];
         $data = $request->validate([
             'actual_passengers' => ['nullable', 'string', 'max:40'],
+            'driven_km' => ['nullable', 'integer', 'min:1', 'max:50000'],
             'report_notes' => ['nullable', 'string', 'max:4000'],
             'legs' => ['present', 'array', 'max:30'],
             'legs.*.id' => ['required', 'uuid'],
@@ -58,6 +59,7 @@ class TripReportController extends Controller
             'costs.*.travel_service' => ['required', 'boolean'],
             'costs.*.charge_customer' => ['required', 'boolean'],
         ], [
+            'driven_km.*' => 'Bitte die gefahrenen Kilometer als ganze Zahl eintragen.',
             'legs.*.times.*.event.required' => 'Bitte jede Zeile bei „Zeiten und Kilometer“ benennen.',
             'legs.*.times.*.time.regex' => 'Bitte die Uhrzeit als HH:MM angeben, zum Beispiel 06:30.',
             'legs.*.times.*.km.integer' => 'Kilometerstände bitte als ganze Zahl eingeben.',

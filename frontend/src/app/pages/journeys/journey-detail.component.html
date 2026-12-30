@@ -141,7 +141,7 @@
       <table class="table align-middle mb-0">
         <thead>
           <tr>
-            <th scope="col">Art</th><th scope="col">Strecke</th><th scope="col">Fahrzeuge</th>
+            <th scope="col">{{ byRoute() ? 'Bus' : 'Art' }}</th><th scope="col">Strecke</th><th scope="col">{{ byRoute() ? 'Fahrzeugtyp' : 'Fahrzeuge' }}</th>
             <th scope="col" class="text-end">Kilometer</th><th scope="col" class="text-end">Lenkzeit</th><th scope="col" class="text-end">Tage</th>
             <th scope="col">Im Beleg</th>
             @if (canChange()) { <th scope="col"><span class="visually-hidden">Aktionen</span></th> }
@@ -150,7 +150,7 @@
         <tbody>
           @for (s of j.sections; track s.id) {
             <tr>
-              <td class="text-nowrap">{{ s.kind_label }}</td>
+              <td class="text-nowrap">@if (s.by_route) { Bus {{ s.bus_no }} <div class="small text-body-secondary">{{ s.kind_label }}</div> } @else { {{ s.kind_label }} }</td>
               <td>
                 {{ s.title }}
                 @if (s.start_on) { <div class="small text-body-secondary">{{ s.start_on | date: 'dd.MM.yyyy' }}</div> }
@@ -161,14 +161,14 @@
                   <div class="small text-body-secondary">{{ s.pickup_place || '?' }} → {{ s.destination || '?' }}</div>
                 }
                 @if (s.own) {
-                  <div class="small text-body-secondary">Von Hand eingetragen, ohne Tour</div>
+                  <div class="small text-body-secondary">Von Hand eingetragen, ohne {{ s.by_route ? 'Karte' : 'Tour' }}</div>
                 }
                 @if (s.trip; as t) {
                   <div class="small text-body-secondary">{{ t.from }} → {{ t.to }}{{ t.round_trip ? ' → zurück' : '' }}</div>
                 }
               </td>
               <td>
-                @for (v of s.vehicles; track $index; let last = $last) {{{ v.label ? v.count + ' × ' + v.label : v.count === 1 ? '1 Bus' : v.count + ' Busse' }}{{ last ? '' : ', ' }}}
+                @for (v of s.vehicles; track $index; let last = $last) {{{ s.by_route ? v.label : v.label ? v.count + ' × ' + v.label : v.count === 1 ? '1 Bus' : v.count + ' Busse' }}{{ last ? '' : ', ' }}}
                 @if (!s.vehicles.length) { <span class="text-body-secondary">–</span> }
               </td>
               <td class="text-end text-nowrap">@if (s.trip; as t) { {{ t.loaded_km + t.empty_km | number: '1.0-1' : 'de-DE' }} km } @else if (s.own) { {{ s.own.loaded_km | number: '1.0-1' : 'de-DE' }} km }</td>
@@ -190,11 +190,11 @@
               @if (canChange()) {
                 <td class="text-end text-nowrap">
                   @if (canEditSection()) {
-                    <a class="btn-action edit" title="Strecke ändern" [attr.aria-label]="s.title + ' ändern'"
+                    <a class="btn-action edit" [title]="s.trip || s.own ? 'Strecke ändern' : 'Strecke planen'" [attr.aria-label]="(s.by_route ? 'Bus ' + s.bus_no + ', ' : '') + s.title + ' ändern'"
                        routerLink="/streckenplanung" [queryParams]="{ journey: j.id, section: s.id }"><i class="bi bi-pencil"></i></a>
                   }
                   @if (canRemoveSection(s.id)) {
-                    <button type="button" class="btn-action delete" title="Strecke entfernen" [attr.aria-label]="s.title + ' entfernen'" [disabled]="busy()"
+                    <button type="button" class="btn-action delete" [title]="s.by_route ? 'Bus entfernen' : 'Strecke entfernen'" [attr.aria-label]="(s.by_route ? 'Bus ' + s.bus_no + ', ' : '') + s.title + ' entfernen'" [disabled]="busy()"
                             (click)="removeSection(s)"><i class="bi bi-trash"></i></button>
                   }
                 </td>
@@ -207,9 +207,14 @@
       </table>
     </div>
 
+    @if (canCopy()) {
+      <button type="button" class="btn btn-outline-secondary mt-2" [disabled]="busy()" (click)="copyRoute()"><i class="bi bi-copy me-1" aria-hidden="true"></i>Auf weiteren Bus kopieren</button>
+    }
     <div class="form-text">
       @if (locked(); as why) {
         {{ why }}
+      } @else if (byRoute()) {
+        Jeder Bus hat seine eigene Strecke und bekommt seinen eigenen Fahrtauftrag. Der Preis ist vorläufig: Berechnet werden die gefahrenen Kilometer.
       } @else {
         Strecken planen Sie hier, nicht im Beleg. Angebot und Auftrag entstehen aus den Strecken; ändern Sie eine, wird nur sie neu gerechnet.
       }
@@ -254,7 +259,7 @@
               </td>
             </tr>
           } @empty {
-            <tr><td colspan="5" class="text-center text-secondary py-4 small">Noch keine Fahrtaufträge. Sie entstehen, sobald die Auftragsbestätigung festgeschrieben wird: je Bus einer mit allen seinen Strecken.</td></tr>
+            <tr><td colspan="5" class="text-center text-secondary py-4 small">Noch keine Fahrtaufträge. Sie entstehen, sobald die Auftragsbestätigung festgeschrieben wird: je Bus einer.</td></tr>
           }
         </tbody>
       </table>

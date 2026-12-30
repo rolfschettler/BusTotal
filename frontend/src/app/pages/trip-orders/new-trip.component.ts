@@ -9,7 +9,7 @@ import { TripKindValue } from '../../core/document.service';
 import { useFormPage } from '../../core/form-page';
 import { fieldErrors, httpErrorText } from '../../core/http-error';
 import { PricingService, PricingSettings } from '../../core/pricing.service';
-import { CreatedTrip, TripOrderService } from '../../core/trip-order.service';
+import { CreatedTrip, TripOrderService, TripPricing } from '../../core/trip-order.service';
 import { HelpLinkComponent } from '../../help/help-link.component';
 import { CustomerPickerComponent, PickedCustomer } from '../../shared/customer-picker.component';
 import { OLD_FLOW } from '../../core/rebuild';
@@ -28,7 +28,7 @@ import { FormErrorsDirective } from '../../shared/form-errors.directive';
 export class NewTripComponent implements OnInit {
   private api = inject(TripOrderService);
   private customers = inject(CustomerService);
-  private pricing = inject(PricingService);
+  private prices = inject(PricingService);
   private auth = inject(AuthService);
   private route = inject(ActivatedRoute);
   private router = inject(Router);
@@ -36,6 +36,9 @@ export class NewTripComponent implements OnInit {
 
   canPlan = computed(() => ['admin', 'disponent'].includes(this.auth.user()?.role ?? ''));
 
+  /** Festpreis oder nach Strecke: Das lässt sich später nicht wechseln, deshalb ist nichts vorgewählt. */
+  pricing = signal<TripPricing | null>(null);
+  byRoute = computed(() => this.pricing() === 'strecke');
   customer = signal<PickedCustomer | null>(null);
   pickup = '';
   destination = '';
@@ -65,11 +68,13 @@ export class NewTripComponent implements OnInit {
 
   get dirty(): boolean {
     return (this.customer()?.id ?? null) !== this.preset || [this.pickup, this.destination, this.from, this.to].some((v) => v.trim() !== '')
-      || this.price !== null || this.buses() !== 1 || this.confirmed() || this.oneWay() || this.abroad() || this.vehicleType !== 'reisebus' || this.tripKind !== 'gelegenheit';
+      || (this.pricing() !== null && this.canPlan()) || this.price !== null || this.buses() !== 1 || this.confirmed() || this.oneWay() || this.abroad() || this.vehicleType !== 'reisebus' || this.tripKind !== 'gelegenheit';
   }
 
   ngOnInit() {
-    this.pricing.get().subscribe((p) => {
+    // Strecken plant nur die Disposition
+    if (!this.canPlan()) this.pricing.set('fest');
+    this.prices.get().subscribe((p) => {
       this.tripKinds.set(p.trip_kinds);
       this.vehicleTypes.set(p.vehicle_types);
     });
@@ -87,6 +92,13 @@ export class NewTripComponent implements OnInit {
       },
       error: () => undefined,
     });
+  }
+
+  choosePricing(way: TripPricing) {
+    this.pricing.set(way);
+    // Der Preis gehört zum Festpreis: Nach Strecke ist er kein Fehler mehr
+    this.errors.update(({ billing: _done, price, ...rest }) => (price && way === 'fest' ? { ...rest, price } : rest));
+    if (!Object.keys(this.errors()).length) this.error.set(null);
   }
 
   pickCustomer(c: PickedCustomer) {
@@ -108,7 +120,9 @@ export class NewTripComponent implements OnInit {
     this.error.set(null);
     const customer = this.customer();
     const buses = Number(this.buses());
+    const pricing = this.pricing();
     const errors: Record<string, string> = {
+      ...(pricing ? {} : { billing: 'Bitte wählen, wie die Fahrt abgerechnet wird.' }),
       ...(customer ? {} : { customer_id: 'Bitte einen Kunden wählen.' }),
       ...(this.pickup.trim() ? {} : { pickup_place: 'Bitte den Abholort angeben.' }),
       ...(this.destination.trim() ? {} : { destination: 'Bitte das Ziel angeben.' }),
@@ -116,18 +130,19 @@ export class NewTripComponent implements OnInit {
       ...(this.to ? {} : { date_to: 'Bitte das Rückkehrdatum angeben.' }),
       ...(this.from && this.to && this.to < this.from ? { date_to: 'Die Rückkehr liegt vor der Abreise.' } : {}),
       ...(Number.isInteger(buses) && buses >= 1 && buses <= 20 ? {} : { buses: 'Bitte 1 bis 20 Busse angeben.' }),
-      ...(this.price === null ? (this.confirmed() ? { price: 'Bitte den vereinbarten Preis angeben.' } : {}) : this.price > 0 ? {} : { price: 'Der Preis muss größer als 0 sein.' }),
+      ...(this.byRoute() ? {} : this.price === null ? (this.confirmed() ? { price: 'Bitte den vereinbarten Preis angeben.' } : {}) : this.price > 0 ? {} : { price: 'Der Preis muss größer als 0 sein.' }),
     };
     this.errors.set(errors);
-    if (!customer || Object.keys(errors).length) {
+    if (!customer || !pricing || Object.keys(errors).length) {
       this.error.set('Bitte die markierten Felder korrigieren.');
       return;
     }
     this.saving.set(true);
     this.api
       .createTrip({
-        customer_id: customer.id, pickup_place: this.pickup.trim(), destination: this.destination.trim(), date_from: this.from, date_to: this.to,
-        one_way: this.oneWay(), abroad: this.abroad(), vehicle_type: this.vehicleType, buses, price: this.price, trip_kind: this.tripKind, confirmed: this.confirmed(),
+        pricing, customer_id: customer.id, pickup_place: this.pickup.trim(), destination: this.destination.trim(), date_from: this.from, date_to: this.to,
+        one_way: this.oneWay(), abroad: this.abroad(), vehicle_type: this.vehicleType, buses,
+        ...(this.byRoute() ? {} : { price: this.price, trip_kind: this.tripKind, confirmed: this.confirmed() }),
       })
       .subscribe({
         next: (created) => this.show(created),
@@ -139,11 +154,12 @@ export class NewTripComponent implements OnInit {
       });
   }
 
-  /** Zugesagt: weiter zum (ersten) Fahrtauftrag, sonst zum Angebot */
+  /** Nach Strecke: weiter zur Reise, dort wird je Bus geplant. Zugesagt: weiter zum (ersten) Fahrtauftrag, sonst zum Angebot */
   private show(created: CreatedTrip) {
     this.done = true;
     const order = created.trip_order_ids[0];
-    if (order) void this.router.navigate(['/fahrtauftraege', order], { state: { created } });
+    if (created.journey_id) void this.router.navigate(['/reisen', created.journey_id]);
+    else if (order) void this.router.navigate(['/fahrtauftraege', order], { state: { created } });
     else void this.router.navigate(['/belege', created.document_id]);
   }
 
@@ -155,6 +171,7 @@ export class NewTripComponent implements OnInit {
   });
 
   reset() {
+    this.pricing.set(this.canPlan() ? null : 'fest');
     this.preset = null;
     this.customer.set(null);
     this.pickup = this.destination = this.from = this.to = '';

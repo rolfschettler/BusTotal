@@ -36,7 +36,7 @@ export function plannedValue(planned: Record<string, string>, event: string): { 
 
 /** Kurzfassung vor „Rückerfassung abschließen“: was eingetragen ist und was danach gilt. */
 export function completeSummary(report: Omit<ReportInput, 'legs'> & { legs: { times: { km: Km }[] }[] }, hasNumber: boolean): string {
-  const driven = drivenTotal(report.legs);
+  const driven = drivenTotal(report.legs) ?? report.driven_km ?? null;
   const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
   return [
     'Bitte prüfen:',

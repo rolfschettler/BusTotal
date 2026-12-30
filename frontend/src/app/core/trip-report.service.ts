@@ -50,6 +50,8 @@ export interface ReportLeg {
 
 /** Was das Formular speichert. */
 export interface ReportInput {
+  /** Fremdunternehmer nach Strecke: gefahrene Kilometer, wenn er keine km-Stände nennt */
+  driven_km?: number | null;
   actual_passengers: string | null;
   report_notes: string | null;
   legs: { id: string; times: ReportTime[] }[];
@@ -87,6 +89,8 @@ export interface TripReportData {
     saved: boolean;
     /** Fahrt ins Ausland: Grenze und km-Stand beim Ein- und Ausstieg sind Pflicht */
     abroad?: boolean;
+    /** Fremdunternehmer nach Strecke: Das Feld „Gefahrene Kilometer“ wird gebraucht */
+    asks_driven_km?: boolean;
     editable: boolean;
     /** was für „erledigt“ noch fehlt */
     missing: string[];

@@ -15,6 +15,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Tests\Concerns\CreatesInvoiceDrafts;
+use Tests\Concerns\StartsJourneys;
 use Tests\TestCase;
 
 /**
@@ -23,8 +24,9 @@ use Tests\TestCase;
  */
 class TourSnapshotTest extends TestCase
 {
-    use RefreshDatabase;
     use CreatesInvoiceDrafts;
+    use RefreshDatabase;
+    use StartsJourneys;
 
     private Customer $customer;
 
@@ -69,11 +71,11 @@ class TourSnapshotTest extends TestCase
     {
         $tripId = $this->as(Role::Disponent)->postJson('/api/trips', $this->tripBody())->assertCreated()->json('id');
 
-        return $this->as(Role::Disponent)->postJson('/api/quotes/from-tour', [
+        return $this->asJourney($this->as(Role::Disponent)->postJson('/api/quotes/from-tour', [
             'loaded_km' => 400, 'empty_km' => 20, 'drive_s' => 18000, 'days' => 1, 'label' => 'München – Wien',
             'vehicle_type' => 'doppeldecker', 'vehicle_count' => 2, 'trip_id' => $tripId, 'customer_id' => $this->customer->id,
             'start_at' => '2027-05-10T06:00:00+02:00',
-        ])->assertCreated()->json();
+        ])->assertCreated()->json());
     }
 
     private function finalize(string $id, array $body = []): array

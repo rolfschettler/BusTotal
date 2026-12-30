@@ -100,17 +100,19 @@ Alle gespeicherten Touren sehen Sie im Menü unter **Tour-Archiv**. Die Liste ze
 
 ## Angebot aus der Tour {#angebot-aus-tour}
 
-Dies ist der schnelle Weg für eine einzelne Fahrt. Für eine Reise mit mehreren Strecken planen Sie besser Strecke für Strecke auf der Reise, siehe [Strecke für eine Reise planen](#strecke-fuer-reise). Ein Angebot **ohne** Strecke legen Sie mit [Neue Fahrt](/hilfe/fahrten#neue-fahrt) an.
+Dies ist der schnelle Weg für eine einzelne Fahrt. Für eine Reise mit mehreren Strecken planen Sie besser Strecke für Strecke auf der Reise, siehe [Strecke für eine Reise planen](#strecke-fuer-reise). Ein Angebot zum **Festpreis** legen Sie mit [Neue Fahrt](/hilfe/fahrten#neue-fahrt) an.
 
-**Wird gerade umgebaut:** Diese Taste ist zurzeit ausgeblendet. Fahrten legen Sie mit [Neue Fahrt](/hilfe/fahrten#neue-fahrt) an.
+Die Fahrt wird **nach gefahrenen Kilometern** abgerechnet: Der Preis im Angebot ist vorläufig, siehe [Festpreis oder nach Kilometern](/hilfe/belege#preisart).
 
 Nach der Berechnung legt **Angebot erstellen** (oben rechts) aus der berechneten Tour ein Angebot als [Entwurf](/hilfe/belege#entwurf-und-festschreiben) an und öffnet es. Die Positionen schlägt die Software aus den [Preisen](/hilfe/einstellungen#preise) vor: Fahrstrecke, Fahrerzeit, Tagespauschale, Übernachtung und, falls nötig, ein Ausgleich auf den Mindestpreis.
 
 - **Fahrtart:** Vor dem Erstellen wählen Sie die **Fahrtart** (bei der Strecke). **Angebot erstellen** öffnet ein Fenster mit **Feiertage in** (vorbelegt: Betriebssitz) und **Zuschlag**. Vorbelegt ist Gelegenheitsverkehr (Charter, Ausflug, Gruppenfahrt) mit dem Regelsatz. Bei **Linienverkehr** oder **Schülerfahrt** gilt der ermäßigte Satz aus den [Einstellungen](/hilfe/einstellungen#preise-steuersatz), aber nur bis 50 km. Ist die Fahrt länger, erscheint ein Hinweis (bei Fahrten ins Ausland zählt nur der Inlandsteil). Alle Positionen des Angebots tragen die Fahrtart, auch die Zuschläge. Mehr unter [Fahrtart und Steuersatz](/hilfe/belege#fahrtart).
 - **Wochenende und Feiertag:** Hat die Tour einen Starttermin, setzt die Software die [Zuschläge](/hilfe/einstellungen#preise-zuschlaege) für Samstag, Sonntag und Feiertag selbst, je Tag nach den Sätzen in den Einstellungen. **Feiertage in** wählt das Bundesland, nach dem die Feiertage gelten. Vorbelegt ist das Bundesland Ihres Betriebssitzes. Ändern Sie es, wenn die Fahrt in einem anderen Land liegt. Ohne Starttermin gibt es keine automatischen Zuschläge.
 - **Zuschlag (%):** Hier tragen Sie von Hand einen weiteren Zuschlag auf die Summe ein, zum Beispiel für Besonderheiten. Er erscheint als eigene Position und kommt zu den automatischen Zuschlägen hinzu.
-- **Fahrzeugtyp und Anzahl:** Es gelten die [Preise des gewählten Fahrzeugtyps](/hilfe/einstellungen#preise-fahrzeugtyp), soweit für den Typ welche hinterlegt sind, sonst die Standardpreise. Ohne Typ gelten immer die Standardpreise. Wählen Sie ein bestimmtes Fahrzeug, wird dessen Typ vorgeschlagen. Fahren **mehrere gleiche Busse**, enthält das Angebot jede Position entsprechend oft, mit dem Hinweis „für 2 Fahrzeuge“.
-- **Reise und Tour:** Mit dem Angebot entsteht eine [Reise](/hilfe/belege#reise) mit der Tour als Hinfahrt. Die Strecke merkt sich die berechnete Tour selbst. **Angebot erstellen** legt im **Tour-Archiv nichts an**, auch nicht, wenn Sie Fahrzeugtyp oder Anzahl umgestellt haben. Ins Archiv kommt eine Tour nur mit **Als Vorlage speichern**.
+- **Ausland:** Setzen Sie das Häkchen, wenn die Fahrt über die Grenze geht. Nach der Fahrt sind dann die Kilometerstände an der Grenze Pflicht.
+- **Fahrzeugtyp:** Er ist Pflicht. Es gelten die [Preise des gewählten Fahrzeugtyps](/hilfe/einstellungen#preise-fahrzeugtyp), soweit für den Typ welche hinterlegt sind, sonst die Standardpreise. Wählen Sie ein bestimmtes Fahrzeug, wird dessen Typ vorgeschlagen.
+- **Anzahl:** Fahren mehrere Busse, bekommt jeder dieselbe Strecke und eigene Positionen im Angebot. Fährt einer anders, ändern Sie seine Strecke auf der Reise, siehe [Fahrt nach Strecke](/hilfe/fahrten#nach-strecke).
+- **Reise und Tour:** Mit dem Angebot entsteht eine [Reise](/hilfe/belege#reise) mit dieser einen Strecke. Die Strecke merkt sich die berechnete Tour selbst. **Angebot erstellen** legt im **Tour-Archiv nichts an**, auch nicht, wenn Sie Fahrzeugtyp oder Anzahl umgestellt haben. Ins Archiv kommt eine Tour nur mit **Als Vorlage speichern**.
 - **Kunde:** Den Kunden wählen Sie im geöffneten Angebot.
 - **Nur Zahlen:** Zum Server gehen nur Kilometer, Lenkzeit, Zahl der Tage, Start- und Endzeit, das Bundesland, Fahrzeugtyp und Anzahl (und ein gewähltes Fahrzeug, daraus nimmt der Server sonst den Typ), nicht die Route und nicht die Orte. Der Betreff nennt Start und Ziel der Fahrt.
 - **Maut** und Besonderheiten fehlen: Fügen Sie sie im Angebot als eigene Position hinzu.
@@ -119,12 +121,14 @@ Nach der Berechnung legt **Angebot erstellen** (oben rechts) aus der berechneten
 
 ## Strecke für eine Reise planen {#strecke-fuer-reise}
 
+Bei einer **einzelnen Fahrt nach Strecke** planen Sie je Bus eine Strecke. Oben steht dann, für welchen Bus Sie planen. Den Ablauf zeigt [Fahrt nach Strecke](/hilfe/fahrten#nach-strecke).
+
 Hat eine Reise mehrere Strecken (Hinfahrt, Fahrten vor Ort, Rückfahrt), planen Sie sie **von der Reise aus**: **Strecke hinzufügen** öffnet die Streckenplanung für eine neue Strecke, der **Stift** eine vorhandene.
 
 - Oben wählen Sie die **Art der Strecke**. Vorgeschlagen ist die passende nächste. Bei der **Fahrt vor Ort** ist kein Betriebshof vorgewählt. Bei der **Rückfahrt** sind Von und Nach mit den vertauschten Orten der Hinfahrt belegt, die Fahrzeuge kommen von der ersten Strecke.
 - Darunter geben Sie die Route ein oder holen sie mit **Vorlage laden** aus dem Tour-Archiv. Bei **Angaben zur Strecke** stehen Bezeichnung (wird aus „Von – Nach“ vorgeschlagen), Zuschlag und Fahrzeuge, bei **Werte für den Preis** Kilometer, Fahrzeit und Tage.
 - **Speichern** legt die Strecke auf der Reise an und führt dorthin zurück. Ist sie noch nicht berechnet, fragt die Software, ob sie das jetzt tun soll. **Abbrechen** verwirft die Eingabe. Ins Tour-Archiv kommt nur etwas mit **Als Vorlage speichern**.
-- **Aus der freien Planung:** **Angebot erstellen** legt die Reise mit dieser Strecke an. Weitere Strecken fügen Sie dann auf der Reise hinzu. Gehört eine frei berechnete Strecke zu einer bestehenden Reise, speichern Sie sie **als Vorlage** und laden sie auf der Reise unter **Strecke hinzufügen** mit **Vorlage laden**.
+- **Aus der freien Planung:** **Angebot erstellen** legt eine einzelne Fahrt mit dieser Strecke an. Weitere Strecken hat sie nicht. Gehört eine frei berechnete Strecke zu einer bestehenden Reise, speichern Sie sie **als Vorlage** und laden sie auf der Reise unter **Strecke hinzufügen** mit **Vorlage laden**.
 
 Siehe [Mehrere Strecken und Fahrzeugtypen](/hilfe/belege#mehrere-strecken).
 

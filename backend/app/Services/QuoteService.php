@@ -42,6 +42,7 @@ class QuoteService
         $count = max(1, (int) ($tour['vehicle_count'] ?? 1));
 
         $lines = $this->priceLines($tour, $vehicleType);
+        $this->assertKmPrice($lines);
 
         $label = trim((string) ($tour['label'] ?? ''));
         $from = ! empty($tour['start_at']) ? $this->localDay($tour['start_at'])->toDateString() : null;
@@ -49,9 +50,16 @@ class QuoteService
 
         // Mit dem ersten Angebot entsteht das Reisevorhaben von selbst (Hinfahrt mit der gespeicherten Tour, falls es eine gibt).
         return DB::transaction(function () use ($customerId, $label, $from, $to, $lines, $tour, $vehicleType, $count) {
-            $journey = $this->journeys->start($label, $customerId, $from, $to, $tour['trip_id'] ?? null, [['type' => $vehicleType, 'count' => $count]], $tour['tour'] ?? null);
-            $section = $journey->sections()->firstOrFail();
-            $lines = $this->tagLines($lines, $section, $vehicleType, $count);
+            $journey = $this->journeys->start($label, $customerId, $from, $to, $tour['trip_id'] ?? null, [['type' => $vehicleType, 'count' => 1]], $tour['tour'] ?? null);
+            // Jeder Bus bekommt seine eigene Strecke, zuerst alle dieselbe
+            $first = $journey->sections()->firstOrFail();
+            $first->update(['pricing' => 'strecke', 'bus_no' => 1, 'abroad' => (bool) ($tour['abroad'] ?? false), 'one_way' => empty($tour['tour']['round_trip']),
+                'start_on' => $from, 'surcharge_percent' => (float) ($tour['surcharge_percent'] ?? 0)]);
+            if ($count > 1) {
+                $this->journeys->copySection($first, [], $count - 1);
+            }
+            $sections = $journey->sections()->with('vehicles')->orderBy('position')->get();
+            $lines = $sections->flatMap(fn (JourneySection $s) => $this->tagLines($lines, $s, $vehicleType, 1))->all();
 
             $document = $this->documents->createDraft(DocumentType::Angebot, [
                 'customer_id' => $customerId,
@@ -60,9 +68,8 @@ class QuoteService
                 'service_date_to' => $to ?? $from,
             ], $lines, $journey->id);
 
-            // Datum, Zuschlag und Stand der Berechnung an der Strecke festhalten: Sie gilt danach als „aktuell“ gegenüber dem Angebot.
-            $section->forceFill(['start_on' => $from, 'surcharge_percent' => (float) ($tour['surcharge_percent'] ?? 0)])->save();
-            $document->forceFill(['section_signatures' => [$section->id => $this->signature($section->fresh('vehicles'))]])->save();
+            // Stand der Berechnung festhalten: Die Strecken gelten danach als „aktuell“ gegenüber dem Angebot.
+            $document->forceFill(['section_signatures' => $sections->mapWithKeys(fn (JourneySection $s) => [$s->id => $this->signature($s->fresh('vehicles'))])->all()])->save();
 
             return $document;
         });
@@ -88,7 +95,7 @@ class QuoteService
             'surcharge_percent' => (float) $section->surcharge_percent, 'state' => null,
             // Mittags gewählt, damit der Kalendertag in deutscher Zeit derselbe bleibt.
             'start_at' => $section->start_on ? $section->start_on->toDateString().'T12:00:00Z' : null,
-        ];
+        ] + ($section->isByRoute() && $section->start_on ? ['end_at' => $section->endsOn()->toDateString().'T12:00:00Z'] : []);
     }
 
     /**
@@ -100,7 +107,9 @@ class QuoteService
     public function linesForSection(JourneySection $section): array
     {
         if ($section->isByHand()) {
-            throw ValidationException::withMessages(['journey' => ["Die Strecke „{$section->title}“ hat noch keine Kilometer. Bitte zuerst die Strecke planen, dann lässt sich der Preis rechnen."]]);
+            throw ValidationException::withMessages(['journey' => [$section->isByRoute()
+                ? "Bus {$section->bus_no} hat noch keine Strecke. Bitte zuerst die Strecke planen oder von einem anderen Bus kopieren."
+                : "Die Strecke „{$section->title}“ hat noch keine Kilometer. Bitte zuerst die Strecke planen, dann lässt sich der Preis rechnen."]]);
         }
         $section->loadMissing('vehicles');
         $figures = $this->sectionFigures($section);
@@ -111,8 +120,19 @@ class QuoteService
             $type = $v?->vehicle_type;
             array_push($lines, ...$this->tagLines($this->priceLines($figures, $type), $section, $type, max(1, (int) ($v?->vehicle_count ?? 1))));
         }
+        if ($section->isByRoute()) {
+            $this->assertKmPrice($lines);
+        }
 
         return $lines;
+    }
+
+    /** Abgerechnet wird nach gefahrenen Kilometern: Ohne Preis je Kilometer geht das nicht. */
+    private function assertKmPrice(array $lines): void
+    {
+        if (! in_array('km', array_column($lines, 'unit'), true)) {
+            throw ValidationException::withMessages(['pricing' => ['Für diesen Fahrzeugtyp fehlt der Preis je Kilometer. Bitte unter Einstellungen › „Preise“ eintragen oder die Fahrt mit Festpreis anlegen.']]);
+        }
     }
 
     /**
@@ -128,6 +148,7 @@ class QuoteService
             $section->kind->value,
             $section->title,
             $section->vehicles->map(fn ($v) => [$v->vehicle_type?->value, (int) $v->vehicle_count])->sortBy(fn ($v) => $v[0])->values()->all(),
+            ...($section->isByRoute() ? [$section->bus_no] : []),
         ], JSON_UNESCAPED_UNICODE));
     }
     /**
@@ -169,7 +190,7 @@ class QuoteService
      */
     private function tagLines(array $lines, JourneySection $section, ?VehicleType $type, int $count): array
     {
-        $note = trim($section->kindLabel().': '.$section->title);
+        $note = trim($section->kindLabel().': '.$section->title).($section->isByRoute() ? " · Bus {$section->bus_no}" : '');
         if ($type !== null) {
             $note .= ' · '.($count > 1 ? "$count × " : '').$type->label();
         }

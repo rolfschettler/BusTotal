@@ -12,11 +12,13 @@ use App\Models\PricingSetting;
 use App\Models\TripOrder;
 use App\Models\User;
 use App\Models\Vehicle;
+use App\Services\DocumentPdf;
 use App\Services\TripOrderPdf;
 use Database\Seeders\SettingsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
 /** Einzelne Fahrt mit Festpreis, ganz durch bis zur bezahlten Rechnung (docs/fachlich/ablauf-fahrten.md). */
@@ -42,6 +44,7 @@ class FixedPriceTripTest extends TestCase
     private function start(array $over = []): array
     {
         return $this->postJson('/api/new-trip', $over + [
+            'pricing' => 'fest',
             'customer_id' => $this->customer->id, 'pickup_place' => 'Schulhof', 'destination' => 'Ulm', 'date_from' => '2027-02-10', 'date_to' => '2027-02-10',
             'one_way' => false, 'abroad' => false, 'vehicle_type' => 'reisebus', 'buses' => 1, 'price' => '1000', 'trip_kind' => 'gelegenheit', 'confirmed' => true,
         ])->assertCreated()->json();
@@ -60,7 +63,7 @@ class FixedPriceTripTest extends TestCase
         $this->postJson("/api/trip-orders/$id/issue")->assertOk();
     }
 
-    private function report(string $id, array $borders = [], array $km = []): \Illuminate\Testing\TestResponse
+    private function report(string $id, array $borders = [], array $km = []): TestResponse
     {
         $legs = array_map(function (array $leg) use ($km) {
             $leg['times'][0]['km'] = 1000;
@@ -237,7 +240,7 @@ class FixedPriceTripTest extends TestCase
         // Beide verweisen aufeinander, der alte Fahrtauftrag gilt nicht mehr
         $this->getJson("/api/documents/{$old->id}")->assertJsonPath('replaced_by.id', $new)->assertJsonPath('cancel_reason', 'Kunde braucht zwei Busse');
         $this->getJson("/api/documents/$new")->assertJsonPath('restarts.number', $old->number);
-        $html = app(\App\Services\DocumentPdf::class)->html(Document::findOrFail($new));
+        $html = app(DocumentPdf::class)->html(Document::findOrFail($new));
         $this->assertStringContainsString("ersetzt {$old->number}", $html);
         $this->getJson("/api/trip-orders/{$trip['trip_order_ids'][0]}")->assertJsonPath('status_label', 'Storniert')->assertJsonPath('voided.number', $old->number);
         $this->assertStringContainsString('STORNIERT', app(TripOrderPdf::class)->html(TripOrder::findOrFail($trip['trip_order_ids'][0])));

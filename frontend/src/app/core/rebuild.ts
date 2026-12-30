@@ -1,5 +1,5 @@
 /**
- * Umbau des Fahrten-Ablaufs (docs/PLAN-ABLAUF.md): Diese Einstiege führen noch in den alten Ablauf und sind deshalb ausgeblendet.
- * „Angebot erstellen“ in der Streckenplanung kommt mit Schritt 3 zurück, „Neue Reise planen“ mit Schritt 4. Danach entfällt die Datei.
+ * Umbau des Fahrten-Ablaufs (docs/PLAN-ABLAUF.md): Dieser Einstieg führt noch in den alten Ablauf und ist deshalb ausgeblendet.
+ * „Neue Reise planen“ kommt mit Schritt 4 zurück. Danach entfällt die Datei.
  */
-export const OLD_FLOW = { routeQuote: false, newJourney: false };
+export const OLD_FLOW = { newJourney: false };

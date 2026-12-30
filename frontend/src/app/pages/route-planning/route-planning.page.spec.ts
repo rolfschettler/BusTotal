@@ -61,6 +61,28 @@ describe('Streckenplanung bedienen', () => {
     expect(p.field('#placeTo').value).toBe('Ulm');
   });
 
+  it('Strecke eines Busses planen: Orte und Rückfahrt aus „Neue Fahrt“ stehen da, Ausland ist änderbar, keine Anzahl', async () => {
+    const p = await open({ journey: 'j1', section: 's1' });
+    await p.answer('GET', '/api/journeys/j1/sections/s1', {
+      journey: { id: 'j1', title: 'Fahrt nach Salzburg' }, id: 's1', kind: 'hinfahrt', kind_label: 'Hin und zurück', title: 'Fahrt nach Salzburg', pickup_place: 'Ulm', destination: 'Salzburg',
+      start_on: '2027-02-10', surcharge_percent: 0, vehicles: [{ type: 'reisebus', count: 1 }], figures: { loaded_km: 0, empty_km: 0, drive_s: 0, days: 1 }, tour: null, plan: null, locked: null, frozen_by: null,
+      one_way: false, by_route: { bus_no: 2, abroad: true },
+      order: { number: null, type: null, date_from: '2027-02-10', date_to: '2027-02-10', by_hand: false, date_fixed: false, locked: false, return_expected: true, depot_time: null, customer_time: null },
+    });
+    expect(p.text()).toContain('Sie planen die Strecke für Bus 2: Fahrt nach Salzburg.');
+    expect([p.field('#placeFrom').value, p.field('#placeTo').value, p.field('#secDate').value]).toEqual(['Ulm', 'Salzburg', '2027-02-10']);
+    expect((p.field('#roundTrip') as HTMLInputElement).checked).toBeTrue();
+    expect((p.field('#secAbroad') as HTMLInputElement).checked).toBeTrue();
+    expect(p.root.querySelector('#secCount0')).toBeNull();
+
+    // Strg+S, solange der Cursor noch im Feld steht: Die getippten Kilometer gehen mit
+    p.field('#valKm').focus();
+    document.execCommand('insertText', false, '131');
+    expect(p.fixture.componentInstance.section()!.figures().loaded_km).toBe(0);
+    p.field('#valKm').dispatchEvent(new KeyboardEvent('keydown', { key: 's', ctrlKey: true, bubbles: true, cancelable: true }));
+    expect(p.fixture.componentInstance.section()!.figures().loaded_km).toBe(131);
+  });
+
   it('weitere Strecke ausdrücklich gewollt: Es entsteht eine neue', async () => {
     const p = await open({ journey: 'j1' });
     const answer = {

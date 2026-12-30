@@ -148,6 +148,13 @@
     }
 
     <div class="row g-3 mb-3">
+      @if (d.report.asks_driven_km) {
+        <div class="col-12 col-lg-4">
+          <label class="form-label" for="driven_km">Gefahrene Kilometer @if (drivenAll() === null) { <span class="text-danger">*</span> }</label>
+          <input type="number" min="1" step="1" class="form-control" id="driven_km" formControlName="driven_km" />
+          <div class="form-text">Danach wird abgerechnet. Nennt das Unternehmen km-Stände, tragen Sie diese oben ein, dann gelten sie.</div>
+        </div>
+      }
       <div class="col-12 col-lg-4">
         <label class="form-label" for="actual_passengers">Personen tatsächlich</label>
         <input class="form-control" id="actual_passengers" formControlName="actual_passengers" maxlength="40" />

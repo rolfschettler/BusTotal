@@ -277,7 +277,11 @@ export interface TripOrderInput {
 }
 
 /** „Neue Fahrt“: eine einzelne Fahrt. `confirmed`: Der Kunde hat zugesagt, sonst entsteht ein Angebot. */
+export type TripPricing = 'fest' | 'strecke';
+
 export interface NewTripInput {
+  /** Festpreis oder nach Strecke: steht von Anfang an fest. Nach Strecke gibt es hier weder Preis noch Zusage. */
+  pricing: TripPricing;
   customer_id: string;
   pickup_place: string;
   destination: string;
@@ -290,14 +294,17 @@ export interface NewTripInput {
   vehicle_type: string;
   buses: number;
   /** Netto für alle Busse; nur beim Angebot darf er fehlen */
-  price: number | null;
-  trip_kind: string;
-  confirmed: boolean;
+  price?: number | null;
+  trip_kind?: string;
+  confirmed?: boolean;
 }
 
 /** Was daraus entstanden ist. Beim Angebot sind Nummer und Fahrtaufträge leer. */
 export interface CreatedTrip {
-  document_id: string;
+  /** null: Fahrt nach Strecke, der Beleg entsteht erst aus der geplanten Strecke */
+  document_id: string | null;
+  /** nur nach Strecke: die Fahrt, deren Strecken noch zu planen sind */
+  journey_id?: string;
   number: string | null;
   trip_order_ids: string[];
 }

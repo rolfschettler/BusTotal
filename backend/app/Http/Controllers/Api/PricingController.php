@@ -109,15 +109,20 @@ class PricingController extends Controller
             'customer_id' => ['nullable', 'uuid', 'exists:customers,id'],
             'vehicle_id' => ['nullable', 'uuid', 'exists:vehicles,id'],
             // Fahrzeugbedarf der Tour: Typ (bestimmt die Preise, geht vor dem Typ des Fahrzeugs) und Anzahl der Fahrzeuge
-            'vehicle_type' => ['nullable', Rule::enum(VehicleType::class)],
-            'vehicle_count' => ['nullable', 'integer', 'min:1', 'max:99'],
+            'vehicle_type' => ['required_without:vehicle_id', 'nullable', Rule::enum(VehicleType::class)],
+            'vehicle_count' => ['nullable', 'integer', 'min:1', 'max:20'],
             // Die gespeicherte Tour (Tour-Archiv), aus der das Reisevorhaben seine Hinfahrt bekommt
             'trip_id' => ['nullable', 'uuid', 'exists:trips,id'],
+            'abroad' => ['sometimes', 'boolean'],
             // Die berechnete Tour selbst, wenn sie nicht im Archiv steht: Das Angebot behält so seine eigene Kopie
             ...TourPayload::rules('tour'),
             // Fahrtart des Angebots; ohne Angabe gilt Gelegenheitsverkehr (Charter, Ausflug, Gruppenfahrt)
             'trip_kind' => ['nullable', Rule::enum(TripKind::class)],
-        ]);
+        ], ['vehicle_type.required_without' => 'Bitte den Fahrzeugtyp wählen.']);
+        if (empty($data['tour']) && empty($data['trip_id'])) {
+            // Die Strecke behält ihre Kennzahlen, sonst wäre sie nicht geplant
+            $data['tour'] = array_intersect_key($data, array_flip(['loaded_km', 'empty_km', 'drive_s', 'days', 'trip_kind']));
+        }
 
         $document = $quotes->draftFromTour($data, $data['customer_id'] ?? null);
 

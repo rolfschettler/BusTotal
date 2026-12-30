@@ -2,8 +2,11 @@
 
 namespace App\Services;
 
+use App\Enums\DocumentStatus;
+use App\Enums\DocumentType;
 use App\Enums\TripOrderStatus;
 use App\Models\AuditLog;
+use App\Models\Document;
 use App\Models\TripOrder;
 use App\Models\TripOrderLeg;
 use Illuminate\Support\Carbon;
@@ -54,6 +57,9 @@ class TripReportService
             'extras' => $order->extras->toArray(),
             'costs' => $order->costs->toArray(),
             'actual_passengers' => $order->actual_passengers,
+            'driven_km' => $order->driven_km,
+            // Fremdunternehmer nach Strecke: Ohne km-Stände braucht die Rechnung wenigstens die gefahrenen Kilometer
+            'asks_driven_km' => $this->asksDrivenKm($order),
             'report_notes' => $order->report_notes,
             'editable' => $this->editable($order),
             'missing' => $this->missing($order),
@@ -86,6 +92,7 @@ class TripReportService
             }
             $order->forceFill([
                 'actual_passengers' => $data['actual_passengers'] ?? null,
+                'driven_km' => $this->asksDrivenKm($order) ? ($data['driven_km'] ?? null) : null,
                 'report_notes' => $data['report_notes'] ?? null,
             ])->save();
 
@@ -145,6 +152,11 @@ class TripReportService
             $order = TripOrder::lockForUpdate()->findOrFail($order->id);
             if ($order->status !== TripOrderStatus::Erledigt || $order->billing_status === 'abgerechnet') {
                 $this->fail('Zurücknehmen lässt sich nur ein rückerfasster, noch nicht abgerechneter Fahrtauftrag.');
+            }
+
+            if ($order->legs()->get()->contains(fn (TripOrderLeg $l) => $l->isByRoute())
+                && Document::where('journey_id', $order->journey_id)->where('type', DocumentType::Rechnung)->where('status', DocumentStatus::Entwurf)->exists()) {
+                $this->fail('Zu dieser Fahrt gibt es schon einen Rechnungsentwurf mit den gefahrenen Kilometern. Bitte zuerst den Entwurf löschen, danach die Rückerfassung zurücknehmen.');
             }
 
             $completedAt = $order->completed_at?->toIso8601String();
@@ -218,6 +230,12 @@ class TripReportService
                 }
             }
         }
+        if ($this->asksDrivenKm($order) && $order->driven_km === null) {
+            $measured = $order->legs->every(fn (TripOrderLeg $l) => $l->times->count() > 1 && $l->times->first()->km !== null && $l->times->last()->km !== null);
+            if (! $measured) {
+                $add('driven_km', 'Gefahrene Kilometer', 'Bitte die gefahrenen Kilometer eintragen. Danach wird abgerechnet.');
+            }
+        }
         if ($order->borders->isEmpty() && $this->goesAbroad($order)) {
             $add('borders.0.country', 'Grenzübertritt (Fahrt ins Ausland)', 'Bitte das Land eintragen.');
             $add('borders.0.km_in', 'Grenzübertritt (Fahrt ins Ausland)', 'Bitte den km-Stand bei der Einfahrt eintragen.');
@@ -242,6 +260,11 @@ class TripReportService
         }
 
         return $out;
+    }
+
+    private function asksDrivenKm(TripOrder $order): bool
+    {
+        return filled($order->external_company) && $order->legs->contains(fn (TripOrderLeg $l) => $l->isByRoute());
     }
 
     private function goesAbroad(TripOrder $order): bool
@@ -416,7 +439,7 @@ class TripReportService
         $order->load(['times', 'borders', 'extras', 'costs']);
 
         return [
-            'actual_passengers' => $order->actual_passengers, 'report_notes' => $order->report_notes,
+            'actual_passengers' => $order->actual_passengers, 'driven_km' => $order->driven_km, 'report_notes' => $order->report_notes,
             'times' => $order->times->toArray(), 'borders' => $order->borders->toArray(),
             'extras' => $order->extras->toArray(), 'costs' => $order->costs->toArray(),
         ];

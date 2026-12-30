@@ -136,6 +136,14 @@ class JourneyPlanner
         return null;
     }
 
+    /** Zu einer Fahrt nach Strecke kommt keine zweite: Jeder Bus hat genau eine. */
+    public function assertNoSingleTrip(Journey $journey): void
+    {
+        if (JourneySection::where('journey_id', $journey->id)->where('pricing', 'strecke')->exists()) {
+            $this->fail('Das ist eine einzelne Fahrt, dazu gibt es keine weitere Strecke. Fährt noch ein Bus mit, kopieren Sie die Strecke. Eine zusätzliche Fahrt legen Sie als neue Fahrt an.');
+        }
+    }
+
     /** @throws ValidationException wenn sich die Strecken der Reise nicht mehr ändern lassen */
     public function assertEditable(Journey $journey): void
     {
@@ -283,6 +291,9 @@ class JourneyPlanner
                 $this->fail('Das ist die einzige Strecke der Reise. Findet die Reise nicht statt, nehmen Sie „Reise absagen“.');
             }
             $this->assertEditable(Journey::findOrFail($section->journey_id));
+            if ($section->isByRoute() && JourneySection::where('journey_id', $section->journey_id)->count() === 1) {
+                $this->fail('Eine Fahrt braucht mindestens einen Bus. Findet sie nicht statt, löschen Sie die Reise oder sagen sie ab.');
+            }
 
             $drafts = Document::where('journey_id', $section->journey_id)->where('status', DocumentStatus::Entwurf->value)
                 ->whereHas('lines', fn ($q) => $q->where('journey_section_id', $section->id))->get();
@@ -292,6 +303,10 @@ class JourneyPlanner
 
             $journey = Journey::findOrFail($section->journey_id);
             $issued ? $section->delete() : $section->forceDelete();
+            // Die Busse bleiben fortlaufend nummeriert
+            foreach (JourneySection::where('journey_id', $journey->id)->where('pricing', 'strecke')->orderBy('bus_no')->get() as $i => $s) {
+                $s->update(['bus_no' => $i + 1]);
+            }
             $this->journeys->refreshDates($journey);
         });
     }

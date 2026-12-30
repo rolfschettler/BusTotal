@@ -243,6 +243,7 @@ class JourneyController extends Controller
             ...TourPayload::rules('tour'),
             'trip_kind' => ['nullable', Rule::enum(TripKind::class)],
             'one_way' => ['sometimes', 'boolean'],
+            'abroad' => ['sometimes', 'boolean'],
             ...$this->figureRules($minKm),
         ] + $this->sectionRules(vehiclesRequired: false), $this->sectionMessages());
 
@@ -253,7 +254,7 @@ class JourneyController extends Controller
         if (array_key_exists('start_on', $data)) {
             $changes['start_on'] = $data['start_on'];
         }
-        $changes += array_intersect_key($data, array_flip(['pickup_place', 'destination', 'one_way']));
+        $changes += array_intersect_key($data, array_flip(['pickup_place', 'destination', 'one_way', 'abroad']));
         if (array_key_exists('surcharge_percent', $data)) {
             $changes['surcharge_percent'] = (float) ($data['surcharge_percent'] ?? 0);
         }
@@ -263,6 +264,20 @@ class JourneyController extends Controller
         }
 
         $this->journeys->updateSection($section, $changes, isset($data['vehicles']) ? $this->vehicles($data['vehicles']) : null, $data['tour'] ?? null, $this->figures($data));
+
+        return response()->json($this->payload($journey->fresh()));
+    }
+
+    /** „Auf weiteren Bus kopieren“: die geplante Strecke für andere Busse der Fahrt übernehmen, auf Wunsch mit einem Bus mehr. */
+    public function copySection(Request $request, Journey $journey, JourneySection $section): JsonResponse
+    {
+        $this->assertBelongs($journey, $section);
+        $data = $request->validate([
+            'sections' => ['present', 'array', 'max:20'],
+            'sections.*' => ['uuid'],
+            'extra' => ['required', 'integer', 'min:0', 'max:19'],
+        ], ['extra.*' => 'Bitte 0 bis 19 weitere Busse angeben.']);
+        $this->journeys->copySection($section, $data['sections'], (int) $data['extra']);
 
         return response()->json($this->payload($journey->fresh()));
     }

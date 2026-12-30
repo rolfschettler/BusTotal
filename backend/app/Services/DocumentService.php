@@ -9,6 +9,7 @@ use App\Models\AuditLog;
 use App\Models\CompanySetting;
 use App\Models\Customer;
 use App\Models\Document;
+use App\Models\Journey;
 use App\Models\JourneySection;
 use App\Models\TripOrder;
 use Illuminate\Support\Arr;
@@ -54,7 +55,9 @@ class DocumentService
                 $journeyId = $this->journeys->startByHand($data['subject'] ?? null, $data['customer_id'] ?? null, $data['service_date_from'] ?? null, $data['service_date_to'] ?? null, $trip)->id;
             }
             $document = new Document($data);
-            $document->forceFill(['type' => $type, 'status' => DocumentStatus::Entwurf, 'journey_id' => $journeyId])->save();
+            $document->forceFill(['type' => $type, 'status' => DocumentStatus::Entwurf, 'journey_id' => $journeyId]);
+            $document->price_mode = $this->agreedPriceMode($document) ?? $document->price_mode ?? 'fest';
+            $document->save();
 
             $this->replaceLines($document, $lines);
 
@@ -79,10 +82,18 @@ class DocumentService
         return $sections->count() === 1 && $sections[0]->isByHand() ? $sections[0] : null;
     }
 
-    /** Gehört der Beleg zu einer Fahrt mit Festpreis? Dann bleibt es dabei, bis zur Rechnung. */
-    public function hasFixedPrice(Document $document): bool
+    /**
+     * Festpreis oder nach Strecke: Das steht bei einer einzelnen Fahrt von Anfang an fest und bleibt bis zur Rechnung so.
+     *
+     * @return 'fest'|'km'|null null: nicht festgelegt (Reise, Beleg ohne Fahrt)
+     */
+    public function agreedPriceMode(Document $document): ?string
     {
-        return $document->journey_id !== null && JourneySection::where('journey_id', $document->journey_id)->where('pricing', 'fest')->exists();
+        return match ($document->journey_id === null ? null : JourneySection::withTrashed()->where('journey_id', $document->journey_id)->whereNotNull('pricing')->value('pricing')) {
+            'fest' => 'fest',
+            'strecke' => 'km',
+            default => null,
+        };
     }
 
     /** So steht die Zahl der Busse in der Position */
@@ -123,9 +134,7 @@ class DocumentService
                 $section?->update(Arr::only($data, self::PLACES));
             }
             $document->fill(Arr::except($data, self::TRIP));
-            if ($this->hasFixedPrice($document)) {
-                $document->price_mode = 'fest';
-            }
+            $document->price_mode = $this->agreedPriceMode($document) ?? $document->price_mode;
             $fromChanged = $document->isDirty('service_date_from');
             $toChanged = $document->isDirty('service_date_to');
             $document->save();
@@ -187,6 +196,14 @@ class DocumentService
             // Was zugesagt ist, steht fest: Ein zweiter Auftrag entsteht nur, wenn der erste storniert ist.
             if ($document->type === DocumentType::Auftragsbestaetigung && ($valid = $this->validOrder($document->journey_id))) {
                 $errors[] = "Zu dieser Reise gilt schon der Auftrag {$valid->number}. Soll sich etwas ändern, nehmen Sie dort „Stornieren und neu“ und löschen diesen Entwurf.";
+            }
+            // Ein Bus, dessen Strecke nicht im Beleg steht, bekäme keinen Fahrtauftrag oder den falschen Preis
+            if (in_array($document->type, self::CARRIES_JOURNEY, true) && $this->agreedPriceMode($document) === 'km') {
+                $planner = app(JourneyPlanner::class);
+                $states = array_column($planner->status(Journey::findOrFail($document->journey_id))['sections'], 'state');
+                if (array_diff($states, ['aktuell']) !== []) {
+                    $errors[] = 'Die Strecken haben sich geändert, die Positionen passen nicht mehr dazu. Bitte zuerst auf der Reise „'.($document->type === DocumentType::Angebot ? 'Angebot' : 'Auftrag').' aktualisieren“.';
+                }
             }
             // Erst erfassen, dann abrechnen; ohne diese Angaben ist eine ausdrückliche Entscheidung.
             array_push($errors, ...$this->tripBilling->required($document));
@@ -400,8 +417,26 @@ class DocumentService
 
             $lines = $target === DocumentType::Anzahlung ? $this->advanceLines($source, $percent ?? self::DEFAULT_ADVANCE_PERCENT) : $this->copyLines($source);
 
-            return $this->copy($source, $target, $source->id, $lines);
+            $document = $this->copy($source, $target, $source->id, $lines);
+
+            return $target === DocumentType::Rechnung ? $this->takeKilometres($document) : $document;
         });
+    }
+
+    /** Nach Strecke: Sind die Fahrten rückerfasst, stehen die gefahrenen Kilometer gleich in der Rechnung. */
+    private function takeKilometres(Document $invoice): Document
+    {
+        if ($this->agreedPriceMode($invoice) !== 'km') {
+            return $invoice;
+        }
+        foreach ($this->tripBilling->check($invoice)['suggestions'] ?? [] as $item) {
+            if ($item['kind'] === 'km' && $item['takeable']) {
+                $this->replaceLines($invoice, $this->tripBilling->take($invoice, $this->lineArrays($invoice), $item['ref'], null));
+                $invoice = $invoice->fresh(['lines', 'customer']);
+            }
+        }
+
+        return $invoice;
     }
 
     /**

@@ -60,6 +60,7 @@ export class TripReportComponent implements OnInit {
     extras: this.fb.array<FormGroup>([]),
     costs: this.fb.array<FormGroup>([]),
     actual_passengers: [''],
+    driven_km: [null as number | null],
     report_notes: [''],
   });
 
@@ -192,7 +193,7 @@ export class TripReportComponent implements OnInit {
     fill('borders', d.report.borders.map((r) => this.borderRow(r)));
     fill('extras', d.report.extras.map((r) => this.extraRow(r)));
     fill('costs', d.report.costs.map((r) => this.costRow(r)));
-    this.form.patchValue({ actual_passengers: d.report.actual_passengers ?? '', report_notes: d.report.report_notes ?? '' }, { emitEvent: false });
+    this.form.patchValue({ actual_passengers: d.report.actual_passengers ?? '', driven_km: d.report.driven_km ?? null, report_notes: d.report.report_notes ?? '' }, { emitEvent: false });
     this.form.markAsPristine();
     if (d.report.editable) this.form.enable({ emitEvent: false });
     else this.form.disable({ emitEvent: false });
@@ -205,6 +206,7 @@ export class TripReportComponent implements OnInit {
       Object.fromEntries(Object.entries(row).map(([k, x]) => [k, typeof x === 'string' ? x.trim() || null : x])) as T;
     return {
       actual_passengers: v.actual_passengers?.trim() || null,
+      ...(this.data()?.report.asks_driven_km ? { driven_km: v.driven_km } : {}),
       report_notes: v.report_notes?.trim() || null,
       legs: (v.legs as { id: string; times: object[] }[]).map((l) => ({ id: l.id, times: l.times.map((r) => clean<ReportTime>(r)) })),
       borders: v.borders.map((r) => clean<ReportBorder>(r as object)).filter(this.filled.borders),

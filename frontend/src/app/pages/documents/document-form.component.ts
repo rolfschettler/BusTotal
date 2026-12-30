@@ -955,19 +955,21 @@ export class DocumentFormComponent implements OnInit {
     const alt = 'Ohne diese Angaben festschreiben';
     const open = this.openSuggestions();
     const required = !!this.tripCheck()?.required;
+    const byRoute = !!this.tripCheck()?.by_route;
     const trips = this.openTrips();
-    // Fahrt ins Ausland: Der Server verlangt die Rückerfassung, hier gibt es nichts zu entscheiden
+    // Nach Strecke oder ins Ausland: Der Server verlangt die Rückerfassung, hier gibt es nichts zu entscheiden
     if (required && trips.length) {
       const from = this.tripsFrom();
       const trip = trips.find((o) => !o.report_from);
-      const go = await this.confirm.ask({ title: 'Die Fahrt ins Ausland ist noch nicht rückerfasst', cancelLabel: trip ? 'Abbrechen' : 'Schließen',
-        message: `Ohne die Rückerfassung fehlt der Auslandsanteil für die Umsatzsteuer.${from ? ` Die Fahrt ist erst am ${from.split('-').reverse().join('.')}.` : ''}`,
+      const go = await this.confirm.ask({ title: byRoute ? 'Die Fahrt ist noch nicht rückerfasst' : 'Die Fahrt ins Ausland ist noch nicht rückerfasst', cancelLabel: trip ? 'Abbrechen' : 'Schließen',
+        message: `${byRoute ? 'Abgerechnet wird nach gefahrenen Kilometern, sie fehlen noch.' : 'Ohne die Rückerfassung fehlt der Auslandsanteil für die Umsatzsteuer.'}${from ? ` Die Fahrt ist erst am ${from.split('-').reverse().join('.')}.` : ''}`,
         confirmLabel: trip ? (trip.status === 'entwurf' ? 'Fahrtauftrag öffnen' : 'Erst Fahrt rückerfassen') : 'Noch warten' });
       if (go && trip) this.openReport(trip.id, trip.status);
       return null;
     }
-    if (required && open.some((s) => s.kind === 'abroad')) {
-      if (await this.confirm.ask({ title: 'Der Auslandsanteil fehlt noch in der Rechnung', message: `Rückerfasst, aber noch nicht in der Rechnung:\n${open.map((s) => `• ${s.title}`).join('\n')}`, confirmLabel: 'In die Rechnung übernehmen' })) this.takeAll();
+    const km = byRoute && open.some((s) => s.kind === 'km');
+    if (km || (required && open.some((s) => s.kind === 'abroad'))) {
+      if (await this.confirm.ask({ title: `${km ? 'Die gefahrenen Kilometer fehlen' : 'Der Auslandsanteil fehlt'} noch in der Rechnung`, message: `Rückerfasst, aber noch nicht in der Rechnung:\n${open.map((s) => `• ${s.title}`).join('\n')}`, confirmLabel: 'In die Rechnung übernehmen' })) this.takeAll();
       return null;
     }
     if (open.length) {

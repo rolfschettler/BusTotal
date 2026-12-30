@@ -159,12 +159,14 @@ class TripOrderBuilder
                 $s['vehicles'] = $section->vehicles->map(fn ($v) => ['type' => $v->vehicle_type?->value, 'label' => $v->vehicle_type?->label(), 'count' => $v->vehicle_count])->all();
             }
             foreach ($s['vehicles'] ?? [] as $vehicle) {
-                for ($bus = 1; $bus <= max(1, (int) ($vehicle['count'] ?? 1)); $bus++) {
+                // Nach Strecke fährt jeder Bus seine eigene, sonst fahren alle Busse dieselbe
+                $buses = $section->isByRoute() ? [(int) $section->bus_no] : range(1, max(1, (int) ($vehicle['count'] ?? 1)));
+                foreach ($buses as $bus) {
                     $slots[$this->slot($vehicle['type'] ?? null, $bus)][$i] = $s + [
                         'type' => $vehicle['type'] ?? null, 'bus' => $bus, 'start_at' => $section->plan['start_at'] ?? null,
                         // Die Bezeichnung, wie sie jetzt in der Reise steht (vielleicht von Hand geändert)
                         'name' => $section->title ?: ($s['title'] ?? $s['kind_label'] ?? 'Fahrt'),
-                        'days' => TripFrame::days($s['kind'] ?? null, $snapshot->count(), $s, $section->start_on?->toDateString(),
+                        'days' => $section->isByRoute() ? ['date_from' => $section->start_on?->toDateString(), 'date_to' => $section->endsOn()?->toDateString()] : TripFrame::days($s['kind'] ?? null, $snapshot->count(), $s, $section->start_on?->toDateString(),
                             $document->service_date_from?->toDateString(), $document->service_date_to?->toDateString()),
                     ];
                 }
@@ -378,7 +380,9 @@ class TripOrderBuilder
     {
         $journey = $order->journey ?? Journey::find($order->journey_id);
         $titles = $order->legs()->pluck('title');
-        $whole = JourneySection::where('journey_id', $order->journey_id)->count() === $titles->count();
+        $sections = JourneySection::where('journey_id', $order->journey_id)->get(['id', 'pricing']);
+        // Nach Strecke fährt jeder Bus die ganze Fahrt
+        $whole = $sections->count() === $titles->count() || $sections->contains(fn (JourneySection $s) => $s->isByRoute());
 
         return mb_substr((string) $journey?->title.($whole ? '' : ': '.$titles->implode(', ')), 0, 150);
     }
@@ -412,8 +416,8 @@ class TripOrderBuilder
     private function route(array $wanted): array
     {
         return array_diff_key($wanted, array_flip(['vehicles', 'type', 'bus', 'name', 'days'])) + ['day' => $wanted['days']['date_from']]
-            // Festpreis: Beide Tage sind mit dem Kunden vereinbart (TripOrderService::assertAgreed)
-            + (($wanted['pricing'] ?? null) === 'fest' ? ['day_to' => $wanted['days']['date_to']] : []);
+            // Einzelne Fahrt: Beide Tage sind mit dem Kunden vereinbart (TripOrderService::assertAgreed)
+            + (isset($wanted['pricing']) ? ['day_to' => $wanted['days']['date_to']] : []);
     }
 
     /**

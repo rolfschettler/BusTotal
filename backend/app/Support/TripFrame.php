@@ -69,7 +69,8 @@ final class TripFrame
 
     private static function after(Carbon $start, int $seconds): Carbon
     {
-        return $start->copy()->addSeconds((int) (ceil($seconds / 300) * 300));
+        // Angefangene Minuten zählen nicht: Ist die Rückfahrt für 15:00 geplant, rechnet die Strecke 15:00:23, und das bleibt 15:00
+        return $start->copy()->addMinutes((int) (ceil(intdiv((int) $seconds, 60) / 5) * 5));
     }
 
     /**

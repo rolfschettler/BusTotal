@@ -73,7 +73,9 @@ class DocumentController extends Controller
             // Fahrt mit Festpreis: Auch der Rest der Vereinbarung lässt sich im Entwurf ändern
             'one_way' => (bool) $section->one_way, 'abroad' => $section->abroad, 'vehicle_type' => $bus->vehicle_type?->value, 'vehicle_type_label' => $bus->vehicle_type?->label(), 'buses' => $bus->vehicle_count,
         ] : []));
-        $document->setAttribute('fixed_price', $this->documents->hasFixedPrice($document));
+        $document->setAttribute('fixed_price', ($mode = $this->documents->agreedPriceMode($document)) === 'fest');
+        // Nach Strecke: Abgerechnet wird nach gefahrenen Kilometern, das lässt sich nicht umstellen
+        $document->setAttribute('by_route', $mode === 'km');
         $document->setAttribute('payment', $this->payments->summary($document));
         $document->setAttribute('journey', app(JourneyService::class)->summary($document));
         $document->setAttribute('existing_followups', $this->documents->existingFollowUps($document));

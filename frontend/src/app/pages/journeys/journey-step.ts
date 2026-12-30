@@ -11,9 +11,9 @@ export function isOver(j: { date_from: string | null; date_to: string | null }):
 export interface StepAction {
   /**
    * `quote`: Angebot oder Auftrag aus den Strecken erstellen, aktualisieren oder neu fassen; `order` und `invoice`: Folgebeleg aus
-   * `documentId`; `link`: dorthin wechseln; `take`: Angaben aus der Rückerfassung in die Rechnung übernehmen; die übrigen gibt es nur im Entwurf eines Belegs.
+   * `documentId`; `link`: dorthin wechseln; `copy`: die geplante Strecke auf die übrigen Busse kopieren; `take`: Angaben aus der Rückerfassung in die Rechnung übernehmen; die übrigen gibt es nur im Entwurf eines Belegs.
    */
-  kind: 'customer' | 'price' | 'save' | 'finalize' | 'quote' | 'order' | 'invoice' | 'link' | 'take';
+  kind: 'customer' | 'price' | 'save' | 'copy' | 'finalize' | 'quote' | 'order' | 'invoice' | 'link' | 'take';
   label: string;
   icon: string;
   documentId?: string;
@@ -32,7 +32,7 @@ export interface Step {
 export interface StepData {
   id: string;
   state?: JourneyState;
-  sections: unknown[];
+  sections: { id?: string; by_route?: boolean; bus_no?: number | null }[];
   documents: JourneyDocument[];
   trip_order_list: JourneyTripOrderRow[];
   quote: QuoteStatus;
@@ -110,8 +110,15 @@ export function journeyStep(j: StepData, rights: StepRights): Step | null {
       return { text: 'Fügen Sie die erste Strecke hinzu.', action: { kind: 'link', label: 'Strecke hinzufügen', icon: 'bi-plus-lg', link: ['/streckenplanung'], queryParams: { journey: j.id } } };
     }
     const unplanned = q.sections.find((s) => s.state === 'ohne_preis');
+    const bus = j.sections.find((s) => s.id === unplanned?.id && s.by_route);
+    if (unplanned && bus && q.sections.some((s) => s.state !== 'ohne_preis')) {
+      return { text: `Bus ${bus.bus_no} hat noch keine Strecke. Fährt er dieselbe, kopieren Sie sie. Sonst planen Sie seine eigene mit dem Stift in der Zeile.`, action: { kind: 'copy', label: 'Strecke kopieren', icon: 'bi-copy' } };
+    }
     if (unplanned) {
       return { text: 'Planen Sie zuerst die Strecke, dann lässt sich der Preis rechnen.', action: { kind: 'link', label: 'Strecke planen', icon: 'bi-signpost-split', link: ['/streckenplanung'], queryParams: { journey: j.id, section: unplanned.id } } };
+    }
+    if (j.sections.some((s) => s.by_route)) {
+      return { text: 'Die Strecke ist geplant. Erstellen Sie das Angebot. Hat der Kunde schon zugesagt, nehmen Sie oben „Ohne Angebot bestätigen“.', action: { kind: 'quote', label: 'Angebot erstellen', icon: 'bi-file-earmark-text' } };
     }
     return { text: 'Erstellen Sie das Angebot. Fehlt noch eine Strecke, zum Beispiel die Rückfahrt, fügen Sie sie vorher hinzu.', action: { kind: 'quote', label: 'Angebot erstellen', icon: 'bi-file-earmark-text' } };
   }

@@ -53,6 +53,16 @@ describe('Rückerfassung bedienen', () => {
     expect([0, 1, 2, 3, 4].map((i) => km(p, i).getAttribute('aria-required'))).toEqual(['true', 'true', 'false', 'true', 'true']);
   });
 
+  it('Fremdunternehmer nach Strecke: Fehlen die Kilometer, ist das Feld rot; eingetragen gehen sie mit', async () => {
+    const d = data({ asks_driven_km: true, driven_km: null, missing: ['Gefahrene Kilometer'], missing_fields: { driven_km: 'Bitte die gefahrenen Kilometer eintragen.' } }, { external_company: 'Reisen Huber' });
+    const p = await open(d);
+    expect(p.red()).toEqual(['driven_km']);
+    await p.type('#driven_km', '380');
+    expect(p.red()).toEqual([]);
+    await p.saveKey();
+    expect(await p.answer('PUT', URL, d)).toEqual(jasmine.objectContaining({ driven_km: 380 }));
+  });
+
   it('noch nie gespeichert oder Fahrt läuft noch: nichts ist rot', async () => {
     const p = await open(data({ saved: false }));
     expect(p.red()).toEqual([]);

@@ -9,6 +9,7 @@ use App\Models\Journey;
 use App\Models\PricingSetting;
 use App\Models\TripOrder;
 use App\Models\User;
+use App\Services\DocumentPdf;
 use Database\Seeders\SettingsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
@@ -34,6 +35,7 @@ class NewTripTest extends TestCase
     private function create(array $over = [], Role $role = Role::Disponent): TestResponse
     {
         return $this->actingAs(User::factory()->create(['role' => $role]), 'sanctum')->postJson('/api/new-trip', $over + [
+            'pricing' => 'fest',
             'customer_id' => $this->customer->id, 'pickup_place' => 'Schulhof', 'destination' => 'Ulm', 'date_from' => '2027-02-10', 'date_to' => '2027-02-11',
             'one_way' => false, 'abroad' => false, 'vehicle_type' => 'reisebus', 'buses' => 1, 'price' => '1450.50', 'trip_kind' => 'gelegenheit', 'confirmed' => true,
         ]);
@@ -67,7 +69,7 @@ class NewTripTest extends TestCase
     public function test_beleg_nennt_abholort_ziel_und_zahl_der_busse(): void
     {
         $order = Document::findOrFail($this->create(['buses' => 2])->assertCreated()->json('document_id'));
-        $html = app(\App\Services\DocumentPdf::class)->html($order);
+        $html = app(DocumentPdf::class)->html($order);
         $this->assertStringContainsString('Abholort: Schulhof · Ziel: Ulm', $html);
         $this->assertStringContainsString('2 Busse', $html);
         $this->assertStringNotContainsString('× Fahrzeug', $html);

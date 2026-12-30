@@ -162,7 +162,7 @@
                 <tr>
                     <td>{{ $i + 1 }}</td>
                     <td>{{ $stop['label'] }}</td>
-                    <td class="right">{{ ($stop['dwell_minutes'] ?? 0) > 0 ? $stop['dwell_minutes'].' Min.' : '' }}@if (! empty($stop['driver_free'])) <span class="small muted">(Fahrer frei)</span>@endif</td>
+                    <td class="right">{{ ($stop['dwell_minutes'] ?? 0) > 0 ? $dur($stop['dwell_minutes'] * 60) : '' }}@if (! empty($stop['driver_free'])) <span class="small muted">(Fahrer frei)</span>@endif</td>
                 </tr>
             @endforeach
         </tbody>

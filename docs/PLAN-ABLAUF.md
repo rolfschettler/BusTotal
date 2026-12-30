@@ -46,17 +46,20 @@ Vorläufige Fahrtaufträge (vor der Zusage) erscheinen weder in der Liste der Fa
 - **Beim Bauen dazugekommen:** Fahrt ins Ausland verlangt in der Rückerfassung auch den km-Stand beim Ein- und Ausstieg der Gäste. Fehlte ein Stand dazwischen, zählten vorher alle leeren Kilometer mit, und der Auslandsanteil war falsch.
 - **Übergang:** Die ausgeblendeten Einstiege stehen in `frontend/src/app/core/rebuild.ts`.
 
-### Schritt 2: Nach der Zusage (gebaut 2026-12-30, Abnahme durch den Nutzer offen)
+### Schritt 2: Nach der Zusage (fertig 2026-12-30)
 - Sperre im Server: Nach der Zusage ändert sich nichts mehr an Fahrt, Bussen, Tagen und Preis. (Nr. 1)
 - Taste „Stornieren und neu“ mit Grund, „Auftrag ändern“ entfällt. (Nr. 2, 3)
 - Der **Vorgang bleibt derselbe**, nur Auftrag und Fahrtaufträge werden storniert. Die Anzahlung hängt schon heute am Vorgang (`AdvanceService`) und wird deshalb in der neuen Rechnung einmal abgezogen.
 - **Fertig, wenn:** Storno und neu ohne Anzahlung, mit bezahlter und mit offener Anzahlung zur richtigen Rechnung führt und nach Rückerfassung oder Rechnung gesperrt ist.
 
-### Schritt 3: Einzelne Fahrt nach Strecke
+### Schritt 3: Einzelne Fahrt nach Strecke (gebaut 2026-12-30, Abnahme durch den Nutzer offen)
 - Die Streckenplanung plant für einen Fahrtauftrag. „Auf weiteren Bus kopieren“ übernimmt die Strecke ohne neue Anfrage beim Kartendienst.
 - Der Preis im Auftrag ist vorläufig. Die Rechnung rechnet je Bus mit gefahrenen Kilometern, Rückerfassung ist Pflicht. (Nr. 4, 5, 8, 11)
 - Fremdunternehmer ohne km-Stand: Das Büro trägt die Kilometer ein, bevor die Rechnung geht.
-- **Fertig, wenn:** ein Bus, zwei Busse mit kopierter und danach geänderter Strecke und eine Auslandsfahrt richtig abgerechnet werden.
+- **Fertig, wenn:** ein Bus, zwei Busse mit kopierter und danach geänderter Strecke und eine Auslandsfahrt richtig abgerechnet werden. Test: `RouteTripTest`.
+- **Beim Bauen entschieden:** Bis zur Zusage ist die Strecke eines Busses eine `journey_section` mit `bus_no`, kein vorläufiger Fahrtauftrag. Mit der Zusage entsteht daraus genau ein Fahrtauftrag. Der Umbau der Tabellen (Abschnitt 2) folgt in Schritt 4, dort wird die Reise umgestellt.
+- Nur Kilometer und Ausgleich auf den Mindestpreis folgen den gefahrenen Kilometern. Fahrerzeit, Tagespauschale und Zuschläge bleiben wie im Auftrag.
+- Kilometer eines Fremdunternehmers: `trip_orders.driven_km`, km-Stände gehen vor.
 
 ### Schritt 4: Reise
 - Fahrten sammeln, bis zur Zusage frei änderbar, ein Auftrag und eine Rechnung. (Nr. 12)

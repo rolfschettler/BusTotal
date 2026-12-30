@@ -21,7 +21,7 @@ import { formatDuration } from './route-planning-view';
         <div class="invalid-feedback">{{ s.errorOf('title') }}</div>
       </div>
       @for (v of s.vehicles(); track $index; let i = $index) {
-        <div class="col-12 col-lg-8">
+        <div [class]="s.data.by_route ? 'col-12' : 'col-12 col-lg-8'">
           <label class="form-label" [for]="'secType' + i">Fahrzeugtyp <span class="text-danger">*</span></label>
           <select [id]="'secType' + i" class="form-select" [class.is-invalid]="s.errorOf('vehicle' + i)" (change)="setVehicle(i, { type: $any($event.target).value })">
             <option value="" [selected]="!v.type">Bitte wählen</option>
@@ -29,6 +29,7 @@ import { formatDuration } from './route-planning-view';
           </select>
           <div class="invalid-feedback">{{ s.errorOf('vehicle' + i) }}</div>
         </div>
+        @if (!s.data.by_route) {
         <div class="col-12 col-lg-4">
           <label class="form-label" [for]="'secCount' + i">Anzahl</label>
           <div class="input-group">
@@ -38,10 +39,21 @@ import { formatDuration } from './route-planning-view';
             }
           </div>
         </div>
+        }
       }
+      @if (s.data.by_route) {
+      <div class="col-12">
+        <div class="form-check">
+          <input class="form-check-input" type="checkbox" id="secAbroad" [checked]="s.abroad()" (change)="s.abroad.set($any($event.target).checked)" />
+          <label class="form-check-label" for="secAbroad">Die Fahrt geht ins Ausland</label>
+        </div>
+        @if (s.abroad()) { <div class="form-text">Nach der Fahrt werden dann die Kilometerstände an der Grenze gebraucht, für die Umsatzsteuer.</div> }
+      </div>
+      } @else {
       <div class="col-12">
         <button type="button" class="btn btn-sm btn-outline-secondary" (click)="addVehicle()"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Weiteren Fahrzeugtyp</button>
       </div>
+      }
       <div class="col-12 col-lg-4">
         <label class="form-label" for="secSurcharge">Zuschlag (%)</label>
         <input id="secSurcharge" type="number" min="0" max="100" step="1" class="form-control" [class.is-invalid]="s.errorOf('surcharge')" [value]="s.surcharge() ?? ''"

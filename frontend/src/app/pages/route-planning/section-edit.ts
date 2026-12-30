@@ -27,6 +27,8 @@ export class SectionEdit {
   readonly time;
   readonly surcharge;
   readonly vehicles;
+  /** Einzelne Fahrt nach Strecke: Der Bus fährt ins Ausland */
+  readonly abroad;
   /** berechnete Werte; null: die Strecke hat keine Route */
   readonly base;
   /** von Hand geänderte Werte */
@@ -48,6 +50,7 @@ export class SectionEdit {
     this.surcharge = signal<number | null>(data.surcharge_percent || null);
     const rows = data.vehicles.map((v) => ({ type: v.type ?? '', count: v.count }));
     this.vehicles = signal(rows.length ? rows : [{ type: '', count: 1 }]);
+    this.abroad = signal(!!data.by_route?.abroad);
     const base = data.plan?.calculated ?? (data.tour ? data.figures : null);
     this.base = signal<SectionFigures | null>(base);
     this.manual = signal<Partial<SectionFigures>>(base ? differences(data.figures, base) : {});
@@ -69,7 +72,7 @@ export class SectionEdit {
   );
 
   private state(): string {
-    return JSON.stringify([this.title(), this.date(), this.time(), this.surcharge(), this.vehicles(), this.figures()]);
+    return JSON.stringify([this.title(), this.date(), this.time(), this.surcharge(), this.vehicles(), this.figures(), this.abroad()]);
   }
 
   /** Ein Wert von Hand; leer oder gleich dem berechneten heißt: Es gilt wieder der berechnete. */
@@ -141,6 +144,7 @@ export class SectionEdit {
       surcharge_percent: this.surcharge() ?? 0,
       vehicles: this.vehicles().map((v) => ({ type: v.type, count: Math.min(99, Math.max(1, Math.round(Number(v.count)) || 1)) })),
       figures: this.figures(),
+      ...(this.data.by_route ? { abroad: this.abroad() } : {}),
     };
   }
 }

@@ -94,11 +94,26 @@ class TripOrderLeg extends Model
         return ($this->route['pricing'] ?? null) === 'fest';
     }
 
+    /** Fahrt nach Strecke: Abgerechnet wird, was gefahren wurde. */
+    public function isByRoute(): bool
+    {
+        return ($this->route['pricing'] ?? null) === 'strecke';
+    }
+
+    /** Orte und Reisetage stehen mit dem Auftrag fest. */
+    public function isAgreed(): bool
+    {
+        return $this->isFixedPrice() || $this->isByRoute();
+    }
+
     /** Kann derselbe Einsatz die Gäste auch zurückbringen? Bei einer reinen Hin- oder Rückfahrt nicht. */
     public function hasReturn(): bool
     {
         if ($this->isFixedPrice() && ! empty($this->route['one_way'])) {
             return false;
+        }
+        if ($this->isByRoute()) {
+            return ! empty($this->route['trip']) ? $this->isRoundTrip() : empty($this->route['one_way']);
         }
 
         return $this->isRoundTrip() || ($this->from_depot && $this->to_depot);

@@ -102,6 +102,8 @@ export interface TripSuggestion {
 export interface TripCheck {
   /** Fahrt ins Ausland: ohne Rückerfassung kein Festschreiben */
   required?: boolean;
+  /** Fahrt nach Strecke: Ohne die gefahrenen Kilometer gibt es keine Rechnung */
+  by_route?: boolean;
   open_orders: { id: string; number: string | null; title: string; bus_no: number; status: string; date_from: string | null;
     /** Die Fahrt kommt erst noch: ab diesem Tag lässt sie sich erfassen, sonst null */
     report_from?: string | null }[];
@@ -184,6 +186,8 @@ export interface BusDocument {
   by_hand?: ({ pickup_place: string | null; destination: string | null } & Partial<FixedTrip>) | null;
   /** Gehört zu einer Fahrt mit Festpreis: Die Preisart steht fest */
   fixed_price?: boolean;
+  /** Gehört zu einer Fahrt nach Strecke: Abgerechnet wird nach gefahrenen Kilometern, das steht fest */
+  by_route?: boolean;
   payment_term_days: number | null;
   due_date: string | null;
   currency: string;
@@ -427,6 +431,8 @@ export interface JourneySectionInfo {
   kind: SectionKindValue;
   kind_label: string;
   title: string;
+  /** nur bei einer einzelnen Fahrt nach Strecke */
+  bus_no?: number | null;
   trip_id: string | null;
   /** Eigene Angaben einer Strecke ohne Tour (etwa einer Fahrt vor Ort), sonst null */
   own?: OwnFigures | null;
@@ -445,6 +451,7 @@ export interface TourSnapshot {
   created_at: string;
   sections: {
     section_id: string;
+  bus_no?: number | null;
     kind: SectionKindValue;
     kind_label: string;
     title: string;

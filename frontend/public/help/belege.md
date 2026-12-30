@@ -53,7 +53,7 @@ Diese Ansicht zeigt je Beleg eine Zeile, etwa wenn Sie eine bestimmte Rechnungsn
 
 ## Beleg anlegen {#beleg-anlegen}
 
-Ein **Angebot** entsteht auf drei Wegen: **aus einer Reise** (empfohlen bei Reisen mit mehreren Strecken: Sie planen unter [Reisen](#reisen) Hinfahrt, Fahrten vor Ort und Rückfahrt, dann erstellen Sie das Angebot daraus), **direkt aus einer Tour** über die [Streckenplanung](/hilfe/strecken#angebot-aus-tour) (Knopf **Angebot erstellen**, mit Preisvorschlag) oder **ohne Strecke** mit [Neue Fahrt](/hilfe/fahrten#neue-fahrt) (Sie geben den Preis selbst an). Alle Wege ergeben denselben Beleg. Der Weg im Einzelnen: [Angebot erstellen](/hilfe/fahrten#angebot).
+Ein **Angebot** entsteht auf drei Wegen: **aus einer Reise** (empfohlen bei Reisen mit mehreren Strecken: Sie planen unter [Reisen](#reisen) Hinfahrt, Fahrten vor Ort und Rückfahrt, dann erstellen Sie das Angebot daraus), **direkt aus einer Tour** über die [Streckenplanung](/hilfe/strecken#angebot-aus-tour) (Knopf **Angebot erstellen**, mit Preisvorschlag) oder mit [Neue Fahrt](/hilfe/fahrten#neue-fahrt) (zum **Festpreis** oder **nach Strecke**). Alle Wege ergeben denselben Beleg. Der Weg im Einzelnen: [Angebot erstellen](/hilfe/fahrten#angebot).
 
 So entstehen die Belegarten:
 
@@ -148,6 +148,8 @@ Die Reise und alle Belege bleiben erhalten. Die Reise steht danach unter **Abges
 **Absage zurücknehmen:** Die Taste steht oben rechts auf der abgesagten Reise. Die Fahrtaufträge gelten dann wieder wie vorher (informieren Sie die Fahrer erneut). Eine abgeschlossene Reise lässt sich nicht absagen.
 
 ## Mehrere Strecken und Fahrzeugtypen {#mehrere-strecken}
+
+Dieser Abschnitt gilt für Reisen. Eine **einzelne Fahrt** aus [Neue Fahrt](/hilfe/fahrten#neue-fahrt) hat keine weiteren Strecken. Fährt sie nach Strecke, hat jeder Bus seine eigene, siehe [Fahrt nach Strecke](/hilfe/fahrten#nach-strecke).
 
 Eine Reise besteht oft aus mehreren Strecken: Hinfahrt, Fahrten vor Ort, Rückfahrt. Auf einer Strecke fahren manchmal verschiedene Busse (zum Beispiel ein Doppeldecker und ein Kleinbus nach Wien). Beides planen Sie **auf der Reise**, Schritt für Schritt, und erstellen danach das Angebot:
 
@@ -355,16 +357,16 @@ Eine **Anzahlungsrechnung** gibt es nur zur Auftragsbestätigung, und zwar **ein
 
 ## Festpreis oder nach Kilometern {#preisart}
 
-Im Feld **Preis** legen Sie schon beim Angebot fest, was gilt. Die Wahl geht in Auftragsbestätigung und Rechnung mit und lässt sich im Entwurf ändern. Auf Angebot und Auftragsbestätigung steht sie als Satz für den Kunden.
+Bei einer Fahrt wählen Sie das **ganz am Anfang** unter [Neue Fahrt](/hilfe/fahrten#neue-fahrt). Es gilt dann bis zur Rechnung und lässt sich nicht umstellen: Der Kunde soll sich darauf verlassen können. Auf Angebot und Auftragsbestätigung steht es als Satz für den Kunden.
 
 | Preis | Bedeutung |
 |---|---|
-| **Festpreis** (vorbelegt) | Der Preis des Auftrags gilt, auch wenn mehr oder weniger gefahren wurde. |
-| **Nach gefahrenen Kilometern** | Die Rechnung kann die Kilometer des Auftrags durch die gefahrenen ersetzen, nach oben **und** nach unten. Der vereinbarte Kilometerpreis bleibt. |
+| **Festpreis** | Der Preis des Auftrags gilt, auch wenn mehr oder weniger gefahren wurde. |
+| **Nach gefahrenen Kilometern** | Die Rechnung ersetzt die Kilometer des Auftrags durch die gefahrenen, je Bus, nach oben **und** nach unten. Der vereinbarte Kilometerpreis bleibt. Die [Rückerfassung](/hilfe/fahrten#rueckerfassung) ist deshalb Pflicht. |
 
-**Beispiel:** Angeboten sind 400 km zu 1,50 €, gefahren wurden 430 km. Bei „Nach gefahrenen Kilometern“ schlägt die Rechnung 430 × 1,50 € vor. Tagespauschale, Fahrerzeit, Mindestpreis-Ausgleich und Zuschläge bleiben wie im Auftrag.
+**Beispiel:** Angeboten sind 400 km zu 1,50 €, gefahren wurden 430 km. Bei „Nach gefahrenen Kilometern“ stehen in der Rechnung 430 × 1,50 €. Tagespauschale, Fahrerzeit und Zuschläge bleiben wie im Auftrag. Gilt für die Fahrt ein Mindestpreis, wird der Ausgleich dazu neu berechnet.
 
-„Nach gefahrenen Kilometern“ braucht eine Position mit der Einheit **km**. Fehlt sie (zum Beispiel bei einer Pauschale), steht unter dem Feld **Wirkt nicht**. Klicken Sie dann auf **Auf Festpreis umstellen** oder tragen Sie eine Position mit Kilometern und Kilometerpreis ein.
+Nur in Belegen **ohne** solche Fahrt, zum Beispiel bei einer **Rechnung ohne Fahrt**, wählen Sie im Feld **Preis** selbst. „Nach gefahrenen Kilometern“ braucht dort eine Position mit der Einheit **km**. Fehlt sie (zum Beispiel bei einer Pauschale), steht unter dem Feld **Wirkt nicht**. Klicken Sie dann auf **Auf Festpreis umstellen** oder tragen Sie eine Position mit Kilometern und Kilometerpreis ein.
 
 Zusatzleistungen und Kosten von unterwegs kommen in **beiden** Fällen dazu.
 
@@ -381,7 +383,7 @@ Eine Rechnung zu einem Auftrag mit [Reise](/hilfe/fahrten#fahrtauftrag) zeigt im
 
 - **Rechnung schon vor der Fahrt angelegt:** Erfassen geht erst ab dem ersten Fahrttag, der Kasten nennt den Tag. Soll der Kunde die Rechnung vorher bekommen, schreiben Administrator oder Buchhaltung sie trotzdem fest, siehe [Fahrt noch nicht erfasst](#fahrt-fehlt).
 - Übernommene Positionen können Sie frei ändern oder löschen. Eine gelöschte Zusatzleistung oder Kostenposition wird nach dem Speichern wieder vorgeschlagen. Übernommene Kilometer werden nicht erneut angeboten; ändern Sie dort die Menge selbst.
-- Bei mehreren Bussen zählen die Kilometer je Strecke und Fahrzeugtyp zusammen. Leerfahrten zählen mit dem Prozentsatz aus den Preisen.
+- Bei einer Fahrt **nach Strecke** rechnet jeder Bus für sich, seine Positionen stehen unter „Bus 1“, „Bus 2“. Bei einer Reise zählen die Kilometer je Strecke und Fahrzeugtyp zusammen. Leerfahrten zählen mit dem Prozentsatz aus den Preisen.
 - Fehlen Angaben (zum Beispiel Kilometerstände), steht statt des Vorschlags ein Hinweis.
 - Eine **bar bezahlte** Leistung ohne Betrag tragen Sie zuerst in der Rückerfassung nach.
 - Bar Bezahltes wird beim Festschreiben als Zahlung gebucht. Die Quittung für unterwegs erstellt die Software noch nicht.
@@ -415,6 +417,7 @@ Den Entwurf können Sie jederzeit anlegen. Klicken Sie auf **Festschreiben**, be
 - **Erst Fahrt rückerfassen** (empfohlen, wenn die Fahrt vorbei ist): Zusatzleistungen und Kosten von unterwegs kommen danach in die Rechnung.
 - **Ohne diese Angaben festschreiben:** Leistungen von unterwegs lassen sich dann nicht mehr ergänzen, nur noch mit Storno und neuer Rechnung.
 - **Vor der Fahrt** heißen die Tasten **Noch warten** und **Trotzdem festschreiben**.
+- **Nach gefahrenen Kilometern:** Auch hier gibt es keine Wahl. Ohne die Rückerfassung aller Busse steht der Preis nicht fest, deshalb lässt sich die Rechnung erst danach festschreiben.
 - **Fahrt ins Ausland:** Ist das Häkchen **Die Fahrt geht ins Ausland** gesetzt, gibt es keine Wahl. Die Rechnung lässt sich erst festschreiben, wenn alle Busse rückerfasst sind und der [Auslandsanteil](#auslandsanteil) übernommen ist. Sonst stünde auf der Rechnung zu viel deutsche Umsatzsteuer.
 
 Die Fahrt können Sie auch später noch rückerfassen. Ist die Rechnung ganz bezahlt, ist das freiwillig.

@@ -244,7 +244,7 @@
                 // Ohne Route: Abholort und Ziel, wie sie eingetragen sind
                 $places = implode(' · ', array_filter([filled($sec['pickup_place'] ?? null) ? 'Abholort: '.$sec['pickup_place'] : '', filled($sec['destination'] ?? null) ? 'Ziel: '.$sec['destination'] : '']));
                 if ($t) {
-                    $stopText = collect($t['stops'])->map(fn ($st) => $st['label'].(($st['dwell_minutes'] ?? 0) > 0 ? ' ('.$st['dwell_minutes'].' Min.)' : ''))->implode(' → ').(! empty($t['round_trip']) ? ' → zurück zum Start' : '');
+                    $stopText = collect($t['stops'])->map(fn ($st) => $st['label'].(($st['dwell_minutes'] ?? 0) > 0 ? ' ('.$dur($st['dwell_minutes'] * 60).')' : ''))->implode(' → ').(! empty($t['round_trip']) ? ' → zurück zum Start' : '');
                     $emptyText = $t['empty_km'] > 0 ? ', '.$km($t['empty_km']).' Leerfahrt' : '';
                     $figures = $km($t['loaded_km']).' mit Fahrgästen'.$emptyText.' · Lenkzeit '.$dur($t['drive_s']).' · '.$t['days'].($t['days'] == 1 ? ' Tag' : ' Tage');
                 }
@@ -253,7 +253,7 @@
             <tr @class(['tail', 'tour', 'keep-next' => $loop->last && $hasClosingParts])>
                 <td colspan="6">
                     @if ($loop->first)<div style="margin-bottom: 1.5mm"><b>Fahrtbeschreibung</b></div>@endif
-                    <b>{{ $sec['kind_label'] }}: {{ $sec['title'] }}</b>
+                    <b>{{ isset($sec['bus_no']) && count($tourSections) > 1 ? 'Bus '.$sec['bus_no'].', ' : '' }}{{ $sec['kind_label'] }}: {{ $sec['title'] }}</b>
                     <span class="muted">{{ $buses !== '' ? ' · '.$buses : '' }}</span>
                     @if ($t)
                         <div class="small">Halte: {{ $stopText }}</div>

@@ -15,6 +15,7 @@ use Database\Seeders\SettingsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
+use Tests\Concerns\StartsJourneys;
 use Tests\TestCase;
 
 /**
@@ -24,6 +25,7 @@ use Tests\TestCase;
 class JourneySectionTest extends TestCase
 {
     use RefreshDatabase;
+    use StartsJourneys;
 
     protected function setUp(): void
     {
@@ -56,11 +58,11 @@ class JourneySectionTest extends TestCase
     /** Angebot aus der Tour München – Wien: 400 km mit einem Doppeldecker zu 2 € (800 €). */
     private function quote(): array
     {
-        return $this->as(Role::Disponent)->postJson('/api/quotes/from-tour', [
+        return $this->asJourney($this->as(Role::Disponent)->postJson('/api/quotes/from-tour', [
             'loaded_km' => 400, 'empty_km' => 0, 'drive_s' => 18000, 'days' => 1, 'label' => 'München – Wien',
             'vehicle_type' => 'doppeldecker', 'vehicle_count' => 1,
             'tour' => ['loaded_km' => 400, 'empty_km' => 0, 'drive_s' => 18000, 'days' => 1, 'round_trip' => false],
-        ])->assertCreated()->json();
+        ])->assertCreated()->json());
     }
 
     /**

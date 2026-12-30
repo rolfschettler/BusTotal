@@ -58,7 +58,7 @@ class RouteComparison
 
                 continue;
             }
-            if ($this->returnMissing($section, $sections->count(), $document, $open)) {
+            if (! $section->isByRoute() && $this->returnMissing($section, $sections->count(), $document, $open)) {
                 $back = $document->service_date_to?->format('d.m.Y');
                 $out[] = $item('rueckfahrt_fehlt', 'Rückfahrt', $back ? "zurück am $back" : 'eingetragen', 'nicht geplant');
             }
@@ -159,7 +159,17 @@ class RouteComparison
      */
     public function planningHints(JourneySection $section): ?array
     {
-        $document = app(JourneyPlanner::class)->current(Journey::findOrFail($section->journey_id));
+        $journey = Journey::findOrFail($section->journey_id);
+        $document = app(JourneyPlanner::class)->current($journey);
+        if ($section->isByRoute()) {
+            // Was in „Neue Fahrt“ steht, trägt niemand ein zweites Mal ein
+            return [
+                'number' => $document?->number, 'type' => $document?->type->value,
+                'date_from' => $section->start_on?->toDateString(), 'date_to' => $journey->date_to?->toDateString(),
+                'by_hand' => false, 'date_fixed' => false, 'locked' => false, 'return_expected' => ! $section->one_way,
+                'depot_time' => null, 'customer_time' => null, 'departure_at' => null, 'return_at' => null,
+            ];
+        }
         if ($document === null) {
             return null;
         }

@@ -45,7 +45,7 @@ class PricingTest extends TestCase
 
     private function tour(array $override = []): array
     {
-        return array_merge(['loaded_km' => 400, 'empty_km' => 100, 'drive_s' => 18000, 'days' => 1, 'label' => 'München – Salzburg'], $override);
+        return array_merge(['loaded_km' => 400, 'empty_km' => 100, 'drive_s' => 18000, 'days' => 1, 'label' => 'München – Salzburg', 'vehicle_type' => 'reisebus'], $override);
     }
 
     // ---------- Einstellungen ----------
@@ -296,11 +296,14 @@ class PricingTest extends TestCase
         $this->typeRates('doppeldecker', ['price_per_km' => 3.00]);
         $bus = Vehicle::factory()->create(['type' => 'doppeldecker']);
 
-        $this->as(Role::Disponent)->postJson('/api/quotes/from-tour', $this->tour(['empty_km' => 0, 'vehicle_id' => $bus->id]))
+        $this->as(Role::Disponent)->postJson('/api/quotes/from-tour', $this->tour(['empty_km' => 0, 'vehicle_type' => null, 'vehicle_id' => $bus->id]))
             ->assertCreated()->assertJsonPath('net_total', '1200.00');   // 400 km × 3,00
 
         $this->as(Role::Disponent)->postJson('/api/quotes/from-tour', $this->tour(['empty_km' => 0]))
-            ->assertCreated()->assertJsonPath('net_total', '720.00');    // ohne Fahrzeug: 400 km × 1,80
+            ->assertCreated()->assertJsonPath('net_total', '720.00');    // Reisebus ohne eigene Preise: 400 km × 1,80
+
+        // Jeder Bus braucht einen Typ
+        $this->as(Role::Disponent)->postJson('/api/quotes/from-tour', $this->tour(['vehicle_type' => null]))->assertUnprocessable()->assertJsonValidationErrors('vehicle_type');
     }
 
     public function test_angebot_aus_tour_nimmt_den_gewaehlten_fahrzeugtyp_und_multipliziert_mit_der_anzahl(): void
@@ -313,13 +316,14 @@ class PricingTest extends TestCase
         $this->as(Role::Disponent)->postJson('/api/quotes/from-tour', $this->tour(['empty_km' => 0, 'vehicle_type' => 'doppeldecker', 'vehicle_id' => $kleinbus->id]))
             ->assertCreated()->assertJsonPath('net_total', '1200.00');
 
-        // zwei Fahrzeuge: jede Position mal zwei, mit Hinweis
+        // zwei Fahrzeuge: je Bus eine eigene Strecke mit eigenen Positionen
         $this->as(Role::Disponent)->postJson('/api/quotes/from-tour', $this->tour(['empty_km' => 0, 'vehicle_type' => 'doppeldecker', 'vehicle_count' => 2,
             'tour' => ['loaded_km' => 400, 'empty_km' => 0, 'drive_s' => 18000, 'days' => 1, 'round_trip' => false]]))
             ->assertCreated()
             ->assertJsonPath('net_total', '2400.00')
-            ->assertJsonPath('lines.0.quantity', '800.000')
-            ->assertJsonPath('lines.0.description', 'Hinfahrt: München – Salzburg · 2 × Doppeldeckerbus')
+            ->assertJsonPath('lines.0.quantity', '400.000')
+            ->assertJsonPath('lines.0.description', 'Hinfahrt: München – Salzburg · Bus 1 · Doppeldeckerbus')
+            ->assertJsonPath('lines.1.description', 'Hinfahrt: München – Salzburg · Bus 2 · Doppeldeckerbus')
             ->assertJsonPath('lines.0.vehicle_type', 'doppeldecker');
 
         $this->as(Role::Disponent)->postJson('/api/quotes/from-tour', $this->tour(['vehicle_type' => 'ufo']))->assertUnprocessable()->assertJsonValidationErrors(['vehicle_type']);
@@ -331,8 +335,8 @@ class PricingTest extends TestCase
         $this->typeRates('reisebus', ['price_per_km' => 2]);
         $bus = Vehicle::factory()->create(['type' => 'reisebus']);
 
-        $this->as(Role::Admin)->postJson('/api/quotes/from-tour', $this->tour(['vehicle_id' => $bus->id]))->assertCreated();
-        $this->as(Role::Admin)->postJson('/api/quotes/from-tour', $this->tour())->assertUnprocessable();   // ohne Fahrzeug keine Standardpreise
+        $this->as(Role::Admin)->postJson('/api/quotes/from-tour', $this->tour(['vehicle_type' => null, 'vehicle_id' => $bus->id]))->assertCreated();
+        $this->as(Role::Admin)->postJson('/api/quotes/from-tour', $this->tour(['vehicle_type' => 'minibus']))->assertUnprocessable();   // anderer Typ: keine Standardpreise
     }
 
     public function test_typpreise_speichern_und_leeren(): void
@@ -376,7 +380,7 @@ class PricingTest extends TestCase
         {
             public function quote(TourFigures $tour): array
             {
-                return [['title' => 'Festpreis', 'description' => null, 'quantity' => '1', 'unit' => 'pauschal',
+                return [['title' => 'Festpreis', 'description' => null, 'quantity' => '1', 'unit' => 'km',
                     'unit_price' => '99.00', 'tax_rate' => '19', 'tax_note' => null]];
             }
         });

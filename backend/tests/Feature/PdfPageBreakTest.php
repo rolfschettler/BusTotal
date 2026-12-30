@@ -14,6 +14,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Tests\Concerns\CreatesInvoiceDrafts;
+use Tests\Concerns\StartsJourneys;
 use Tests\TestCase;
 
 /**
@@ -27,8 +28,9 @@ use Tests\TestCase;
  */
 class PdfPageBreakTest extends TestCase
 {
-    use RefreshDatabase;
     use CreatesInvoiceDrafts;
+    use RefreshDatabase;
+    use StartsJourneys;
 
     private Customer $customer;
 
@@ -121,9 +123,9 @@ class PdfPageBreakTest extends TestCase
     private function quote(int $sections): Document
     {
         $disponent = User::factory()->create(['role' => Role::Disponent]);
-        $q = $this->actingAs($disponent, 'sanctum')->postJson('/api/quotes/from-tour', [
+        $q = $this->asJourney($this->actingAs($disponent, 'sanctum')->postJson('/api/quotes/from-tour', [
             'loaded_km' => 400, 'empty_km' => 0, 'drive_s' => 18000, 'days' => 1, 'label' => 'München – Wien', 'vehicle_type' => 'doppeldecker', 'vehicle_count' => 1,
-        ])->assertCreated()->json();
+        ])->assertCreated()->json());
         $lines = $q['lines'];
         for ($i = 1; $i <= $sections; $i++) {
             $this->postJson("/api/journeys/{$q['journey_id']}/sections", [

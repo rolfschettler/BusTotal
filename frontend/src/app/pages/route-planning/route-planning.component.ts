@@ -1,4 +1,3 @@
-import { OLD_FLOW } from '../../core/rebuild';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Observable, forkJoin, tap } from 'rxjs';
 import { DatePipe, DecimalPipe, NgTemplateOutlet } from '@angular/common';
@@ -134,7 +133,10 @@ export class RoutePlanningComponent implements OnInit {
   /** Fahrzeugbedarf der Tour: ein Typ und eine Anzahl. Das konkrete Fahrzeug wählt später der Disponent. */
   vehicleType = signal('');
   vehicleCount = signal(1);
-  readonly oldFlow = OLD_FLOW;
+  /** Die Fahrt geht ins Ausland: Nach der Fahrt braucht es die Kilometerstände an der Grenze */
+  abroad = signal(false);
+  /** „Angebot erstellen“ ohne Fahrzeugtyp */
+  typeMissing = signal(false);
   vehicleTypes = signal<{ value: string; label: string }[]>([]);
 
   vehicles = signal<VehicleChoice[]>([]);
@@ -179,6 +181,12 @@ export class RoutePlanningComponent implements OnInit {
   /** Taste „Angebot erstellen“: erst Feiertage und Zuschlag im Fenster bestätigen, dann erstellen. */
   async startQuote() {
     if (this.quoting() || this.calculating()) return;
+    // Jeder Bus braucht einen Typ: Er bestimmt den Preis
+    this.typeMissing.set(!this.vehicleType() && !this.vehicleId());
+    if (this.typeMissing()) {
+      this.focusFirstError();
+      return;
+    }
     const options = await askQuoteOptions(this.modals, {
       holidayState: this.holidayState(),
       surcharge: this.surcharge(),
@@ -239,6 +247,7 @@ export class RoutePlanningComponent implements OnInit {
         vehicle_type: this.vehicleType() || null,
         vehicle_count: this.vehicleCount(),
         trip_kind: this.tripKind(),
+        abroad: this.abroad(),
         trip_id: current && !this.tripDirty() ? current.id : null,
         tour: this.buildTourPayload(r),
       })
@@ -687,7 +696,8 @@ export class RoutePlanningComponent implements OnInit {
     if (edit.hasRoute()) body.trip_kind = this.tripKind();
     else Object.assign(body, { pickup_place: this.textOf(this.start()).trim().slice(0, 255) || null, destination: this.textOf(this.end()).trim().slice(0, 255) || null });
     // Ohne Haken bei der Rückfahrt ist die Hinfahrt allein gewollt: Die Reise fragt dann nicht mehr danach
-    if (!edit.isNew && edit.data.order?.return_expected && (edit.newRoute() || edit.data.one_way)) body.one_way = !this.roundTrip();
+    if (edit.data.by_route) body.one_way = edit.hasRoute() ? !this.roundTrip() : !!edit.data.one_way;
+    else if (!edit.isNew && edit.data.order?.return_expected && (edit.newRoute() || edit.data.one_way)) body.one_way = !this.roundTrip();
     this.savingSection.set(true);
     const journey = edit.data.journey.id;
     const call = edit.isNew ? this.journeyApi.addSection(journey, this.newSectionBody(edit, body)) : this.journeyApi.updateSection(journey, edit.data.id, body);
@@ -1042,7 +1052,7 @@ export class RoutePlanningComponent implements OnInit {
 
   setVehicleCount(value: unknown) {
     const n = Math.round(Number(value));
-    this.vehicleCount.set(Number.isFinite(n) ? Math.min(99, Math.max(1, n)) : 1);
+    this.vehicleCount.set(Number.isFinite(n) ? Math.min(20, Math.max(1, n)) : 1);
     this.markTripChanged();
   }
 
@@ -1335,6 +1345,8 @@ export class RoutePlanningComponent implements OnInit {
     this.boardingOwn = false;
     this.returnAdded.set(false);
     this.startAt.set('');
+    this.abroad.set(false);
+    this.typeMissing.set(false);
     this.extendedDays.set(0);
     this.optimize.set(false);
     this.result.set(null);
@@ -1380,6 +1392,10 @@ export class RoutePlanningComponent implements OnInit {
     if (!(event.ctrlKey || event.metaKey) || event.altKey || event.key.toLowerCase() !== 's') return;
     event.preventDefault();
     if (event.repeat || this.modals.hasOpenModals()) return;
+    // Die Werte für den Preis gelten erst beim Verlassen des Felds: Was gerade getippt ist, darf nicht verloren gehen
+    const field = document.activeElement as HTMLElement | null;
+    field?.blur();
+    field?.focus({ preventScroll: true });
     if (this.sectionId()) {
       if (this.section() && !this.savingSection() && !this.calculating()) void this.saveSection();
     } else if (!this.saveDisabled()) {

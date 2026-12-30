@@ -5,6 +5,8 @@ namespace Tests\Feature;
 use App\Enums\Role;
 use App\Models\CompanySetting;
 use App\Models\Customer;
+use App\Models\Document;
+use App\Models\Journey;
 use App\Models\PricingSetting;
 use App\Models\User;
 use Database\Seeders\SettingsSeeder;
@@ -13,13 +15,15 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Tests\Concerns\CreatesInvoiceDrafts;
+use Tests\Concerns\StartsJourneys;
 use Tests\TestCase;
 
 /** Reisen: Übersicht und Detail (nur lesen), Stand und Betrag aus den Belegen abgeleitet, Verwendung der Touren im Archiv. */
 class JourneyListTest extends TestCase
 {
-    use RefreshDatabase;
     use CreatesInvoiceDrafts;
+    use RefreshDatabase;
+    use StartsJourneys;
 
     protected function setUp(): void
     {
@@ -44,7 +48,7 @@ class JourneyListTest extends TestCase
         $body = ['loaded_km' => 100, 'empty_km' => 0, 'drive_s' => 3600, 'days' => 1, 'label' => $label, 'vehicle_type' => 'doppeldecker', 'start_at' => '2027-05-10T06:00:00+02:00']
             + ($customer ? ['customer_id' => $customer->id] : []) + ($tripId ? ['trip_id' => $tripId] : []);
 
-        return $this->as(Role::Disponent)->postJson('/api/quotes/from-tour', $body)->assertCreated()->json();
+        return $this->asJourney($this->as(Role::Disponent)->postJson('/api/quotes/from-tour', $body)->assertCreated()->json());
     }
 
     private function customer(string $name): Customer
@@ -122,7 +126,7 @@ class JourneyListTest extends TestCase
         // andere Felder lassen sich über diese Schnittstelle nicht ändern
         $this->as(Role::Admin)->putJson("/api/journeys/$id", ['title' => 'Neu', 'customer_id' => null, 'date_from' => '2030-01-01'])->assertOk();
 
-        $journey = \App\Models\Journey::findOrFail($id);
+        $journey = Journey::findOrFail($id);
         $this->assertSame('Neu', $journey->title);
         $this->assertSame('2027-05-10', $journey->date_from?->toDateString());
         $this->as(Role::Admin)->putJson('/api/journeys/3f0e0f6e-7c8b-4c1a-9a53-0d2b1f5b7a11', ['title' => 'X'])->assertNotFound();
@@ -133,11 +137,11 @@ class JourneyListTest extends TestCase
         $customer = $this->customer('Reisebüro');
         $quote = $this->quote('München – Wien', $customer);
         $this->as(Role::Buchhaltung)->postJson("/api/documents/{$quote['id']}/finalize")->assertOk();
-        $before = \App\Models\Document::findOrFail($quote['id'])->only(['subject', 'tour_snapshot', 'net_total']);
+        $before = Document::findOrFail($quote['id'])->only(['subject', 'tour_snapshot', 'net_total']);
 
         $this->as(Role::Disponent)->putJson('/api/journeys/'.$quote['journey_id'], ['title' => 'Ganz anders'])->assertOk();
 
-        $this->assertEquals($before, \App\Models\Document::findOrFail($quote['id'])->only(['subject', 'tour_snapshot', 'net_total']));
+        $this->assertEquals($before, Document::findOrFail($quote['id'])->only(['subject', 'tour_snapshot', 'net_total']));
     }
 
     public function test_liste_neueste_zuerst_mit_kunde_stand_und_betrag(): void
@@ -306,9 +310,9 @@ class JourneyListTest extends TestCase
             ->assertJsonPath('sections.0.trip.from', 'München')
             ->assertJsonPath('sections.0.trip.to', 'Wien')
             ->assertJsonPath('documents.0.id', $quote['id'])
-            ->assertJsonPath('documents.0.gross_total', '238.00')
+            ->assertJsonPath('documents.0.gross_total', '952.00')
             ->assertJsonPath('stage', 'angebot')
-            ->assertJsonPath('amount', '238.00');
+            ->assertJsonPath('amount', '952.00');
 
         $this->as(Role::Disponent)->getJson('/api/journeys/3f0e0f6e-7c8b-4c1a-9a53-0d2b1f5b7a11')->assertNotFound();
     }

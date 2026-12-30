@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\Role;
 use App\Enums\TripKind;
 use App\Enums\VehicleType;
 use App\Http\Controllers\Controller;
@@ -17,6 +18,8 @@ class NewTripController extends Controller
     public function __invoke(Request $request, NewTripService $trips): JsonResponse
     {
         $data = $request->validate([
+            // Festpreis oder nach Strecke: Das steht von Anfang an fest
+            'pricing' => ['required', Rule::in(['fest', 'strecke'])],
             'customer_id' => ['required', 'uuid', Rule::exists('customers', 'id')->whereNull('deleted_at')],
             'pickup_place' => ['required', 'string', 'max:255'],
             'destination' => ['required', 'string', 'max:255'],
@@ -28,10 +31,11 @@ class NewTripController extends Controller
             'vehicle_type' => ['required', Rule::enum(VehicleType::class)],
             'buses' => ['required', 'integer', 'min:1', 'max:20'],
             // Ein Angebot darf ohne Preis beginnen, ein Auftrag wird sofort festgeschrieben und braucht ihn
-            'price' => ['nullable', 'required_if_accepted:confirmed', 'numeric', 'gt:0', 'max:9999999'],
-            'trip_kind' => ['required', Rule::enum(TripKind::class)],
-            'confirmed' => ['required', 'boolean'],
+            'price' => ['nullable', 'exclude_if:pricing,strecke', 'required_if_accepted:confirmed', 'numeric', 'gt:0', 'max:9999999'],
+            'trip_kind' => ['exclude_if:pricing,strecke', 'required', Rule::enum(TripKind::class)],
+            'confirmed' => ['exclude_if:pricing,strecke', 'required', 'boolean'],
         ], [
+            'pricing.*' => 'Bitte wählen, wie die Fahrt abgerechnet wird.',
             'customer_id.required' => 'Bitte einen Kunden wählen.',
             'customer_id.exists' => 'Dieser Kunde existiert nicht oder ist archiviert.',
             'pickup_place.required' => 'Bitte den Abholort angeben.',
@@ -44,6 +48,12 @@ class NewTripController extends Controller
             'price.required_if_accepted' => 'Bitte den vereinbarten Preis angeben.',
             'price.gt' => 'Der Preis muss größer als 0 sein.',
         ]);
+        if ($data['pricing'] === 'strecke') {
+            // Die Strecken plant die Disposition
+            abort_unless(in_array($request->user()->role, [Role::Admin, Role::Disponent], true), 403);
+
+            return response()->json(['document_id' => null, 'number' => null, 'trip_order_ids' => [], 'journey_id' => $trips->createByRoute($data)->id], 201);
+        }
         $document = $trips->create($data);
         $orders = TripOrder::where('document_id', $document->id)->orderBy('bus_no')->pluck('id');
 

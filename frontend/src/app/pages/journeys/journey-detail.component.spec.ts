@@ -24,6 +24,39 @@ describe('Tasten der Reise', () => {
     expect(p.buttons('.head-actions')).toEqual(['Ohne Angebot bestätigen', 'Weitere Strecke']);
   });
 
+  describe('Fahrt nach Strecke mit zwei Bussen', () => {
+    const planned = { id: 't', title: 'Ehingen – Villach', loaded_km: 300, empty_km: 40, drive_s: 18000, days: 1, from: 'Ehingen', to: 'Villach', round_trip: true };
+    const bus = (n: number, trip: object | null) => ({ ...section, id: 's' + n, title: 'Fahrt nach Villach', by_route: true, bus_no: n, vehicles: [{ type: 'reisebus', label: 'Reisebus', count: 1 }], trip });
+    const state = (second: string) => ({ ...quote, action: second === 'neu' ? 'create' : null, sections: [{ id: 's1', state: 'neu' }, { id: 's2', state: second }] });
+
+    it('ein Bus noch ohne Strecke: Kopieren ist der nächste Schritt', async () => {
+      const p = await open({ sections: [bus(1, planned), bus(2, null)], quote: state('ohne_preis') });
+      expect(p.buttons('.next-step')).toEqual(['Strecke kopieren']);
+      expect(p.buttons('.head-actions')).not.toContain('Weitere Strecke');
+      await p.click('Strecke kopieren');
+      const modal = () => document.querySelector<HTMLElement>('ngb-modal-window')!;
+      expect(modal().textContent).toContain('Bus 2 (Reisebus): noch ohne Strecke');
+      expect(modal().querySelector<HTMLInputElement>('#copy_2')!.checked).toBeTrue();
+      const send = async () => { modal().querySelector<HTMLButtonElement>('button[type=submit]')!.click(); await p.settle(); };
+      modal().querySelector<HTMLInputElement>('#copy_2')!.click();
+      await send();
+      expect(modal().querySelector('[role=alert]')!.textContent).toContain('Bitte einen Bus ankreuzen');
+      modal().querySelector<HTMLInputElement>('#copy_2')!.click();
+      await send();
+      const after = journey({ sections: [bus(1, planned), bus(2, planned)], quote: state('neu') });
+      expect(await p.answer('POST', '/api/journeys/j1/sections/s1/copy', after)).toEqual({ sections: ['s2'], extra: 0 });
+      await p.settle(50);
+      expect(p.text()).toContain('Strecke kopiert.');
+      expect(p.buttons('.next-step')).toEqual(['Angebot erstellen']);
+    });
+
+    it('der letzte Bus lässt sich nicht entfernen', async () => {
+      const p = await open({ sections: [bus(1, planned)], quote: { ...quote, sections: [{ id: 's1', state: 'neu' }] } });
+      expect(p.root.querySelectorAll('.btn-action.edit').length).toBe(1);
+      expect(p.root.querySelectorAll('.btn-action.delete').length).toBe(0);
+    });
+  });
+
   it('Fahrt vorbei: keine weitere Strecke mehr', async () => {
     const p = await open({ date_from: '2020-01-01', date_to: '2020-01-02' });
     expect(p.buttons('.head-actions')).not.toContain('Weitere Strecke');

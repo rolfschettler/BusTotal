@@ -5,8 +5,14 @@ import { NewTripComponent } from './new-trip.component';
 const kinds = [{ value: 'gelegenheit', label: 'Gelegenheitsverkehr', may_be_reduced: false }, { value: 'schule', label: 'Schülerfahrt', may_be_reduced: true }];
 const types = [{ value: 'reisebus', label: 'Reisebus' }, { value: 'midibus', label: 'Midibus' }];
 const school = { id: 'c1', display_name: 'Realschule', customer_number: 'K-1', company_name: 'Realschule' };
-const open = (o: { role?: string; query?: Record<string, string> } = {}) =>
+const start = (o: { role?: string; query?: Record<string, string> } = {}) =>
   Page.open(NewTripComponent, { ...o, answers: { '/api/settings/pricing': { trip_kinds: kinds, vehicle_types: types }, '/api/customers/c1': school } });
+/** Mit Festpreis, der Wahl der meisten Fahrten */
+const open = async (o: { role?: string; query?: Record<string, string> } = {}) => {
+  const p = await start(o);
+  if (p.root.querySelector('#nFixed')) await choose(p, '#nFixed');
+  return p;
+};
 const goes = (p: Page<NewTripComponent>) => spyOn(p.fixture.debugElement.injector.get(Router), 'navigate').and.resolveTo(true);
 
 async function pickCustomer(p: Page<NewTripComponent>) {
@@ -22,6 +28,38 @@ async function choose(p: Page<NewTripComponent>, id: string) {
 }
 
 describe('Neue Fahrt bedienen', () => {
+  it('ohne Wahl der Abrechnung: Die Frage ist rot, eine Wahl nimmt den Fehler weg', async () => {
+    const p = await start({ query: { kunde: 'c1' } });
+    expect(p.text()).not.toContain('Hat der Kunde schon zugesagt?');
+    await p.type('#nPickup', 'Schulhof');
+    await p.type('#nDestination', 'Ulm');
+    await p.type('#nFrom', '2027-02-10');
+    await p.click('Fahrt anlegen');
+    expect(p.red()).toEqual(['nFixed', 'nRoute']);
+    expect(p.text().split('Bitte wählen, wie die Fahrt abgerechnet wird.').length).toBe(2);
+    await choose(p, '#nRoute');
+    expect(p.red()).toEqual([]);
+    expect(p.text()).not.toContain('Bitte die markierten Felder korrigieren.');
+    p.http.expectNone((r) => r.method === 'POST');
+  });
+
+  it('nach Strecke: kein Preis und keine Zusage, weiter geht es auf der Reise', async () => {
+    const p = await start({ query: { kunde: 'c1' } });
+    const navigate = goes(p);
+    await choose(p, '#nRoute');
+    expect(p.root.querySelector('#nPrice')).toBeNull();
+    expect(p.root.querySelector('#nYes')).toBeNull();
+    await p.type('#nPickup', 'Schulhof');
+    await p.type('#nDestination', 'Ulm');
+    await p.type('#nFrom', '2027-02-10');
+    await p.type('#nBuses', '2');
+    await p.click('Weiter zur Strecke');
+    expect(await p.answer('POST', '/api/new-trip', { document_id: null, number: null, trip_order_ids: [], journey_id: 'j1' }, 201)).toEqual({
+      pricing: 'strecke', customer_id: 'c1', pickup_place: 'Schulhof', destination: 'Ulm', date_from: '2027-02-10', date_to: '2027-02-10', one_way: false, abroad: false, vehicle_type: 'reisebus', buses: 2,
+    });
+    expect(navigate).toHaveBeenCalledOnceWith(['/reisen', 'j1']);
+  });
+
   it('leer abgeschickt: Pflichtfelder rot, Preis nur bei einer Zusage, nichts geht hinaus', async () => {
     const p = await open();
     await p.click('Angebot erstellen');
@@ -87,7 +125,7 @@ describe('Neue Fahrt bedienen', () => {
 
     const created = { document_id: 'd1', number: 'AB-1', trip_order_ids: ['o1', 'o2'] };
     expect(await p.answer('POST', '/api/new-trip', created, 201)).toEqual({
-      customer_id: 'c1', pickup_place: 'Schulhof', destination: 'Ulm', date_from: '2027-02-10', date_to: '2027-02-10', one_way: false, abroad: true, vehicle_type: 'reisebus', buses: 2, price: 1450.5, trip_kind: 'gelegenheit', confirmed: true,
+      pricing: 'fest', customer_id: 'c1', pickup_place: 'Schulhof', destination: 'Ulm', date_from: '2027-02-10', date_to: '2027-02-10', one_way: false, abroad: true, vehicle_type: 'reisebus', buses: 2, price: 1450.5, trip_kind: 'gelegenheit', confirmed: true,
     });
     expect(navigate).toHaveBeenCalledOnceWith(['/fahrtauftraege', 'o1'], { state: { created } });
   });
@@ -119,5 +157,8 @@ describe('Neue Fahrt bedienen', () => {
   it('die Buchhaltung sieht keine Wege, die ihr verschlossen sind', async () => {
     const p = await open({ role: 'buchhaltung' });
     expect(p.text()).not.toContain('Neue Reise planen');
+    // Strecken plant nur die Disposition
+    expect(p.root.querySelector('#nRoute')).toBeNull();
+    expect(p.root.querySelector('#nPrice')).not.toBeNull();
   });
 });

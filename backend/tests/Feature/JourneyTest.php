@@ -2,26 +2,32 @@
 
 namespace Tests\Feature;
 
+use App\Enums\DocumentType;
 use App\Enums\Role;
 use App\Models\CompanySetting;
 use App\Models\Customer;
 use App\Models\Document;
 use App\Models\Journey;
+use App\Models\JourneySection;
 use App\Models\PricingSetting;
 use App\Models\Trip;
+use App\Models\TripOrder;
 use App\Models\User;
+use App\Services\DocumentService;
 use Database\Seeders\SettingsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Tests\Concerns\CreatesInvoiceDrafts;
+use Tests\Concerns\StartsJourneys;
 use Tests\TestCase;
 
 /** Reisevorhaben: entsteht automatisch mit dem ersten Angebot aus der Tour und bleibt über die ganze Belegkette dieselbe. */
 class JourneyTest extends TestCase
 {
-    use RefreshDatabase;
     use CreatesInvoiceDrafts;
+    use RefreshDatabase;
+    use StartsJourneys;
 
     protected function setUp(): void
     {
@@ -44,7 +50,7 @@ class JourneyTest extends TestCase
     private function tour(array $over = []): array
     {
         return array_merge([
-            'loaded_km' => 400, 'empty_km' => 0, 'drive_s' => 18000, 'days' => 1, 'label' => 'München – Wien',
+            'loaded_km' => 400, 'empty_km' => 0, 'drive_s' => 18000, 'days' => 1, 'label' => 'München – Wien', 'vehicle_type' => 'reisebus',
             'start_at' => '2027-05-10T06:00:00+02:00', 'end_at' => '2027-05-12T20:00:00+02:00',
         ], $over);
     }
@@ -160,10 +166,10 @@ class JourneyTest extends TestCase
         $this->putJson("/api/documents/{$offer['id']}", ['service_date_to' => null] + $data)->assertUnprocessable()->assertJsonValidationErrors(['service_date_to']);
         $this->putJson("/api/documents/{$offer['id']}", ['service_date_to' => '2027-05-09'] + $data)->assertUnprocessable()->assertJsonValidationErrors(['service_date_to']);
 
-        $documents = app(\App\Services\DocumentService::class);
-        $order = $documents->convert($documents->finalize(\App\Models\Document::findOrFail($offer['id'])), \App\Enums\DocumentType::Auftragsbestaetigung);
+        $documents = app(DocumentService::class);
+        $order = $documents->convert($documents->finalize(Document::findOrFail($offer['id'])), DocumentType::Auftragsbestaetigung);
         $documents->finalize($order);
-        $trip = \App\Models\TripOrder::firstOrFail();
+        $trip = TripOrder::firstOrFail();
         $this->getJson("/api/trip-orders/{$trip->id}")->assertOk()->assertJsonPath('destination', 'Prag')->assertJsonPath('legs.0.pickup_place', 'Schulhof');
         $this->getJson('/api/trip-orders')->assertOk()->assertJsonPath('data.0.destination', 'Prag');
     }
@@ -185,7 +191,7 @@ class JourneyTest extends TestCase
 
     public function test_folgebelege_und_storno_bleiben_in_derselben_reise(): void
     {
-        $quote = $this->quote(['customer_id' => $this->customer()->id]);
+        $quote = $this->asJourney($this->quote(['customer_id' => $this->customer()->id]));
         $journeyId = $quote['journey_id'];
         $this->as(Role::Buchhaltung)->postJson("/api/documents/{$quote['id']}/finalize")->assertOk();
 
@@ -249,7 +255,7 @@ class JourneyTest extends TestCase
     {
         $tripId = $this->trip();
         $this->quote(['trip_id' => $tripId]);
-        $section = \App\Models\JourneySection::firstOrFail();
+        $section = JourneySection::firstOrFail();
         $this->assertNotNull($section->tour_data);
         $kopie = $section->tour_data;
 
@@ -273,7 +279,7 @@ class JourneyTest extends TestCase
 
         // Nichts im Tour-Archiv, die Strecke trägt ihre eigene Kopie ohne Verweis
         $this->assertDatabaseCount('trips', 0);
-        $section = \App\Models\JourneySection::firstOrFail();
+        $section = JourneySection::firstOrFail();
         $this->assertNull($section->trip_id);
         $this->assertSame('Ulm – Salzburg', $section->tour_data['title']);
         $this->assertSame(['Ulm', 'Salzburg'], array_column($section->tour_data['stops'], 'label'));

@@ -10,12 +10,14 @@ use App\Models\User;
 use Database\Seeders\SettingsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
+use Tests\Concerns\StartsJourneys;
 use Tests\TestCase;
 
 /** Abreise und Rückkehr im Angebot und das Datum der Strecken bleiben gleich, egal wo man es einträgt. */
 class SectionDateTest extends TestCase
 {
     use RefreshDatabase;
+    use StartsJourneys;
 
     protected function setUp(): void
     {
@@ -39,9 +41,9 @@ class SectionDateTest extends TestCase
             'stops' => [['label' => 'München', 'lat' => 48.1, 'lon' => 11.5], ['label' => 'Wien', 'lat' => 48.2, 'lon' => 16.3]],
         ])->assertCreated()->json('id');
 
-        return $this->as()->postJson('/api/quotes/from-tour', [
-            'trip_id' => $trip, 'loaded_km' => 400, 'empty_km' => 0, 'drive_s' => 18000, 'days' => 1, 'label' => 'München – Wien',
-        ])->assertCreated()->json();
+        return $this->asJourney($this->as()->postJson('/api/quotes/from-tour', [
+            'trip_id' => $trip, 'loaded_km' => 400, 'empty_km' => 0, 'drive_s' => 18000, 'days' => 1, 'label' => 'München – Wien', 'vehicle_type' => 'reisebus',
+        ])->assertCreated()->json());
     }
 
     private function save(string $documentId, string $from, ?string $to = null): void

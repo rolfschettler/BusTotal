@@ -20,5 +20,7 @@ export function lineGroupTitle(sections: DocumentJourney['sections'] | undefined
 
   const vehicle = section.vehicles.find((v) => v.type === lines[i].vehicle_type);
   const bus = vehicle?.label ? ` · ${vehicle.count > 1 ? vehicle.count + ' × ' : ''}${vehicle.label}` : '';
-  return `${section.kind_label}: ${section.title}${bus}`;
+  // Einzelne Fahrt nach Strecke: Jeder Bus hat seine eigene Gruppe
+  const no = section.bus_no && sections.length > 1 ? `Bus ${section.bus_no}, ` : '';
+  return `${no}${section.kind_label}: ${section.title}${bus}`;
 }

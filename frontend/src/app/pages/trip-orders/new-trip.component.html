@@ -14,6 +14,24 @@
   }
 
   <form id="newTripForm" class="form-area" (ngSubmit)="save()" #marks="appFormErrors" [(appFormErrors)]="errors" [(notice)]="error" novalidate>
+    @if (canPlan()) {
+    <section class="form-section">
+      <h2 class="section-title" id="nPricing">Wie wird abgerechnet? <span class="text-danger">*</span></h2>
+      <div role="radiogroup" aria-labelledby="nPricing">
+        <div class="form-check mb-2">
+          <input class="form-check-input" type="radio" name="pricing" id="nFixed" value="fest" [class.is-invalid]="errors()['billing']" [ngModel]="pricing()" (ngModelChange)="choosePricing('fest')" />
+          <label class="form-check-label" for="nFixed">Festpreis<span class="d-block small text-body-secondary">Der Preis ist vereinbart, egal wie viele Kilometer es werden.</span></label>
+        </div>
+        <div class="form-check">
+          <input class="form-check-input" type="radio" name="pricing" id="nRoute" value="strecke" [class.is-invalid]="errors()['billing']" [ngModel]="pricing()" (ngModelChange)="choosePricing('strecke')" />
+          <label class="form-check-label" for="nRoute">Nach Strecke<span class="d-block small text-body-secondary">Sie planen den Weg, daraus entsteht der vorläufige Preis. Berechnet werden die gefahrenen Kilometer.</span></label>
+        </div>
+        @if (errors()['billing']; as e) { <div class="text-danger small mt-1" role="alert">{{ e }}</div> }
+        <div class="form-text">Das lässt sich später nicht mehr wechseln.</div>
+      </div>
+    </section>
+    }
+
     <section class="form-section form-core">
       <h2 class="section-title">Fahrt</h2>
       <div class="row g-3">
@@ -65,6 +83,7 @@
       </div>
     </section>
 
+    @if (pricing() === 'fest') {
     <section class="form-section">
       <h2 class="section-title" id="nConfirmed">Hat der Kunde schon zugesagt?</h2>
       <div role="radiogroup" aria-labelledby="nConfirmed">
@@ -96,12 +115,13 @@
         </div>
       </div>
     </section>
+    }
   </form>
 
   <div class="form-bar">
     <button type="submit" form="newTripForm" class="btn btn-primary" [disabled]="saving()">
       @if (saving()) { <span class="spinner-border spinner-border-sm me-2"></span> }
-      {{ saving() ? 'Legt an …' : confirmed() ? 'Auftrag anlegen' : 'Angebot erstellen' }}<kbd>Strg+S</kbd>
+      {{ saving() ? 'Legt an …' : !pricing() ? 'Fahrt anlegen' : byRoute() ? 'Weiter zur Strecke' : confirmed() ? 'Auftrag anlegen' : 'Angebot erstellen' }}<kbd>Strg+S</kbd>
     </button>
     <button type="button" class="btn btn-outline-secondary" [disabled]="saving() || !dirty" [attr.title]="dirty ? null : 'Keine Eingaben zum Verwerfen'" (click)="reset()">Verwerfen</button>
   </div>
@@ -111,7 +131,13 @@
   <div class="side-panel">
     <h2>Das passiert danach</h2>
     <ul class="d-flex flex-column gap-2">
-      @if (confirmed()) {
+      @if (!pricing()) {
+        <li>Wählen Sie zuerst, wie abgerechnet wird. Dann steht hier, wie es weitergeht.</li>
+      } @else if (byRoute()) {
+        <li>{{ buses() > 1 ? 'Die Fahrt öffnet sich mit ' + buses() + ' Bussen. Sie planen die Strecke für den ersten und kopieren sie auf die anderen.' : 'Die Fahrt öffnet sich, dort planen Sie die Strecke.' }}</li>
+        <li>Daraus entsteht das Angebot mit dem vorläufigen Preis. Hat der Kunde schon zugesagt, bestätigen Sie gleich ohne Angebot.</li>
+        <li>Nach der Fahrt tragen Sie die Rückerfassung ein. Danach kommt die Rechnung über die gefahrenen Kilometer.</li>
+      } @else if (confirmed()) {
         <li>Die Auftragsbestätigung für den Kunden wird erstellt und gleich festgeschrieben. Sie bekommt ihre Nummer und lässt sich danach nur noch mit „Stornieren und neu“ ändern.</li>
         <li>
           {{ buses() > 1 ? 'Es entstehen ' + buses() + ' Fahrtaufträge, je Bus einer.' : 'Der Fahrtauftrag öffnet sich.' }}
@@ -127,7 +153,7 @@
   </div>
   @if (canPlan()) {
     <div class="side-panel text-body-secondary">
-      @if (oldFlow.newJourney) { Mehrere Strecken, zum Beispiel mit Ausflügen vor Ort, oder ein Preis nach Kilometern? Dafür gibt es <a routerLink="/reisen/neu">Neue Reise planen</a>. }
+      @if (oldFlow.newJourney) { Mehrere Strecken, zum Beispiel mit Ausflügen vor Ort? Dafür gibt es <a routerLink="/reisen/neu">Neue Reise planen</a>. }
       Fahrten, die sich wiederholen, legen Sie als <a routerLink="/fahrtauftraege/regelmaessig">Regelmäßige Fahrten</a> an.
     </div>
   }

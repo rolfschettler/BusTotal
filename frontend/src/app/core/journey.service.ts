@@ -105,6 +105,9 @@ export interface JourneyDetailSection {
   surcharge_percent: number;
   /** Eigene Angaben einer Strecke ohne Tour (etwa einer Fahrt vor Ort), sonst null */
   own?: OwnFigures | null;
+  /** Einzelne Fahrt nach Strecke: Jeder Bus hat seine eigene */
+  by_route?: boolean;
+  bus_no?: number | null;
   /** Von und Nach einer Strecke ohne Route; mit Route stehen sie in `trip` */
   pickup_place?: string | null;
   destination?: string | null;
@@ -224,6 +227,8 @@ export interface SectionEditData {
   frozen_by: string | null;
   /** Bewusst ohne Rückfahrt geplant */
   one_way?: boolean;
+  /** Einzelne Fahrt nach Strecke: welcher Bus, und ob es ins Ausland geht */
+  by_route?: { bus_no: number; abroad: boolean } | null;
   /** Warum sich die Strecke nicht mehr ändern lässt; null: Sie lässt sich ändern */
   locked?: string | null;
   /** Was Beleg und Fahrtauftrag schon wissen; null ohne Beleg */
@@ -233,7 +238,8 @@ export interface SectionEditData {
 /** Angaben aus Beleg und Fahrtauftrag für die Streckenplanung (RouteComparison::planningHints). */
 export interface PlanningHints {
   number: string | null;
-  type: DocumentTypeValue;
+  /** null: Es gibt noch keinen Beleg, die Tage stammen aus „Neue Fahrt“ */
+  type: DocumentTypeValue | null;
   date_from: string | null;
   date_to: string | null;
   /** Preis von Hand: Die Strecke ändert weder Preis noch Reisetage */
@@ -264,6 +270,7 @@ export interface SectionUpdate {
   tour?: TourPayload;
   trip_kind?: TripKindValue;
   one_way?: boolean;
+  abroad?: boolean;
 }
 
 /** Antwort von „Angebot erstellen / aktualisieren“: der Entwurf und die Titel der neu berechneten Strecken. */
@@ -333,6 +340,11 @@ export class JourneyService {
   /** Eine Strecke ändern; das Angebot zieht mit „Angebot aktualisieren“ nach. */
   updateSection(id: string, sectionId: string, body: Partial<SectionUpdate>) {
     return this.http.put<JourneyDetail>(`${this.base}/${id}/sections/${sectionId}`, body);
+  }
+
+  /** Die geplante Strecke eines Busses für andere Busse übernehmen, auf Wunsch mit `extra` Bussen mehr. */
+  copySection(id: string, sectionId: string, sections: string[], extra: number) {
+    return this.http.post<JourneyDetail>(`${this.base}/${id}/sections/${sectionId}/copy`, { sections, extra });
   }
 
   removeSection(id: string, sectionId: string) {

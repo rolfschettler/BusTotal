@@ -1,6 +1,6 @@
 # Ablauf: wiederkehrende Fahrten, einzelne Fahrten, Reisen
 
-Stand 2026-12-30. Festgelegt mit dem Auftraggeber. **Noch nicht umgebaut:** Was im Programm davon abweicht, steht in Abschnitt 7.
+Stand 2026-12-30. Festgelegt mit dem Auftraggeber. Der Umbau läuft (`PLAN-ABLAUF.md`). Was im Programm noch abweicht, steht in Abschnitt 7.
 Umbauplan: `../PLAN-ABLAUF.md`.
 Weicht eine andere Unterlage ab (`workflow-reisevorhaben.md`, `../PLAN-FAHRTAUFTRAG.md`), gilt diese hier. Pflichtangaben für den Fahrer: `fahrtauftrag.md`.
 
@@ -139,14 +139,14 @@ Geprüft am Code, 2026-12-30. „Erledigt“ heißt: seitdem umgebaut, die Spalt
 | 1 (erledigt) | Auf der Reise geht „Weitere Strecke“ auch nach der Zusage | nur vor der Zusage, nie bei einzelnen Fahrten |
 | 2 (erledigt) | „Auftrag ändern“ ersetzt den Auftrag und passt vorhandene Fahrtaufträge an (`JourneyPlanner::quote`, `TripOrderBuilder::apply`) | entfällt, dafür „Stornieren und neu“ |
 | 3 (erledigt) | Eine Auftragsbestätigung lässt sich nicht stornieren, nur die ganze Reise absagen. Einen neuen Entwurf aus dem alten Auftrag gibt es nicht | „Stornieren und neu“ |
-| 4 | Die Preisart gilt für den ganzen Beleg und ist im Entwurf frei umschaltbar, auch noch in der Rechnung | gehört zur Fahrt und steht fest |
-| 5 | Auch Belege aus der Streckenplanung sind zunächst „Festpreis“ | Strecke immer nach gefahrenen Kilometern |
-| 6 | Eine Fahrt mit Festpreis bietet „Strecke planen“ an | entfällt |
-| 7 | „Neue Fahrt“ kennt nur den Festpreis und fragt keinen Fahrzeugtyp ab | Art am Anfang wählen, Fahrzeugtyp angeben |
-| 8 | Jede Rechnung geht nach Rückfrage auch ohne Rückerfassung | nur bei Festpreis im Inland |
-| 9 | Ob eine Fahrt mit Festpreis ins Ausland geht, weiß das Programm nicht | Angabe bei der Fahrt nötig |
-| 10 | Abholort, Ziel und Reisetag sind im Fahrtauftrag frei änderbar | fest, nur Uhrzeiten änderbar |
-| 11 | Eine Strecke gehört zur Reise und gilt für alle ihre Busse; Fahrtaufträge werden erst mit der Zusage daraus abgeleitet (`journey_sections`, `TripOrderBuilder`) | Strecke gehört zum Fahrtauftrag, je Bus eine, kopierbar |
+| 4 (erledigt) | Die Preisart gilt für den ganzen Beleg und ist im Entwurf frei umschaltbar, auch noch in der Rechnung | gehört zur Fahrt und steht fest |
+| 5 (erledigt) | Auch Belege aus der Streckenplanung sind zunächst „Festpreis“ | Strecke immer nach gefahrenen Kilometern |
+| 6 (erledigt) | Eine Fahrt mit Festpreis bietet „Strecke planen“ an | entfällt |
+| 7 (erledigt) | „Neue Fahrt“ kennt nur den Festpreis und fragt keinen Fahrzeugtyp ab | Art am Anfang wählen, Fahrzeugtyp angeben |
+| 8 (erledigt) | Jede Rechnung geht nach Rückfrage auch ohne Rückerfassung | nur bei Festpreis im Inland |
+| 9 (erledigt) | Ob eine Fahrt mit Festpreis ins Ausland geht, weiß das Programm nicht | Angabe bei der Fahrt nötig |
+| 10 (erledigt) | Abholort, Ziel und Reisetag sind im Fahrtauftrag frei änderbar | fest, nur Uhrzeiten änderbar |
+| 11 (erledigt für einzelne Fahrten, bis zur Zusage als `journey_sections.bus_no`; Reise in Schritt 4) | Eine Strecke gehört zur Reise und gilt für alle ihre Busse; Fahrtaufträge werden erst mit der Zusage daraus abgeleitet (`journey_sections`, `TripOrderBuilder`) | Strecke gehört zum Fahrtauftrag, je Bus eine, kopierbar |
 | 12 | Ein Fahrtauftrag je Bus und Reise mit mehreren Strecken, dazu „Strecken abtrennen“ und „Wieder zusammenlegen“ | Hin- und Rückfahrt ein Auftrag, wenn so geplant; Fahrt vor Ort immer ein eigener. Beide Funktionen entfallen |
 | 13 | Gesperrt wird je Fahrtauftrag. Bei geplanter Leerfahrt nach Hause ist der Bus dazwischen frei, ein Bus für den Ausflug nur an diesem Tag gesperrt | bei Reisen über alle Fahrtaufträge |
 | 14 | Doppelt verplant oder Fahrer abwesend ist nur ein Hinweis, Ausgeben geht trotzdem | Ausgeben gesperrt |
