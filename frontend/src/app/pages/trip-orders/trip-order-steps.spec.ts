@@ -1,6 +1,27 @@
 import { TripOrder } from '../../core/trip-order.service';
 import { issueSummary, missingAssignment, nextStepAction, nextStepText, reportAction } from './trip-order-steps';
 
+describe('Ausflug mit dem Bus der Hin- und Rückfahrt', () => {
+  const main_order = { id: 'h1', number: 'FA-1', title: 'Wien' };
+  const base = { id: 'a1', status: 'ausgegeben' as const, number: 'FA-2', cancelled_at: null, voided: null, main_order };
+
+  it('beim Fahrer: nichts mehr zu tun, auch keine Taste', () => {
+    const next = { step: 'abwarten', label: null, text: 'Unterwegs', soon: false } as never;
+    const a = nextStepAction({ ...base, date_from: '2099-01-01', next_step: next }, { dirty: false, readOnly: false })!;
+    expect(a.text).toContain('hier ist nichts mehr zu tun');
+    expect(a.label).toBeUndefined();
+  });
+
+  it('vorbei: nennt den Auftrag, in dem erfasst wird', () => {
+    // Auch wenn er nie eingeteilt oder ausgegeben wurde
+    for (const status of ['ausgegeben', 'disponiert', 'entwurf'] as const) {
+      const text = nextStepAction({ ...base, status, date_from: '2020-01-01', next_step: null }, { dirty: false, readOnly: false })!.text;
+      expect(text).toContain('im Fahrtauftrag „Wien“');
+      expect(text).not.toContain('bezahlt');
+    }
+  });
+});
+
 describe('Ablauf des Fahrtauftrags', () => {
   const order = (over: Partial<TripOrder>) => ({
     status: 'disponiert', number: null, cancelled_at: null, legs: [], ...over,

@@ -4,6 +4,7 @@
     <i class="bi bi-chevron-left" aria-hidden="true"></i> Zurück
   </button>
   <h1>Neue Reise planen</h1>
+  <app-help-link topic="fahrten" anchor="reise-sammeln" label="Fahrten einer Reise" />
 </div>
 
 @if (error(); as e) {
@@ -31,8 +32,8 @@
 
     <div class="col-12">
       <div class="form-text mt-0">
-        <strong>Anlegen und Hinfahrt planen</strong> öffnet gleich die Streckenplanung für die Hinfahrt. Mit <strong>Nur anlegen</strong> öffnet sich die Reise,
-        dort fügen Sie die Strecken hinzu (Hinfahrt, Fahrten vor Ort, Rückfahrt). Aus den Strecken erstellen Sie danach das Angebot.
+        Eine Reise sammelt mehrere Fahrten, zum Beispiel die Hin- und Rückfahrt und einen Ausflug vor Ort. Alle stehen in einem Angebot, einem Auftrag und einer Rechnung.
+        Danach tragen Sie die erste Fahrt ein, weitere fügen Sie auf der Reise hinzu.
       </div>
     </div>
   </div>
@@ -41,9 +42,8 @@
 <div class="form-bar">
   <button type="submit" form="journeyForm" class="btn btn-primary" [disabled]="saving()">
     @if (saving()) { <span class="spinner-border spinner-border-sm me-2"></span> }
-    {{ saving() ? 'Legt an …' : 'Anlegen und Hinfahrt planen' }}<kbd>Strg+S</kbd>
+    {{ saving() ? 'Legt an …' : 'Weiter zur ersten Fahrt' }}<kbd>Strg+S</kbd>
   </button>
-  <button type="button" class="btn btn-outline-secondary" [disabled]="saving()" (click)="save(false)">Nur anlegen</button>
   <button type="button" class="btn btn-outline-secondary" [disabled]="!dirty" [attr.title]="dirty ? null : 'Keine Eingaben zum Verwerfen'" (click)="cancel()">Verwerfen</button>
   @if (dirty) { <span class="form-bar-hint ms-auto">Ungespeicherte Eingaben</span> }
 </div>

@@ -44,9 +44,15 @@ enum CostCategory: string
         return in_array($this, [self::Faehre, self::Hotel, self::Verpflegung, self::Eintritt, self::Reiseleiter, self::Fremdbus], true);
     }
 
-    /** @return list<array{value: string, label: string, travel_service: bool}> */
+    /** Vorbelegung „An Kunden weiterberechnen“ (Vorgabe des Nutzers, 2026-12-31). Treibstoff und Reparatur trägt der Betrieb selbst. */
+    public function isCharged(): bool
+    {
+        return ! in_array($this, [self::Treibstoff, self::Reparatur], true);
+    }
+
+    /** @return list<array{value: string, label: string, travel_service: bool, charge_customer: bool}> */
     public static function options(): array
     {
-        return array_map(fn (self $c) => ['value' => $c->value, 'label' => $c->label(), 'travel_service' => $c->isTravelService()], self::cases());
+        return array_map(fn (self $c) => ['value' => $c->value, 'label' => $c->label(), 'travel_service' => $c->isTravelService(), 'charge_customer' => $c->isCharged()], self::cases());
     }
 }

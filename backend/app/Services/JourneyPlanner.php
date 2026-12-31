@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Enums\DocumentStatus;
 use App\Enums\DocumentType;
+use App\Enums\SectionKind;
 use App\Models\Document;
 use App\Models\DocumentLine;
 use App\Models\Journey;
@@ -129,7 +130,7 @@ class JourneyPlanner
         if ($order = $this->documents->validOrder($journey->id)) {
             return DocumentService::promised($order);
         }
-        if (JourneySection::where('journey_id', $journey->id)->where('pricing', 'fest')->exists()) {
+        if (JourneySection::where('journey_id', $journey->id)->where('pricing', 'fest')->whereNull('ride_id')->exists()) {
             return self::FIXED_PRICE;
         }
 
@@ -139,6 +140,9 @@ class JourneyPlanner
     /** Zu einer Fahrt nach Strecke kommt keine zweite: Jeder Bus hat genau eine. */
     public function assertNoSingleTrip(Journey $journey): void
     {
+        if ($journey->isCollection()) {
+            $this->fail('Zu dieser Reise kommt nichts über die Streckenplanung dazu. Nehmen Sie auf der Reise „Fahrt hinzufügen“.');
+        }
         if (JourneySection::where('journey_id', $journey->id)->where('pricing', 'strecke')->exists()) {
             $this->fail('Das ist eine einzelne Fahrt, dazu gibt es keine weitere Strecke. Fährt noch ein Bus mit, kopieren Sie die Strecke. Eine zusätzliche Fahrt legen Sie als neue Fahrt an.');
         }
@@ -161,12 +165,18 @@ class JourneyPlanner
 
         return JourneySection::where('journey_id', $journey->id)->with('vehicles')->orderBy('position')->get()
             ->map(function (JourneySection $s) use ($withLines, $offer) {
+                if ($s->isIncluded()) {
+                    // Hat keine eigene Position: Im Entwurf zählt er zur Hin- und Rückfahrt, ein festgeschriebener Beleg nennt ihn oder nicht
+                    $known = $offer !== null && ($offer->isDraft() || in_array($s->id, array_column($offer->tour_snapshot['sections'] ?? [], 'section_id'), true));
+
+                    return ['id' => $s->id, 'state' => $s->isUnpriced() ? 'ohne_preis' : ($known ? 'aktuell' : 'neu')];
+                }
                 $priced = $offer?->section_signatures[$s->id] ?? null;
                 $state = match (true) {
                     // Ohne Kilometer käme nur ein sinnloser Mindestpreis heraus: Solche Strecken werden nie gerechnet
-                    ! $withLines->has($s->id) => $s->isByHand() ? 'ohne_preis' : 'neu',
+                    ! $withLines->has($s->id) => $s->isUnpriced() ? 'ohne_preis' : 'neu',
                     $priced === null => 'von_hand',
-                    $priced !== $this->quotes->signature($s) => $s->isByHand() ? 'von_hand' : 'geaendert',
+                    $priced !== $this->quotes->signature($s) => $s->isByHand() && ! $s->isCollected() ? 'von_hand' : ($s->isUnpriced() ? 'ohne_preis' : 'geaendert'),
                     default => 'aktuell',
                 };
 
@@ -206,6 +216,7 @@ class JourneyPlanner
             $this->fail('Die Reise hat noch keine Strecke. Bitte zuerst eine Strecke hinzufügen.');
         }
 
+        $this->assertExcursionDays($sections);
         // Erst alles berechnen: Fehlen Preise für eine Strecke, entsteht kein halbes Angebot.
         $lines = [];
         foreach ($sections as $s) {
@@ -231,6 +242,7 @@ class JourneyPlanner
         $todo = JourneySection::where('journey_id', $journey->id)->with('vehicles')->orderBy('position')->get()
             ->filter(fn (JourneySection $s) => in_array($states[$s->id]['state'], self::OPEN, true))->values();
 
+        $this->assertExcursionDays(JourneySection::where('journey_id', $journey->id)->get());
         // Erst alles berechnen, dann ändern: scheitert die Preisfindung einer Strecke, bleibt der Entwurf, wie er war.
         $new = [];
         foreach ($todo as $s) {
@@ -244,6 +256,20 @@ class JourneyPlanner
         $this->stamp($draft, $todo);
 
         return ['id' => $draft->id, 'created' => false, 'updated' => $todo->pluck('title')->all()];
+    }
+
+    /** Einen Ausflug vor Ort fährt ein Bus, der dann am Reiseziel steht. Nach einer Änderung der Fahrten kann das anders sein. */
+    private function assertExcursionDays(iterable $sections): void
+    {
+        $sections = collect($sections)->filter(fn (JourneySection $s) => $s->isCollected());
+        foreach ($sections->filter(fn (JourneySection $s) => $s->kind === SectionKind::VorOrt) as $trip) {
+            [$from, $to] = [$trip->start_on->toDateString(), $trip->endsOn()->toDateString()];
+            foreach ($trip->busNumbers() as $bus) {
+                if (! collect(JourneySection::stays($sections, $bus))->contains(fn (array $s) => $from >= $s['date_from'] && ($s['date_to'] === null || $to <= $s['date_to']))) {
+                    $this->fail("„{$trip->title}“: Bus {$bus} steht am {$trip->start_on->format('d.m.Y')} nicht am Reiseziel. Bitte die Tage anpassen, oder den Ausflug entfernen und neu anlegen.");
+                }
+            }
+        }
     }
 
     /**
@@ -288,10 +314,10 @@ class JourneyPlanner
             $issued = DocumentLine::where('journey_section_id', $section->id)
                 ->whereHas('document', fn ($q) => $q->where('status', '!=', DocumentStatus::Entwurf->value))->exists();
             if ($issued && JourneySection::where('journey_id', $section->journey_id)->count() === 1) {
-                $this->fail('Das ist die einzige Strecke der Reise. Findet die Reise nicht statt, nehmen Sie „Reise absagen“.');
+                $this->fail('Das ist die einzige Fahrt der Reise. Findet die Reise nicht statt, nehmen Sie „Reise absagen“.');
             }
             $this->assertEditable(Journey::findOrFail($section->journey_id));
-            if ($section->isByRoute() && JourneySection::where('journey_id', $section->journey_id)->count() === 1) {
+            if ($section->isByRoute() && ! $section->isCollected() && JourneySection::where('journey_id', $section->journey_id)->count() === 1) {
                 $this->fail('Eine Fahrt braucht mindestens einen Bus. Findet sie nicht statt, löschen Sie die Reise oder sagen sie ab.');
             }
 
@@ -303,6 +329,11 @@ class JourneyPlanner
 
             $journey = Journey::findOrFail($section->journey_id);
             $issued ? $section->delete() : $section->forceDelete();
+            if ($section->isCollected()) {
+                app(RideService::class)->settle($journey);
+
+                return;
+            }
             // Die Busse bleiben fortlaufend nummeriert
             foreach (JourneySection::where('journey_id', $journey->id)->where('pricing', 'strecke')->orderBy('bus_no')->get() as $i => $s) {
                 $s->update(['bus_no' => $i + 1]);

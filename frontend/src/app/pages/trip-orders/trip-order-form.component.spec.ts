@@ -137,6 +137,12 @@ describe('Fahrtauftrag bedienen', () => {
     expect(go.calls.mostRecent().args[0]).toEqual(['/belege', 're1']);
   });
 
+  it('Bus, Fahrer 1 und Fahrer 2 stehen nebeneinander in der Einteilung', async () => {
+    const p = await open(order({}));
+    const section = p.root.querySelector('#vehicle_id')!.closest('section')!;
+    expect(Array.from(section.querySelectorAll('label')).map((l) => l.textContent!.trim())).toEqual(['Eigenes Fahrzeug', 'Fahrer 1', 'Fahrer 2', 'Personen']);
+  });
+
   it('ein anderer Bus ist noch nicht rückerfasst: Der Kasten führt dorthin statt zur Rechnung', async () => {
     const p = await open(order({ status: 'erledigt', number: 'FA-1', invoice: null, invoice_from: null, invoice_buses: 2,
       next_step: { step: 'berechnen', label: 'Bus 2 rückerfassen', text: 'Bus 2 ist noch nicht rückerfasst. Danach kommt eine gemeinsame Rechnung', soon: false, document_id: 'ab1', trip: { id: 't2', report: true } } as TripOrder['next_step'] }));

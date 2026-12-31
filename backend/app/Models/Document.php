@@ -95,6 +95,13 @@ class Document extends Model
         return $this->belongsTo(User::class, 'sent_by');
     }
 
+    /** Reise mit Festpreis und Strecke: Kein Satz „Festpreis“ oder „nach Kilometern“ passt für den ganzen Beleg. */
+    public function mixesPrices(): bool
+    {
+        return $this->price_mode === 'km' && $this->journey_id !== null
+            && JourneySection::withTrashed()->whereNotNull('ride_id')->where('pricing', 'fest')->whereIn('id', $this->lines()->whereNotNull('journey_section_id')->select('journey_section_id'))->exists();
+    }
+
     public function isDraft(): bool
     {
         return $this->status === DocumentStatus::Entwurf;

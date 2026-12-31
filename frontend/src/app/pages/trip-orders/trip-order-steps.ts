@@ -12,7 +12,7 @@ export const TRIP_ORDER_STEPS = [
 ] as const;
 
 type StepOrder = Pick<TripOrder, 'status' | 'number' | 'cancelled_at' | 'voided'>;
-type ActionOrder = StepOrder & Pick<TripOrder, 'id' | 'date_from' | 'next_step'> & Partial<Pick<TripOrder, 'missing_text' | 'changed_at' | 'date_to' | 'invoice' | 'invoice_from' | 'invoice_buses'>>;
+type ActionOrder = StepOrder & Pick<TripOrder, 'id' | 'date_from' | 'next_step'> & Partial<Pick<TripOrder, 'missing_text' | 'changed_at' | 'date_to' | 'invoice' | 'invoice_from' | 'invoice_buses' | 'main_order'>>;
 
 /** Was als Nächstes zu tun ist, in einem Satz. `missing`: auf der Rückerfassung das, was zum Abschließen noch fehlt. */
 export function nextStepText(o: StepOrder, missing: string[] | null = null): string {
@@ -93,6 +93,9 @@ export function nextStepAction(o: ActionOrder, state: { dirty: boolean; readOnly
   if (!n) {
     // Ohne Rückerfassung abgerechnet und bezahlt: Sie ist dann freiwillig (Regel im Server: TripAttention)
     const past = (o.date_to ?? o.date_from ?? '9') < new Date().toLocaleDateString('sv-SE');
+    if (past && o.main_order && !o.cancelled_at) {
+      return { kind: 'wait', text: `Der Ausflug ist vorbei. Erfasst wird er im Fahrtauftrag „${o.main_order.title}“, hier ist nichts mehr zu tun.` };
+    }
     return past && !o.cancelled_at && o.status !== 'erledigt'
       ? { kind: 'wait', text: 'Die Fahrt ist vorbei und die Rechnung bezahlt. Es ist nichts mehr zu tun. Die Rückerfassung können Sie freiwillig nachtragen.' }
       : null;
@@ -104,6 +107,7 @@ export function nextStepAction(o: ActionOrder, state: { dirty: boolean; readOnly
         text: 'Die Fahrt hat begonnen. Sie können die Rückerfassung schon eintragen und zwischendurch speichern. Abgeschlossen wird sie nach der Fahrt.' };
     }
     const waiting = n.report_from ? `Der Auftrag ist beim Fahrer. Ab dem ${day(n.report_from)} tragen Sie hier die Rückerfassung ein, danach kommt die Rechnung.` : n.text.replace(/\.?$/, '.');
+    if (o.main_order && !o.changed_at) return { kind: 'wait', text: 'Der Auftrag ist beim Fahrer, hier ist nichts mehr zu tun. Erfasst wird der Ausflug zusammen mit der Hin- und Rückfahrt.' };
     return { kind: 'wait', text: o.changed_at ? changed : waiting,
       ...(n.report_from && !n.report_open ? { later: `Danach: Rückerfassung ab ${day(n.report_from)}` } : {}) };
   }

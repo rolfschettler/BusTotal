@@ -191,6 +191,10 @@ export interface BusDocument {
   by_hand?: ({ pickup_place: string | null; destination: string | null } & Partial<FixedTrip>) | null;
   /** Gehört zu einer Fahrt mit Festpreis: Die Preisart steht fest */
   fixed_price?: boolean;
+  /** Reise aus einzelnen Fahrten: Preise und Tage stehen an ihren Fahrten */
+  collection?: boolean;
+  /** Der Beleg enthält Festpreise und Fahrten nach Strecke */
+  mixed_prices?: boolean;
   /** Gehört zu einer Fahrt nach Strecke: Abgerechnet wird nach gefahrenen Kilometern, das steht fest */
   by_route?: boolean;
   payment_term_days: number | null;
@@ -469,6 +473,9 @@ export interface TourSnapshot {
   sections: {
     section_id: string;
   bus_no?: number | null;
+    /** Tage der Fahrt, nur bei einer Reise aus einzelnen Fahrten */
+    date_from?: string | null;
+    date_to?: string | null;
     kind: SectionKindValue;
     kind_label: string;
     title: string;

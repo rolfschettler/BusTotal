@@ -14,9 +14,9 @@ Diese Seite zeigt, was {{app}} für Ihr Busunternehmen leistet: **von der Streck
 | Streckenplanung | Strecke, Fahrzeit, Pausen und Ruhezeiten in einem Schritt, Leerfahrten getrennt | Verfügbar |
 | Angebot aus der Tour | Preisvorschlag in Sekunden statt Taschenrechner | Verfügbar |
 | Tour speichern und wiederverwenden | Dieselbe Strecke für weitere Angebote, Ortsdaten nur einmal suchen | Verfügbar |
-| Reisevorhaben mit mehreren Bussen | Hinfahrt, Fahrt vor Ort und Rückfahrt in einem Vorgang | Verfügbar (auf der Reise) |
-| Fahrt vor Ort ohne Tour | Ausflug am Reiseziel nur mit Kilometern und Fahrzeit, ohne Routenplanung | Verfügbar (auf der Reise) |
-| Ein Fahrtauftrag je Bus für die ganze Reise | Fahrzeug und Fahrer einmal zuweisen mit Hinweisen, Fahrer-PDF ohne Preise mit Erfassungsblatt | [Verfügbar](/hilfe/fahrten#fahrtauftrag) |
+| Reise aus mehreren Fahrten | Hin- und Rückfahrt, Ausflüge und mehrere Busse mit einem Auftrag und einer Rechnung | [Verfügbar](/hilfe/fahrten#reise-sammeln) |
+| Ausflug vor Ort | Mit demselben Bus zählt er bei der Hin- und Rückfahrt mit, mit einem anderen hat er einen eigenen Preis | Verfügbar (auf der Reise) |
+| Ein Fahrtauftrag je Fahrt und Bus | Fahrzeug und Fahrer zuweisen mit Hinweisen, Fahrer-PDF ohne Preise mit Erfassungsblatt | [Verfügbar](/hilfe/fahrten#fahrtauftrag) |
 | Rückerfassung | Zeiten, Kilometer, Grenzstände, Zusatzleistungen und Kosten aus dem Erfassungsblatt eintragen | [Verfügbar](/hilfe/fahrten#rueckerfassung) |
 | Belege nach GoBD | Unveränderbare Rechnungen, lückenlose Nummern, Storno statt Löschen | Verfügbar |
 | Archiv-PDF mit Prüfsumme | Jede festgeschriebene Rechnung wird einmal gesichert, nie neu erzeugt | Verfügbar |
@@ -45,7 +45,7 @@ Diese Seite zeigt, was {{app}} für Ihr Busunternehmen leistet: **von der Streck
 - **Angebot aus der Tour:** Aus der berechneten Tour entsteht ein Angebot als Entwurf, mit Positionen aus Ihren Preisen: Fahrstrecke, Fahrerzeit, Tagespauschale, Übernachtung, Zuschläge für Wochenende und Feiertag, Preise je Fahrzeugtyp. Siehe [Angebot aus der Tour](/hilfe/strecken#angebot-aus-tour).
 - **Orte werden nur einmal gesucht:** Betriebshöfe sind mit Koordinaten gespeichert, das spart Wartezeit und schont das Tageskontingent.
 - **Tour speichern und laden (Tour-Archiv):** Eine berechnete Tour mit Zeitplan und Linie legen Sie im Archiv ab und laden sie später wieder, ohne neu zu berechnen. Siehe [Tour speichern und wiederverwenden](/hilfe/strecken#tour-archiv).
-- **Mehrere Strecken und Fahrzeugtypen in einem Angebot:** Hinfahrt, Fahrt vor Ort und Rückfahrt, je Strecke mit mehreren Fahrzeugtypen und eigener Anzahl. Eine Fahrt vor Ort geht auch ohne Tour, nur mit Kilometern, Fahrzeit und Tagen ([Fahrt vor Ort](/hilfe/belege#fahrt-vor-ort)). Positionen gruppiert, Preise je Fahrzeugtyp. Siehe [Mehrere Strecken und Fahrzeugtypen](/hilfe/belege#mehrere-strecken).
+- **Mehrere Fahrten in einem Angebot:** Eine Reise sammelt Hin- und Rückfahrt, Ausflüge und mehrere Busse. Jede Fahrt hat einen Festpreis oder wird nach Kilometern abgerechnet, beides darf gemischt sein. Siehe [Reise: Fahrten sammeln](/hilfe/fahrten#reise-sammeln).
 - **Fahrtbeschreibung im Beleg:** Beim Festschreiben wird festgehalten, was Sie dem Kunden angeboten haben (Halte, Kilometer, Zeiten, Fahrzeuge). Eine spätere Änderung am Tour-Archiv ändert den Beleg nicht. Siehe [Fahrtbeschreibung](/hilfe/belege#fahrtbeschreibung).
 - **Vorgangsliste:** Eine Zeile je Fahrt mit Angebot, Auftrag, Fahrtauftrag, Rechnung und dem nächsten Schritt nebeneinander. Suche nach Kunde, Fahrtziel (auch Zwischenhalte) und Nummer, Filter nach Abfahrtsdatum, nächste Abfahrt zuerst. Siehe [Vorgänge](/hilfe/belege#vorgaenge).
 - **Reisen und Tour-Archiv als Listen:** Alle Reisen mit Stand und Betrag, abgeleitet aus den Belegen, und alle gespeicherten Touren mit Suche, Öffnen in der Streckenplanung und Löschen. Siehe [Die Liste der Reisen](/hilfe/belege#reisen) und [Das Tour-Archiv als Liste](/hilfe/strecken#tour-archiv-liste).
@@ -58,11 +58,11 @@ Diese Seite zeigt, was {{app}} für Ihr Busunternehmen leistet: **von der Streck
 
 **Verfügbar**
 - **Neue Fahrt:** Eine einzelne Fahrt legen Sie auf **einer Seite** an, als Angebot oder nach der Zusage gleich als Auftrag. Auftragsbestätigung, Reise und je Bus ein Fahrtauftrag entstehen von selbst, siehe [Neue Fahrt](/hilfe/fahrten#neue-fahrt).
-- **Reisevorhaben:** Eine Reise besteht aus **Hinfahrt, Fahrten vor Ort am Reiseziel und Rückfahrt**, je mit einem oder mehreren Fahrzeugtypen. Sie bündelt Angebot, Auftrag, Anzahlung und Rechnung. Sie planen sie unter **Reisen › Neue Reise planen** Strecke für Strecke; das Angebot erstellen Sie daraus und gleichen es bei Änderungen an einer Strecke ab. Der Kurzweg „Angebot erstellen“ in der Streckenplanung legt die Reise für eine einzelne Fahrt von selbst an. Die Seite **Reisen** ist der Ort der Planung und zeigt Strecken, Belege, Stand und den nächsten Schritt. Einen Überblick über den Aufbau gibt [So ist die Software aufgebaut](/hilfe/fahrten#konzept). Regelmäßige Fahrten (Werksverkehr) brauchen keine Reise.
+- **Reise als Sammlung von Fahrten:** Hin- und Rückfahrt, Ausflüge am Reiseziel und getrennte Abholung stehen in **einem** Angebot, **einem** Auftrag und **einer** Rechnung. Sie sammeln die Fahrten unter **Reisen › Neue Reise planen**, siehe [Reise: Fahrten sammeln](/hilfe/fahrten#reise-sammeln).
 
 - **Reise absagen und abschließen:** Eine Absage mit Datum und Grund sagt die offenen Fahrtaufträge mit ab, zeigt schon eingegangene Beträge und lässt sich zurücknehmen. Belege bleiben erhalten. Die Reisenliste zeigt Laufende, Abgeschlossene (von selbst, sobald vorbei und bezahlt oder vom Kunden abgelehnt) und Abgesagte getrennt. Siehe [Reise absagen](/hilfe/belege#reise-absagen).
 - **Offene Fahrten auf einen Blick:** Zu jeder Fahrt steht der nächste Schritt mit Grund da: umplanen, einteilen, ausgeben, rückerfassen oder abrechnen. Sie bleibt in der Übersicht, bis die Rechnung bezahlt ist. Die Startseite zeigt in einer einzigen Liste, was jetzt ansteht: die Fahrten der nächsten Woche, des nächsten Monats oder der nächsten drei Monate und alles, was liegen geblieben ist. Eine Vertretung kann sofort übernehmen. Siehe [Was ist zu tun?](/hilfe/fahrten#fahrten-zu-tun).
-- **Ein Fahrtauftrag je Bus für die ganze Reise:** Hinfahrt, Ausflüge und Rückfahrt stehen in einem Auftrag: einmal einteilen, einmal ausgeben, einmal rückerfassen. **Ihr Vorteil:** Derselbe Bus und Fahrer sind für die ganze Reise eingeplant, auch an den Standtagen. Für einen Fahrerwechsel trennen Sie Strecken mit einem Klick ab. Fahrzeug (eigenes oder **Fremdunternehmer**), **Fahrer 1 und Fahrer 2** weist der Disponent zu, mit Hinweisen bei Doppelbelegung, abgelaufenen Fristen, Abwesenheit, Führerscheinklasse und Sitzplätzen. Das Fahrer-PDF zeigt keine Preise. Siehe [Der Fahrtauftrag](/hilfe/fahrten#fahrtauftrag).
+- **Ein Fahrtauftrag je Fahrt und Bus:** Der Fahrer bekommt für den Ausflug eine eigene Anweisung mit eigenen Zeiten. **Ihr Vorteil:** Fährt derselbe Bus, erfassen Sie Kilometer und Kosten trotzdem nur einmal, bei der Hin- und Rückfahrt.
 - **Plantafel:** Ein ganzer Monat auf einer Tafel, je Bus oder Fahrer eine Zeile, mit Abwesenheiten und einer Liste der noch offenen Fahrten. Die Tagesansicht zeigt jede Fahrt mit Uhrzeiten in echter Länge, freie Lücken fallen sofort auf. Einteilen durch Ziehen oder Anklicken; wer frei, belegt oder abwesend ist, steht schon vor dem Speichern da. Siehe [Die Plantafel](/hilfe/fahrten#plantafel).
 - **Erfassungsblatt:** Auf der letzten Seite des Fahrer-PDFs notiert der Fahrer Zusatzleistungen (Sonderfahrten vor Ort), unvorhergesehene Kosten (Maut, Parken) und die **Kilometerstände bei Grenzein- und -austritt**.
 
@@ -130,7 +130,7 @@ Die Pflicht zur E-Rechnung an inländische Unternehmer beginnt für Aussteller m
 - **Prüfung vor dem Festschreiben:** Fehlt etwas, das die XRechnung verlangt (zum Beispiel die E-Mail-Adresse, die IBAN oder die Leitweg-ID), wird nicht festgeschrieben, und die Meldung nennt, was fehlt. Es wird keine Nummer verbraucht.
 - **Kundenmerkmale:** Leitweg-ID für öffentliche Auftraggeber und das Kennzeichen „E-Rechnung statt PDF“. Siehe [E-Rechnung beim Kunden](/hilfe/kunden#e-rechnung).
 - **Download am Beleg** mit der Taste **XML herunterladen**.
-- **ZUGFeRD:** Die Taste **PDF mit Daten herunterladen (ZUGFeRD)** liefert das archivierte Beleg-PDF mit eingebetteter XRechnung.
+- **ZUGFeRD:** Die Taste **PDF herunterladen (ZUGFeRD)** liefert das archivierte Beleg-PDF mit eingebetteter XRechnung.
 - **Anlage Fahrtenliste** der Monatsrechnung, in die E-Rechnung eingebettet.
 
 **In Planung**

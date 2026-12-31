@@ -67,6 +67,8 @@ class TripReportService
             // Ab dem letzten Fahrttag muss alles da sein: Was fehlt, ist dann ein Fehler und nicht mehr „kommt noch“
             'due' => $order->date_to === null || $order->date_to->toDateString() <= Carbon::today('Europe/Berlin')->toDateString(),
             'warnings' => $this->warnings($order),
+            // Ausflug mit demselben Bus: Erfasst wird im Auftrag der Hin- und Rückfahrt
+            'main_order' => $order->mainOrder()?->only(['id', 'number', 'title']),
         ];
     }
 
@@ -140,6 +142,8 @@ class TripReportService
                 'completed_at' => now(), 'completed_by' => auth()->id(),
             ])->save();
             AuditLog::record('completed', $order, null, ['number' => $number]);
+            // Der km-Stand läuft über die Ausflüge durch: Mit der Hin- und Rückfahrt sind auch sie erledigt
+            $order->excursions()->each(fn (TripOrder $o) => $o->forceFill(['status' => TripOrderStatus::Erledigt, 'completed_at' => now(), 'completed_by' => auth()->id()])->save());
             // Erst hier geholt: Die Belege brauchen ihrerseits die Fahrtaufträge
             app(DocumentService::class)->takeReport($order);
 
@@ -152,6 +156,7 @@ class TripReportService
     {
         return DB::transaction(function () use ($order) {
             $order = TripOrder::lockForUpdate()->findOrFail($order->id);
+            $this->assertOwnReport($order);
             if ($order->status !== TripOrderStatus::Erledigt || $order->billing_status === 'abgerechnet') {
                 $this->fail('Zurücknehmen lässt sich nur ein rückerfasster, noch nicht abgerechneter Fahrtauftrag.');
             }
@@ -164,6 +169,10 @@ class TripReportService
 
             $completedAt = $order->completed_at?->toIso8601String();
             $order->forceFill(['status' => TripOrderStatus::Ausgegeben, 'completed_at' => null, 'completed_by' => null])->save();
+            $order->excursions()->each(function (TripOrder $o) {
+                $o->forceFill(['status' => $o->issued_at !== null ? TripOrderStatus::Ausgegeben : TripOrderStatus::Entwurf, 'completed_at' => null, 'completed_by' => null]);
+                app(TripOrderBuilder::class)->refreshStatus($o)->save();
+            });
             AuditLog::record('report_reopened', $order, null, ['completed_at' => $completedAt]);
 
             return $order->fresh();
@@ -178,7 +187,7 @@ class TripReportService
     {
         $m = $order->missing();
 
-        return ! $order->isCancelled() && $order->billing_status !== 'abgerechnet' && $order->status !== TripOrderStatus::Erledigt
+        return ! $order->isCancelled() && ! $order->instruction_only && $order->billing_status !== 'abgerechnet' && $order->status !== TripOrderStatus::Erledigt
             && ! $m['vehicle'] && ! $m['driver'] && $this->hasBegun($order);
     }
 
@@ -351,11 +360,18 @@ class TripReportService
     /** Geplante Kilometer der Strecke (mit Leerfahrten), gerundet; null ohne Angaben. */
     public function plannedKm(TripOrderLeg $leg): ?int
     {
+        // Mit den Ausflügen desselben Busses: Der km-Stand läuft durch
+        $km = $this->routeKm($leg) + ($leg->order?->excursions()->sum(fn (TripOrder $o) => $o->legs->sum(fn (TripOrderLeg $l) => $this->routeKm($l))) ?? 0);
+
+        return $this->routeKm($leg) > 0 ? (int) round($km) : null;
+    }
+
+    private function routeKm(TripOrderLeg $leg): float
+    {
         $route = $leg->route ?? [];
         $trip = $route['trip'] ?? null;
-        $km = $trip ? ((float) ($trip['loaded_km'] ?? 0) + (float) ($trip['empty_km'] ?? 0)) : (float) ($route['own']['loaded_km'] ?? 0);
 
-        return $km > 0 ? (int) round($km) : null;
+        return $trip ? ((float) ($trip['loaded_km'] ?? 0) + (float) ($trip['empty_km'] ?? 0)) : (float) ($route['own']['loaded_km'] ?? 0);
     }
 
     /**
@@ -382,7 +398,7 @@ class TripReportService
                 'place' => $r['place'] ?: null, 'time' => null, 'km' => null,
                 'leg' => $rows === [] ? null : (! $boarded || ($home && $known) ? 'betriebshof' : 'befoerderung'),
             ];
-            $boarded = $boarded || $r['event'] === 'Abfahrt erster Halt';
+            $boarded = $boarded || in_array($r['event'], ['Abfahrt erster Halt', 'Abfahrt vor Ort'], true);
             $lastDate = $r['date'] ?? $lastDate;
         }
         // Eine Abfahrt am Betriebshof ohne eigenes Datum ist am Tag der Abfahrt beim Kunden
@@ -418,6 +434,7 @@ class TripReportService
     private function lockEditable(TripOrder $order): TripOrder
     {
         $order = TripOrder::lockForUpdate()->findOrFail($order->id);
+        $this->assertOwnReport($order);
         if (! $this->editable($order)) {
             $this->fail(match (true) {
                 $order->isCancelled() => $order->isRegular() ? 'Diese Fahrt ist gestrichen.' : ($order->isVoided() ? 'Dieser Fahrtauftrag ist storniert.' : 'Dieser Fahrtauftrag ist mit der Reise abgesagt.'),
@@ -428,6 +445,13 @@ class TripReportService
         }
 
         return $order;
+    }
+
+    private function assertOwnReport(TripOrder $order): void
+    {
+        if ($order->instruction_only) {
+            $this->fail('Dieser Ausflug gehört zur Hin- und Rückfahrt desselben Busses. Zeiten, Kilometer und Kosten erfassen Sie dort.');
+        }
     }
 
     /** Alle Angaben der Rückerfassung für das Änderungsprotokoll. */

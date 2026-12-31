@@ -80,7 +80,7 @@ class TripOrderPdf
 
         [$out, $back] = [$leg->from_depot, $leg->to_depot];
         // Ausflug vor Ort mit Rückweg: Ziel und Rückreise gehören dazu, das Ende ist wieder am ersten Halt
-        $excursion = ! $out && ! $back && $leg->isRoundTrip();
+        $excursion = ! $out && ! $back && ($leg->isRoundTrip() || $leg->isExcursion());
 
         // Festpreis hin und zurück: Hinfahrt am ersten, Rückreise am letzten Tag, solange keine Uhrzeit geplant ist
         $both = $leg->isFixedPrice() && $leg->guestsReturn();
@@ -91,11 +91,11 @@ class TripOrderPdf
         return array_values(array_filter([
             ! $out ? null : $row('Abfahrt Betriebshof', $fmt($local($leg->starts_at)), $depotOut, $leg->starts_at),
             $out && $leg->staging_at ? $row(TripOrderTime::STAGING, $fmt($local($leg->staging_at)), $firstStop, $leg->staging_at) : null,
-            $row('Abfahrt erster Halt', $fmt($from), $firstStop, $out ? $leg->departure_at : $leg->starts_at),
+            $row($leg->isExcursion() ? 'Abfahrt vor Ort' : 'Abfahrt erster Halt', $fmt($from), $firstStop, $out ? $leg->departure_at : $leg->starts_at),
             ! $out && ! $back && ! $excursion ? null : $row('Ankunft Ziel', $fmt($local($leg->hasArrival() ? $leg->arrival_at : null) ?? $there), $lastStop, $leg->hasArrival() ? $leg->arrival_at : $leg->ends_at),
             ($out && $back && $leg->hasReturn()) || $excursion ? $row('Abfahrt Rückreise', $fmt($local($leg->return_at) ?? $home), $lastStop, $leg->return_at) : null,
             $out && $back && $leg->guestsReturn() ? $row('Ankunft Rückreise', $fmt($local($leg->return_arrival_at) ?? $home), $leg->returnText() ?: $firstStop, $leg->return_arrival_at) : null,
-            ! $out && ! $back ? $row('Ende der Fahrt', $fmt($to), $excursion ? $firstStop : $lastStop, $leg->ends_at) : null,
+            ! $out && ! $back ? $row($leg->isExcursion() ? 'Rückkehr vor Ort' : 'Ende der Fahrt', $fmt($to), $excursion ? $firstStop : $lastStop, $leg->ends_at) : null,
             ! $back ? null : $row('Ende am Betriebshof', $fmt($local($leg->ends_at)), $depotBack, $leg->ends_at),
         ]));
     }

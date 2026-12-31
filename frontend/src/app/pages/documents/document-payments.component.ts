@@ -169,7 +169,7 @@ export class DocumentPaymentsComponent implements OnInit {
           this.saving.set(false);
           this.data.set(r);
           this.formOpen.set(false);
-          this.message.set({ ok: true, text: v.kind === 'eingang' ? 'Zahlung gebucht.' : 'Rückzahlung gebucht.' });
+          this.message.set({ ok: true, text: v.kind === 'eingang' ? 'Zahlung gespeichert.' : 'Rückzahlung gespeichert.' });
           this.changed.emit();
         },
         error: (e: HttpErrorResponse) => {
@@ -177,7 +177,7 @@ export class DocumentPaymentsComponent implements OnInit {
           const fe = fieldErrors(e);
           this.fieldError.set(fe);
           // Fehler zu einem Feld stehen am Feld, alles andere (z. B. kein Recht, Server weg) als Meldung
-          if (Object.keys(fe).length === 0) this.message.set({ ok: false, text: httpErrorText(e, 'Die Zahlung konnte nicht gebucht werden.') });
+          if (Object.keys(fe).length === 0) this.message.set({ ok: false, text: httpErrorText(e, 'Die Zahlung konnte nicht gespeichert werden.') });
         },
       });
   }

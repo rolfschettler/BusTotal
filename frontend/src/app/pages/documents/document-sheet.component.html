@@ -32,7 +32,7 @@
     <div class="sheet-label">{{ dueLabel() }}</div>
     <div class="sheet-total">{{ formatCents(due()) }}</div>
     @if (d.type === 'angebot' || d.type === 'auftragsbestaetigung') {
-      <div class="sheet-note">{{ d.price_mode === 'km' ? 'Nach gefahrenen Kilometern' : 'Festpreis' }}</div>
+      <div class="sheet-note">{{ d.mixed_prices ? 'Festpreis und nach Kilometern' : d.price_mode === 'km' ? 'Nach gefahrenen Kilometern' : 'Festpreis' }}</div>
     }
   </div>
 </div>
@@ -101,6 +101,7 @@
       <div class="mb-3">
         <div class="fw-semibold">
           {{ sec.bus_no && snap.sections.length > 1 ? 'Bus ' + sec.bus_no + ', ' : '' }}{{ sec.kind_label }}: {{ sec.title }}
+          @if (sec.date_from) { <span class="fw-normal text-body-secondary">· {{ sec.date_from | date: 'dd.MM.yyyy' }}{{ sec.date_to && sec.date_to !== sec.date_from ? ' – ' + (sec.date_to | date: 'dd.MM.yyyy') : '' }}</span> }
           @if (sec.vehicles.length) {
             <span class="fw-normal text-body-secondary">
               ·
@@ -115,7 +116,7 @@
             @if (t.round_trip) { → zurück zum Start }
           </div>
           <div class="sheet-note">
-            {{ km(t.loaded_km) }} mit Fahrgästen@if (t.empty_km > 0) {, {{ km(t.empty_km) }} Leerfahrt} · Lenkzeit {{ duration(t.drive_s) }} · {{ t.days }} {{ t.days === 1 ? 'Tag' : 'Tage' }}
+            {{ km(t.loaded_km) }} mit Fahrgästen@if (t.empty_km > 0) {, {{ km(t.empty_km) }} Leerfahrt} · Lenkzeit {{ duration(t.drive_s) }} · {{ t.days }} {{ t.days === 1 ? 'Fahrtag' : 'Fahrtage' }}
           </div>
           @for (l of t.legs; track $index) {
             <div class="sheet-note">{{ l.from }} → {{ l.to }}: {{ km(l.distance_m / 1000) }}, {{ duration(l.duration_s) }}@if (l.empty) { (Leerfahrt)}</div>

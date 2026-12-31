@@ -1,0 +1,153 @@
+<!-- Formular-Muster, siehe docs/ClaudeCodePatterns/EditFormPattern.md. Die Optik kommt aus src/styles/_edit-form.scss. -->
+<div class="form-head">
+  <button type="button" class="btn btn-sm btn-outline-secondary" (click)="back()">
+    <i class="bi bi-chevron-left" aria-hidden="true"></i> Zurück
+  </button>
+  <h1>{{ sectionId ? 'Fahrt ändern' : 'Fahrt hinzufügen' }}</h1>
+  <app-help-link topic="fahrten" anchor="reise-sammeln" label="Fahrten einer Reise" />
+  @if (journey(); as j) { <p class="form-meta form-subject">{{ j.title }}</p> }
+</div>
+
+@if (blocked(); as why) {
+  <div class="next-step">
+    <p>{{ why }}</p>
+    <a class="btn btn-primary" [routerLink]="['/reisen', id]"><i class="bi bi-arrow-right-circle me-1" aria-hidden="true"></i>Zur Reise</a>
+  </div>
+} @else {
+<div class="form-cols">
+<div>
+  @if (error(); as e) { <div class="alert alert-danger py-2" role="alert">{{ e }}</div> }
+
+  @if (journey()) {
+  <form id="rideForm" class="form-area" (ngSubmit)="save()" [(appFormErrors)]="errors" [(notice)]="error" novalidate>
+    <section class="form-section form-core">
+      <h2 class="section-title">Fahrt</h2>
+      <div class="row g-3">
+        <div class="col-12 col-lg-6">
+          <label class="form-label" for="rWay">Art der Fahrt</label>
+          <select id="rWay" data-field="way" name="way" class="form-select" [ngModel]="way()" (ngModelChange)="chooseWay($event)">
+            @for (w of ways; track w.value) { <option [value]="w.value">{{ w.label }}</option> }
+          </select>
+          <div class="form-text">{{ wayHint() }}</div>
+        </div>
+        <div class="w-100 m-0"></div>
+        <div class="col-12 col-lg-6">
+          <label class="form-label" for="rPickup">Abholort <span class="text-danger">*</span></label>
+          <input id="rPickup" data-field="pickup_place" name="pickup" class="form-control" maxlength="255" autocomplete="off" [ngModel]="pickup()" (ngModelChange)="pickup.set($event); placesTouched = true" />
+        </div>
+        <div class="col-12 col-lg-6">
+          <label class="form-label" for="rDestination">Ziel <span class="text-danger">*</span></label>
+          <input id="rDestination" data-field="destination" name="destination" class="form-control" maxlength="255" autocomplete="off" [ngModel]="destination()" (ngModelChange)="destination.set($event); placesTouched = true" />
+        </div>
+        <div class="col-12 col-lg-6">
+          <label class="form-label" for="rFrom">{{ way() === 'vor_ort' ? 'Von' : 'Abreise' }} <span class="text-danger">*</span></label>
+          <input id="rFrom" data-field="date_from" name="from" type="date" class="form-control" [ngModel]="from()" (ngModelChange)="fromChanged($event)" />
+        </div>
+        <div class="col-12 col-lg-6">
+          <label class="form-label" for="rTo">{{ way() === 'hin_rueck' ? 'Rückkehr' : way() === 'vor_ort' ? 'Bis' : 'Ankunft' }} <span class="text-danger">*</span></label>
+          <input id="rTo" data-field="date_to" name="to" type="date" class="form-control" [ngModel]="to()" (ngModelChange)="to.set($event); toTouched = true" />
+        </div>
+        <div class="col-12">
+          <div class="form-check">
+            <input class="form-check-input" type="checkbox" id="rAbroad" data-field="abroad" name="abroad" [ngModel]="abroad()" (ngModelChange)="abroad.set($event)" />
+            <label class="form-check-label" for="rAbroad">Die Fahrt geht ins Ausland</label>
+          </div>
+          @if (abroad()) { <div class="form-text">Nach der Fahrt werden dann die Kilometerstände an der Grenze gebraucht, für die Umsatzsteuer.</div> }
+        </div>
+
+        @if (known().length) {
+        <div class="col-12" role="group" aria-labelledby="rBuses">
+          <div class="form-label" id="rBuses">Welcher Bus fährt? <span class="text-danger">*</span></div>
+          @for (b of known(); track b.no) {
+            <div class="form-check">
+              <input class="form-check-input" type="checkbox" [id]="'rBus' + b.no" [name]="'bus' + b.no" [class.is-invalid]="errors()['bus_numbers']" [ngModel]="chosen().includes(b.no)" (ngModelChange)="toggleBus(b.no, $event)" />
+              <label class="form-check-label" [for]="'rBus' + b.no">Bus {{ b.no }}{{ b.type_label ? ' (' + b.type_label + ')' : '' }}</label>
+            </div>
+          }
+          @if (errors()['bus_numbers']; as e) { <div class="text-danger small mt-1" role="alert">{{ e }}</div> }
+          <div class="form-text">Bus 1 ist in der ganzen Reise derselbe Bus.</div>
+        </div>
+        }
+        <div class="col-12 col-lg-6">
+          <label class="form-label" for="rNew">{{ known().length ? 'Anzahl weiterer Busse' : 'Anzahl Busse' }} @if (!known().length) { <span class="text-danger">*</span> }</label>
+          <input id="rNew" data-field="new_buses" name="newBuses" type="number" min="0" max="20" step="1" class="form-control" [ngModel]="newBuses()" (ngModelChange)="newBuses.set($event)" />
+        </div>
+        @if (newBuses()) {
+        <div class="col-12 col-lg-6">
+          <label class="form-label" for="rType">Fahrzeugtyp <span class="text-danger">*</span></label>
+          <select id="rType" data-field="vehicle_type" name="vehicleType" class="form-select" [ngModel]="vehicleType()" (ngModelChange)="vehicleType.set($event)">
+            @for (t of vehicleTypes(); track t.value) { <option [value]="t.value">{{ t.label }}</option> }
+          </select>
+        </div>
+        }
+
+        @if (fromDepot()) {
+          <div class="col-12">{{ busCount() > 1 ? 'Diese Busse stehen' : 'Dieser Bus steht' }} dann nicht am Reiseziel. Die Fahrt beginnt und endet deshalb am Betriebshof, die Anfahrt wird mit geplant und abgerechnet.</div>
+        }
+        @if (home(); as h) {
+          <div class="col-12">
+            <div class="form-label">Abrechnung</div>
+            <div>Zusammen mit „{{ h.title }}“.
+              {{ h.pricing === 'fest' ? 'Der Ausflug ist im Festpreis enthalten.' : 'Die Kilometer des Ausflugs zählen dort mit.' }}</div>
+          </div>
+        } @else if (sectionId) {
+          <div class="col-12">
+            <div class="form-label">Abrechnung</div>
+            <div>Festpreis</div>
+          </div>
+        } @else {
+        <div class="col-12" role="radiogroup" aria-labelledby="rPricing">
+          <div class="form-label" id="rPricing">Wie wird abgerechnet? <span class="text-danger">*</span></div>
+          <div class="row g-3">
+            <div class="col-12 col-lg-6">
+              <div class="form-check">
+                <input class="form-check-input" type="radio" name="pricing" id="rFixed" value="fest" [class.is-invalid]="errors()['billing']" [ngModel]="pricing()" (ngModelChange)="choosePricing('fest')" />
+                <label class="form-check-label" for="rFixed"><strong>Festpreis</strong><span class="d-block small text-body-secondary">Der Preis ist vereinbart, egal wie viele Kilometer es werden.</span></label>
+              </div>
+            </div>
+            <div class="col-12 col-lg-6">
+              <div class="form-check">
+                <input class="form-check-input" type="radio" name="pricing" id="rRoute" value="strecke" [class.is-invalid]="errors()['billing']" [ngModel]="pricing()" (ngModelChange)="choosePricing('strecke')" />
+                <label class="form-check-label" for="rRoute"><strong>Nach Strecke</strong><span class="d-block small text-body-secondary">Sie planen den Weg, daraus entsteht der vorläufige Preis. Berechnet werden die gefahrenen Kilometer.</span></label>
+              </div>
+            </div>
+          </div>
+          @if (errors()['billing']; as e) { <div class="text-danger small mt-1" role="alert">{{ e }}</div> }
+        </div>
+        }
+        @if (asksPrice()) {
+        <div class="col-12 col-lg-6">
+          <label class="form-label" for="rPrice">Preis netto für alle Busse dieser Fahrt (€) <span class="text-danger">*</span></label>
+          <input id="rPrice" data-field="price" name="price" type="number" step="0.01" min="0" class="form-control" [ngModel]="price()" (ngModelChange)="price.set($event)" />
+        </div>
+        }
+      </div>
+    </section>
+  </form>
+
+  <div class="form-bar">
+    <button type="submit" form="rideForm" class="btn btn-primary" [disabled]="saving()">
+      @if (saving()) { <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span> }
+      {{ sectionId ? 'Speichern' : byRoute() ? 'Weiter zur Strecke' : 'Fahrt hinzufügen' }}<kbd>Strg+S</kbd>
+    </button>
+    <button type="button" class="btn btn-outline-secondary" [disabled]="saving() || !dirty()" [attr.title]="dirty() ? null : 'Keine Eingaben zum Verwerfen'" (click)="reset()">Verwerfen</button>
+  </div>
+  }
+</div>
+
+<aside class="form-side">
+  <div class="side-panel">
+    <h2>Das passiert danach</h2>
+    <ul class="d-flex flex-column gap-2">
+      @if (byRoute()) {
+        <li>{{ busCount() > 1 ? 'Sie planen die Strecke für den ersten Bus und kopieren sie danach auf die anderen.' : 'Sie planen die Strecke.' }}</li>
+      } @else {
+        <li>Sie kommen zurück zur Reise und fügen bei Bedarf weitere Fahrten hinzu.</li>
+      }
+      <li>Alle Fahrten der Reise stehen in einem Angebot, einem Auftrag und einer Rechnung.</li>
+      <li>{{ busCount() > 1 ? 'Je Bus entsteht für diese Fahrt ein eigener Fahrtauftrag.' : 'Für diese Fahrt entsteht ein eigener Fahrtauftrag.' }}</li>
+    </ul>
+  </div>
+</aside>
+</div>
+}

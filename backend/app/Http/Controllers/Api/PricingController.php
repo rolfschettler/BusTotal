@@ -2,19 +2,19 @@
 
 namespace App\Http\Controllers\Api;
 
-use App\Http\Controllers\Controller;
-use App\Http\Requests\TourPayload;
 use App\Enums\GermanState;
 use App\Enums\TripKind;
 use App\Enums\VehicleType;
+use App\Http\Controllers\Controller;
+use App\Http\Requests\TourPayload;
 use App\Models\CompanySetting;
 use App\Models\PricingSetting;
 use App\Models\PricingVehicleRate;
 use App\Services\QuoteService;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\Rule;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 
 /** Preisfindung: Preisparameter der Firma und Angebot aus einer geplanten Tour. */
 class PricingController extends Controller
@@ -111,6 +111,7 @@ class PricingController extends Controller
             // Fahrzeugbedarf der Tour: Typ (bestimmt die Preise, geht vor dem Typ des Fahrzeugs) und Anzahl der Fahrzeuge
             'vehicle_type' => ['required_without:vehicle_id', 'nullable', Rule::enum(VehicleType::class)],
             'vehicle_count' => ['nullable', 'integer', 'min:1', 'max:20'],
+            'drivers' => ['nullable', 'integer', 'min:1', 'max:2'],
             // Die gespeicherte Tour (Tour-Archiv), aus der das Reisevorhaben seine Hinfahrt bekommt
             'trip_id' => ['nullable', 'uuid', 'exists:trips,id'],
             'abroad' => ['sometimes', 'boolean'],

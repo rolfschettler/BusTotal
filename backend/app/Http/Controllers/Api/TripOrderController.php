@@ -269,24 +269,6 @@ class TripOrderController extends Controller
         return response()->json($this->present($this->orders->assign($tripOrder, $data, $base), true));
     }
 
-    /** „Strecken abtrennen“: Die gewählten Strecken werden ein eigener Fahrtauftrag. Zurück kommt der neue. */
-    public function split(Request $request, TripOrder $tripOrder): JsonResponse
-    {
-        $data = $request->validate([
-            'legs' => ['required', 'array', 'min:1'], 'legs.*' => ['required', 'uuid'],
-            // Fährt der Bus zwischen den getrennten Strecken nach Hause?
-            'home' => ['required', 'boolean'],
-        ], ['legs.required' => 'Bitte die Strecken auswählen, die ein eigener Auftrag werden.']);
-
-        return response()->json($this->present($this->builder->split($tripOrder, $data['legs'], (bool) $data['home']), true), 201);
-    }
-
-    /** Die Aufträge dieses Busses in der Reise wieder zusammenlegen */
-    public function merge(TripOrder $tripOrder): JsonResponse
-    {
-        return response()->json($this->present($this->builder->merge($tripOrder), true));
-    }
-
     /** Ausgeben: vergibt die Nummer. Admin und Disponent. */
     public function issue(TripOrder $tripOrder): JsonResponse
     {
@@ -327,6 +309,8 @@ class TripOrderController extends Controller
             $out['missing_text'] = $order->status === TripOrderStatus::Entwurf ? $this->orders->missingText($order) : '';
             $out['next_step'] = $this->attention->next($order, request()->user()->role);
             $out['report_open'] = app(TripReportService::class)->editable($order);
+            // Ausflug mit dem Bus der Hin- und Rückfahrt: dort wird erfasst und abgerechnet
+            $out['main_order'] = $order->mainOrder()?->only(['id', 'number', 'title']);
             $out['siblings'] = $this->builder->siblings($order)->map(fn (TripOrder $o) => $o->only(['id', 'number', 'title']) + [
                 'date_from' => $o->date_from?->toDateString(), 'status_label' => $o->status->label(), 'issued' => $o->isIssued(),
             ])->values()->all();

@@ -30,6 +30,10 @@ class SectionDates
     {
         [$from, $to] = [$document->service_date_from, $document->service_date_to];
         $sections = $this->sections($document->journey_id);
+        if ($sections->contains(fn (JourneySection $s) => $s->isCollected())) {
+            // Bei einer Reise stehen die Tage an ihren Fahrten
+            return;
+        }
         $single = $sections->count() === 1;
         // Nach Strecke: Der erste Bus fährt an der Abreise los, die übrigen behalten ihren Abstand dazu
         $first = $sections->where('pricing', 'strecke')->pluck('start_on')->filter()->min();
@@ -70,7 +74,7 @@ class SectionDates
             return;
         }
 
-        if ($section->isByRoute()) {
+        if ($section->isByRoute() || $section->isCollected()) {
             $buses = $this->sections($section->journey_id)->whereNotNull('start_on');
             $draft->fill(['service_date_from' => $buses->toBase()->pluck('start_on')->min(), 'service_date_to' => $buses->toBase()->map(fn (JourneySection $s) => $s->endsOn())->max()])->save();
 

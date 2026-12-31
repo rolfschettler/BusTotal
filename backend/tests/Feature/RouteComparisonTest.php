@@ -12,11 +12,14 @@ use App\Models\PricingSetting;
 use App\Models\TripOrder;
 use App\Models\TripOrderLeg;
 use App\Models\User;
+use App\Routing\DrivingTimePlanner;
 use App\Services\DocumentService;
+use App\Services\RouteComparison;
 use Database\Seeders\SettingsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
 /** Angebot von Hand, Strecke erst danach geplant: Preis und Reisetage bleiben, Abweichungen werden gezeigt. Nach der Zusage ist die Strecke fest. */
@@ -87,7 +90,7 @@ class RouteComparisonTest extends TestCase
         return $order->fresh('legs');
     }
 
-    private function assertPromised(\Illuminate\Testing\TestResponse $answer): void
+    private function assertPromised(TestResponse $answer): void
     {
         $answer->assertUnprocessable()->assertJsonPath('errors.journey.0', fn ($m) => str_contains($m, '„Stornieren und neu“'));
     }
@@ -158,6 +161,23 @@ class RouteComparisonTest extends TestCase
         // Nur die Eckdaten: Hin und zurück in sechs Stunden geht nicht
         $this->times(['staging_at' => null, 'departure_at' => null, 'arrival_at' => null, 'return_at' => null, 'return_arrival_at' => null, 'ends_at' => '2027-05-25T10:00:00Z', 'date_to' => '2027-05-25']);
         $this->assertSame(['zu_knapp'], $this->checks($journey));
+    }
+
+    public function test_pause_auf_der_leeren_heimfahrt_zaehlt_mit(): void
+    {
+        $drives = [6060, 2220, 2160, 6120];
+        $dwell = [0, 297, 0, 0];
+        $plan = array_map(fn (int $s, int $d) => ['drive_s' => $s, 'dwell_s' => $d * 60, 'driver_free' => false], $drives, $dwell);
+        $elapsed = (new DrivingTimePlanner)->plan($plan, 0, 0)['summary']['elapsed_s'];
+        $this->assertSame(array_sum($drives) + 297 * 60 + 45 * 60, $elapsed);
+        $leg = (new TripOrderLeg)->forceFill(['from_depot' => true, 'to_depot' => true, 'route' => ['trip' => [
+            'elapsed_s' => $elapsed, 'round_trip' => true, 'stops' => [['label' => 'Friedrichshafen', 'dwell_minutes' => 0], ['label' => 'Ravensburg', 'dwell_minutes' => 297]],
+            'legs' => array_map(fn (int $s, int $i) => ['duration_s' => $s, 'empty' => in_array($i, [0, 3], true)], $drives, array_keys($drives)),
+        ]], 'starts_at' => '2026-12-15T06:45:00Z', 'departure_at' => '2026-12-15T08:30:00Z', 'arrival_at' => '2026-12-15T09:05:00Z',
+            'return_at' => '2026-12-15T14:00:00Z', 'return_arrival_at' => '2026-12-15T14:40:00Z', 'ends_at' => '2026-12-15T16:25:00Z']);
+        // 1:42 Fahrt und 45 Minuten Pause: vor 17:10 Uhr (UTC) ist der Bus nicht zurück
+        $end = app(RouteComparison::class)->legTimes($leg)['ends_at'];
+        $this->assertSame(['zu_knapp', '17:10'], [$end['state'], $end['planned']->format('H:i')]);
     }
 
     public function test_im_entwurf_bleibt_die_rueckkehr_und_mehrere_busse_bekommen_je_einen_auftrag(): void

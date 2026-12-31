@@ -54,6 +54,15 @@ import { formatDuration } from './route-planning-view';
         <button type="button" class="btn btn-sm btn-outline-secondary" (click)="addVehicle()"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Weiteren Fahrzeugtyp</button>
       </div>
       }
+      @if (s.data.by_route && !s.data.by_route.included) {
+      <div class="col-12 col-lg-8">
+        <label class="form-label" for="secDrivers">Anzahl Fahrer</label>
+        <select id="secDrivers" class="form-select" (change)="s.drivers.set(+$any($event.target).value)">
+          @for (n of [1, 2]; track n) { <option [value]="n" [selected]="s.drivers() === n">{{ n }}</option> }
+        </select>
+        <div class="form-text">Fahrerzeit und Übernachtung zählen je Fahrer.</div>
+      </div>
+      }
       <div class="col-12 col-lg-4">
         <label class="form-label" for="secSurcharge">Zuschlag (%)</label>
         <input id="secSurcharge" type="number" min="0" max="100" step="1" class="form-control" [class.is-invalid]="s.errorOf('surcharge')" [value]="s.surcharge() ?? ''"

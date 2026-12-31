@@ -121,9 +121,10 @@ class JourneyService
         });
     }
 
+    /** Bei einem Ziel mit Straße zählt der Ort: „Fahrt nach Friedrichshafen“ */
     public static function tripTitle(string $destination): string
     {
-        return mb_substr('Fahrt nach '.trim($destination), 0, 150);
+        return mb_substr('Fahrt nach '.PlaceName::town($destination), 0, 150);
     }
 
     /**
@@ -142,27 +143,29 @@ class JourneyService
                 $this->fail('Kopieren lässt sich nur eine geplante Strecke einer einzelnen Fahrt.');
             }
             $buses = JourneySection::where('journey_id', $source->journey_id)->get();
-            $chosen = $buses->whereIn('id', $targets)->where('id', '!=', $source->id);
+            // In einer Reise nur auf die Busse derselben Fahrt
+            $ride = $buses->where('ride_id', $source->ride_id);
+            $chosen = $ride->whereIn('id', $targets)->where('id', '!=', $source->id);
             if ($chosen->count() !== count(array_unique($targets)) || ($chosen->isEmpty() && $extra < 1)) {
                 $this->fail('Bitte wählen, für welche Busse die Strecke gelten soll.');
             }
-            if ($buses->count() + $extra > 20) {
+            $last = (int) $buses->flatMap(fn (JourneySection $s) => $s->busNumbers())->max();
+            if ($last + $extra > 20) {
                 $this->fail('Eine Fahrt hat höchstens 20 Busse.');
             }
 
-            $route = Arr::only($source->getAttributes(), ['title', 'pickup_place', 'destination', 'one_way', 'abroad', 'trip_id', 'tour_data', 'plan', 'loaded_km', 'drive_s', 'days', 'start_on', 'surcharge_percent']);
+            $route = Arr::only($source->getAttributes(), ['title', 'pickup_place', 'destination', 'one_way', 'abroad', 'trip_id', 'tour_data', 'plan', 'loaded_km', 'drive_s', 'days', 'start_on', 'surcharge_percent', 'drivers']);
             foreach ($chosen as $target) {
                 $target->setRawAttributes($route + $target->getAttributes())->save();
             }
             $position = (int) JourneySection::withTrashed()->where('journey_id', $source->journey_id)->max('position');
-            $bus = (int) $buses->max('bus_no');
             for ($i = 1; $i <= $extra; $i++) {
                 $new = (new JourneySection)->setRawAttributes($route);
-                $new->forceFill(['journey_id' => $source->journey_id, 'position' => $position + $i, 'kind' => $source->kind, 'pricing' => 'strecke', 'bus_no' => $bus + $i])->save();
+                $new->forceFill(['journey_id' => $source->journey_id, 'position' => $position + $i, 'kind' => $source->kind, 'pricing' => 'strecke', 'bus_no' => $last + $i, 'ride_id' => $source->ride_id])->save();
                 $this->saveVehicles($new, [['type' => $source->vehicles->first()?->vehicle_type, 'count' => 1]]);
             }
             app(SectionDates::class)->toDraft($source);
-            $this->refreshDates(Journey::findOrFail($source->journey_id));
+            $source->isCollected() ? app(RideService::class)->settle(Journey::findOrFail($source->journey_id)) : $this->refreshDates(Journey::findOrFail($source->journey_id));
         });
     }
 
@@ -239,12 +242,15 @@ class JourneyService
             if (array_diff(array_keys($data), ['one_way']) !== [] || $vehicles !== null || $tour !== null || $figures !== null) {
                 app(JourneyPlanner::class)->assertEditable(Journey::findOrFail($section->journey_id));
             }
+            if ($section->isCollected() && $section->isFixedPrice()) {
+                $this->fail('Diese Fahrt hat einen Festpreis. Ändern Sie sie auf der Reise.');
+            }
             $byHand = app(JourneyPlanner::class)->pricedByHand($section);
             if ($byHand && (app(RouteComparison::class)->planningHints($section)['date_fixed'] ?? false)) {
                 // Den Reisetag legt der festgeschriebene Beleg fest
                 unset($data['start_on']);
             }
-            $section->fill(array_intersect_key($data, array_flip(['title', 'start_on', 'surcharge_percent', 'one_way', 'abroad'])));
+            $section->fill(array_intersect_key($data, array_flip(['title', 'start_on', 'surcharge_percent', 'one_way', 'abroad', 'drivers'])));
             // Orte trägt nur eine Strecke ohne Route, sonst stehen sie in der Route
             if ($section->tour_data === null && $tour === null) {
                 $section->fill(array_intersect_key($data, array_flip(['pickup_place', 'destination'])));
@@ -284,7 +290,8 @@ class JourneyService
             if ($section->isByRoute() && $tour !== null) {
                 $this->followDestination($section);
             }
-            $this->refreshDates(Journey::findOrFail($section->journey_id));
+            $journey = Journey::findOrFail($section->journey_id);
+            $section->isCollected() ? app(RideService::class)->settle($journey) : $this->refreshDates($journey);
 
             return $section->fresh('vehicles');
         });
@@ -298,14 +305,15 @@ class JourneyService
         if ($to === '') {
             return;
         }
-        $old = self::tripTitle((string) $section->destination);
+        $prefix = $section->isCollected() ? strtok($section->title, ' ') : 'Fahrt';
+        $old = "$prefix nach {$section->destination}";
         $section->fill(['pickup_place' => PlaceName::short((string) $stops[0]['label']), 'destination' => $to]);
         if ($section->title === $old) {
-            $section->title = self::tripTitle($to);
+            $section->title = mb_substr("$prefix nach $to", 0, 150);
             $section->tour_data = array_merge($section->tour_data, ['title' => $section->title]);
         }
         $section->save();
-        if ($section->bus_no === 1 && $old !== self::tripTitle($to)) {
+        if ($section->bus_no === 1 && ! $section->isCollected() && $old !== self::tripTitle($to)) {
             Journey::whereKey($section->journey_id)->where('title', $old)->first()?->update(['title' => self::tripTitle($to)]);
         }
     }
@@ -339,7 +347,7 @@ class JourneyService
             'frozen_by' => $issued === null ? null : Document::whereKey($issued)->value('number'),
             'one_way' => $section->one_way,
             // Einzelne Fahrt nach Strecke: welcher Bus, und ob sie ins Ausland geht; sonst null
-            'by_route' => $section->isByRoute() ? ['bus_no' => $section->bus_no, 'abroad' => (bool) $section->abroad] : null,
+            'by_route' => $section->isByRoute() ? ['bus_no' => $section->bus_no, 'abroad' => (bool) $section->abroad, 'drivers' => max(1, (int) $section->drivers), 'included' => $section->isIncluded()] : null,
             // Warum sich die Strecke nicht mehr ändern lässt; null: Sie lässt sich ändern
             'locked' => $status['locked'],
             'order' => app(RouteComparison::class)->planningHints($section),
@@ -360,7 +368,7 @@ class JourneyService
         $planner = app(JourneyPlanner::class);
         $document = $sections->contains(fn (JourneySection $s) => $planner->pricedByHand($s)) ? $planner->current($journey) : null;
         $ends = $sections->map(fn (JourneySection $s) => $s->endsOn());
-        if ($sections->contains(fn (JourneySection $s) => $s->isByRoute() && $s->isByHand())) {
+        if ($sections->contains(fn (JourneySection $s) => $s->isByRoute() && $s->isByHand() && ! $s->isCollected())) {
             // Ein Bus ist noch zu planen: Die Rückkehr aus „Neue Fahrt“ gilt weiter
             $ends->push($journey->date_to);
         }
@@ -409,6 +417,12 @@ class JourneyService
             return;
         }
 
+        if ($journey->isCollection()) {
+            // Name und Tage der Reise stehen an ihren Fahrten
+            $journey->update(['customer_id' => $document->customer_id ?? $journey->customer_id]);
+
+            return;
+        }
         // Ein leeres Datum im Beleg löscht nicht den Zeitraum, den die Tour mitgebracht hat.
         $from = $document->service_date_from ?? $journey->date_from;
         $to = $document->service_date_to ?? $journey->date_to;
@@ -519,6 +533,9 @@ class JourneyService
         return [
             'id' => $journey->id,
             'title' => $journey->title,
+            // Eine Reise sammelt Fahrten; noch leer wird sie gerade geplant
+            'collection' => $journey->sections->isEmpty() ? (bool) $journey->manual : $journey->sections->contains(fn (JourneySection $s) => $s->isCollected()),
+            'buses' => app(RideService::class)->buses($journey->sections),
             'date_from' => $journey->date_from?->toDateString(),
             'date_to' => $journey->date_to?->toDateString(),
             'customer' => $journey->customer ? [
@@ -527,7 +544,12 @@ class JourneyService
             'sections' => $journey->sections->map(fn (JourneySection $sec) => [
                 'id' => $sec->id, 'kind' => $sec->kind->value, 'kind_label' => $sec->kindLabel(), 'title' => $sec->title,
                 'start_on' => $sec->start_on?->toDateString(), 'surcharge_percent' => (float) $sec->surcharge_percent,
-                'own' => $sec->ownFigures(), 'by_route' => $sec->isByRoute(), 'bus_no' => $sec->bus_no,
+                'own' => $sec->ownFigures(), 'by_route' => $sec->isByRoute(), 'bus_no' => $sec->bus_no, 'drivers' => max(1, (int) $sec->drivers),
+                // Fahrt einer Reise; `included`: Ausflug, der mit der Hin- und Rückfahrt abgerechnet wird
+                'ride' => $sec->isCollected() ? [
+                    'id' => $sec->ride_id, 'way' => $sec->kind === SectionKind::Hinfahrt ? ($sec->one_way ? 'hin' : 'hin_rueck') : ($sec->kind === SectionKind::VorOrt ? 'vor_ort' : 'rueck'),
+                    'pricing' => $sec->pricing, 'price' => $sec->price, 'abroad' => (bool) $sec->abroad, 'bus_numbers' => $sec->busNumbers(), 'included' => $sec->isIncluded(), 'ends_on' => $sec->endsOn()?->toDateString(),
+                ] : null,
                 // Nur ohne Route, sonst stehen die Orte in `trip`
                 'pickup_place' => $sec->tour_data ? null : $sec->pickup_place, 'destination' => $sec->tour_data ? null : $sec->destination,
                 'vehicles' => $sec->vehicles->map(fn ($v) => ['type' => $v->vehicle_type?->value, 'label' => $v->vehicle_type?->label(), 'count' => $v->vehicle_count])->all(),

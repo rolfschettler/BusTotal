@@ -18,8 +18,8 @@ export interface DraftSituation {
 const AFTER: Partial<Record<DocumentTypeValue, string>> = {
   angebot: 'Erst danach können Sie die Auftragsbestätigung erstellen.',
   auftragsbestaetigung: 'Damit entstehen die Fahrtaufträge, und Sie können Bus und Fahrer einteilen.',
-  anzahlung: 'Erst danach können Sie die Zahlung buchen, und erst dann zieht die Rechnung die Anzahlung ab.',
-  rechnung: 'Erst danach können Sie Zahlungen buchen.',
+  anzahlung: 'Erst danach können Sie die Zahlung erfassen, und erst dann zieht die Rechnung die Anzahlung ab.',
+  rechnung: 'Erst danach können Sie Zahlungen erfassen.',
 };
 
 /** Der nächste Schritt in einem Entwurf. Nach dem Festschreiben gilt der Schritt der Reise (`journeyStep`). */

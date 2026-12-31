@@ -135,6 +135,7 @@ export class RoutePlanningComponent implements OnInit {
   vehicleCount = signal(1);
   /** Die Fahrt geht ins Ausland: Nach der Fahrt braucht es die Kilometerstände an der Grenze */
   abroad = signal(false);
+  drivers = signal(1);
   /** „Angebot erstellen“ ohne Fahrzeugtyp */
   typeMissing = signal(false);
   vehicleTypes = signal<{ value: string; label: string }[]>([]);
@@ -246,6 +247,7 @@ export class RoutePlanningComponent implements OnInit {
         vehicle_id: this.vehicleId() || null,
         vehicle_type: this.vehicleType() || null,
         vehicle_count: this.vehicleCount(),
+        drivers: this.drivers(),
         trip_kind: this.tripKind(),
         abroad: this.abroad(),
         trip_id: current && !this.tripDirty() ? current.id : null,
@@ -491,6 +493,11 @@ export class RoutePlanningComponent implements OnInit {
     this.rememberTitleBasis();
     this.tripDirty.set(false);
     if (!tour) this.applyKindDefaults(data.kind);
+    if (!tour && data.by_route && data.kind !== 'vor_ort') {
+      // „Nur hin“ und „Nur zurück“: Der Bus fährt leer heim oder kommt leer. Bliebe er am Ziel, wäre es eine Fahrt „Hin und zurück“.
+      this.fromDepot.set(true);
+      this.returnToDepot.set(true);
+    }
     this.section.set(edit);
     if (this.roundTrip()) {
       this.showReturn(this.directions()[1]?.depart);
@@ -1283,6 +1290,7 @@ export class RoutePlanningComponent implements OnInit {
     const known = this.depots().find((d) => d.id === this.depotChoice());
     const place = known ? `am Betriebshof ${known.name}` : `in ${this.depotText().trim() || '…'}`;
     const [from, back] = [this.fromDepot(), this.returnToDepot() || this.roundTrip()];
+    if (from && back && this.section()?.data.by_route && !this.roundTrip()) return `Der Bus startet ${place} und fährt danach leer dorthin zurück.`;
     if (from && back) return `Der Bus startet und endet ${place}.`;
     if (from) return `Der Bus startet ${place} und bleibt am Ziel.`;
     return back ? `Der Bus fährt am Ende ${known ? `zum Betriebshof ${known.name}` : `nach ${this.depotText().trim() || '…'}`}.` : 'Ohne Leerfahrten vom oder zum Betriebshof.';
@@ -1346,6 +1354,7 @@ export class RoutePlanningComponent implements OnInit {
     this.returnAdded.set(false);
     this.startAt.set('');
     this.abroad.set(false);
+    this.drivers.set(1);
     this.typeMissing.set(false);
     this.extendedDays.set(0);
     this.optimize.set(false);

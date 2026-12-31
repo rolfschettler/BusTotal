@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { DatePipe, DecimalPipe } from '@angular/common';
+import { DatePipe, DecimalPipe, NgTemplateOutlet } from '@angular/common';
 import { Component, ElementRef, OnInit, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -42,7 +42,7 @@ const STATE_LABELS: Record<SectionState, string> = { neu: 'neu', geaendert: 'ge�
  */
 @Component({
   selector: 'app-journey-detail',
-  imports: [DatePipe, DecimalPipe, FormsModule, RouterLink, HelpLinkComponent, CustomerPickerComponent, RouteLineComponent],
+  imports: [DatePipe, DecimalPipe, NgTemplateOutlet, FormsModule, RouterLink, HelpLinkComponent, CustomerPickerComponent, RouteLineComponent],
   templateUrl: './journey-detail.component.html',
   host: { class: 'form-page form-page-record' },
 })
@@ -62,7 +62,7 @@ export class JourneyDetailComponent implements OnInit {
   /** Meldung nach einer Aktion (Erfolg oder Fehler) */
   message = signal<{ ok: boolean; text: string } | null>(
     // Rückkehr aus der Streckenplanung nach „Speichern“
-    history.state?.sectionSaved ? { ok: true, text: 'Strecke gespeichert.' } : null,
+    history.state?.sectionSaved ? { ok: true, text: 'Strecke gespeichert.' } : history.state?.rideSaved ? { ok: true, text: 'Fahrt gespeichert.' } : null,
   );
 
   /** Planen (Strecken, Kunde, Angebot) dürfen Admin und Disponent; Buchhaltung sieht nur. */
@@ -78,9 +78,9 @@ export class JourneyDetailComponent implements OnInit {
   canEditSection = computed(() => this.canChange() && !this.locked());
 
   /** Einzelne Fahrt nach Strecke: Jede Zeile ist die Strecke eines Busses, eine weitere gibt es nicht. */
-  byRoute = computed(() => (this.journey()?.sections ?? []).some((s) => s.by_route));
+  byRoute = computed(() => !this.journey()?.collection && (this.journey()?.sections ?? []).some((s) => s.by_route));
   /** Ist Kopieren schon der nächste Schritt, steht die Taste nicht noch einmal da */
-  canCopy = computed(() => this.byRoute() && this.step()?.action?.kind !== 'copy' && this.canEditSection() && this.journey()!.sections.some(isPlanned));
+  canCopy = computed(() => (this.byRoute() || !!this.journey()?.collection) && this.step()?.action?.kind !== 'copy' && this.canEditSection() && this.journey()!.sections.some((s) => s.by_route && isPlanned(s) && !s.ride?.included));
 
   async copyRoute() {
     const j = this.journey();
@@ -90,6 +90,22 @@ export class JourneyDetailComponent implements OnInit {
     this.journey.set(updated);
     this.notify(true, 'Strecke kopiert.');
   }
+
+  /** „Bus 1, Bus 2“ */
+  busNames = (s: JourneyDetailSection) => (s.ride?.bus_numbers ?? []).map((n) => `Bus ${n}`).join(', ');
+
+  /** Die Hin- und Rückfahrt, mit der ein Ausflug abgerechnet wird */
+  homeTitle = (s: JourneyDetailSection) =>
+    this.journey()?.sections.find((x) => x.ride?.way === 'hin_rueck' && x.ride.bus_numbers.some((n) => s.ride!.bus_numbers.includes(n)) && x.start_on! <= s.start_on! && (x.ride.ends_on ?? x.start_on!) >= s.start_on!)?.title ?? '';
+
+  kilometres(s: JourneyDetailSection): string | null {
+    const km = s.trip ? s.trip.loaded_km + s.trip.empty_km : s.own?.loaded_km;
+    return km ? `${km.toLocaleString('de-DE', { maximumFractionDigits: 1 })} km geplant${(s.drivers ?? 1) > 1 ? `, ${s.drivers} Fahrer` : ''}` : null;
+  }
+
+  /** Nach Strecke hat jeder Bus eine Zeile: Fahren mehrere, entfällt nur dieser Bus */
+  private sharesRide = (s: JourneyDetailSection) => (this.journey()?.sections ?? []).filter((x) => x.ride && x.ride.id === s.ride?.id).length > 1;
+  removeLabel = (s: JourneyDetailSection) => (s.ride ? (this.sharesRide(s) ? 'Bus aus dieser Fahrt entfernen' : 'Fahrt entfernen') : s.by_route ? 'Bus entfernen' : 'Strecke entfernen');
 
   /** Die einzige Strecke eines festgeschriebenen Belegs bleibt: Findet die Reise nicht statt, wird sie abgesagt. */
   canRemoveSection(id: string): boolean {
@@ -278,7 +294,7 @@ export class JourneyDetailComponent implements OnInit {
     if (!j || this.busy() || !this.canDelete()) return;
     const drafts = j.documents.length;
     const parts = [
-      `${j.sections.length} ${j.sections.length === 1 ? 'Strecke' : 'Strecken'}`,
+      `${j.sections.length} ${j.collection ? (j.sections.length === 1 ? 'Fahrt' : 'Fahrten') : j.sections.length === 1 ? 'Strecke' : 'Strecken'}`,
       ...(drafts ? [`${drafts === 1 ? 'der Beleg' : `die ${drafts} Belege`} (${j.documents.map((d) => this.typeLabel(d.type)).join(', ')}), noch nicht festgeschrieben`] : []),
     ];
     const ok = await this.confirm.ask({
@@ -302,13 +318,13 @@ export class JourneyDetailComponent implements OnInit {
     const j = this.journey();
     if (!j || this.busy()) return;
     const inDraft = this.stateOf(s.id) !== 'neu' && !!j.quote.draft_id;
-    const what = s.by_route ? `Bus ${s.bus_no} mit seiner Strecke` : `Die Strecke „${s.title}“`;
+    const what = s.ride ? (this.sharesRide(s) ? `Bus ${s.bus_no} aus „${s.title}“` : `„${s.title}“`) : s.by_route ? `Bus ${s.bus_no} mit seiner Strecke` : `Die Strecke „${s.title}“`;
     const ok = await this.confirm.ask({
-      title: s.by_route ? 'Bus entfernen' : 'Strecke entfernen',
+      title: this.removeLabel(s),
       message: j.quote.issued_id && !j.quote.draft_id && this.stateOf(s.id) !== 'neu'
         ? `${what} aus der Reise entfernen? Der festgeschriebene Beleg nennt sie weiter, bis Sie das Angebot bearbeiten und neu festschreiben.`
         : inDraft
-        ? `${what} aus der Reise entfernen? Der Entwurf wird danach mit „Aktualisieren“ angepasst.`
+        ? `${what} aus der Reise entfernen? Ihre Positionen verschwinden auch aus dem Entwurf.`
         : `${what} aus der Reise entfernen?`,
       confirmLabel: 'Entfernen',
       danger: true,
@@ -319,7 +335,7 @@ export class JourneyDetailComponent implements OnInit {
       next: (d) => {
         this.busy.set(false);
         this.journey.set(d);
-        this.notify(true, s.by_route ? 'Bus entfernt.' : 'Strecke entfernt.');
+        this.notify(true, s.ride && !this.sharesRide(s) ? 'Fahrt entfernt.' : s.by_route ? 'Bus entfernt.' : 'Strecke entfernt.');
       },
       error: (e: HttpErrorResponse) => {
         this.busy.set(false);
@@ -404,7 +420,9 @@ export class JourneyDetailComponent implements OnInit {
   });
 
   /** „Weitere Strecke“ oben rechts. Fehlt noch die erste, ist sie der nächste Schritt und steht im Kasten. Nach der Fahrt entfällt sie. */
-  canAddSection = computed(() => this.canChange() && !this.byRoute() && !isOver(this.journey()!) && !this.journey()?.quote.locked && (!!this.journey()?.sections.length || !!this.journey()?.documents.length));
+  canAddRide = computed(() => !!this.journey()?.collection && this.canEditSection() && !!this.journey()?.sections.length);
+
+  canAddSection = computed(() => this.canChange() && !this.journey()?.collection && !this.byRoute() && !isOver(this.journey()!) && !this.journey()?.quote.locked && (!!this.journey()?.sections.length || !!this.journey()?.documents.length));
 
   /** „Stornieren und neu“: der Weg, einen zugesagten Auftrag zu ändern */
   canRestart = computed(() => this.canPlan() && this.journey()?.quote.action === 'restart');

@@ -153,7 +153,7 @@
 @if ($trip)
     <div class="small muted" style="margin-bottom: 1.5mm">
         {{ $km($trip['loaded_km']) }} mit Fahrgästen{{ ($trip['empty_km'] ?? 0) > 0 ? ', '.$km($trip['empty_km']).' Leerfahrt' : '' }}
-        · Lenkzeit {{ $dur($trip['drive_s']) }} · {{ $trip['days'] }} {{ $trip['days'] == 1 ? 'Tag' : 'Tage' }}
+        · Lenkzeit {{ $dur($trip['drive_s']) }} · {{ $trip['days'] }} {{ $trip['days'] == 1 ? 'Fahrtag' : 'Fahrtage' }}
     </div>
     <table class="list">
         <thead><tr><th style="width: 8mm">Nr.</th><th>Halt</th><th class="right" style="width: 28mm">Aufenthalt</th></tr></thead>
@@ -201,7 +201,10 @@
 </table>
 
 
+@if ($order->instruction_only)<p><b>Zeiten und Kilometer bitte auf dem Erfassungsblatt der Hin- und Rückfahrt eintragen.</b></p>@endif
+
 {{-- Erfassungsblatt: leere Felder zum Ausfüllen unterwegs, Rückerfassung im Büro (Etappe 3) --}}
+@if (! $order->instruction_only)
 <div class="sheet">
     <h1 style="font-size: 13pt">Erfassungsblatt {{ $order->number }}</h1>
     @if ($customer)<div style="margin-top: 1mm"><span class="muted">Auftraggeber:</span> <b>{{ $customer->display_name }}</b></div>@endif
@@ -246,6 +249,7 @@
         <tr><td style="height: 12mm">Unterschrift Fahrer</td><td style="height: 12mm">Datum</td></tr>
     </table>
 </div>
+@endif
 
 </body>
 </html>

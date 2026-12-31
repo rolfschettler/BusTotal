@@ -77,6 +77,9 @@ class DocumentController extends Controller
         $document->setAttribute('fixed_price', ($mode = $this->documents->agreedPriceMode($document)) === 'fest');
         // Nach Strecke: Abgerechnet wird nach gefahrenen Kilometern, das lässt sich nicht umstellen
         $document->setAttribute('by_route', $mode === 'km');
+        // Reise aus einzelnen Fahrten: Preise und Tage gehören zu ihren Fahrten
+        $document->setAttribute('collection', $document->journey_id !== null && Journey::find($document->journey_id)?->isCollection());
+        $document->setAttribute('mixed_prices', $document->mixesPrices());
         $document->setAttribute('payment', $this->payments->summary($document));
         $document->setAttribute('journey', app(JourneyService::class)->summary($document));
         $document->setAttribute('existing_followups', $this->documents->existingFollowUps($document));

@@ -107,7 +107,7 @@ export class TripReportComponent implements OnInit {
   private costRow(r?: ReportCost) {
     return this.fb.group({
       category: [r?.category ?? 'maut'], amount: [r?.amount == null ? null : Number(r.amount)], receipt_no: [r?.receipt_no ?? ''],
-      travel_service: [r?.travel_service ?? false], charge_customer: [r?.charge_customer ?? false],
+      travel_service: [r?.travel_service ?? false], charge_customer: [r?.charge_customer ?? true],
     });
   }
 
@@ -145,11 +145,11 @@ export class TripReportComponent implements OnInit {
     this.list(name).markAsDirty();
   }
 
-  /** Die Kostenart bestimmt die Vorbelegung „Reisevorleistung“. */
+  /** Die Kostenart bestimmt die Vorbelegung beider Häkchen: Treibstoff und Reparatur trägt der Betrieb selbst. */
   categoryChanged(i: number) {
     const row = this.list('costs').at(i);
     const category = this.data()?.choices.categories.find((c) => c.value === row.value.category);
-    row.patchValue({ travel_service: category?.travel_service ?? false });
+    row.patchValue({ travel_service: category?.travel_service ?? false, charge_customer: category?.charge_customer ?? true });
   }
 
   driven(leg: number): number | null {
@@ -220,7 +220,8 @@ export class TripReportComponent implements OnInit {
     borders: (r: ReportBorder) => !!r.country || r.km_in !== null || r.km_out !== null,
     extras: (r: ReportExtra) => !!r.title || r.amount !== null || !!r.quantity || !!r.place,
     // Eine gewählte Art ohne Betrag bleibt stehen und wird rot, statt still zu verschwinden
-    costs: (r: ReportCost) => r.amount !== null || !!r.receipt_no || r.category !== 'maut' || r.charge_customer || r.travel_service,
+    // „An Kunden weiterberechnen“ ist vorgewählt und macht eine leere Zeile nicht zur Eingabe
+    costs: (r: ReportCost) => r.amount !== null || !!r.receipt_no || r.category !== 'maut' || r.travel_service,
   };
 
   /** Der Server zählt die Zeilen ohne die leeren: zurück auf die Zeile im Formular */

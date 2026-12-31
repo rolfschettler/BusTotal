@@ -154,8 +154,10 @@ export interface TripOrder {
   report_open?: boolean;
   /** Der Auftrag hat sich geändert, seit der Fahrer ihn hat */
   changed_at?: string | null;
-  /** weitere Aufträge desselben Busses in dieser Reise (abgetrennte Strecken) */
+  /** weitere Aufträge desselben Busses in dieser Reise */
   siblings?: { id: string; number: string | null; title: string; date_from: string | null; status_label: string; issued: boolean }[];
+  /** Ausflug mit dem Bus einer Hin- und Rückfahrt: der Auftrag, in dem erfasst und abgerechnet wird */
+  main_order?: { id: string; number: string | null; title: string } | null;
   document_number?: string | null;
   /** nur im Einzelabruf: Rechnung zur Fahrt (ohne Nummer: Entwurf) oder der Auftrag, aus dem sie jetzt entstehen kann */
   invoice?: { id: string; number: string | null } | null;
@@ -365,16 +367,6 @@ export class TripOrderService {
 
   update(id: string, data: Partial<TripOrderInput>) {
     return this.http.put<TripOrder>(`${this.base}/${id}`, data);
-  }
-
-  /** „Strecken abtrennen“: Sie werden ein eigener Auftrag, zurück kommt der neue. `home`: Der Bus fährt dazwischen nach Hause. */
-  split(id: string, legs: string[], home: boolean) {
-    return this.http.post<TripOrder>(`${this.base}/${id}/split`, { legs, home });
-  }
-
-  /** Die Aufträge dieses Busses in der Reise wieder zusammenlegen */
-  merge(id: string) {
-    return this.http.post<TripOrder>(`${this.base}/${id}/merge`, {});
   }
 
   /** Plantafel ab einem Tag ("JJJJ-MM-TT") */

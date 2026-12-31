@@ -32,7 +32,9 @@ export interface Step {
 export interface StepData {
   id: string;
   state?: JourneyState;
-  sections: { id?: string; by_route?: boolean; bus_no?: number | null }[];
+  /** Reise aus einzelnen Fahrten */
+  collection?: boolean;
+  sections: { id?: string; title?: string; by_route?: boolean; bus_no?: number | null; ride?: { id: string; pricing: string } | null }[];
   documents: JourneyDocument[];
   trip_order_list: JourneyTripOrderRow[];
   quote: QuoteStatus;
@@ -100,6 +102,21 @@ export function conflictStep(journey: string, c: RouteCheck): Step {
         action: { kind: 'link', label: 'Fahrtauftrag öffnen', icon: 'bi-bus-front', link: ['/fahrtauftraege', c.order_id!] } };
 }
 
+/** Reise aus einzelnen Fahrten: Was fehlt noch, bevor es einen Preis geben kann? */
+function rideStep(j: StepData): Step | null {
+  if (!j.sections.length) return { text: 'Tragen Sie die erste Fahrt ein.', action: { kind: 'link', label: 'Fahrt hinzufügen', icon: 'bi-plus-lg', link: ['/reisen', j.id, 'fahrt'] } };
+  const open = j.quote.sections.filter((s) => s.state === 'ohne_preis').map((s) => s.id);
+  const s = j.sections.find((x) => open.includes(x.id!));
+  if (!s) return null;
+  if (s.ride?.pricing === 'fest') {
+    return { text: `Bei „${s.title}“ fehlt noch der Preis.`, action: { kind: 'link', label: 'Fahrt öffnen', icon: 'bi-pencil', link: ['/reisen', j.id, 'fahrt', s.id!] } };
+  }
+  if (j.sections.some((x) => x.ride?.id === s.ride?.id && !open.includes(x.id!))) {
+    return { text: `Bus ${s.bus_no} hat bei „${s.title}“ noch keine Strecke. Fährt er dieselbe, kopieren Sie sie. Sonst planen Sie seine eigene mit dem Stift in der Zeile.`, action: { kind: 'copy', label: 'Strecke kopieren', icon: 'bi-copy' } };
+  }
+  return { text: `Planen Sie die Strecke für „${s.title}“ (Bus ${s.bus_no}), dann lässt sich der Preis rechnen.`, action: { kind: 'link', label: 'Strecke planen', icon: 'bi-signpost-split', link: ['/streckenplanung'], queryParams: { journey: j.id, section: s.id! } } };
+}
+
 /**
  * Wie es mit der Reise weitergeht. Eine Regel für die Reise und alle ihre Belege, damit überall derselbe Schritt steht: Strecken,
  * Angebot, Auftragsbestätigung, Fahrtaufträge (deren Schritt nennt der Server), Rechnung, Zahlung. Abgesagte Reisen haben keinen.
@@ -115,8 +132,15 @@ export function journeyStep(j: StepData, rights: StepRights): Step | null {
   }
 
   const q = j.quote;
+  if (j.collection && rights.plan && !q.locked) {
+    const open = rideStep(j);
+    if (open) return open;
+  }
   if (!docs.length) {
     if (!rights.plan) return { text: 'Die Reise wird noch geplant.' };
+    if (j.collection) {
+      return { text: 'Erstellen Sie das Angebot. Fehlt noch eine Fahrt, zum Beispiel ein Ausflug, fügen Sie sie vorher hinzu. Hat der Kunde schon zugesagt, nehmen Sie oben „Ohne Angebot bestätigen“.', action: { kind: 'quote', label: 'Angebot erstellen', icon: 'bi-file-earmark-text' } };
+    }
     if (!j.sections.length) {
       return { text: 'Fügen Sie die erste Strecke hinzu.', action: { kind: 'link', label: 'Strecke hinzufügen', icon: 'bi-plus-lg', link: ['/streckenplanung'], queryParams: { journey: j.id } } };
     }
@@ -141,7 +165,7 @@ export function journeyStep(j: StepData, rights: StepRights): Step | null {
   if (draft) {
     if (draft.id === q.draft_id && q.pending > 0 && rights.plan) {
       const name = draft.type === 'angebot' ? 'Angebot' : 'Auftrag';
-      return { text: `Sie haben Strecken geändert. ${NAMES[draft.type]} zeigt das noch nicht.`, action: { kind: 'quote', label: `${name} aktualisieren`, icon: 'bi-arrow-repeat' } };
+      return { text: `Sie haben ${j.collection ? 'Fahrten' : 'Strecken'} geändert. ${NAMES[draft.type]} zeigt das noch nicht.`, action: { kind: 'quote', label: `${name} aktualisieren`, icon: 'bi-arrow-repeat' } };
     }
     const it = draft.type === 'angebot' ? 'es' : 'sie';
     const valid = replacedBy(draft, docs);
@@ -157,7 +181,7 @@ export function journeyStep(j: StepData, rights: StepRights): Step | null {
 
   // Strecken nach dem Festschreiben geändert: Der Kunde muss die neue Fassung bekommen
   if (q.pending > 0 && rights.plan && q.action === 'new_offer') {
-    return { text: 'Sie haben Strecken geändert. Das festgeschriebene Angebot nennt noch den alten Stand; bearbeiten Sie es, damit der Kunde den neuen bekommt.', action: { kind: 'quote', label: 'Angebot bearbeiten', icon: 'bi-pencil' } };
+    return { text: 'Sie haben die Reise geändert. Das festgeschriebene Angebot nennt noch den alten Stand; bearbeiten Sie es, damit der Kunde den neuen bekommt.', action: { kind: 'quote', label: 'Angebot bearbeiten', icon: 'bi-pencil' } };
   }
 
   const invoice = last('rechnung');

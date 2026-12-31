@@ -19,6 +19,7 @@ use App\Http\Controllers\Api\NewTripController;
 use App\Http\Controllers\Api\PricingController;
 use App\Http\Controllers\Api\ProcessController;
 use App\Http\Controllers\Api\RegularTripController;
+use App\Http\Controllers\Api\RideController;
 use App\Http\Controllers\Api\RouteController;
 use App\Http\Controllers\Api\ServiceSettingsController;
 use App\Http\Controllers\Api\SettingsController;
@@ -196,6 +197,8 @@ Route::middleware(['no-maintenance', 'auth:sanctum', 'account.ok'])->group(funct
         Route::put('/journeys/{journey}/sections/{section}', [JourneyController::class, 'updateSection']);
         Route::post('/journeys/{journey}/sections/{section}/copy', [JourneyController::class, 'copySection']);
         Route::delete('/journeys/{journey}/sections/{section}', [JourneyController::class, 'destroySection']);
+        Route::post('/journeys/{journey}/rides', [RideController::class, 'store']);
+        Route::put('/journeys/{journey}/rides/{section}', [RideController::class, 'update']);
         Route::post('/journeys/{journey}/quote', [JourneyController::class, 'quote']);
         Route::get('/journeys/{journey}/cancellation', [JourneyController::class, 'cancellation']);
         Route::post('/journeys/{journey}/cancel', [JourneyController::class, 'cancel']);
@@ -228,8 +231,6 @@ Route::middleware(['no-maintenance', 'auth:sanctum', 'account.ok'])->group(funct
     Route::middleware('role:admin,disponent')->group(function () {
         Route::put('/trip-orders/{tripOrder}', [TripOrderController::class, 'update']);
         // Strecken zu einem eigenen Fahrtauftrag machen und wieder zusammenlegen
-        Route::post('/trip-orders/{tripOrder}/split', [TripOrderController::class, 'split']);
-        Route::post('/trip-orders/{tripOrder}/merge', [TripOrderController::class, 'merge']);
         Route::post('/trip-orders/{tripOrder}/issue', [TripOrderController::class, 'issue']);
         Route::post('/trip-orders/{tripOrder}/revoke', [TripOrderController::class, 'revoke']);
     });

@@ -288,7 +288,7 @@ describe('Beleg bedienen', () => {
 
   it('E-Rechnung geht nicht: Die Anzeige verschwindet, der Grund steht da', async () => {
     const p = await open(doc({ type: 'rechnung', status: 'festgeschrieben', einvoice_format: 'xrechnung', number: 'RE-1', net_total: '100.00', tax_total: '19.00', gross_total: '119.00' }));
-    await p.click('PDF mit Daten herunterladen');
+    await p.click('PDF herunterladen');
     await p.settle(20);
     const errors = { document: ['E-Rechnung: Beim Kunden fehlt das Land.'] };
     await p.answer('GET', '/api/documents/d1/zugferd', new Blob([JSON.stringify({ message: 'x', errors })]), 422);

@@ -59,6 +59,7 @@
   dd { margin: 0; font-weight: 600; text-align: right; }
   ul { margin: 0; padding-left: 1.1rem; }
   .side-stack { display: flex; flex-direction: column; align-items: stretch; gap: 0.5rem; }
+  .btn { padding-inline: 0.625rem; white-space: normal; } // Lange Beschriftung bricht um, statt über den Rand zu laufen
   &.side-panel-warning { background: var(--ui-warn-ground); }
 }
 

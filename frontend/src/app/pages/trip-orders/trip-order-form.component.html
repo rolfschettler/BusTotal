@@ -106,19 +106,18 @@
     </div>
   }
 
+  @if (order()?.main_order; as m) {
+    <div class="alert alert-info py-2" role="note">
+      Dieser Ausflug gehört zu <a [routerLink]="['/fahrtauftraege', m.id]">{{ m.title }}</a>. Zeiten, Kilometer und Kosten erfassen Sie nach der Fahrt nur dort, auch die Rechnung läuft darüber.
+    </div>
+  }
+
   @if (order(); as o) {
   <form id="tripOrderForm" class="form-area" [formGroup]="form" (ngSubmit)="save()" [(appFormErrors)]="fieldErrors" [(notice)]="message" [submitted]="formSubmitted()" novalidate>
       <!-- Kernfelder (Formular-Muster, „Kernblock“), in der Reihenfolge des Ablaufs: erst die Eckdaten der Fahrt, dann die Einteilung -->
       <section class="form-section form-core" formArrayName="legs">
         <h2 class="section-title">{{ o.legs.length > 1 ? 'Ziele und Termine' : 'Ziel und Termine' }}</h2>
         <div>
-        @if (canSplit() && o.legs.length > 1) {
-          <div class="mb-3">
-            <button type="button" class="btn btn-sm btn-outline-secondary" [disabled]="form.dirty" [attr.title]="form.dirty ? 'Bitte zuerst speichern' : 'Anderer Bus oder Fahrer für einen Teil der Reise'" (click)="split()">
-              <i class="bi bi-scissors me-1" aria-hidden="true"></i>Strecken abtrennen …
-            </button>
-          </div>
-        }
         @if (usesDepot()) {
           <div class="row g-3 mb-3">
             <div class="col-12">
@@ -140,7 +139,7 @@
                 <label class="form-label" [for]="'pickup_' + i">Bereitstellungsort</label>
                 <input class="form-control" [id]="'pickup_' + i" [attr.data-field]="'legs.' + i + '.pickup_place'" formControlName="pickup" maxlength="255" autocomplete="off" [class.is-invalid]="!!fieldErrors()['legs.' + i + '.pickup_place']" />
                 <div class="invalid-feedback">{{ fieldErrors()['legs.' + i + '.pickup_place'] }}</div>
-                @if (l.agreed) { @if (!readOnly()) { <div class="form-text">Ort, Ziel und Reisetage sind mit dem Auftrag vereinbart. Der Bus darf am Tag davor losfahren und am Tag danach zurück sein.</div> } }
+                @if (l.agreed) { @if (!readOnly()) { <div class="form-text">Ort, Ziel und Tage sind mit dem Auftrag vereinbart.{{ l.from_depot || l.to_depot ? ' Der Bus darf am Tag davor losfahren und am Tag danach zurück sein.' : '' }}</div> } }
                 @else if (!readOnly()) { <div class="form-text">Wohin der Bus zum Einsteigen kommt, z. B. Schulhof, Musterstr. 5.</div> }
               </div>
               <div class="col-12 col-lg-6 leg-fact">
@@ -243,6 +242,12 @@
                                    [availability]="availability()?.drivers ?? null" [error]="fieldErrors()['driver_id']" [suggested]="missing().driver" />
           </div>
           <div class="col-12 col-lg-4">
+            <label class="form-label" for="driver2_id">Fahrer 2</label>
+            <app-assignment-select [unchanged]="!form.dirty" fieldId="driver2_id" formControlName="driver2_id" emptyLabel="– keiner –" [choices]="driverOptions()" [current]="current('driver2')"
+                                   [availability]="availability()?.drivers ?? null" [error]="fieldErrors()['driver2_id']" />
+            <div class="form-text">bei Langstrecken</div>
+          </div>
+          <div class="col-12 col-lg-4">
             <label class="form-label" for="passengers">Personen</label>
             <input class="form-control" id="passengers" formControlName="passengers" maxlength="40" [class.is-invalid]="invalid('passengers')" />
             <div class="invalid-feedback">{{ fieldErrors()['passengers'] }}</div>
@@ -275,13 +280,6 @@
         <input class="form-control" id="external_plate" formControlName="external_plate" [class.is-invalid]="invalid('external_plate')" />
         <div class="invalid-feedback">{{ fieldErrors()['external_plate'] }}</div>
         <div class="form-text">des Fremdfahrzeugs</div>
-      </div>
-
-      <div class="col-12 col-lg-4">
-        <label class="form-label" for="driver2_id">Fahrer 2</label>
-        <app-assignment-select [unchanged]="!form.dirty" fieldId="driver2_id" formControlName="driver2_id" emptyLabel="– keiner –" [choices]="driverOptions()" [current]="current('driver2')"
-                               [availability]="availability()?.drivers ?? null" [error]="fieldErrors()['driver2_id']" />
-        <div class="form-text">bei Langstrecken</div>
       </div>
           </div>
         </section>
@@ -389,7 +387,7 @@
         @if (o.customer; as c) { <a [routerLink]="['/kunden', c.id]">{{ c.display_name }}</a> }
         @if (o.journey_id) { <a class="btn btn-outline-secondary" [routerLink]="['/reisen', o.journey_id]"><i class="bi bi-suitcase2 me-1" aria-hidden="true"></i>Reise öffnen</a> }
         @if (o.document_id) { <a class="btn btn-outline-secondary" [routerLink]="['/belege', o.document_id]"><i class="bi bi-file-earmark-text me-1" aria-hidden="true"></i>Auftragsbestätigung{{ o.document_number ? ' ' + o.document_number : '' }}</a> }
-        @if (o.report_open || o.status === 'erledigt') {
+        @if (!o.main_order && (o.report_open || o.status === 'erledigt')) {
           <a class="btn btn-outline-secondary" [routerLink]="['/fahrtauftraege', o.id, 'rueckerfassung']" title="Das Erfassungsblatt des Fahrers eintragen">
             <i class="bi bi-clipboard-check me-1" aria-hidden="true"></i>Rückerfassung
           </a>
@@ -406,9 +404,6 @@
               <a [routerLink]="['/fahrtauftraege', s.id]">{{ s.title }}</a>
               <div class="small text-body-secondary">{{ s.date_from ? (s.date_from | date: 'dd.MM.yyyy') + ', ' : '' }}{{ s.status_label }}</div>
             </div>
-          }
-          @if (canMerge()) {
-            <button type="button" class="btn btn-outline-secondary" [disabled]="form.dirty" (click)="merge()"><i class="bi bi-union me-1" aria-hidden="true"></i>Wieder zusammenlegen …</button>
           }
         </div>
       </div>

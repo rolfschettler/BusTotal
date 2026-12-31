@@ -156,45 +156,6 @@ class TripOrderCreateTest extends TestCase
         $this->assertSame(3, TripOrder::count());
     }
 
-    public function test_strecken_abtrennen_und_wieder_zusammenlegen(): void
-    {
-        $this->confirmation($this->quote());
-        $order = $this->plan($this->coach());
-        $url = "/api/trip-orders/{$order->id}";
-        [$out, $trip] = $order->legs;
-
-        $this->as(Role::Buchhaltung)->postJson("$url/split", ['legs' => [$trip->id], 'home' => false])->assertForbidden();
-        $this->as(Role::Disponent)->postJson("$url/split", ['legs' => [$out->id, $trip->id], 'home' => false])->assertUnprocessable();
-
-        // Der Bus bleibt am Ziel: Die Zeiten gelten weiter, für den Ausflug fehlen Bus und Fahrer
-        $new = $this->postJson("$url/split", ['legs' => [$trip->id], 'home' => false])->assertSuccessful()->json();
-        $this->assertSame([null, null, 'entwurf'], [$new['vehicle'] ?? null, $new['driver'] ?? null, $new['status']]);
-        $this->assertSame($order->id, $new['siblings'][0]['id']);
-        $this->assertSame(['disponiert', '2027-05-10'], [$order->fresh()->status->value, $order->fresh()->date_to->toDateString()]);
-
-        // Wieder ein Auftrag: Bus und Fahrer von hier gelten für alle
-        $this->postJson("$url/merge")->assertOk()->assertJsonCount(2, 'legs')->assertJsonPath('status', 'disponiert')->assertJsonPath('siblings', []);
-        $this->assertSame(3, TripOrder::count());
-
-        // Der Bus fährt dazwischen nach Hause: Rückkehr und neue Abfahrt am Betriebshof sind noch offen
-        $new = $this->postJson("$url/split", ['legs' => [$trip->id], 'home' => true])->assertSuccessful()->json();
-        $this->assertSame([true, true, null], [$new['legs'][0]['from_depot'], $new['legs'][0]['to_depot'], $new['legs'][0]['starts_at']]);
-        $this->assertSame('2027-05-11T08:00:00.000000Z', $new['legs'][0]['departure_at']);
-        $this->assertSame([true, null, 'entwurf'], [$out->fresh()->to_depot, $out->fresh()->ends_at, $order->fresh()->status->value]);
-    }
-
-    public function test_ein_ausgegebener_auftrag_laesst_sich_nicht_aufteilen(): void
-    {
-        $this->confirmation($this->quote());
-        $order = $this->plan($this->coach());
-        $url = "/api/trip-orders/{$order->id}";
-        $this->as(Role::Disponent)->postJson("$url/issue")->assertOk();
-
-        $this->postJson("$url/split", ['legs' => [$order->legs[1]->id], 'home' => false])->assertUnprocessable()->assertJsonValidationErrors(['assignment']);
-        $this->postJson("$url/merge")->assertUnprocessable();
-    }
-
-    /** Der Kunde bucht nach der Zusage eine Rückfahrt dazu, die Kleinbusse fallen weg. */
     public function test_stornieren_und_neu_gibt_die_busse_frei_und_legt_neue_fahrtauftraege_an(): void
     {
         $ab = $this->confirmation($this->quote());

@@ -95,6 +95,16 @@ class PricingTest extends TestCase
         $this->assertNull($byTitle['Fahrstrecke']['description']);          // ohne Leerfahrt kein Zusatz
     }
 
+    public function test_zwei_fahrer_verdoppeln_fahrerzeit_und_uebernachtung_nicht_die_tagespauschale(): void
+    {
+        $this->prices(['hourly_rate' => 30, 'day_rate' => 120, 'overnight_rate' => 80]);
+        $lines = collect(app(StandardPriceCalculator::class)->quote(new TourFigures(400, 0, 18000, 3, drivers: 2)))->keyBy('title');
+
+        $this->assertSame(['400', '10', '3', '4'], [$lines['Fahrstrecke']['quantity'], $lines['Fahrerzeit']['quantity'], $lines['Tagespauschale']['quantity'], $lines['Übernachtung Fahrer']['quantity']]);
+        $this->assertSame(['5,00 Std. Lenkzeit laut Planung × 2 Fahrer', '3 Tage je Bus, einschließlich Wartezeit', '2 Nächte × 2 Fahrer'],
+            [$lines['Fahrerzeit']['description'], $lines['Tagespauschale']['description'], $lines['Übernachtung Fahrer']['description']]);
+    }
+
     public function test_mindestpreis_fuellt_nur_auf(): void
     {
         $this->prices(['minimum_price' => 1000]);

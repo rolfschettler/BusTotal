@@ -9,9 +9,9 @@ use App\Services\DocumentCalculator;
  * Standard-Preisfindung mit den Preisen aus den Firmen-Einstellungen. Jeder Bestandteil mit Preis 0 entfällt.
  *
  *   Kilometer      (Fahrt-km + Leer-km × Leer-Prozent) × Preis je km
- *   Fahrerzeit     Lenkstunden × Stundensatz
- *   Tagespauschale Einsatztage × Pauschale
- *   Übernachtung   Nächte × Satz
+ *   Fahrerzeit     Lenkstunden × Fahrer × Stundensatz
+ *   Tagespauschale Einsatztage × Pauschale (je Bus, nicht je Fahrer; auch die Wartezeit ist damit abgegolten)
+ *   Übernachtung   Nächte × Fahrer × Satz
  *   Mindestpreis   fehlt die Summe zum Mindestpreis, kommt eine Ausgleichsposition dazu
  *   Tageszuschlag  Samstag, Sonntag, Feiertag (automatisch aus den Kalendertagen): Satz auf den Tagesanteil der Summe
  *   Zuschlag       Prozent auf die Summe (von Hand gewählt)
@@ -46,15 +46,15 @@ class StandardPriceCalculator implements PriceCalculator
 
         $hours = round($tour->driveSeconds / 3600, 2);
         if ((float) $p->hourly_rate > 0 && $hours > 0) {
-            $lines[] = $this->line('Fahrerzeit', 'Lenkzeit laut Planung', $hours, 'Std', $p->hourly_rate, $rate);
+            $lines[] = $this->line('Fahrerzeit', number_format($hours, 2, ',', '.')." Std. Lenkzeit laut Planung × {$tour->drivers} Fahrer", round($hours * $tour->drivers, 2), 'Std', $p->hourly_rate, $rate);
         }
 
         if ((float) $p->day_rate > 0 && $tour->days > 0) {
-            $lines[] = $this->line('Tagespauschale', null, $tour->days, 'Tag', $p->day_rate, $rate);
+            $lines[] = $this->line('Tagespauschale', $tour->days.($tour->days === 1 ? ' Tag' : ' Tage').' je Bus, einschließlich Wartezeit', $tour->days, 'Tag', $p->day_rate, $rate);
         }
 
         if ((float) $p->overnight_rate > 0 && $tour->nights() > 0) {
-            $lines[] = $this->line('Übernachtung Fahrer', null, $tour->nights(), 'Nacht', $p->overnight_rate, $rate);
+            $lines[] = $this->line('Übernachtung Fahrer', $tour->nights().($tour->nights() === 1 ? ' Nacht' : ' Nächte')." × {$tour->drivers} Fahrer", $tour->nights() * $tour->drivers, 'Nacht', $p->overnight_rate, $rate);
         }
 
         // Mindestpreis: nur auffüllen, nie kürzen.

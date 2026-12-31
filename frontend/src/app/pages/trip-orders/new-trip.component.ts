@@ -12,7 +12,6 @@ import { PricingService, PricingSettings } from '../../core/pricing.service';
 import { CreatedTrip, TripOrderService, TripPricing } from '../../core/trip-order.service';
 import { HelpLinkComponent } from '../../help/help-link.component';
 import { CustomerPickerComponent, PickedCustomer } from '../../shared/customer-picker.component';
-import { OLD_FLOW } from '../../core/rebuild';
 import { FormErrorsDirective } from '../../shared/form-errors.directive';
 
 /**
@@ -52,7 +51,6 @@ export class NewTripComponent implements OnInit {
   price: number | null = null;
   tripKind: TripKindValue = 'gelegenheit';
 
-  readonly oldFlow = OLD_FLOW;
   vehicleTypes = signal<PricingSettings['vehicle_types']>([]);
   tripKinds = signal<PricingSettings['trip_kinds']>([]);
   /** Fehler je Feld, am Feld rot */

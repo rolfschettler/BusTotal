@@ -37,6 +37,7 @@ export function plannedValue(planned: Record<string, string>, event: string): { 
 /** Kurzfassung vor „Rückerfassung abschließen“: was eingetragen ist und was danach gilt. */
 export function completeSummary(report: Omit<ReportInput, 'legs'> & { legs: { times: { km: Km }[] }[] }, hasNumber: boolean): string {
   const driven = drivenTotal(report.legs) ?? report.driven_km ?? null;
+  const kept = report.costs.filter((c) => !c.charge_customer).length;
   const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
   return [
     'Bitte prüfen:',
@@ -47,6 +48,7 @@ export function completeSummary(report: Omit<ReportInput, 'legs'> & { legs: { ti
       count(report.extras.length, 'Zusatzleistung', 'Zusatzleistungen'),
       count(report.costs.length, 'Kostenposten', 'Kostenposten'),
     ].join(', '),
+    ...(kept ? [`${count(kept, 'Kostenposten kommt', 'Kostenposten kommen')} nicht auf die Rechnung („An Kunden weiterberechnen“ ist nicht angehakt).`] : []),
     '',
     ...(hasNumber ? [] : ['• Der Auftrag bekommt jetzt seine Nummer.']),
     '• Die Angaben sind dann gesperrt.',

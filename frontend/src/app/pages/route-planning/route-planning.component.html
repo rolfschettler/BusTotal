@@ -61,7 +61,7 @@
 @if (section(); as se) {
   <div class="alert alert-info py-2" role="note">
     <i class="bi bi-signpost-split me-1" aria-hidden="true"></i>
-    @if (se.data.by_route; as bus) { Sie planen die Strecke für <strong>Bus {{ bus.bus_no }}</strong>: {{ se.data.journey.title }}. }
+    @if (se.data.by_route; as bus) { Sie planen die Strecke für <strong>Bus {{ bus.bus_no }}</strong>: {{ se.data.title }}{{ se.data.title === se.data.journey.title ? '' : ', Reise ' + se.data.journey.title }}. }
     @else if (se.isNew) { Neue Strecke für die Reise <strong>{{ se.data.journey.title }}</strong>. }
     @else { Sie ändern die Strecke <strong>{{ se.data.kind_label }}</strong> der Reise <strong>{{ se.data.journey.title }}</strong>. }
     <strong>Speichern</strong> führt zurück zur Reise.
@@ -423,6 +423,14 @@
         <div class="col-4">
           <label class="form-label" for="vehicleCount">Anzahl</label>
           <input id="vehicleCount" type="number" min="1" max="20" step="1" class="form-control" [ngModel]="vehicleCount()" (ngModelChange)="setVehicleCount($event)" />
+        </div>
+        <div class="col-12">
+          <label class="form-label" for="drivers">Fahrer je Bus</label>
+          <select id="drivers" class="form-select" [ngModel]="drivers()" (ngModelChange)="drivers.set(+$event)">
+            <option [value]="1">1</option>
+            <option [value]="2">2</option>
+          </select>
+          <div class="form-text">Fahrerzeit und Übernachtung zählen je Fahrer.</div>
         </div>
         <div class="col-12">
           <label class="form-label" for="startAt">Abfahrt</label>

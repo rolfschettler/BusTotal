@@ -109,11 +109,43 @@ export interface JourneyDetailSection {
   /** Einzelne Fahrt nach Strecke: Jeder Bus hat seine eigene */
   by_route?: boolean;
   bus_no?: number | null;
+  drivers?: number;
+  /** Fahrt einer Reise. Nach Strecke hat jeder Bus eine eigene Zeile mit derselben `id`. `included`: Ausflug, der mit der Hin- und Rückfahrt abgerechnet wird */
+  ride?: { id: string; way: RideWay; pricing: 'fest' | 'strecke'; price: number | null; abroad: boolean; bus_numbers: number[]; included: boolean; ends_on: string | null } | null;
   /** Von und Nach einer Strecke ohne Route; mit Route stehen sie in `trip` */
   pickup_place?: string | null;
   destination?: string | null;
   vehicles: { type: string | null; label: string | null; count: number }[];
   trip: { id: string | null; title: string; loaded_km: number; empty_km: number; drive_s: number; days: number; from: string | null; to: string | null; round_trip: boolean } | null;
+}
+
+/** Hin und zurück, nur eine Richtung, oder ein Ausflug am Reiseziel */
+export type RideWay = 'hin_rueck' | 'hin' | 'rueck' | 'vor_ort';
+
+/** Eine Fahrt der Reise, wie das Formular sie schickt */
+export interface RideBody {
+  way: RideWay;
+  pickup_place: string;
+  destination: string;
+  date_from: string;
+  date_to: string;
+  abroad: boolean;
+  /** Busse, die in der Reise schon vorkommen, und wie viele dazukommen */
+  bus_numbers: number[];
+  new_buses: number;
+  vehicle_type: string | null;
+  /** null: Ausflug, der mit der Hin- und Rückfahrt abgerechnet wird */
+  pricing: 'fest' | 'strecke' | null;
+  price: number | null;
+}
+
+/** Ein Bus der Reise. `home`: seine Hin- und Rückfahrt, mit der ein Ausflug abgerechnet wird */
+export interface JourneyBus {
+  no: number;
+  type: string | null;
+  type_label: string | null;
+  /** Wann der Bus am Reiseziel steht. `home`: während seiner Hin- und Rückfahrt, ein Ausflug wird dann mit ihr abgerechnet */
+  stays: { id: string; title: string; pricing: 'fest' | 'strecke'; home: boolean; date_from: string; date_to: string | null }[];
 }
 
 /** Ein Fahrtauftrag in der Tabelle auf der Reise-Seite. */
@@ -144,6 +176,9 @@ export interface JourneyDetail {
   date_from: string | null;
   date_to: string | null;
   customer: JourneyCustomer | null;
+  /** Reise aus einzelnen Fahrten (auch noch leer); sonst eine einzelne Fahrt */
+  collection?: boolean;
+  buses?: JourneyBus[];
   sections: JourneyDetailSection[];
   documents: (JourneyDocument & { document_date: string | null; subject: string | null })[];
   stage: DocumentTypeValue | null;
@@ -228,8 +263,8 @@ export interface SectionEditData {
   frozen_by: string | null;
   /** Bewusst ohne Rückfahrt geplant */
   one_way?: boolean;
-  /** Einzelne Fahrt nach Strecke: welcher Bus, und ob es ins Ausland geht */
-  by_route?: { bus_no: number; abroad: boolean } | null;
+  /** Fahrt nach Strecke: welcher Bus, ob es ins Ausland geht, wie viele Fahrer. `included`: Ausflug, der mit der Hin- und Rückfahrt abgerechnet wird */
+  by_route?: { bus_no: number; abroad: boolean; drivers?: number; included?: boolean } | null;
   /** Warum sich die Strecke nicht mehr ändern lässt; null: Sie lässt sich ändern */
   locked?: string | null;
   /** Was Beleg und Fahrtauftrag schon wissen; null ohne Beleg */
@@ -272,6 +307,7 @@ export interface SectionUpdate {
   trip_kind?: TripKindValue;
   one_way?: boolean;
   abroad?: boolean;
+  drivers?: number;
 }
 
 /** Antwort von „Angebot erstellen / aktualisieren“: der Entwurf und die Titel der neu berechneten Strecken. */
@@ -328,6 +364,16 @@ export class JourneyService {
   /** Absage zurücknehmen. */
   reactivate(id: string) {
     return this.http.post<JourneyDetail>(`${this.base}/${id}/reactivate`, {});
+  }
+
+  /** Eine Fahrt hinzufügen; `ride`: nach Strecke geht es mit der Planung dieses Busses weiter. */
+  addRide(id: string, body: RideBody) {
+    return this.http.post<JourneyDetail & { ride?: { id: string; by_route: boolean } }>(`${this.base}/${id}/rides`, body);
+  }
+
+  /** Eine Fahrt mit Festpreis ändern. */
+  updateRide(id: string, sectionId: string, body: RideBody) {
+    return this.http.put<JourneyDetail & { ride?: { id: string; by_route: boolean } }>(`${this.base}/${id}/rides/${sectionId}`, body);
   }
 
   addSection(id: string, body: SectionBody) {

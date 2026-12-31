@@ -61,28 +61,33 @@ Vorläufige Fahrtaufträge (vor der Zusage) erscheinen weder in der Liste der Fa
 - Nur Kilometer und Ausgleich auf den Mindestpreis folgen den gefahrenen Kilometern. Fahrerzeit, Tagespauschale und Zuschläge bleiben wie im Auftrag.
 - Kilometer eines Fremdunternehmers: `trip_orders.driven_km`, km-Stände gehen vor.
 
-### Schritt 4: Reise
+### Schritt 4: Reise (fertig 2026-12-31)
 - Fahrten sammeln, bis zur Zusage frei änderbar, ein Auftrag und eine Rechnung. (Nr. 12)
 - Hin- und Rückfahrt zusammen geplant ist ein Fahrtauftrag, getrennt geplant sind es zwei.
 - Fahrt vor Ort: immer ein eigener Fahrtauftrag mit „Abfahrt vor Ort“ und „Rückkehr vor Ort“. (Nr. 18)
 - Ausflug mit demselben Bus: ohne eigene Kilometer und ohne eigene Position. Seine geplanten Kilometer stehen im Angebot bei der Hin- und Rückfahrt.
 - **Fertig, wenn:** die Fälle „Ausflug mit demselben Bus“, „mit anderem Bus“, „Hin- und Rückfahrt getrennt“ und „Festpreis und Strecke gemischt“ stimmen.
+- **Beim Bauen entschieden:** Eine Fahrt der Reise sind eine oder mehrere `journey_sections` mit derselben `ride_id` (nach Strecke eine je Bus, mit Festpreis eine für alle). Die alten Tabellen (`journey_section_vehicles`, `trip_order_legs`, `documents.price_mode`) und der `TripOrderBuilder` bleiben bis Schritt 6 stehen, jeder Fahrtauftrag hat darin genau eine Strecke.
+- Ausflug mit demselben Bus: `trip_orders.instruction_only`, erfasst wird im Auftrag der Hin- und Rückfahrt.
+- Ein Bus, der am Tag des Ausflugs nicht am Reiseziel steht (`JourneySection::stays`), fährt keinen Ausflug vor Ort: `RideService::way` macht daraus „Hin und zurück“ ab Betriebshof.
+- „Strecken abtrennen“ und „Wieder zusammenlegen“ sind schon entfernt, `rebuild.ts` ebenso.
 
 ### Schritt 5: Disposition
-- Sperrzeit bei Reisen von der frühesten Abfahrt bis zur spätesten Rückkehr am Betriebshof, für alle Busse und Fahrer. Auswahl, Hinweise und Plantafel nutzen dieselbe Regel. (Nr. 13, 15)
+- Sperrzeit je Bus und Fahrer von der Abfahrt bis zur Rückkehr am Betriebshof. Kehrt der Bus zwischen zwei Fahrten einer Reise heim, ist er dazwischen frei; bleibt er am Ziel, ist er durchgehend gesperrt (entschieden 2026-12-31). Auswahl, Hinweise und Plantafel nutzen dieselbe Regel. (Nr. 13, 15)
+- Bus für einen Zeitraum sperren, zum Beispiel für die Werkstatt, nach dem Muster der Abwesenheit eines Fahrers (entschieden 2026-12-31). Gilt in Auswahl, Hinweisen, Plantafel und beim Ausgeben. (Nr. 17)
 - Alle Fahrtaufträge eines Busses gemeinsam einteilen und drucken.
 - Doppelt verplant oder abwesend sperrt das Ausgeben, nicht das Einteilen. (Nr. 14)
 - Hinweis bei weniger als 11 Stunden Ruhe über Nacht. (Nr. 16)
 - **Fertig, wenn:** Plantafel, Auswahlliste und Ausgeben bei jedem Fall aus Schritt 1 bis 4 dasselbe sagen.
 
 ### Schritt 6: Aufräumen und Abnahme
-- Reste des alten Ablaufs entfernen, darunter Abtrennen und Zusammenlegen und die Zuordnung der Busse vom 2026-12-30.
+- Reste des alten Ablaufs entfernen, darunter die alten Tabellen und die Zuordnung der Busse vom 2026-12-30.
 - Hilfe, `fahrtauftrag.md`, `workflow-reisevorhaben.md`, Demodaten und Verkaufsargumente anpassen.
 - Alle Fälle aus `fachlich/ablauf-fahrten.md` Abschnitt 9 im Browser durchspielen, alle Ausdrucke ansehen, alle Tests ausführen.
 
 ## 4. Vor dem Start zu entscheiden
 1. **Vorhandene Testfahrten löschen:** Schritt 4 ersetzt die Tabellen. (Freigegeben am 2026-12-30.) Betroffen sind die Fahrten in der Testfirma, in `dev` und `firma2` gibt es keine. Kunden, Fahrzeuge, Fahrer und Einstellungen bleiben.
-2. **Bus in der Werkstatt (Nr. 17):** Falls gewünscht, kommt es in Schritt 5 dazu, nach dem Muster der Abwesenheit eines Fahrers.
+2. **Bus in der Werkstatt (Nr. 17):** Ja, kommt in Schritt 5 (entschieden 2026-12-31).
 
 ## 5. Risiken
 - **Größter Schritt ist Schritt 1**, weil Belege, Rückerfassung, Plantafel und Ausdruck am heutigen Gerüst hängen. Deshalb beginnt er mit der einfachsten Fahrtart.

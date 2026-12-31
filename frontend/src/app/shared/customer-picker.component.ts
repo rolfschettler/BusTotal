@@ -29,7 +29,7 @@ export interface PickedCustomer extends NameParts {
       </div>
     } @else {
       <input class="form-control" [class.is-invalid]="!!error()" [id]="inputId()" autocomplete="off" [disabled]="disabled()" [value]="query()"
-             (input)="onSearch($any($event.target).value)" />
+             (input)="onSearch($any($event.target).value)" (keydown.enter)="onEnter($event)" />
       @if (error()) { <div class="invalid-feedback">{{ error() }}</div> }
       <div class="form-text">{{ hint() }}</div>
       @if (hits().length) {
@@ -86,6 +86,13 @@ export class CustomerPickerComponent {
         );
       });
     }, 300);
+  }
+
+  /** Enter speichert nicht das Formular, solange der Kunde noch gesucht wird. Gibt es nur einen Treffer, ist er gewählt. */
+  onEnter(e: Event) {
+    if (!this.query().trim()) return;
+    e.preventDefault();
+    if (this.hits().length === 1) this.pick(this.hits()[0]);
   }
 
   pick(c: PickedCustomer) {

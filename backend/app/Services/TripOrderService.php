@@ -378,7 +378,7 @@ class TripOrderService
      * Hinweise zur Zuweisung. Nie eine Sperre, jeder Hinweis nennt, was zu prüfen ist.
      *
      * @param  array{trips: Collection, absences: Collection}|null  $pool  schon geladene Fahrten und Abwesenheiten (Plantafel), sonst werden sie geladen
-     * @return list<array{code: string, field: string, text: string, state?: string, day?: string, other?: string}>  state, day und other nur bei Terminkonflikten
+     * @return list<array{code: string, field: string, text: string, state?: string, day?: string, other?: string}> state, day und other nur bei Terminkonflikten
      */
     public function warnings(TripOrder $order, ?array $pool = null): array
     {
@@ -422,6 +422,14 @@ class TripOrderService
             if ($from !== null) {
                 $this->addConflict($add, $from, 'vehicle', 'vehicle', "Das Fahrzeug {$vehicle->display_name}", $this->availability->vehicle($order, $vehicle->id, $pool['trips']));
             }
+        }
+
+        // Nur bei Fahrten nach Strecke: Im Festpreis ist die Besatzung enthalten, beim Ausflug zählt die Hin- und Rückfahrt
+        $section = $order->instruction_only || $order->driver_id === null ? null : $order->loadMissing('legs.section')->legs->first()?->section;
+        if ($section?->isByRoute() && $order->driver2_id !== null && $section->drivers < 2) {
+            $add('drivers', 'driver2', 'Im Auftrag ist nur ein Fahrer berechnet. Soll der Kunde den zweiten bezahlen, fügen Sie ihn in der Rechnung als eigene Position hinzu.');
+        } elseif ($section?->isByRoute() && $order->driver2_id === null && $section->drivers > 1) {
+            $add('drivers', 'driver2', 'Im Auftrag sind zwei Fahrer berechnet, Fahrer 2 ist noch nicht eingeteilt.');
         }
 
         foreach (['driver' => $order->driver, 'driver2' => $order->driver2] as $field => $driver) {

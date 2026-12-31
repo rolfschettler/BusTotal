@@ -28,7 +28,9 @@
   @let d = data()!;
   @let o = d.order;
 
+  @if (!d.report.main_order) {
   <app-trip-order-steps [order]="o" [missing]="d.report.editable ? d.report.missing : null" [action]="nextAction()" [busy]="saving() || invoicing()" (act)="doNext($event)" />
+  }
 
   <!-- Kernangaben: Daran erkennt man, ob das Blatt des Fahrers zu dieser Fahrt gehört. Nur Anzeige, geändert wird im Fahrtauftrag. -->
   <section class="sheet-facts sheet-facts-trip" aria-label="Fahrt">
@@ -72,7 +74,13 @@
     </div>
   }
 
-  <form id="reportForm" class="form-area" [formGroup]="form" (ngSubmit)="save()" [(appFormErrors)]="fieldErrors" #errors="appFormErrors" novalidate>
+  @if (d.report.main_order; as m) {
+    <div class="next-step">
+      <p>Dieser Ausflug gehört zu „{{ m.title }}“. Zeiten, Kilometer und Kosten erfassen Sie dort, für den ganzen Einsatz des Busses.</p>
+      <a class="btn btn-primary" [routerLink]="['/fahrtauftraege', m.id, 'rueckerfassung']"><i class="bi bi-arrow-right-circle me-1" aria-hidden="true"></i>Zur Rückerfassung</a>
+    </div>
+  }
+  <form id="reportForm" [class.d-none]="d.report.main_order" class="form-area" [formGroup]="form" (ngSubmit)="save()" [(appFormErrors)]="fieldErrors" #errors="appFormErrors" novalidate>
     <ng-container formArrayName="legs">
     @for (leg of form.controls.legs.controls; track leg; let l = $index) {
     <ng-container [formGroupName]="l">

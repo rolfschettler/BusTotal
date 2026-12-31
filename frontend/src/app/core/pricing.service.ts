@@ -77,6 +77,8 @@ export interface TourFigures {
   /** Fahrzeugtyp der Tour (geht vor dem Typ des Fahrzeugs) und Anzahl gleicher Fahrzeuge */
   vehicle_type?: string | null;
   vehicle_count?: number;
+  /** Fahrer je Bus */
+  drivers?: number;
   /** Die gespeicherte Tour (Tour-Archiv); aus ihr bekommt die Reise ihre Hinfahrt. */
   trip_id?: string | null;
   /** Die berechnete Tour: Das Angebot behält sie als eigene Kopie, ohne dass sie im Tour-Archiv stehen muss. */

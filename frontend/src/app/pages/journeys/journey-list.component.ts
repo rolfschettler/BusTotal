@@ -1,4 +1,3 @@
-import { OLD_FLOW } from '../../core/rebuild';
 import { HttpErrorResponse } from '@angular/common/http';
 import { DatePipe } from '@angular/common';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
@@ -60,7 +59,6 @@ export class JourneyListComponent implements OnInit {
   canPlan = computed(() => ['admin', 'disponent'].includes(this.auth.user()?.role ?? ''));
 
   /** Nach der Fahrt gibt es nichts mehr zu planen. Nach Rechnung oder Rückerfassung käme eine neue Strecke weder in den Auftrag noch in den Fahrtauftrag (JourneyPlanner::lock) */
-  readonly oldFlow = OLD_FLOW;
 
   canAddSection(j: JourneyRow): boolean {
     return !j.process.single_trip && j.state === 'laufend' && j.sections_count > 0 && !isOver(j)

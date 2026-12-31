@@ -70,9 +70,9 @@ export class RouteCopyModalComponent {
   error = signal<string | null>(null);
   saving = signal(false);
 
-  planned = computed(() => (this.journey()?.sections ?? []).filter(isPlanned));
+  planned = computed(() => (this.journey()?.sections ?? []).filter((s) => s.by_route !== false && isPlanned(s) && !s.ride?.included));
   source = computed(() => this.planned().find((s) => s.id === this.from()));
-  others = computed(() => (this.journey()?.sections ?? []).filter((s) => s.id !== this.from()));
+  others = computed(() => (this.journey()?.sections ?? []).filter((s) => s.id !== this.from() && (!s.ride || s.ride.id === this.source()?.ride?.id)));
 
   /** Öffnet das Fenster; liefert die geänderte Reise, null bei Abbruch. */
   static ask(modals: NgbModal, journey: JourneyDetail): Promise<JourneyDetail | null> {

@@ -15,7 +15,7 @@ use Illuminate\Support\Collection;
 /** Die Plantafel: wer in einem Zeitraum womit unterwegs ist und welche Fahrten noch einzuteilen sind. */
 class TripBoard
 {
-    private const WITH = ['customer', 'vehicle', 'driver', 'driver2', 'legs'];
+    private const WITH = ['customer', 'vehicle', 'driver', 'driver2', 'legs.section'];
 
     public function __construct(private readonly TripOrderService $orders, private readonly TripAvailability $availability) {}
 

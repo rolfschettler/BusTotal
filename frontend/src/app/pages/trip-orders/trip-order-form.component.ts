@@ -26,7 +26,6 @@ import { HelpLinkComponent } from '../../help/help-link.component';
 import { isOver } from '../journeys/journey-step';
 import { Choice } from './assignment-choices';
 import { AssignmentSelectComponent } from './assignment-select.component';
-import { askSplit } from './split-legs-modal.component';
 import { TripOrderStepsComponent } from './trip-order-steps.component';
 import { ISSUED_CHANGE_HINT, NextAction, issueSummary, missingAssignment, nextStepAction } from './trip-order-steps';
 import { LegForm, LegMoments, endError, legForm, legInput, legMoments, otherDay } from './leg-times';
@@ -195,6 +194,9 @@ export class TripOrderFormComponent implements OnInit {
     const t = this.order()?.legs[i]?.route_times?.[key];
     if (!t || this.legs.at(i).dirty) return null;
     const at = momentParts(toLocalInput(t.at));
+    // Weicht die Uhrzeit nur um Rundungsminuten ab, sähe der Hinweis wie ein Widerspruch aus
+    const entered = this.moments(i)[key];
+    if (t.state !== 'zu_knapp' && entered && Math.abs(new Date(entered).getTime() - new Date(t.at).getTime()) <= 10 * 60_000) return null;
     const day = at.date === momentParts(this.moments(i)[key]).date ? '' : `am ${at.date.split('-').reverse().join('.')} `;
     return t.state === 'zu_knapp'
       ? { short: true, text: `Zu knapp: nach der Strecke frühestens ${day}${at.time} Uhr.` }
@@ -400,40 +402,6 @@ export class TripOrderFormComponent implements OnInit {
     return ASSIGNMENT.some((k) => was[k] !== now[k])
       || JSON.stringify(o.legs.map((l) => legForm(l))) !== JSON.stringify(this.legValues())
       || JSON.stringify(boardings) !== JSON.stringify(this.boardingValues());
-  }
-
-  // ---------- Strecken abtrennen ----------
-
-  /** Aufteilen und Zusammenlegen geht nur, solange kein Fahrer den Auftrag hat. */
-  canSplit = computed(() => !this.readOnly() && !this.issued() && !!this.order()?.journey_id);
-
-  canMerge = computed(() => this.canSplit() && (this.order()?.siblings ?? []).every((s) => !s.issued && !s.number));
-
-  async split() {
-    const o = this.order();
-    if (!o || this.form.dirty) return;
-    const created = await askSplit(this.modals, o);
-    if (!created) return;
-    this.notify(true, `Abgetrennt: „${created.title}“ ist jetzt ein eigener Fahrtauftrag. Sie finden ihn rechts unter „Derselbe Bus in dieser Reise“.`);
-    this.load();
-  }
-
-  async merge() {
-    const o = this.order();
-    if (!o || this.form.dirty) return;
-    const ok = await this.confirm.ask({
-      title: 'Wieder zusammenlegen',
-      message: 'Alle Strecken dieses Busses stehen danach in diesem Fahrtauftrag. Bus und Fahrer von hier gelten für alle. Der Bus bleibt zwischen den Strecken am Ziel.',
-      confirmLabel: 'Zusammenlegen',
-    });
-    if (!ok) return;
-    this.api.merge(this.id).subscribe({
-      next: (r) => {
-        this.apply(r);
-        this.notify(true, 'Zusammengelegt.' + (r.missing_text ? ` ${r.missing_text}` : ''));
-      },
-      error: (e: HttpErrorResponse) => this.fail(e, 'Das Zusammenlegen hat nicht geklappt.', () => undefined),
-    });
   }
 
   async issue() {

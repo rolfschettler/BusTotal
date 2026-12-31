@@ -50,7 +50,7 @@ Drei Sätze genügen: **Jede Fahrt ist eine Reise. Jeder Bus der Reise hat einen
 | **1. Reise** | **Neue Reise planen**, **Angebot erstellen** in der Streckenplanung oder ein Angebot von Hand (die Reise entsteht dann im Hintergrund) | eine je Fahrt |
 | **2. Angebot** | aus den Strecken der Reise | eines gilt, ein neues ersetzt das alte |
 | **3. Auftragsbestätigung** | aus dem Angebot. Hat der Kunde schon am Telefon zugesagt, auch gleich aus der Reise | eine gilt; ändert sich etwas, wird sie storniert und neu angelegt |
-| **4. Fahrtauftrag** | von selbst, sobald Sie die Auftragsbestätigung festschreiben | einer je Bus, mit allen seinen Strecken |
+| **4. Fahrtauftrag** | von selbst, sobald Sie die Auftragsbestätigung festschreiben | einer je Fahrt und Bus |
 | **5. Anzahlungsrechnung** | aus der Auftragsbestätigung, freiwillig | eine |
 | **6. Rechnung** | aus der Auftragsbestätigung, nach der Rückerfassung | eine, eine bezahlte Anzahlung wird abgezogen |
 | **7. Stornorechnung** | mit **Stornieren** an einer Rechnung oder Anzahlungsrechnung | eine je Beleg |

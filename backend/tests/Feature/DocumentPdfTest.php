@@ -17,8 +17,8 @@ use Tests\TestCase;
 
 class DocumentPdfTest extends TestCase
 {
-    use RefreshDatabase;
     use CreatesInvoiceDrafts;
+    use RefreshDatabase;
 
     private Customer $customer;
 
@@ -162,12 +162,17 @@ class DocumentPdfTest extends TestCase
     {
         $doc = $this->finalize($this->draft('rechnung', ['lines' => [
             ['title' => 'Auslandsfahrt', 'quantity' => 1, 'unit' => 'Fahrt', 'unit_price' => '500', 'tax_rate' => 0, 'tax_note' => 'nicht steuerbar, Leistungsort Ausland'],
+            ['title' => 'Hafenrundfahrt', 'quantity' => 1, 'unit' => 'Fahrt', 'unit_price' => '80', 'tax_rate' => 0, 'tax_note' => 'steuerfrei'],
+            ['title' => 'Fahrerzeit', 'quantity' => 1, 'unit' => 'Std', 'unit_price' => '25', 'tax_rate' => 0, 'tax_note' => 'nicht steuerbar, Leistungsort Ausland'],
         ]])['id']);
 
         $html = $this->html($doc['id']);
 
         $this->assertStringContainsString('nicht steuerbar, Leistungsort Ausland', $html);
-        $this->assertStringContainsString('Pos. 1', $html);
+        // Derselbe Hinweis steht nur einmal, mit allen Positionen
+        $this->assertStringContainsString('<sup>1</sup> Pos. 1, 3: nicht steuerbar, Leistungsort Ausland', $html);
+        $this->assertStringContainsString('<sup>2</sup> Pos. 2: steuerfrei', $html);
+        $this->assertSame(3, substr_count($html, '<sup>1</sup>'));
     }
 
     public function test_schlussrechnung_zeigt_abzug_und_zahlbetrag(): void

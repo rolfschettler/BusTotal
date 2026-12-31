@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\SectionKind;
 use App\Support\PlaceName;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
@@ -42,6 +43,9 @@ class TripOrderLeg extends Model
     {
         [$out, $back] = [$this->from_depot, $this->to_depot];
         $stops = array_values($this->route['trip']['stops'] ?? []);
+        if ($this->isExcursion()) {
+            return ['start' => 'Abfahrt vor Ort', 'end' => 'Rückkehr vor Ort', 'start_place' => $this->pickupText(), 'end_place' => $this->returnText()];
+        }
 
         return [
             'start' => $out ? 'Abfahrt Betriebshof' : ($back ? 'Abfahrt am Ziel' : 'Abfahrt'),
@@ -94,6 +98,12 @@ class TripOrderLeg extends Model
         return ($this->route['pricing'] ?? null) === 'fest';
     }
 
+    /** Ausflug vor Ort in einer Reise: Er beginnt und endet dort, wo die Gäste wohnen. */
+    public function isExcursion(): bool
+    {
+        return $this->isAgreed() && ($this->route['kind'] ?? null) === SectionKind::VorOrt->value;
+    }
+
     /** Fahrt nach Strecke: Abgerechnet wird, was gefahren wurde. */
     public function isByRoute(): bool
     {
@@ -109,6 +119,9 @@ class TripOrderLeg extends Model
     /** Kann derselbe Einsatz die Gäste auch zurückbringen? Bei einer reinen Hin- oder Rückfahrt nicht. */
     public function hasReturn(): bool
     {
+        if ($this->isExcursion()) {
+            return true;
+        }
         if ($this->isFixedPrice() && ! empty($this->route['one_way'])) {
             return false;
         }
@@ -122,7 +135,7 @@ class TripOrderLeg extends Model
     /** Geht der Einsatz nach der Ankunft am Ziel weiter? Sonst ist die Ankunft schon sein Ende (`ends_at`). */
     public function hasArrival(): bool
     {
-        return $this->to_depot || $this->isRoundTrip();
+        return $this->to_depot || $this->isRoundTrip() || $this->isExcursion();
     }
 
     /** Fährt der Bus nach dem Ausstieg der Gäste noch zum Betriebshof? Sonst ist ihre Ankunft schon das Ende (`ends_at`). */
@@ -134,7 +147,7 @@ class TripOrderLeg extends Model
     /** Fahren die Gäste in diesem Einsatz wieder zurück? Bei Abfahrt und Rückkehr am Betriebshof allein ist das nicht sicher: Der Bus kann leer heimfahren. */
     public function guestsReturn(): bool
     {
-        return $this->isRoundTrip() || ($this->hasReturn() && ($this->isFixedPrice() || $this->return_at !== null || $this->return_arrival_at !== null || filled($this->return_place)));
+        return $this->isRoundTrip() || $this->isExcursion() || ($this->hasReturn() && ($this->isFixedPrice() || $this->return_at !== null || $this->return_arrival_at !== null || filled($this->return_place)));
     }
 
     /** Wo die Gäste bei der Rückfahrt aussteigen: von Hand eingetragen, sonst dort, wo sie eingestiegen sind */

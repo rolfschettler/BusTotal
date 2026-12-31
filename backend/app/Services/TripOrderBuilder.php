@@ -20,8 +20,7 @@ use Illuminate\Validation\ValidationException;
  * Der eine Weg von der Auftragsbestätigung zu den Fahrtaufträgen: je Bus ein Auftrag mit allen seinen Strecken. Ändert eine neue
  * Auftragsbestätigung die Reise, werden die vorhandenen Aufträge angepasst; Bus, Fahrer und Zeiten bleiben.
  *
- * Fährt der Bus zwischen zwei Strecken nach Hause (TripFrame::stays), sind es zwei Aufträge: Dazwischen ist er frei. Von Hand geht dasselbe
- * mit split(). Innerhalb eines Auftrags steht der Bus zwischen den Strecken immer am Ziel.
+ * Fährt der Bus zwischen zwei Strecken nach Hause (TripFrame::stays), sind es zwei Aufträge: Dazwischen ist er frei. Innerhalb eines Auftrags steht der Bus zwischen den Strecken immer am Ziel.
  */
 class TripOrderBuilder
 {
@@ -36,6 +35,9 @@ class TripOrderBuilder
 
         return DB::transaction(function () use ($confirmation) {
             $journey = Journey::lockForUpdate()->findOrFail($confirmation->journey_id);
+            if ($journey->isCollection()) {
+                return $this->applyRides($confirmation, $journey);
+            }
             $slots = $this->slots($confirmation, $journey);
             $this->adoptTypes($journey, $slots);
             $existing = $this->legsOf($journey)->groupBy(fn (TripOrderLeg $l) => $this->slot($l->vehicle_type, $l->bus_no));
@@ -48,76 +50,6 @@ class TripOrderBuilder
             }
 
             return array_values($touched);
-        });
-    }
-
-    /**
-     * Einzelne Strecken zu einem eigenen Auftrag machen: anderer Bus, anderer Fahrer, oder der Bus fährt zwischendurch nach Hause.
-     *
-     * @param  list<string>  $legIds
-     * @param  bool  $home  Fährt der Bus zwischen den getrennten Strecken zum Betriebshof?
-     */
-    public function split(TripOrder $order, array $legIds, bool $home): TripOrder
-    {
-        return DB::transaction(function () use ($order, $legIds, $home) {
-            $order = $this->lockOpen($order);
-            $legs = $order->legs()->get();
-            $moving = $legs->whereIn('id', $legIds);
-            if ($moving->isEmpty() || $moving->count() !== count(array_unique($legIds))) {
-                $this->fail('Bitte die Strecken auswählen, die ein eigener Auftrag werden.');
-            }
-            if ($moving->count() === $legs->count()) {
-                $this->fail('Mindestens eine Strecke muss in diesem Fahrtauftrag bleiben.');
-            }
-
-            $auto = $order->title === $this->title($order);
-            $new = $order->replicate(['number', 'vehicle_id', 'driver_id', 'driver2_id', 'external_company', 'external_plate', 'issued_at', 'issued_by', 'changed_at', 'starts_at', 'ends_at']);
-            $new->forceFill(['status' => TripOrderStatus::Entwurf, 'created_by' => auth()->id()])->save();
-
-            foreach ($legs->values() as $i => $leg) {
-                $next = $legs->values()->get($i + 1);
-                if ($next !== null && $moving->contains('id', $leg->id) !== $moving->contains('id', $next->id)) {
-                    $this->setDepot($leg, null, $home);
-                    $this->setDepot($next, $home, null);
-                }
-            }
-            foreach ($moving as $leg) {
-                $leg->trip_order_id = $new->id;
-            }
-            $legs->each->save();
-            $this->finish($order, $auto);
-            $this->finish($new, true);
-
-            return $new->fresh();
-        });
-    }
-
-    /** Alle Aufträge desselben Busses in dieser Reise wieder zu einem machen. Bus und Fahrer dieses Auftrags gelten für alle Strecken. */
-    public function merge(TripOrder $order): TripOrder
-    {
-        return DB::transaction(function () use ($order) {
-            $order = $this->lockOpen($order);
-            $others = $this->siblings($order);
-            if ($others->isEmpty()) {
-                $this->fail('Es gibt keinen weiteren Fahrtauftrag dieses Busses.');
-            }
-            $auto = $order->title === $this->title($order);
-            foreach ($others as $other) {
-                $this->lockOpen($other);
-                if ($other->number !== null) {
-                    $this->fail("Der Fahrtauftrag {$other->number} hat schon eine Nummer und bleibt deshalb ein eigener Auftrag.");
-                }
-                TripOrderLeg::where('trip_order_id', $other->id)->update(['trip_order_id' => $order->id]);
-                $other->delete();
-            }
-            $legs = $this->sorted($order->legs()->get());
-            foreach ($legs as $i => $leg) {
-                $this->setDepot($leg, $i === 0 ? true : false, $i === $legs->count() - 1);
-                $leg->save();
-            }
-            $this->finish($order, $auto);
-
-            return $order->fresh();
         });
     }
 
@@ -140,6 +72,45 @@ class TripOrderBuilder
     }
 
     // ---------- intern ----------
+
+    /**
+     * Reise aus einzelnen Fahrten: je Fahrt und Bus genau ein Auftrag. Nach der Zusage ändern sich die Fahrten nicht mehr („Stornieren und
+     * neu“ storniert auch die Aufträge), vorhandene bleiben deshalb, wie sie sind.
+     *
+     * @return list<TripOrder>
+     */
+    private function applyRides(Document $document, Journey $journey): array
+    {
+        $sections = JourneySection::where('journey_id', $journey->id)->with('vehicles')->get()->keyBy('id');
+        $existing = $this->legsOf($journey)->keyBy(fn (TripOrderLeg $l) => $l->journey_section_id.'|'.$l->bus_no);
+        $created = [];
+        foreach ($document->tour_snapshot['sections'] ?? [] as $s) {
+            $section = $sections->get($s['section_id'] ?? null);
+            foreach ($section?->busTypes() ?? [] as $bus => $type) {
+                if ($existing->has($section->id.'|'.$bus)) {
+                    continue;
+                }
+                $days = ['date_from' => $section->start_on?->toDateString(), 'date_to' => $section->endsOn()?->toDateString()];
+                $start = $section->plan['start_at'] ?? null;
+                [$from, $to] = $section->depots($bus);
+                $order = new TripOrder;
+                $order->forceFill([
+                    'status' => TripOrderStatus::Entwurf, 'journey_id' => $journey->id, 'document_id' => $document->id, 'customer_id' => $document->customer_id,
+                    'title' => mb_substr("{$journey->title}: {$section->title}", 0, 150), 'trip_kind' => $s['trip']['trip_kind'] ?? 'gelegenheit', 'vehicle_type' => $type, 'bus_no' => $bus,
+                    // Ausflug mit dem Bus der Hin- und Rückfahrt: Zeiten und Kilometer stehen dort
+                    'instruction_only' => ! empty($s['included']), 'created_by' => auth()->id(),
+                ])->save();
+                (new TripOrderLeg)->forceFill([
+                    'trip_order_id' => $order->id, 'position' => 1, 'journey_section_id' => $section->id, 'vehicle_type' => $type, 'bus_no' => $bus, 'title' => $section->title,
+                    'route' => $this->route($s + ['start_at' => $start, 'days' => $days]), 'from_depot' => $from, 'to_depot' => $to,
+                ] + $days + TripFrame::times($s['trip'] ?? null, $start, $days['date_from'], $from, $to))->save();
+                $this->refreshStatus($order->unsetRelation('legs')->syncSpan())->save();
+                $created[] = $order;
+            }
+        }
+
+        return $created;
+    }
 
     /**
      * Was die Auftragsbestätigung verlangt: je Bus seine Strecken in der Reihenfolge der Reise.
@@ -465,19 +436,6 @@ class TripOrderBuilder
         if ($order->status === TripOrderStatus::Erledigt || $order->billing_status === 'abgerechnet') {
             $this->fail("Der Fahrtauftrag {$order->number} ist schon rückerfasst. Nehmen Sie zuerst die Rückerfassung zurück.");
         }
-    }
-
-    private function lockOpen(TripOrder $order): TripOrder
-    {
-        $order = TripOrder::lockForUpdate()->findOrFail($order->id);
-        if ($order->isCancelled() || $order->journey_id === null) {
-            $this->fail('Dieser Fahrtauftrag lässt sich nicht aufteilen.');
-        }
-        if ($order->isIssued() || $order->billing_status === 'abgerechnet') {
-            $this->fail("Der Fahrtauftrag {$order->number} ist schon ausgegeben. Nehmen Sie zuerst die Ausgabe zurück.");
-        }
-
-        return $order;
     }
 
     private function fail(string $message): never

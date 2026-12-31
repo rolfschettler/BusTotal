@@ -57,6 +57,36 @@ describe('Tasten der Reise', () => {
     });
   });
 
+  describe('Reise aus einzelnen Fahrten', () => {
+    const ride = (over: object) => ({ id: 'r1', way: 'hin_rueck', pricing: 'fest', price: 1500, abroad: false, bus_numbers: [1], included: false, ends_on: '2027-05-12', ...over });
+    const main = { ...section, title: 'Wien', kind_label: 'Hin- und Rückfahrt', start_on: '2027-05-10', pickup_place: 'Schulhof', destination: 'Wien', ride: ride({}) };
+    const trip = { ...section, id: 's2', title: 'Schönbrunn', kind: 'vor_ort', kind_label: 'Ausflug vor Ort', start_on: '2027-05-11', ride: ride({ id: 'r2', way: 'vor_ort', price: null, included: true, ends_on: '2027-05-11' }) };
+    const state = (a: string, b: string) => ({ ...quote, action: 'create', sections: [{ id: 's1', state: a }, { id: 's2', state: b }] });
+
+    it('noch leer: erste Fahrt eintragen', async () => {
+      const p = await open({ collection: true, sections: [], quote: { ...quote, action: null } });
+      expect(p.buttons('.next-step')).toEqual(['Fahrt hinzufügen']);
+      expect(p.buttons('.head-actions')).toEqual([]);
+    });
+
+    it('zeigt je Fahrt Bus und Abrechnung, der Ausflug ist enthalten', async () => {
+      const p = await open({ collection: true, sections: [main, trip], quote: state('neu', 'neu') });
+      expect(p.text()).toContain('Festpreis');
+      expect(p.text()).toContain('Im Festpreis enthalten');
+      expect(p.buttons('.next-step')).toEqual(['Angebot erstellen']);
+      expect(p.buttons('.head-actions')).toEqual(['Ohne Angebot bestätigen', 'Fahrt hinzufügen']);
+      expect(p.root.querySelector('.btn-action.edit')!.getAttribute('href')).toBe('/reisen/j1/fahrt/s1');
+    });
+
+    it('nach Strecke: erst planen, dann auf den zweiten Bus derselben Fahrt kopieren', async () => {
+      const planned = { id: 't', title: 'x', loaded_km: 300, empty_km: 40, drive_s: 18000, days: 1, from: 'Schulhof', to: 'Wien', round_trip: true };
+      const bus = (n: number, t: object | null) => ({ ...main, id: 's' + n, by_route: true, bus_no: n, trip: t, ride: ride({ pricing: 'strecke', price: null, bus_numbers: [n] }) });
+      const p = await open({ collection: true, sections: [bus(1, null), bus(2, null)], quote: { ...state('ohne_preis', 'ohne_preis'), action: null } });
+      expect(p.buttons('.next-step')).toEqual(['Strecke planen']);
+      p.fixture.destroy();
+    });
+  });
+
   it('Fahrt vorbei: keine weitere Strecke mehr', async () => {
     const p = await open({ date_from: '2020-01-01', date_to: '2020-01-02' });
     expect(p.buttons('.head-actions')).not.toContain('Weitere Strecke');

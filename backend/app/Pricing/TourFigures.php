@@ -33,9 +33,11 @@ final readonly class TourFigures
         public array $calendarDays = [],
         /** Fahrtart aller Positionen des Angebots; bestimmt den Steuersatz. Ohne Angabe gilt der Regelsatz und die Positionen tragen keine Fahrtart. */
         public ?TripKind $tripKind = null,
+        /** Fahrer im Bus: Fahrerzeit und Übernachtung zählen je Fahrer, die Tagespauschale nur einmal je Bus */
+        public int $drivers = 1,
     ) {}
 
-    /** Übernachtungen des Fahrers: je Einsatztag nach dem ersten eine. */
+    /** Nächte unterwegs: je Einsatztag nach dem ersten eine. */
     public function nights(): int
     {
         return max(0, $this->days - 1);

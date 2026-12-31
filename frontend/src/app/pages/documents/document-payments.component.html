@@ -134,7 +134,7 @@
       <div class="form-bar form-bar-static">
         <button type="submit" form="paymentForm" class="btn btn-primary btn-lg" [disabled]="saving()">
           @if (saving()) { <span class="spinner-border spinner-border-sm me-2"></span> }
-          {{ saving() ? 'Bucht …' : 'Buchen' }}
+          {{ saving() ? 'Wird gespeichert …' : form.controls.kind.value === 'eingang' ? 'Zahlung speichern' : 'Rückzahlung speichern' }}
         </button>
         <button type="button" class="btn btn-outline-secondary btn-lg" (click)="closeForm()">Abbrechen</button>
       </div>

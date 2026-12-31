@@ -9,6 +9,7 @@ use App\Enums\VehicleType;
 use App\Models\Concerns\Auditable;
 use App\Support\PlaceName;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -44,7 +45,7 @@ class TripOrder extends Model
             'issued_at' => 'datetime',
             'cancelled_at' => 'datetime',
             'completed_at' => 'datetime',
-            'collective_only' => 'boolean',
+            'collective_only' => 'boolean', 'instruction_only' => 'boolean',
             'bus_no' => 'integer',
             'unit_price' => 'decimal:2',
         ];
@@ -72,6 +73,25 @@ class TripOrder extends Model
     public function legs(): HasMany
     {
         return $this->hasMany(TripOrderLeg::class)->orderBy('position');
+    }
+
+    /** Ausflug mit dem Bus einer Hin- und Rückfahrt: der Auftrag dieser Fahrt, in dem Zeiten und Kilometer erfasst werden */
+    public function mainOrder(): ?self
+    {
+        return ! $this->instruction_only ? null : self::sameBus($this)->where('instruction_only', false)->where('date_from', '<=', $this->date_from)->where('date_to', '>=', $this->date_from)
+            ->whereHas('legs', fn ($q) => $q->where('from_depot', true)->where('to_depot', true))->first();
+    }
+
+    /** Die Ausflüge, die zu dieser Hin- und Rückfahrt gehören. @return Collection<int, self> */
+    public function excursions(): Collection
+    {
+        return $this->instruction_only || $this->journey_id === null ? new Collection
+            : self::sameBus($this)->where('instruction_only', true)->with('legs')->orderBy('date_from')->get()->filter(fn (self $o) => $o->mainOrder()?->id === $this->id)->values();
+    }
+
+    private static function sameBus(self $order): Builder
+    {
+        return self::where('journey_id', $order->journey_id)->whereNotNull('journey_id')->where('bus_no', $order->bus_no)->whereNull('cancelled_at')->whereKeyNot($order->id);
     }
 
     public function journey(): BelongsTo

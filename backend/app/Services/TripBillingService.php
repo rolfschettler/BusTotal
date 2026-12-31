@@ -14,6 +14,7 @@ use App\Models\PricingSetting;
 use App\Models\TripOrder;
 use App\Models\TripOrderLeg;
 use App\Models\TripOrderTime;
+use App\Support\LineTexts;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Validation\ValidationException;
@@ -54,6 +55,8 @@ class TripBillingService
         return TripOrder::with(['legs.times', 'borders', 'extras', 'costs'])
             ->where('journey_id', $invoice->journey_id)
             ->whereNull('cancelled_at')
+            // Ausflüge mit dem Bus der Hin- und Rückfahrt sind in ihr enthalten
+            ->where('instruction_only', false)
             ->when(! $withCollective, fn ($q) => $q->where('collective_only', false))
             ->where(fn ($q) => $q->whereNull('billing_document_id')->orWhere('billing_document_id', $invoice->id))
             ->orderBy('date_from')->orderBy('bus_no')->get();
@@ -156,8 +159,11 @@ class TripBillingService
         if (! $byRoute && ! $this->goesAbroad($invoice)) {
             return [];
         }
-        $open = $this->orders($invoice)->where('status', '!=', TripOrderStatus::Erledigt)->count();
-        if ($open > 0 && $byRoute) {
+        // Eine Reise kann Fahrten enthalten, deren Rückerfassung freiwillig ist (Festpreis im Inland): Sie halten hier nicht auf
+        $open = $this->orders($invoice)->where('status', '!=', TripOrderStatus::Erledigt)->filter(fn (TripOrder $o) => $o->legs->contains(fn (TripOrderLeg $l) => $l->isByRoute() || ! empty($l->route['abroad'])));
+        $byKm = $open->contains(fn (TripOrder $o) => $o->legs->contains(fn (TripOrderLeg $l) => $l->isByRoute()));
+        $open = $open->count();
+        if ($open > 0 && $byKm) {
             return [($open === 1 ? 'Ein Fahrtauftrag ist' : "{$open} Fahrtaufträge sind").' noch nicht rückerfasst. Abgerechnet wird nach gefahrenen Kilometern, sie fehlen noch.'];
         }
         if ($open > 0) {
@@ -211,16 +217,21 @@ class TripBillingService
             $this->fail((string) $item['note']);
         }
         if ($item['kind'] === 'abroad') {
-            return $this->split($lines, (float) $item['total'], (float) ($km ?? $item['quantity']));
+            foreach ($item['shares'] as $section => [$total, $foreign]) {
+                // Bei einer Reise hat jede Fahrt ihren eigenen Anteil
+                $lines = $this->split($lines, $total, $section === '' || count($item['shares']) === 1 ? (float) ($km ?? $foreign) : $foreign, $section);
+            }
+
+            return $lines;
         }
 
         if ($item['kind'] === 'km') {
             foreach ($lines as $i => $line) {
                 if ($line['id'] === $item['line_id']) {
-                    // Nochmals übernommen: Der alte Vermerk entfällt
-                    $line['description'] = preg_replace('/( · )?Nach gefahrenen Kilometern: .*$/u', '', (string) $line['description']);
+                    // Die geplanten Kilometer und ein älterer Vermerk gelten nicht mehr
+                    $line['description'] = LineTexts::withoutQuantityNote((string) $line['description']);
                     $lines[$i] = ['quantity' => $item['quantity'], 'source_ref' => $ref,
-                        'description' => trim(($line['description'] ? $line['description'].' · ' : '').$item['line_note'])] + $line;
+                        'description' => $item['line_note'].($line['description'] !== '' ? ' · '.$line['description'] : '')] + $line;
                 }
             }
 
@@ -235,12 +246,16 @@ class TripBillingService
             $gross = $price;
         }
 
-        return [...$lines, [
+        // Zu den Positionen derselben Fahrt, nicht ans Ende hinter die anderen Fahrten der Reise
+        $same = array_keys(array_filter(array_values($lines), fn (array $l) => $item['journey_section_id'] !== null && ($l['journey_section_id'] ?? null) === $item['journey_section_id']));
+        array_splice($lines, $same === [] ? count($lines) : end($same) + 1, 0, [[
             'title' => $item['title'], 'description' => $item['detail'], 'quantity' => '1', 'unit' => 'pauschal',
             'unit_price' => $this->net($gross, $item['tax_rate']), 'tax_rate' => $item['tax_rate'], 'tax_note' => null,
             'trip_kind' => $item['trip_kind'], 'journey_section_id' => $item['journey_section_id'],
             'vehicle_type' => $item['vehicle_type'], 'source_ref' => $ref,
-        ]];
+        ]]);
+
+        return $lines;
     }
 
     /**
@@ -286,7 +301,7 @@ class TripBillingService
     public function bill(Document $invoice): void
     {
         $orders = $this->orders($invoice);
-        foreach ($orders as $order) {
+        foreach ($orders->concat($orders->flatMap(fn (TripOrder $o) => $o->excursions())) as $order) {
             $order->forceFill([
                 'billing_document_id' => $invoice->id,
                 // Eine noch nicht erfasste Fahrt bleibt offen, damit sie disponiert und erfasst werden kann.
@@ -397,6 +412,12 @@ class TripBillingService
      */
     private function abroad(Document $invoice, Collection $orders, array $items): array
     {
+        // Reise aus einzelnen Fahrten: Nur die Fahrten ins Ausland werden aufgeteilt, jede für sich
+        $rides = $orders->filter(fn (TripOrder $o) => $o->legs->contains(fn (TripOrderLeg $l) => isset($l->route['included'])));
+        if ($rides->isNotEmpty()) {
+            $crossing = $rides->filter(fn (TripOrder $o) => $o->borders->isNotEmpty() || ! empty($o->legs->first()->route['abroad']))->map(fn (TripOrder $o) => $o->legs->first()->journey_section_id);
+            $orders = $rides->filter(fn (TripOrder $o) => $crossing->contains($o->legs->first()->journey_section_id));
+        }
         if ($orders->every(fn (TripOrder $o) => $o->borders->isEmpty())
             || $orders->contains(fn (TripOrder $o) => $o->status !== TripOrderStatus::Erledigt)) {
             return [[], []];
@@ -410,28 +431,34 @@ class TripBillingService
         $total = 0.0;
         $foreign = 0.0;
         $known = true;
+        $shares = [];
         foreach ($orders as $order) {
             $km = $this->passengerKm($order);
             if ($km === null) {
                 return [[], ['Fahrt ins Ausland: Es fehlen Kilometerstände. Bitte die Positionen von Hand in Inland und Ausland aufteilen.']];
             }
             $total += $km;
+            $abroad = 0.0;
             foreach ($order->borders as $border) {
                 $known = $known && $border->km_in !== null && $border->km_out !== null;
-                $foreign += max(0, (int) $border->km_out - (int) $border->km_in);
+                $abroad += max(0, (int) $border->km_out - (int) $border->km_in);
             }
+            $foreign += $abroad;
+            $section = $rides->isEmpty() ? '' : (string) $order->legs->first()->journey_section_id;
+            $shares[$section] = [($shares[$section][0] ?? 0.0) + $km, ($shares[$section][1] ?? 0.0) + $abroad];
         }
         if ($total <= 0 || ! $lines->contains(fn (DocumentLine $l) => $this->isTransport($l->journey_section_id, $l->source_ref, (string) $l->tax_rate))) {
             return [[], ['Fahrt ins Ausland: Es gibt keine Position zum Aufteilen. Bitte den Auslandsanteil von Hand eintragen.']];
         }
 
+        $shares = array_filter(array_map(fn (array $s) => [$s[0], min($s[1], $s[0])], $shares), fn (array $s) => $s[1] > 0 || ! $known);
         $kmOpen = collect($items)->contains(fn (array $i) => $i['kind'] === 'km' && ! $lines->contains('source_ref', $i['ref']));
         $countries = $orders->flatMap(fn (TripOrder $o) => $o->borders->pluck('country'))->unique()->implode(', ');
 
         return [[[
             'ref' => 'abroad', 'kind' => 'abroad', 'title' => 'Fahrt ins Ausland',
             'detail' => $countries.'. Teilt die Beförderung in Inland (mit Steuer) und Ausland (ohne). Der Nettopreis bleibt gleich.',
-            'quantity' => $known ? (string) min($foreign, $total) : null, 'total' => (string) $total,
+            'quantity' => $known ? (string) min($foreign, $total) : null, 'total' => (string) $total, 'shares' => $shares,
             'net' => null, 'gross' => null, 'tax_rate' => '0', 'cash' => false, 'takeable' => ! $kmOpen,
             'note' => $kmOpen ? 'Bitte zuerst die gefahrenen Kilometer übernehmen.' : null,
         ]], []];
@@ -519,7 +546,7 @@ class TripBillingService
      * @param  list<array<string, mixed>>  $lines
      * @return list<array<string, mixed>>
      */
-    private function split(array $lines, float $total, float $foreign): array
+    private function split(array $lines, float $total, float $foreign, string $section = ''): array
     {
         if ($foreign <= 0 || $foreign > $total) {
             $this->fail('Bitte die Kilometer im Ausland angeben, höchstens '.$this->number($total).'.');
@@ -527,16 +554,27 @@ class TripBillingService
 
         $result = [];
         foreach ($lines as $line) {
-            if (! $this->isTransport($line['journey_section_id'], $line['source_ref'], $line['tax_rate'])) {
+            if (($section !== '' && $line['journey_section_id'] !== $section) || ! $this->isTransport($line['journey_section_id'], $line['source_ref'], $line['tax_rate'])) {
                 $result[] = $line;
 
                 continue;
             }
             $cents = $this->calculator->lineNetCents($line['quantity'], $line['unit_price']);
             $inside = (int) round($cents * ($total - $foreign) / $total);
+            $from = number_format($cents / 100, 2, ',', '.').' €';
+            if ($line['unit'] !== 'pauschal' || (float) $line['quantity'] !== 1.0) {
+                $quantity = rtrim(rtrim(number_format((float) $line['quantity'], 2, ',', '.'), '0'), ',');
+                $unit = match (true) {
+                    $line['unit'] === 'Std' => 'Std.',
+                    (float) $line['quantity'] === 1.0 => $line['unit'],
+                    default => ['Tag' => 'Tage', 'Nacht' => 'Nächte'][$line['unit']] ?? $line['unit'],
+                };
+                $from = "{$quantity} {$unit} × ".number_format((float) $line['unit_price'], 2, ',', '.').' € = '.$from;
+            }
+            // Der Anteil steht vorn: Menge und Einzelpreis der Position sind durch das Aufteilen verschwunden
             $part = fn (string $ref, string $label, float $km, int $amount) => [
                 'title' => "{$line['title']} ({$label})",
-                'description' => collect([$line['description'], "Anteil {$label}: {$this->number($km)} von {$this->number($total)} km"])->filter()->implode(' · '),
+                'description' => collect(["Anteil {$label}: {$this->number($km)} von {$this->number($total)} km mit Fahrgästen, aus {$from}", $line['description']])->filter()->implode(' · '),
                 'quantity' => '1', 'unit' => 'pauschal', 'unit_price' => number_format($amount / 100, 2, '.', ''), 'source_ref' => $ref,
             ] + $line;
 
@@ -581,6 +619,10 @@ class TripBillingService
 
         foreach ($legs($orders) as $group => $own) {
             $first = $own->first()['leg'];
+            if ($first->isFixedPrice()) {
+                // Eine Fahrt der Reise mit Festpreis: Die Kilometer ändern nichts
+                continue;
+            }
             $type = $own->first()['order']->vehicle_type?->value;
             $name = '„'.$first->title.'“';
             $ref = 'km:'.$group;
@@ -601,12 +643,15 @@ class TripBillingService
 
                 continue;
             }
-            $driven = 0.0;
+            $driven = $loaded = $empty = 0.0;
             $complete = true;
             foreach ($own as $row) {
                 $billed = $this->billedKm($row['leg'], (int) $pricing->empty_km_percent);
                 $complete = $complete && $billed !== null;
                 $driven += (float) $billed;
+                $km = $billed === null ? null : $this->legKm($row['leg'], self::EMPTY_LEGS);
+                $empty += (float) ($km['empty'] ?? 0);
+                $loaded += (float) ($km['total'] ?? 0) - (float) ($km['empty'] ?? 0);
             }
             if (! $complete) {
                 $hints[] = "{$name}: Es fehlen Kilometerstände (zum Beispiel beim Fremdunternehmer). Bitte die Kilometer von Hand prüfen.";
@@ -632,7 +677,8 @@ class TripBillingService
                 'minimum_line_id' => $minimum?->id, 'minimum' => $fill === null ? null : number_format($fill, 2, '.', ''),
                 'ref' => $ref, 'kind' => 'km', 'title' => 'Gefahrene Kilometer: '.$first->title,
                 'detail' => "Im Auftrag {$number($planned)} km, gefahren {$number($driven)} km (abrechenbar), Unterschied ".($difference > 0 ? '+' : '').$number($difference).' km',
-                'line_note' => "Nach gefahrenen Kilometern: {$number($driven)} km statt {$number($planned)} km",
+                'line_note' => "Nach gefahrenen Kilometern: {$number($driven)} km statt {$number($planned)} km"
+                    .($empty > 0 ? " ({$number($loaded)} km mit Fahrgästen, {$number($empty)} km Leerfahrt zu {$pricing->empty_km_percent} %)" : ''),
                 'line_id' => $line->id, 'quantity' => (string) $driven,
                 'net' => number_format($change + ($fill === null ? 0 : $fill - (float) $minimum->unit_price), 2, '.', ''), 'gross' => null,
                 'tax_rate' => (string) $line->tax_rate, 'cash' => false, 'takeable' => true, 'note' => null,

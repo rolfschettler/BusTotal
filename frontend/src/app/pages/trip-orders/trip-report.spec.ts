@@ -28,5 +28,8 @@ describe('Rückerfassung', () => {
     expect(completeSummary(report, false)).toContain('Gefahren: 50 km');
     expect(completeSummary(report, false)).toContain('bekommt jetzt seine Nummer');
     expect(completeSummary(report, true)).not.toContain('Nummer');
+    expect(completeSummary(report, true)).not.toContain('nicht auf die Rechnung');
+    const cost = { category: 'parken', amount: 30, receipt_no: null, travel_service: false, charge_customer: false };
+    expect(completeSummary({ ...report, costs: [cost, { ...cost, charge_customer: true }] }, true)).toContain('1 Kostenposten kommt nicht auf die Rechnung');
   });
 });

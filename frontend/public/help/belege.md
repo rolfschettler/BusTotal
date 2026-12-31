@@ -113,7 +113,7 @@ Mit dem Festschreiben entstehen die Dateien des Belegs **von selbst**. Sie müss
 | Datei | Wann sie entsteht | Wo Sie sie bekommen |
 |---|---|---|
 | **PDF** | bei jedem Beleg | oben rechts mit **Drucken** |
-| **E-Rechnung** | bei Rechnung, Anzahlungsrechnung und Stornorechnung, wenn beim Kunden **E-Rechnung statt PDF** angehakt ist | rechts unter **Fertige Dateien** mit **XML herunterladen** oder **PDF mit Daten herunterladen (ZUGFeRD)** |
+| **E-Rechnung** | bei Rechnung, Anzahlungsrechnung und Stornorechnung, wenn beim Kunden **E-Rechnung statt PDF** angehakt ist | rechts unter **Fertige Dateien** mit **XML herunterladen** oder **PDF herunterladen (ZUGFeRD)** |
 
 - **{{app}} verschickt nichts.** Drucken Sie die Rechnung oder laden Sie die Datei herunter und schicken Sie sie selbst an den Kunden, per Post, E-Mail oder Rechnungsportal. Danach setzen Sie das Häkchen **An den Kunden verschickt**, siehe [unten](#verschickt). Das Zahlungsziel läuft ab dem Belegdatum, auch wenn die Rechnung noch bei Ihnen liegt.
 - **Häkchen beim Kunden vergessen?** Dann steht rechts **E-Rechnung erstellen**. Damit entsteht sie nachträglich, ein Storno ist nicht nötig. Mehr unter [E-Rechnung](#e-rechnung).
@@ -133,12 +133,12 @@ Ein festgeschriebener Beleg lässt sich nicht mehr ändern oder löschen, weder 
 
 ## Reise {#reise}
 
-Eine **Reise** fasst Kunde, Strecken und alle Belege einer Fahrt zusammen. Sie legen sie unter **Reisen › Neue Reise planen** an (Name und Kunde) und planen dort **Strecke für Strecke**, siehe [Mehrere Strecken](#mehrere-strecken). Das Angebot erstellen Sie danach auf der Reise. Eine Reise entsteht auch von selbst, wenn Sie in der Streckenplanung die Taste **Angebot erstellen** nehmen oder ein Angebot von Hand anlegen. Im Beleg steht oben der **Linienplan** der Reise (Strecken, Angebot, Auftrag, Fahrtauftrag, Fahrt, Rechnung, Bezahlt):
+Eine **Reise** fasst Kunde, Strecken und alle Belege einer Fahrt zusammen. Sie legen sie unter **Reisen › Neue Reise planen** an (Name und Kunde) und sammeln dort die **Fahrten**, siehe [Reise: Fahrten sammeln](/hilfe/fahrten#reise-sammeln). Das Angebot erstellen Sie danach auf der Reise. Eine Reise entsteht auch von selbst, wenn Sie in der Streckenplanung die Taste **Angebot erstellen** nehmen oder ein Angebot von Hand anlegen. Im Beleg steht oben der **Linienplan** der Reise (Strecken, Angebot, Auftrag, Fahrtauftrag, Fahrt, Rechnung, Bezahlt):
 
 - Darunter stehen alle Belege der Reise in der Reihenfolge ihrer Anlage: Angebot, Auftragsbestätigung, Anzahlung, Rechnung. Neben jedem steht sein Stand. Der Beleg, den Sie gerade sehen, steht fett da, ein stornierter oder ersetzter ist durchgestrichen. Ein Klick auf einen der unterstrichenen Belege öffnet ihn. Ein Klick auf den **Namen der Reise** führt zur Reise, dort ändern Sie die Strecken. Haben Sie ungespeicherte Eingaben, fragt die Software vorher nach.
 - Darunter steht der **nächste Schritt** mit einer Taste. Er ist auf der Reise und in allen ihren Belegen derselbe. Nur ein Entwurf sagt, was an ihm selbst noch zu tun ist.
 - Wählen Sie im ersten Beleg den **Kunden** oder ändern das Fahrtdatum, gilt das auch für die Reise. Folgebelege und der Storno bleiben in derselben Reise.
-- **Abreise im Angebot und Datum der Strecke sind dasselbe**, egal wo Sie es eintragen. Bei einer Reise mit **einer** Strecke gilt die Abreise für sie. Bei **mehreren** Strecken bekommt die Hinfahrt die Abreise und die Rückfahrt die Rückkehr; das Datum einer **Fahrt vor Ort** tragen Sie an der Strecke ein. Preise werden dabei nie von selbst neu gerechnet. Ändert das neue Datum den Preis (Wochenend- oder Feiertagszuschlag), steht die Strecke auf der Reise als „geändert“ und Sie entscheiden mit **Angebot aktualisieren**. Das gilt nur, solange das Angebot ein Entwurf ist; festgeschriebene Belege bleiben unverändert.
+- **Abreise im Angebot und Datum der Strecke sind dasselbe**, egal wo Sie es eintragen. Bei einer Reise mit **einer** Strecke gilt die Abreise für sie. Bei einer Reise aus **mehreren Fahrten** stehen die Tage an den Fahrten, der Beleg übernimmt den ersten und den letzten. Preise werden dabei nie von selbst neu gerechnet. Ändert das neue Datum den Preis (Wochenend- oder Feiertagszuschlag), steht die Strecke auf der Reise als „geändert“ und Sie entscheiden mit **Angebot aktualisieren**. Das gilt nur, solange das Angebot ein Entwurf ist; festgeschriebene Belege bleiben unverändert.
 - Ist die **Auftragsbestätigung** festgeschrieben, führt der nächste Schritt zu den Fahrtaufträgen. Mehr unter [Der Fahrtauftrag](/hilfe/fahrten#fahrtauftrag).
 
 Löschen Sie den ersten Entwurf einer Reise des Kurzwegs, verschwindet auch sie, wenn sonst kein Beleg zu ihr gehört. Eine von Hand geplante Reise bleibt bestehen. Sie löschen sie auf der Reise-Seite mit **Reise löschen** (Administrator und Disponent): Dabei verschwinden die Strecken und ein vorhandener Entwurf, nach einer Rückfrage, die nennt, was gelöscht wird. Gibt es **festgeschriebene** Belege, geht das nicht. Findet die Reise nicht statt, nehmen Sie [Reise absagen](#reise-absagen). Die Touren bleiben im Tour-Archiv.
@@ -151,7 +151,7 @@ Unter **Reisen** sehen Sie alle [Reisen](#reise) auf einen Blick. Mit **Neue Rei
 - **Die Liste** zeigt je Reise den Namen mit Zahl der Strecken und Belege, den Kunden, den Zeitraum, den **Stand**, den **Betrag brutto** und den **nächsten Schritt**. Die neueste Reise steht oben. Die Suche trifft den Namen der Reise und den Kunden am Wortanfang („Wien“, „Sonnenschein“, „Mustermann,Max“).
 - **Nächster Schritt:** Hier steht, was als Nächstes zu tun ist, mit der Taste dorthin, genau wie bei den [Vorgängen](#vorgaenge). Ist der Auftrag beim Fahrer, steht dort, ab wann Sie die Fahrt rückerfassen können. Sie sehen nur Schritte, die Ihr Benutzerkonto ausführen darf.
 - **Stand und Betrag** sind aus den Belegen abgeleitet und nirgends gespeichert: Es zählt der weitestgehende festgeschriebene Beleg (Rechnung vor Auftragsbestätigung vor Angebot, Stornierte zählen nicht). Ein Entwurf zählt nur, solange noch nichts festgeschrieben ist, und heißt dann auch so. Anzahlungen bestimmen den Stand nicht. Ein Klick auf den Stand öffnet diesen Beleg.
-- **Die Reise öffnen** (Klick auf die Zeile) ist der Ort, an dem Sie planen: Name und Kunde ändern, **Strecken** hinzufügen, ändern und entfernen, das **Angebot** erstellen und aktualisieren. Dazu stehen dort alle **Belege** mit Betrag und Stand und oben der **nächste Schritt**. Die Spalte **Im Beleg** zeigt, ob der geltende Beleg zu jeder Strecke passt.
+- **Die Reise öffnen** (Klick auf die Zeile) ist der Ort, an dem Sie planen: Name und Kunde ändern, **Fahrten** hinzufügen, ändern und entfernen, das **Angebot** erstellen und aktualisieren. Dazu stehen dort alle **Belege** mit Betrag und Stand und oben der **nächste Schritt**. Die Spalte **Im Beleg** zeigt, ob der geltende Beleg zu jeder Strecke passt.
 - **Umbenennen:** Mit dem **Stift** neben dem Namen auf der Reise geben Sie ihr einen eigenen Namen, zum Beispiel „Klassenfahrt Realschule Mai“ (Enter oder **Speichern**, Esc oder **Abbrechen**). Der Name gilt sofort in der Liste, in der Suche und im Linienplan oben im Beleg. Er steht **nicht** auf Belegen und PDFs, deshalb ändert ein neuer Name keinen festgeschriebenen Beleg. Umbenennen dürfen Administrator, Disponent und Buchhaltung.
 - **Kunde:** Auf der Reise wählen Sie den Kunden wie im Beleg (Suchfeld, Trefferliste, **Ändern**). Das Angebot übernimmt ihn beim Erstellen; ein schon bestehender Entwurf behält seinen Kunden.
 - Die Buchhaltung sieht Reisen und kann sie umbenennen, aber nicht planen. Die Touren stehen im [Tour-Archiv](/hilfe/strecken#tour-archiv-liste).
@@ -161,30 +161,22 @@ Unter **Reisen** sehen Sie alle [Reisen](#reise) auf einen Blick. Mit **Neue Rei
 Findet eine Reise nicht statt, öffnen Sie sie und klicken in der rechten Spalte auf **Reise absagen** (Administrator und Disponent). Sind alle Fahrten rückerfasst, hat die Reise stattgefunden, und die Taste fehlt. Ein Fenster zeigt vorher, was geschieht:
 
 - Alle **Fahrtaufträge**, die noch nicht rückerfasst sind, werden mit abgesagt, auch schon ausgegebene. **Informieren Sie die Fahrer und Fremdunternehmer selbst**, die Software verschickt nichts. Das Fahrer-PDF trägt den Hinweis „ABGESAGT“.
-- Ist schon **Geld eingegangen** (Anzahlung oder Rechnung), stehen die Beträge im Fenster. Sie werden nicht automatisch zurückgezahlt oder verrechnet: Eine Rückzahlung buchen Sie bei den [Zahlungen](#zahlungen) des Belegs. Eine Stornogebühr stellen Sie unter Belege mit **Rechnung ohne Fahrt**.
+- Ist schon **Geld eingegangen** (Anzahlung oder Rechnung), stehen die Beträge im Fenster. Sie werden nicht automatisch zurückgezahlt oder verrechnet: Eine Rückzahlung erfassen Sie bei den [Zahlungen](#zahlungen) des Belegs. Eine Stornogebühr stellen Sie unter Belege mit **Rechnung ohne Fahrt**.
 - Sie geben an, **wann** abgesagt wurde, und den **Grund**.
 
 Die Reise und alle Belege bleiben erhalten. Die Reise steht danach unter **Abgesagt**. Strecken lassen sich nicht mehr ändern, und Angebot, Auftragsbestätigung und Anzahlungsrechnung lassen sich nicht mehr erstellen oder festschreiben. Rechnungen und Stornorechnungen bleiben möglich.
 
 **Absage zurücknehmen:** Die Taste steht oben rechts auf der abgesagten Reise. Die Fahrtaufträge gelten dann wieder wie vorher (informieren Sie die Fahrer erneut). Eine abgeschlossene Reise lässt sich nicht absagen.
 
-## Mehrere Strecken und Fahrzeugtypen {#mehrere-strecken}
+## Mehrere Fahrten in einer Reise {#mehrere-strecken}
 
-Dieser Abschnitt gilt für Reisen. Eine **einzelne Fahrt** aus [Neue Fahrt](/hilfe/fahrten#neue-fahrt) hat keine weiteren Strecken. Fährt sie nach Strecke, hat jeder Bus seine eigene, siehe [Fahrt nach Strecke](/hilfe/fahrten#nach-strecke).
+Eine **einzelne Fahrt** aus [Neue Fahrt](/hilfe/fahrten#neue-fahrt) bleibt allein. Gehören mehrere Fahrten zusammen, zum Beispiel Hin- und Rückfahrt und ein Ausflug, legen Sie eine **Reise** an und sammeln sie dort. Wie das geht, steht unter [Reise: Fahrten sammeln](/hilfe/fahrten#reise-sammeln).
 
-Eine Reise besteht oft aus mehreren Strecken: Hinfahrt, Fahrten vor Ort, Rückfahrt. Auf einer Strecke fahren manchmal verschiedene Busse (zum Beispiel ein Doppeldecker und ein Kleinbus nach Wien). Beides planen Sie **auf der Reise**, Schritt für Schritt, und erstellen danach das Angebot:
+Im Beleg hat jede Fahrt eine eigene Gruppe mit ihrem Festpreis oder ihren Kilometern. Ein Ausflug mit dem Bus der Hin- und Rückfahrt hat keine eigene Position, er steht bei ihr dabei.
 
-1. Klicken Sie in der Liste **Reisen** bei Ihrer Reise auf **Weitere Strecke** (die erste planen Sie mit **Strecke hinzufügen** in der Spalte **Nächster Schritt**). Oder öffnen Sie die Reise mit einem Klick auf die Zeile, dort steht die Taste oben rechts. Die Streckenplanung öffnet sich. Ist die Fahrt vorbei, schon rückerfasst oder gibt es eine Rechnung, fehlt die Taste, siehe [Wann sich Strecken nicht mehr ändern lassen](#strecken-gesperrt).
-   Steht schon eine Strecke in der Reise, die **noch nicht geplant** ist, fragt {{app}} zuerst nach: **Diese Strecke planen** (ein von Hand eingetragener Preis bleibt) oder **Weitere Strecke** für eine zusätzliche Fahrt mit eigenem Preis. Die zusätzliche Strecke fahren dieselben Busse, es entstehen keine weiteren Fahrtaufträge. Mehr Busse als bisher bekommen einen eigenen Fahrtauftrag.
-2. Wählen Sie oben die **Art**: Hinfahrt, Fahrt vor Ort oder Rückfahrt (vorgeschlagen wird die passende nächste).
-3. Legen Sie fest, **woher die Strecke kommt**:
-   - **Route berechnen:** Orte eingeben, **Strecke berechnen**. Bei der Rückfahrt sind Von und Nach schon mit den vertauschten Orten der Hinfahrt belegt.
-   - **Vorlage laden:** eine gespeicherte Tour aus dem Archiv übernehmen.
-   - **Ohne Route:** bei **Werte für den Preis** Kilometer, Fahrzeit und Tage selbst eintragen. Siehe [Fahrt vor Ort](#fahrt-vor-ort).
-4. Tragen Sie unter der Route **Datum der Fahrt** und **Abfahrt** ein (freiwillig). Prüfen Sie bei **Angaben zur Strecke** die Bezeichnung (mit Datum rechnet {{app}} die Zuschläge für Wochenende und Feiertag), **Zuschlag** (freiwillig) und die **Fahrzeuge**: Typ und Anzahl, vorgeschlagen sind die der ersten Strecke. Mit **Weiteren Fahrzeugtyp** kommt eine Zeile dazu. Jeder Typ erscheint nur einmal.
-5. Klicken Sie **Speichern**. Sie sind wieder auf der Reise und fügen dort die nächste Strecke hinzu.
-
-Jede Strecke **merkt sich ihre Tour selbst**. Spätere Änderungen an der Tour im Archiv ändern die Strecke nicht.
+- **Festpreis:** Ändern Sie den Preis im Entwurf des Belegs oder an der Fahrt, beides ist dasselbe.
+- **Nach Strecke:** Jeder Bus hat eine eigene Zeile und seine eigene Strecke. Fahren mehrere dieselbe, nehmen Sie **Auf weiteren Bus kopieren**.
+- Jede Strecke **merkt sich ihre Tour selbst**. Spätere Änderungen an der Vorlage im Tour-Archiv ändern sie nicht.
 
 ### Wann sich Strecken nicht mehr ändern lassen {#strecken-gesperrt}
 
@@ -257,7 +249,7 @@ Der Kunde will einen Bus mehr, einen anderen Tag oder ein anderes Ziel? Was Sie 
 **Stornieren und neu:** Was der Kunde zugesagt hat, steht fest: Ort, Ziel, Tag, Busse und Preis. Die Taste finden Sie auf der Reise und oben rechts im Auftrag.
 
 1. Sie geben den **Grund** an und sehen, welche Fahrtaufträge wegfallen. **Busse und Fahrer sind sofort frei.** Hat ein Fahrer seinen Auftrag schon, sagen Sie ihm Bescheid.
-2. Der neue Entwurf öffnet sich. Ändern Sie, was sich geändert hat.
+2. Der neue Entwurf öffnet sich. Ändern Sie, was sich geändert hat, die Fahrten einer Reise auf der Reise.
 3. Schreiben Sie ihn fest und schicken Sie ihn dem Kunden. Darauf steht, welchen Auftrag er ersetzt.
 4. Es entstehen neue Fahrtaufträge. Tragen Sie Uhrzeiten, Bus und Fahrer neu ein.
 
@@ -266,18 +258,14 @@ Der Kunde will einen Bus mehr, einen anderen Tag oder ein anderes Ziel? Was Sie 
 - Nicht nötig ist das für **Uhrzeiten, Bus, Fahrer, Ansprechpartner und Hinweise**. Die ändern Sie direkt im [Fahrtauftrag](/hilfe/fahrten#fahrtauftrag).
 - Stornierte und ersetzte Belege bleiben lesbar und nennen oben ihren Nachfolger.
 
-### Fahrt vor Ort {#fahrt-vor-ort}
-
-Am Reiseziel bieten Sie oft noch eine Fahrt an, zum Beispiel einen Ausflug. Dafür brauchen Sie **keine Tour** im Archiv:
+### Ausflug vor Ort {#fahrt-vor-ort}
 
 **Beispiel:** Die Reise fährt von Mietingen nach Villach. Dort bieten Sie einen Ausflug zum Ossiacher See an.
 
-1. Die Reise mit einem Klick auf die Zeile öffnen.
-2. **Weitere Strecke** klicken. Geht die Fahrt schon hin und zurück, ist die Art **Fahrt vor Ort** vorgewählt, sonst wählen Sie sie oben aus. Der Ausflug steht danach vor der Rückfahrt.
-3. Ohne Orte einzugeben, eintragen: Bezeichnung „Ausflug Ossiacher See“, **60** Kilometer, Fahrzeit **2** Std. **30** Minuten, **1** Tag, den Fahrzeugtyp.
-4. **Speichern** klicken, danach auf der Reise **Angebot aktualisieren**.
-
-{{app}} legt die Positionen mit Ihren Preisen an, wie bei einer Tour. Eine **Leerfahrt** wird nicht berechnet, denn der Bus ist schon vor Ort. Im Beleg, in der Reise und im PDF steht „Fahrt vor Ort: Ausflug Ossiacher See“ mit Kilometern, Fahrzeit und Tagen. Brauchen Sie die genaue Route mit Halten im Beleg, geben Sie die Orte ein und berechnen die Strecke.
+1. Öffnen Sie die Reise und klicken Sie auf **Fahrt hinzufügen**. **Ausflug vor Ort** ist vorgewählt, der Abholort ist das Ziel der Reise.
+2. Tragen Sie Ziel, Tag und Bus ein. Fährt „Bus 1“, der die Gäste auch hinbringt, wird der Ausflug mit der Hin- und Rückfahrt abgerechnet. Sonst wählen Sie Festpreis oder nach Strecke.
+3. Nach Strecke planen Sie den Weg. Oder Sie tragen ohne Orte nur **Kilometer** und **Fahrzeit** ein.
+4. Gibt es schon ein Angebot, klicken Sie danach auf **Angebot aktualisieren**.
 
 ## Fahrtbeschreibung {#fahrtbeschreibung}
 
@@ -319,7 +307,7 @@ Mit **Drucken** (im Beleg oben rechts und als Druckersymbol in der Liste) wird d
 
 Zu jeder **festgeschriebenen Rechnung** und **Anzahlungsrechnung** gehört der Zahlstand. Im festgeschriebenen Beleg steht dafür oben der Abschnitt **Zahlungen**; in der Liste zeigt die Spalte **Stand** unter „Festgeschrieben“, ob der Beleg bezahlt, teilweise bezahlt, offen oder überfällig ist, ein Guthaben ausweist oder (bei einer Anzahlung) mit einer Rechnung erledigt ist.
 
-- **Zahlung erfassen:** **Zahlung erfassen**, dann Datum, Betrag, Zahlungsart und Verwendungszweck eintragen. Der Betrag ist mit dem offenen Betrag vorbelegt. Mehr als der offene Betrag lässt sich nicht buchen, ein Datum in der Zukunft auch nicht. Ist der Beleg vollständig bezahlt, steht er auf **Bezahlt**.
+- **Zahlung erfassen:** **Zahlung erfassen**, dann Datum, Betrag, Zahlungsart und Verwendungszweck eintragen und **Zahlung speichern**. Der Betrag ist mit dem offenen Betrag vorbelegt. Mehr als der offene Betrag lässt sich nicht buchen, ein Datum in der Zukunft auch nicht. Ist der Beleg vollständig bezahlt, steht er auf **Bezahlt**.
 - **Teilzahlungen** sind möglich: Der Beleg steht dann auf **Teilweise bezahlt**, der Rest bleibt offen.
 - **Rückzahlung:** Wählen Sie bei **Art** „Rückzahlung“, wenn Sie Geld zurückgeben (Kulanz, Storno). Ist der Beleg ganz bezahlt oder storniert, heißt die Taste gleich **Rückzahlung erfassen**. Ist nichts zu buchen, fehlt sie. Es lässt sich nie mehr zurückzahlen, als bezahlt wurde, bei einer Rechnung mit [Guthaben](#guthaben) zusätzlich das Guthaben. Bei einem stornierten Beleg sind nur noch Rückzahlungen möglich.
 - **Überfällig** heißt: Es ist noch etwas offen und das Fälligkeitsdatum liegt vor heute.
@@ -345,7 +333,7 @@ Für Kunden mit dem Kennzeichen **E-Rechnung statt PDF** ([Kunde](/hilfe/kunden#
 - **Prüfung der Datei:** {{app}} prüft die erzeugte XML gegen das Schema der Norm. Die fachlichen Regeln der Rechnungsportale (zum Beispiel des Bundes) prüft ein eigenes Werkzeug, der KoSIT-Validator. Prüfen Sie eine erste Beispieldatei damit, bevor Sie sie an einen Kunden schicken.
 - **Wer darf:** Alle, die Belege sehen (Administrator, Disponent, Buchhaltung). Festschreiben dürfen Administrator und Buchhaltung.
 
-- **ZUGFeRD:** Die Taste **PDF mit Daten herunterladen (ZUGFeRD)** liefert das archivierte Beleg-PDF mit der eingebetteten XRechnung, also eine Datei, die ein Mensch lesen und ein Programm einlesen kann. Sie wird bei jedem Abruf aus dem archivierten PDF und der archivierten XML zusammengesetzt, beide nach Prüfsumme. Nutzen Sie sie für Empfänger, die ein lesbares PDF mit Daten wünschen. Für Behörden und Rechnungsportale ist die reine **XML** der sichere Weg.
+- **ZUGFeRD:** Die Taste **PDF herunterladen (ZUGFeRD)** liefert das archivierte Beleg-PDF mit der eingebetteten XRechnung, also eine Datei, die ein Mensch lesen und ein Programm einlesen kann. Sie wird bei jedem Abruf aus dem archivierten PDF und der archivierten XML zusammengesetzt, beide nach Prüfsumme. Nutzen Sie sie für Empfänger, die ein lesbares PDF mit Daten wünschen. Für Behörden und Rechnungsportale ist die reine **XML** der sichere Weg.
 
 - **Anlage:** Bei der [Monatsrechnung](#monatsrechnung) steckt die Fahrtenliste als PDF mit in der XML.
 
@@ -477,9 +465,9 @@ Festschreiben lässt sich die Rechnung erst, wenn die Anzahlung geklärt ist. De
 | Stand der Anzahlung | Was tun |
 |---|---|
 | voll bezahlt | nichts, sie wird abgezogen |
-| nicht bezahlt | **Geld ist da: Zahlung buchen** oder **Geld kommt nicht: Anzahlung stornieren** |
-| teilweise bezahlt | **Ja, nur … abziehen** (Administrator und Buchhaltung) oder **Weitere Zahlung buchen** |
-| storniert, Geld schon da | blaues Feld **Rückzahlung buchen**: Die Rechnung zieht dieses Geld nicht ab, bis zur Rückzahlung bleibt es als Erinnerung stehen (das Festschreiben wird nicht gesperrt) |
+| nicht bezahlt | **Geld ist da: Zahlung erfassen** oder **Geld kommt nicht: Anzahlung stornieren** |
+| teilweise bezahlt | **Ja, nur … abziehen** (Administrator und Buchhaltung) oder **Weitere Zahlung erfassen** |
+| storniert, Geld schon da | blaues Feld **Rückzahlung erfassen**: Die Rechnung zieht dieses Geld nicht ab, bis zur Rückzahlung bleibt es als Erinnerung stehen (das Festschreiben wird nicht gesperrt) |
 | noch Entwurf | **Anzahlungsrechnung öffnen**, dann festschreiben oder löschen |
 | storniert | nichts, sie zählt nicht |
 

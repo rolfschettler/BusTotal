@@ -114,9 +114,9 @@ Der Reiter **Preise** legt fest, wie die Software beim [Angebot aus der Strecken
 
 - **Preis je km:** wird mit den Kilometern der Tour multipliziert.
 - **Leerfahrt (%):** Zu diesem Anteil werden Leerkilometer (Anfahrt und Rückfahrt zum Betriebshof) berechnet. 100 heißt: voll, 0: gar nicht.
-- **Stundensatz:** je Stunde Lenkzeit laut Planung.
-- **Tagespauschale:** je Einsatztag.
-- **Übernachtung:** je Nacht des Fahrers (Einsatztage minus eins).
+- **Stundensatz:** je Stunde Lenkzeit laut Planung und je Fahrer.
+- **Tagespauschale:** je Bus und Tag von der Abfahrt bis zur Rückkehr, auch bei zwei Fahrern nur einmal. Tage, an denen der Bus am Ziel steht, zählen mit. Auch die Wartezeit des Fahrers am Ziel ist damit abgegolten. Wollen Sie sie extra berechnen, fügen Sie im Angebot mit **Position hinzufügen** eine eigene Position ein.
+- **Übernachtung:** je Nacht und Fahrer (Nächte = Tage minus eins).
 - **Mindestpreis:** Liegt die Summe darunter, kommt eine Position „Mindestpreis-Ausgleich“ dazu.
 - **Steuersatz je Fahrtart:** siehe unten.
 

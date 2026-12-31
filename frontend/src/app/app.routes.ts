@@ -123,6 +123,22 @@ export const routes: Routes = [
             loadComponent: () => import('./pages/journeys/journey-new.component').then((m) => m.JourneyNewComponent),
           },
           {
+            // Fahrt zur Reise hinzufügen: nur Admin und Disponent
+            path: ':id/fahrt',
+            canDeactivate: [unsavedGuard],
+            canActivate: [roleGuard('admin', 'disponent')],
+            data: { help: 'fahrten#reise-sammeln' },
+            loadComponent: () => import('./pages/journeys/ride-form.component').then((m) => m.RideFormComponent),
+          },
+          {
+            // Fahrt mit Festpreis ändern: nur Admin und Disponent
+            path: ':id/fahrt/:section',
+            canDeactivate: [unsavedGuard],
+            canActivate: [roleGuard('admin', 'disponent')],
+            data: { help: 'fahrten#reise-sammeln' },
+            loadComponent: () => import('./pages/journeys/ride-form.component').then((m) => m.RideFormComponent),
+          },
+          {
             path: ':id',
             data: { help: 'belege#reisen' },
             loadComponent: () => import('./pages/journeys/journey-detail.component').then((m) => m.JourneyDetailComponent),

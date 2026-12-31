@@ -234,7 +234,7 @@
           </form>
         } @else if (board()!.drivers) {
           <form [formGroup]="form" (ngSubmit)="save()" [(appFormErrors)]="fieldErrors" novalidate>
-            @if (t.legs.length > 1) { <p>Bus und Fahrer gelten für alle {{ t.legs.length }} Strecken. Fährt ein anderer Bus oder Fahrer einen Teil davon, trennen Sie ihn im Fahrtauftrag ab.</p> }
+            @if (t.legs.length > 1) { <p>Bus und Fahrer gelten für alle {{ t.legs.length }} Strecken.</p> }
             @if (t.external_company) {
               <p>Fremdunternehmer: {{ t.external_company }}</p>
             } @else {

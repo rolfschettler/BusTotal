@@ -81,7 +81,7 @@ class DocumentService
         }
         $sections = JourneySection::where('journey_id', $document->journey_id)->get();
 
-        return $sections->count() === 1 && $sections[0]->isByHand() ? $sections[0] : null;
+        return $sections->count() === 1 && $sections[0]->isByHand() && ! $sections[0]->isCollected() ? $sections[0] : null;
     }
 
     /**
@@ -91,11 +91,10 @@ class DocumentService
      */
     public function agreedPriceMode(Document $document): ?string
     {
-        return match ($document->journey_id === null ? null : JourneySection::withTrashed()->where('journey_id', $document->journey_id)->whereNotNull('pricing')->value('pricing')) {
-            'fest' => 'fest',
-            'strecke' => 'km',
-            default => null,
-        };
+        $kinds = $document->journey_id === null ? collect() : JourneySection::withTrashed()->where('journey_id', $document->journey_id)->whereNotNull('pricing')->pluck('pricing');
+
+        // Eine Reise kann beides enthalten: Nach Kilometern gehen dann nur ihre Fahrten nach Strecke (TripBillingService)
+        return $kinds->isEmpty() ? null : ($kinds->contains('strecke') ? 'km' : 'fest');
     }
 
     /** So steht die Zahl der Busse in der Position */
@@ -110,7 +109,7 @@ class DocumentService
         $before = [$section->destination, (int) ($section->vehicles()->first()?->vehicle_count ?? 1)];
         $this->journeys->updateFixedPrice($section, Arr::only($data, self::TRIP));
         $after = [$section->destination, (int) ($section->vehicles()->first()?->vehicle_count ?? 1)];
-        $title = fn (array $t) => mb_substr("Fahrt nach {$t[0]}", 0, 150);
+        $title = fn (array $t) => JourneyService::tripTitle((string) $t[0]);
         if (($data['subject'] ?? null) === $title($before) && filled($after[0])) {
             $data['subject'] = $title($after);
         }
@@ -129,6 +128,11 @@ class DocumentService
     {
         return DB::transaction(function () use ($document, $data, $lines) {
             $document = $this->lockDraft($document);
+            $collection = in_array($document->type, self::CARRIES_JOURNEY, true) && Journey::find($document->journey_id)?->isCollection();
+            if ($collection) {
+                // Die Reisetage stehen an den Fahrten
+                $data = Arr::except($data, ['service_date_from', 'service_date_to']);
+            }
             $section = $this->byHandSection($document);
             if ($section?->isFixedPrice()) {
                 $this->updateTrip($section, $data, $lines);
@@ -141,11 +145,34 @@ class DocumentService
             $toChanged = $document->isDirty('service_date_to');
             $document->save();
             $this->replaceLines($document, $this->honestTexts($document, $lines));
+            if ($collection) {
+                $this->takeFixedPrices($document);
+            }
             // Kunde und Fahrtdatum des ersten Belegs gelten auch für die Reise und ihre Strecken.
             $this->journeys->syncFromDraft($document, $fromChanged, $toChanged);
 
             return $document->fresh(['lines', 'customer']);
         });
+    }
+
+    /** Der Festpreis einer Fahrt steht an einer Stelle: Im Beleg geändert, gilt er auch auf der Reise. */
+    private function takeFixedPrices(Document $document): void
+    {
+        $quotes = app(QuoteService::class);
+        $signatures = $document->section_signatures ?? [];
+        foreach ($document->lines()->get()->whereNotNull('journey_section_id')->groupBy('journey_section_id') as $id => $lines) {
+            $section = JourneySection::find($id);
+            $price = round($lines->sum(fn ($l) => (float) $l->quantity * (float) $l->unit_price), 2);
+            if (! $section?->isFixedPrice() || $section->isIncluded() || $price <= 0 || $price === $section->price) {
+                continue;
+            }
+            $current = ($signatures[$id] ?? null) === $quotes->signature($section);
+            $section->update(['price' => $price]);
+            if ($current) {
+                $signatures[$id] = $quotes->signature($section);
+            }
+        }
+        $document->forceFill(['section_signatures' => $signatures])->save();
     }
 
     /** Nach einer Änderung von Hand: Angaben zur Berechnung, die nicht mehr zum Betrag passen, entfallen (LineTexts). */
@@ -208,10 +235,12 @@ class DocumentService
                 $errors[] = "Zu dieser Reise gilt schon der Auftrag {$valid->number}. Soll sich etwas ändern, nehmen Sie dort „Stornieren und neu“ und löschen diesen Entwurf.";
             }
             // Ein Bus, dessen Strecke nicht im Beleg steht, bekäme keinen Fahrtauftrag oder den falschen Preis
-            if (in_array($document->type, self::CARRIES_JOURNEY, true) && $this->agreedPriceMode($document) === 'km') {
+            if (in_array($document->type, self::CARRIES_JOURNEY, true) && ($this->agreedPriceMode($document) === 'km' || Journey::find($document->journey_id)?->isCollection())) {
                 $planner = app(JourneyPlanner::class);
                 $states = array_column($planner->status(Journey::findOrFail($document->journey_id))['sections'], 'state');
-                if (array_diff($states, ['aktuell']) !== []) {
+                if (in_array('ohne_preis', $states, true)) {
+                    $errors[] = 'Auf der Reise fehlt bei einer Fahrt noch die geplante Strecke oder der Preis. Bitte dort ergänzen und danach „'.($document->type === DocumentType::Angebot ? 'Angebot' : 'Auftrag').' aktualisieren“.';
+                } elseif (array_diff($states, ['aktuell']) !== []) {
                     $errors[] = 'Die Strecken haben sich geändert, die Positionen passen nicht mehr dazu. Bitte zuerst auf der Reise „'.($document->type === DocumentType::Angebot ? 'Angebot' : 'Auftrag').' aktualisieren“.';
                 }
             }
@@ -909,8 +938,8 @@ class DocumentService
 
         return array_map(fn (array $a) => match ($a['state']) {
             'entwurf' => 'Zu diesem Auftrag gibt es noch eine Anzahlungsrechnung als Entwurf. Bitte diese festschreiben oder löschen.',
-            'offen' => "Die Anzahlungsrechnung {$a['number']} ({$euro($a['billed'])}) ist noch nicht bezahlt. Bitte die Zahlung buchen oder die Anzahlungsrechnung stornieren.",
-            default => "Von der Anzahlungsrechnung {$a['number']} sind erst {$euro($a['paid'])} von {$euro($a['billed'])} bezahlt. Bitte den Rest buchen oder „Nur den bezahlten Betrag abziehen“ ankreuzen.",
+            'offen' => "Die Anzahlungsrechnung {$a['number']} ({$euro($a['billed'])}) ist noch nicht bezahlt. Bitte die Zahlung erfassen oder die Anzahlungsrechnung stornieren.",
+            default => "Von der Anzahlungsrechnung {$a['number']} sind erst {$euro($a['paid'])} von {$euro($a['billed'])} bezahlt. Bitte den Rest erfassen oder „Nur den bezahlten Betrag abziehen“ ankreuzen.",
         }, array_values(array_filter($this->advances->open($document), fn (array $a) => ! $acceptPartial || $a['state'] !== 'teilweise')));
     }
 

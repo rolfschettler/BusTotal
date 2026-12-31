@@ -17,7 +17,7 @@ describe('Zahlungen: nur buchen, was möglich ist', () => {
     await p.click('Zahlung erfassen');
     expect(kinds(p)).toEqual(['Zahlungseingang']);
     expect(p.field('#pay_amount').value).toBe('600');
-    await p.click('Buchen');
+    await p.click('Zahlung speichern');
     expect(await p.answer('POST', '/api/documents/d1/payments', {})).toEqual(jasmine.objectContaining({ kind: 'eingang', amount: 600 }));
   });
 
@@ -33,7 +33,7 @@ describe('Zahlungen: nur buchen, was möglich ist', () => {
     const p = await open({ paid: '600.00', open: '0.00', state: 'bezahlt' });
     await p.click('Rückzahlung erfassen');
     expect(kinds(p)).toEqual(['Rückzahlung']);
-    await p.click('Buchen');
+    await p.click('Rückzahlung speichern');
     expect((await p.answer('POST', '/api/documents/d1/payments', {})).kind).toBe('rueckzahlung');
   });
 

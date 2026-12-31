@@ -66,7 +66,7 @@ describe('Streckenplanung bedienen', () => {
     await p.answer('GET', '/api/journeys/j1/sections/s1', {
       journey: { id: 'j1', title: 'Fahrt nach Salzburg' }, id: 's1', kind: 'hinfahrt', kind_label: 'Hin und zurück', title: 'Fahrt nach Salzburg', pickup_place: 'Ulm', destination: 'Salzburg',
       start_on: '2027-02-10', surcharge_percent: 0, vehicles: [{ type: 'reisebus', count: 1 }], figures: { loaded_km: 0, empty_km: 0, drive_s: 0, days: 1 }, tour: null, plan: null, locked: null, frozen_by: null,
-      one_way: false, by_route: { bus_no: 2, abroad: true },
+      one_way: false, by_route: { bus_no: 2, abroad: true, drivers: 1, included: false },
       order: { number: null, type: null, date_from: '2027-02-10', date_to: '2027-02-10', by_hand: false, date_fixed: false, locked: false, return_expected: true, depot_time: null, customer_time: null },
     });
     expect(p.text()).toContain('Sie planen die Strecke für Bus 2: Fahrt nach Salzburg.');
@@ -74,6 +74,9 @@ describe('Streckenplanung bedienen', () => {
     expect((p.field('#roundTrip') as HTMLInputElement).checked).toBeTrue();
     expect((p.field('#secAbroad') as HTMLInputElement).checked).toBeTrue();
     expect(p.root.querySelector('#secCount0')).toBeNull();
+    // Zwei Fahrer: Die Angabe geht mit in den Preis
+    await p.type('#secDrivers', '2');
+    expect(p.fixture.componentInstance.section()!.body().drivers).toBe(2);
 
     // Strg+S, solange der Cursor noch im Feld steht: Die getippten Kilometer gehen mit
     p.field('#valKm').focus();

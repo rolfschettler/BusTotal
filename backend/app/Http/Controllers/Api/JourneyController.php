@@ -244,6 +244,7 @@ class JourneyController extends Controller
             'trip_kind' => ['nullable', Rule::enum(TripKind::class)],
             'one_way' => ['sometimes', 'boolean'],
             'abroad' => ['sometimes', 'boolean'],
+            'drivers' => ['sometimes', 'integer', 'min:1', 'max:2'],
             ...$this->figureRules($minKm),
         ] + $this->sectionRules(vehiclesRequired: false), $this->sectionMessages());
 
@@ -254,7 +255,7 @@ class JourneyController extends Controller
         if (array_key_exists('start_on', $data)) {
             $changes['start_on'] = $data['start_on'];
         }
-        $changes += array_intersect_key($data, array_flip(['pickup_place', 'destination', 'one_way', 'abroad']));
+        $changes += array_intersect_key($data, array_flip(['pickup_place', 'destination', 'one_way', 'abroad', 'drivers']));
         if (array_key_exists('surcharge_percent', $data)) {
             $changes['surcharge_percent'] = (float) ($data['surcharge_percent'] ?? 0);
         }

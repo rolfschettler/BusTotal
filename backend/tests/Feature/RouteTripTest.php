@@ -201,6 +201,9 @@ class RouteTripTest extends TestCase
         $this->report($trip, 1400, ['borders' => [['country' => 'Österreich', 'km_in' => 1100, 'km_out' => 1190, 'source' => 'fahrer']]])->assertOk();
         $invoice = $this->invoice($order);
         // Ein Viertel der 360 km mit Gästen liegt im Ausland, die Rechnung ist schon aufgeteilt
+        $texts = Document::findOrFail($invoice)->lines->pluck('description', 'title');
+        $this->assertStringStartsWith('Anteil Inland: 270 von 360 km mit Fahrgästen, aus ', $texts['Fahrstrecke (Inland)']);
+        $this->assertStringStartsWith('Anteil Ausland: 90 von 360 km mit Fahrgästen, aus ', $texts['Fahrstrecke (Ausland)']);
         $this->postJson("/api/documents/$invoice/finalize")->assertOk()->assertJsonPath('net_total', '760.00')->assertJsonPath('gross_total', '868.30');
     }
 
@@ -284,6 +287,17 @@ class RouteTripTest extends TestCase
         $this->confirm($journey);
         $trip = TripOrder::sole();
         $this->assertSame(['2027-02-10', '2027-02-12'], [$trip->date_from->toDateString(), $trip->date_to->toDateString()]);
+    }
+
+    public function test_standtage_am_ziel_zaehlen_bei_tagespauschale_und_uebernachtung(): void
+    {
+        PricingSetting::current()->update(['day_rate' => 95, 'overnight_rate' => 60]);
+        $journey = $this->start(['date_to' => '2027-02-12']);
+        // Hinfahrt am 10., der Bus steht am 11., Rückfahrt am 12.: gefahren wird an zwei Tagen, unterwegs ist er drei
+        $this->plan($journey, 1, tour: ['elapsed_s' => 2 * 86400 + 36000, 'days' => 2])->assertOk();
+        $this->postJson("/api/journeys/$journey/quote")->assertSuccessful();
+        $lines = Document::sole()->lines->pluck('quantity', 'title');
+        $this->assertSame([3.0, 2.0], [(float) $lines['Tagespauschale'], (float) $lines['Übernachtung Fahrer']]);
     }
 
     public function test_ohne_preis_je_kilometer_gibt_es_keinen_auftrag(): void

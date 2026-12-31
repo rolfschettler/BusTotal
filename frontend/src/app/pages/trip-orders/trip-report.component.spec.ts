@@ -19,7 +19,7 @@ function data(report: Partial<TripReportData['report']> = {}, order: Partial<Tri
       missing_fields: { 'legs.0.times.0.km': 'Bitte den km-Stand am Anfang eintragen.', 'legs.0.times.3.km': 'Bitte den km-Stand am Ende eintragen.' },
       warnings: [], ...report,
     },
-    choices: { categories: [{ value: 'maut', label: 'Maut', travel_service: false }, { value: 'hotel', label: 'Hotel', travel_service: true }], default_tax_rate: 19, tax_rates: [19, 7, 0] },
+    choices: { categories: [{ value: 'maut', label: 'Maut', travel_service: false, charge_customer: true }, { value: 'hotel', label: 'Hotel', travel_service: true, charge_customer: true }, { value: 'treibstoff', label: 'Treibstoff', travel_service: false, charge_customer: false }], default_tax_rate: 19, tax_rates: [19, 7, 0] },
   };
 }
 
@@ -181,6 +181,19 @@ describe('Rückerfassung bedienen', () => {
     await p.answer('PUT', URL, { message: 'Bitte bei jedem Grenzübertritt das Land angeben.', errors: { 'borders.0.country': ['Bitte bei jedem Grenzübertritt das Land angeben.'] } }, 422);
     expect(p.red()).toEqual(['country_1']);
     expect(p.field('#km_in_1').value).toBe('1200');
+  });
+
+  it('Kosten unterwegs: Weiterberechnen ist vorgewählt, bei Treibstoff nicht, eine leere Zeile wird nicht gespeichert', async () => {
+    const p = await open(data(complete));
+    const charged = (i: number) => p.root.querySelector<HTMLInputElement>(`#charge_${i}`)!.checked;
+    for (let i = 0; i < 3; i++) await p.click('Kosten');
+    await p.type('#cost_amount_0', '12');
+    await p.type('#category_1', 'treibstoff');
+    await p.type('#cost_amount_1', '80');
+    expect([charged(0), charged(1), charged(2)]).toEqual([true, false, true]);
+    await p.saveKey();
+    const sent = await p.answer('PUT', URL, data(complete)) as { costs: { category: string; charge_customer: boolean }[] };
+    expect(sent.costs.map((c) => [c.category, c.charge_customer])).toEqual([['maut', true], ['treibstoff', false]]);
   });
 
   it('Verwerfen stellt den gespeicherten Stand her', async () => {

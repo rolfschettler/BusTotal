@@ -94,6 +94,8 @@ export interface TripReportData {
     editable: boolean;
     /** was für „erledigt“ noch fehlt */
     missing: string[];
+    /** Ausflug mit dem Bus einer Hin- und Rückfahrt: Erfasst wird in deren Auftrag */
+    main_order?: { id: string; number: string | null; title: string } | null;
     /** die leeren Pflichtfelder: Name im Formular („legs.0.times.0.km“) und Text am Feld */
     missing_fields: Record<string, string>;
     /** Der letzte Fahrttag ist erreicht: Was fehlt, ist ein Fehler */
@@ -101,7 +103,7 @@ export interface TripReportData {
     warnings: string[];
   };
   choices: {
-    categories: { value: string; label: string; travel_service: boolean }[];
+    categories: { value: string; label: string; travel_service: boolean; charge_customer: boolean }[];
     default_tax_rate: number;
     tax_rates: number[];
   };

@@ -19,7 +19,7 @@
         $seller['street'] ?? '',
         trim(($seller['postal_code'] ?? '').' '.($seller['city'] ?? '')),
     ])->filter()->implode(' · ');
-    $notes = $lines->filter(fn ($l) => filled($l->tax_note))->values();
+    $notes = $lines->filter(fn ($l) => filled($l->tax_note))->groupBy('tax_note');
     $deductions = $doc->deductions ?? [];
     // Schlussrechnung, bei der mehr angezahlt als berechnet ist
     // Unterwegs bar Gezahltes mindert, was noch zu zahlen ist
@@ -35,9 +35,11 @@
     $hasPay = $type === DocumentType::Gutschrift || ($isInvoice && $doc->due_date);
     $hasClosing = filled($doc->footer_text);
     $priceNote = in_array($type, [DocumentType::Angebot, DocumentType::Auftragsbestaetigung], true)
-        ? ($doc->price_mode === 'km'
+        ? ($doc->mixesPrices()
+            ? 'Pauschale Positionen sind Festpreise. Positionen nach Kilometern beruhen auf der geplanten Strecke: Mehr oder weniger gefahrene Kilometer werden zum genannten Kilometerpreis berechnet. Zusätzliche Leistungen unterwegs berechnen wir gesondert.'
+            : ($doc->price_mode === 'km'
             ? 'Abrechnung nach gefahrenen Kilometern: Der Preis beruht auf der geplanten Strecke. Mehr oder weniger gefahrene Kilometer werden zum genannten Kilometerpreis berechnet. Zusätzliche Leistungen unterwegs berechnen wir gesondert.'
-            : 'Der genannte Preis ist ein Festpreis. Zusätzliche Leistungen unterwegs berechnen wir gesondert.')
+            : 'Der genannte Preis ist ein Festpreis. Zusätzliche Leistungen unterwegs berechnen wir gesondert.'))
         : null;
     $hasTripList = $tripList !== [];
     $hasClosingParts = $hasTripList || $priceNote || $hasNotes || $hasPay || $hasClosing;
@@ -198,7 +200,7 @@
                 </td>
                 <td class="right">{{ $qty($line->quantity) }} {{ $line->unit }}</td>
                 <td class="right">{{ $money($line->unit_price) }}</td>
-                <td class="right">{{ $pct($line->tax_rate) }} %@if (filled($line->tax_note)) <sup>{{ $notes->search(fn ($n) => $n->id === $line->id) + 1 }}</sup>@endif</td>
+                <td class="right">{{ $pct($line->tax_rate) }} %@if (filled($line->tax_note)) <sup>{{ $notes->keys()->search($line->tax_note) + 1 }}</sup>@endif</td>
                 <td class="right">{{ $money($line->net_amount) }}</td>
             </tr>
         @endforeach
@@ -242,11 +244,13 @@
                 $buses = collect($sec['vehicles'] ?? [])->map(fn ($v) => empty($v['label'])
                     ? (($v['count'] ?? 1) > 1 ? $v['count'].' Busse' : '1 Bus') : (($v['count'] ?? 1) > 1 ? $v['count'].' × ' : '').$v['label'])->implode(', ');
                 // Ohne Route: Abholort und Ziel, wie sie eingetragen sind
+                $day = fn (?string $d) => $d ? \Illuminate\Support\Carbon::parse($d)->format('d.m.Y') : '';
+                $when = $day($sec['date_from'] ?? null).(($sec['date_to'] ?? null) !== ($sec['date_from'] ?? null) && ! empty($sec['date_to']) ? ' – '.$day($sec['date_to']) : '');
                 $places = implode(' · ', array_filter([filled($sec['pickup_place'] ?? null) ? 'Abholort: '.$sec['pickup_place'] : '', filled($sec['destination'] ?? null) ? 'Ziel: '.$sec['destination'] : '']));
                 if ($t) {
                     $stopText = collect($t['stops'])->map(fn ($st) => $st['label'].(($st['dwell_minutes'] ?? 0) > 0 ? ' ('.$dur($st['dwell_minutes'] * 60).')' : ''))->implode(' → ').(! empty($t['round_trip']) ? ' → zurück zum Start' : '');
                     $emptyText = $t['empty_km'] > 0 ? ', '.$km($t['empty_km']).' Leerfahrt' : '';
-                    $figures = $km($t['loaded_km']).' mit Fahrgästen'.$emptyText.' · Lenkzeit '.$dur($t['drive_s']).' · '.$t['days'].($t['days'] == 1 ? ' Tag' : ' Tage');
+                    $figures = $km($t['loaded_km']).' mit Fahrgästen'.$emptyText.' · Lenkzeit '.$dur($t['drive_s']).' · '.$t['days'].($t['days'] == 1 ? ' Fahrtag' : ' Fahrtage');
                 }
             @endphp
             {{-- Fahrtbeschreibung: Stand beim Festschreiben, aus dem Beleg, nie aus dem Tour-Archiv. Die Überschrift gehört zum ersten Abschnitt. --}}
@@ -254,7 +258,7 @@
                 <td colspan="6">
                     @if ($loop->first)<div style="margin-bottom: 1.5mm"><b>Fahrtbeschreibung</b></div>@endif
                     <b>{{ isset($sec['bus_no']) && count($tourSections) > 1 ? 'Bus '.$sec['bus_no'].', ' : '' }}{{ $sec['kind_label'] }}: {{ $sec['title'] }}</b>
-                    <span class="muted">{{ $buses !== '' ? ' · '.$buses : '' }}</span>
+                    <span class="muted">{{ $when !== '' ? ' · '.$when : '' }}{{ $buses !== '' ? ' · '.$buses : '' }}</span>
                     @if ($t)
                         <div class="small">Halte: {{ $stopText }}</div>
                         <div class="small muted">{{ $figures }}</div>
@@ -280,8 +284,8 @@
         @if ($hasNotes)
             <tr @class(['tail', 'keep-next' => $hasPay || $hasClosing])>
                 <td colspan="6" class="small muted">
-                    @foreach ($notes as $i => $n)
-                        <sup>{{ $i + 1 }}</sup> Pos. {{ $n->position }}: {{ $n->tax_note }}<br>
+                    @foreach ($notes as $text => $noted)
+                        <sup>{{ $loop->iteration }}</sup> Pos. {{ $noted->pluck('position')->implode(', ') }}: {{ $text }}<br>
                     @endforeach
                 </td>
             </tr>

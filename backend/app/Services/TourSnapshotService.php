@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enums\DocumentType;
+use App\Enums\TripKind;
 use App\Models\Document;
 use App\Models\JourneySection;
 use App\Models\Trip;
@@ -32,12 +33,16 @@ class TourSnapshotService
             return null;
         }
 
+        // Ausflüge ohne eigene Position gehören zur Beschreibung ihrer Hin- und Rückfahrt
+        $included = JourneySection::whereIn('id', $ids)->get()->flatMap(fn (JourneySection $s) => $s->excursions()->modelKeys())->unique()->all();
+        $ids = array_values(array_unique([...$ids, ...$included]));
+
         $known = collect($document->source?->tour_snapshot['sections'] ?? [])->keyBy('section_id');
         $sections = JourneySection::withTrashed()->with(['vehicles', 'trip.stops'])->whereIn('id', $ids)->orderBy('position')->get();
 
         return [
             'created_at' => now()->toIso8601String(),
-            'sections' => $sections->map(function (JourneySection $section) use ($known, $document) {
+            'sections' => $sections->map(function (JourneySection $section) use ($known, $document, $included) {
                 // Welche Fahrzeugtypen dieser Strecke stehen wirklich in den Positionen dieses Belegs?
                 $types = $document->lines->where('journey_section_id', $section->id)->pluck('vehicle_type')->unique()->all();
 
@@ -55,9 +60,16 @@ class TourSnapshotService
                 if ($section->isByRoute()) {
                     $entry = ['pricing' => 'strecke', 'one_way' => $section->one_way, 'abroad' => $section->abroad, 'bus_no' => $section->bus_no] + $entry;
                 }
+                if ($section->isCollected()) {
+                    $in = in_array($section->id, $included, true);
+                    // Mehrere Fahrten an verschiedenen Tagen: Der Kunde muss sehen, welche wann ist
+                    $entry = ['date_from' => $section->start_on?->toDateString(), 'date_to' => $section->endsOn()?->toDateString()] + $entry;
+                    // Geht ein enthaltener Ausflug ins Ausland, stehen die Grenzen im Auftrag der Hin- und Rückfahrt
+                    $entry = ['included' => $in, 'abroad' => ! $in && ($section->abroad || $section->excursions()->contains('abroad', true))] + $entry;
+                }
                 $entry['vehicles'] = $section->vehicles
                     // Positionen ohne Fahrzeugtyp (Preis von Hand) gelten für alle Busse der Strecke
-                    ->filter(fn ($v) => $section->isByHand() || $types === [null] || in_array($v->vehicle_type?->value, $types, true))
+                    ->filter(fn ($v) => $section->isByHand() || $types === [] || $types === [null] || in_array($v->vehicle_type?->value, $types, true))
                     ->map(fn ($v) => ['type' => $v->vehicle_type?->value, 'label' => $v->vehicle_type?->label(), 'count' => $v->vehicle_count])
                     ->values()->all();
 
@@ -90,7 +102,7 @@ class TourSnapshotService
      */
     public function fromRequest(array $t, string $fallbackTitle): array
     {
-        $kind = \App\Enums\TripKind::tryFrom((string) ($t['trip_kind'] ?? '')) ?? \App\Enums\TripKind::Gelegenheit;
+        $kind = TripKind::tryFrom((string) ($t['trip_kind'] ?? '')) ?? TripKind::Gelegenheit;
 
         return [
             'title' => mb_substr(trim((string) ($t['title'] ?? '')) ?: $fallbackTitle, 0, 150),

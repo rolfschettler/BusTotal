@@ -2,9 +2,9 @@
 
 namespace App\Models;
 
-use App\Models\Concerns\Auditable;
 use App\Enums\DocumentStatus;
 use App\Enums\DocumentType;
+use App\Models\Concerns\Auditable;
 use App\Support\JourneySearchTerms;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -102,6 +102,12 @@ class Journey extends Model
                 ->where('d.status', DocumentStatus::Entwurf->value)
                 ->orWhereRaw("ROUND(d.payable_total - COALESCE((SELECT SUM(CASE WHEN p.kind = 'eingang' THEN p.amount ELSE -p.amount END)
                     FROM document_payments p WHERE p.document_id = d.id AND p.cancelled_at IS NULL), 0), 2) <> 0")));
+    }
+
+    /** Reise aus einzelnen Fahrten (RideService), im Unterschied zu einer einzelnen Fahrt */
+    public function isCollection(): bool
+    {
+        return JourneySection::withTrashed()->where('journey_id', $this->id)->whereNotNull('ride_id')->exists();
     }
 
     public function sections(): HasMany

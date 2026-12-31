@@ -31,7 +31,7 @@ class NewTripService
         // Beides oder nichts: Lässt sich der Auftrag nicht festschreiben, bleibt kein halber Entwurf zurück.
         return DB::transaction(function () use ($data) {
             $destination = trim($data['destination']);
-            $title = mb_substr("Fahrt nach {$destination}", 0, 150);
+            $title = JourneyService::tripTitle($destination);
             $kind = TripKind::from($data['trip_kind']);
             $buses = (int) $data['buses'];
 

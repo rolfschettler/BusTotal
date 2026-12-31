@@ -29,7 +29,7 @@ use Illuminate\Support\Facades\DB;
  *  - `abwarten`: Der Auftrag ist beim Fahrer, die Fahrt steht bevor oder läuft
  *  - `berechnen`: rückerfasst, aber die Rechnung fehlt, ist noch Entwurf oder noch nicht verschickt
  *  - `zahlung`: Rechnung festgeschrieben, aber noch nicht vollständig bezahlt
- * Kein Schritt heißt: Rechnung bezahlt oder Fahrt abgesagt. Vorher verschwindet eine Fahrt nie aus der Übersicht (Vorgabe des
+ * Kein Schritt heißt: Rechnung bezahlt, Fahrt abgesagt oder ein Ausflug, der mit der Hin- und Rückfahrt erfasst wird. Vorher verschwindet eine Fahrt nie aus der Übersicht (Vorgabe des
  * Nutzers, 2026-12-26). Ob eine Rechnung verschickt ist, sagt ihr Häkchen (`sent_at`).
  */
 class TripAttention
@@ -142,7 +142,7 @@ class TripAttention
             'ausgeben' => ['An Fahrer ausgeben', $this->hints($order)],
         };
 
-        return ($step === 'abwarten' && ! $order->isRegular() ? [
+        return ($step === 'abwarten' && ! $order->isRegular() && ! $order->instruction_only ? [
             // Ab wann die Rückerfassung geht: Jede Seite nennt den Tag, statt die Taste wegzulassen (Regel in TripReportService)
             'report_from' => $order->date_from->toDateString(), 'report_open' => $this->hasBegun($order),
         ] : []) + [
@@ -160,6 +160,9 @@ class TripAttention
     private function waiting(TripOrder $order): string
     {
         $begun = $this->hasBegun($order);
+        if ($order->instruction_only) {
+            return $begun ? 'Unterwegs' : 'Beim Fahrer';
+        }
         if ($order->isRegular()) {
             return ($begun ? 'Unterwegs' : 'Beim Fahrer').', abrechnen ab '.($order->date_to ?? $order->date_from)->copy()->addDay()->format('d.m.Y');
         }
@@ -220,6 +223,7 @@ class TripAttention
             return collect();
         }
         $query = TripOrder::query()->select('trip_orders.*')->where('trip_orders.journey_id', $order->journey_id)->whereKeyNot($order->id)
+            ->where('trip_orders.instruction_only', false)
             ->whereNull('trip_orders.cancelled_at')->where('trip_orders.status', '!=', TripOrderStatus::Erledigt->value);
         $this->select($query);
 
@@ -243,7 +247,8 @@ class TripAttention
         $report = $first->step === 'erfassen';
 
         return [
-            'label' => $name($first).($report ? ' rückerfassen' : ' öffnen'),
+            // Derselbe Bus, andere Fahrt: Welche, steht im Satz. Der Titel in der Taste wäre zu lang.
+            'label' => ($first->bus_no === $order->bus_no && $first->vehicle_type === $order->vehicle_type ? 'Nächste Fahrt' : $name($first)).($report ? ' rückerfassen' : ' öffnen'),
             'text' => $open->map($name)->join(', ', ' und ').($open->count() === 1 ? ' ist' : ' sind').' noch nicht rückerfasst. Danach kommt eine gemeinsame Rechnung',
             'soon' => false, 'trip' => ['id' => $first->id, 'report' => $report],
         ];
@@ -271,7 +276,8 @@ class TripAttention
             && ! Document::where('journey_id', $source->journey_id)->where('type', $source->type)->where('status', DocumentStatus::Entwurf)->exists();
 
         $buses = $order->journey_id === null ? 1 : TripOrder::where('journey_id', $order->journey_id)->whereNull('cancelled_at')->distinct()->count(DB::raw('concat(coalesce(vehicle_type, \'\'), bus_no)'));
-        $possible = $possible && ($buses < 2 || ($order->status === TripOrderStatus::Erledigt && $this->unreported($order)->isEmpty()));
+        $single = $order->journey_id === null || TripOrder::where('journey_id', $order->journey_id)->whereNull('cancelled_at')->where('instruction_only', false)->count() < 2;
+        $possible = $possible && ! $order->instruction_only && ($single || ($order->status === TripOrderStatus::Erledigt && $this->unreported($order)->isEmpty()));
 
         return ['invoice' => $invoice?->only(['id', 'number']), 'invoice_from' => $possible ? $source->id : null,
             'invoice_buses' => $buses];
@@ -322,6 +328,7 @@ class TripAttention
 
         return ["(case
             when trip_orders.cancelled_at is not null then null
+            when trip_orders.instruction_only = 1 and (trip_orders.status = 'erledigt' or $past) then null
             when trip_orders.status = 'erledigt' or trip_orders.billing_status = 'abgerechnet'
                 or (trip_orders.unit_price is not null and (trip_orders.billing_document_id is not null or $past)) then $billed
             when trip_orders.billing_document_id is not null and $past and not {$this->in('trip_orders.billing_document_id', $open)} then null
@@ -332,7 +339,7 @@ class TripAttention
             when trip_orders.status = 'entwurf' then 'einteilen'
             when trip_orders.status = 'disponiert' then 'ausgeben'
             else 'abwarten'
-            end)", [$today, ...$billedBindings, $today, ...$open, $today, ...$clashes]];
+            end)", [$today, $today, ...$billedBindings, $today, ...$open, $today, ...$clashes]];
     }
 
     /**

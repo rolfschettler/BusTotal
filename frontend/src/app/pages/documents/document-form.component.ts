@@ -594,6 +594,8 @@ export class DocumentFormComponent implements OnInit {
     } else {
       this.form.enable({ emitEvent: false });
       this.form.controls.type.disable({ emitEvent: false }); // die Belegart steht nach dem Anlegen fest
+      // Reise aus einzelnen Fahrten: Die Tage folgen den Fahrten und lassen sich nur dort ändern
+      if (d.collection) for (const date of [this.form.controls.service_date_from, this.form.controls.service_date_to]) date.disable({ emitEvent: false });
     }
     this.form.markAsPristine();
     this.tick.update((n) => n + 1);
@@ -914,7 +916,7 @@ export class DocumentFormComponent implements OnInit {
         'Der Beleg erhält jetzt seine Nummer und kann danach nicht mehr geändert oder gelöscht werden.\n' +
         `${this.doc()?.customer?.einvoice && this.typeInfo()?.invoice ? 'PDF und E-Rechnung werden' : 'Das PDF wird'} dabei von selbst erstellt und gespeichert. Verschickt wird nichts, das machen Sie danach selbst.\n` +
         (type === 'auftragsbestaetigung'
-          ? 'Die Fahrtaufträge entstehen, je Bus einer. Der Auftrag ist damit fest; ändert sich später etwas, gibt es „Stornieren und neu“.'
+          ? `Die Fahrtaufträge entstehen, je ${this.doc()?.collection ? 'Fahrt und Bus' : 'Bus'} einer. Der Auftrag ist damit fest; ändert sich später etwas, gibt es „Stornieren und neu“.`
           : type === 'angebot' ? 'Ändert sich später etwas, gibt es „Angebot bearbeiten“.' : 'Korrekturen sind nur noch über eine Stornierung möglich.'),
       confirmLabel: 'Festschreiben',
     });

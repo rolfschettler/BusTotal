@@ -267,7 +267,7 @@ class ProcessList
                     ->filter()->unique()->values()->all() : [],
                 'sections_count' => $journey?->sections->count() ?? 0,
                 // Eine einzelne Fahrt bekommt nie eine weitere Strecke
-                'single_trip' => (bool) $journey?->sections->contains(fn ($s) => $s->pricing !== null),
+                'single_trip' => (bool) $journey?->sections->contains(fn ($s) => $s->pricing !== null && $s->ride_id === null),
                 'documents' => $docs->map(fn (Document $d) => [
                     'id' => $d->id, 'type' => $d->type->value, 'number' => $d->number, 'status' => $d->status->value,
                     'cancelled' => $d->isVoid(), 'replaced' => $d->isReplaced(), 'subject' => $d->subject,

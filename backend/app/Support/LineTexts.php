@@ -13,7 +13,7 @@ class LineTexts
     private const BASE = ['Fahrstrecke', 'Fahrerzeit', 'Tagespauschale', 'Übernachtung Fahrer'];
 
     /** Angaben zur Menge */
-    private const QUANTITY_NOTES = '/^([\d.,]+ km mit Fahrgästen, [\d.,]+ km Leerfahrt zu \d+ %|Lenkzeit laut Planung|Nach gefahrenen Kilometern: .*)$/u';
+    private const QUANTITY_NOTES = '/^([\d.,]+ km mit Fahrgästen, [\d.,]+ km Leerfahrt zu \d+ %|[\d.,]+ Std\. Lenkzeit laut Planung × \d+ Fahrer|\d+ Tage? je Bus, einschließlich Wartezeit|\d+ (?:Nacht|Nächte) × \d+ Fahrer|Nach gefahrenen Kilometern: .*)$/u';
 
     /**
      * „Anzahlung 30 % auf …“ nur, wenn der Betrag wirklich dieser Anteil am Auftrag ist.
@@ -55,6 +55,11 @@ class LineTexts
             if ($changed(fn (array $l) => (float) $l['quantity'])) {
                 $notes = preg_grep(self::QUANTITY_NOTES, $notes, PREG_GREP_INVERT);
             }
+            // Aufgeteilt in Inland und Ausland: Der Anteil ergibt den geänderten Betrag nicht mehr. Nur bei dieser Position selbst,
+            // das Aufteilen benennt die Grundpositionen um und sieht sonst wie eine Änderung aus.
+            if ($changed(self::cents(...))) {
+                $notes = preg_grep('/^Anteil (?:Inland|Ausland): .*, aus .* €$/u', $notes, PREG_GREP_INVERT);
+            }
             // Zuschlag und Ausgleich hängen auch an den übrigen Positionen ihrer Strecke
             if ($changed(self::cents(...)) || self::base($before, $line) !== self::base($after, $line)) {
                 if (preg_match('/^Zuschlag [\d.,]+ %$/u', $title)) {
@@ -70,6 +75,12 @@ class LineTexts
 
             return $text === (string) ($line['description'] ?? '') ? $line : ['description' => $text !== '' ? $text : null] + $line;
         }, $after);
+    }
+
+    /** Beschreibung ohne die Angabe, wie sich die Menge ergibt */
+    public static function withoutQuantityNote(string $description): string
+    {
+        return implode(' · ', preg_grep(self::QUANTITY_NOTES, explode(' · ', $description), PREG_GREP_INVERT));
     }
 
     /** Summe, auf die Zuschlag und Mindestpreis dieser Position rechnen: dieselbe Strecke, derselbe Fahrzeugtyp */

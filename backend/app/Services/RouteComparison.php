@@ -95,7 +95,8 @@ class RouteComparison
         $goal = $stops[$count - 1];
         $home = $stops[$count] ?? null;
         $approach = ! empty($legs[0]['empty']);
-        $homeward = ! empty($legs[count($legs) - 1]['empty']) ? (int) $legs[count($legs) - 1]['duration_s'] : null;
+        // Mit den Pausen, die auf der leeren Heimfahrt fällig werden
+        $homeward = ! empty($legs[count($legs) - 1]['empty']) ? (int) ($trip['elapsed_s'] ?? 0) - ($home ?? $goal)['leave'] : null;
 
         $out = [];
         $compare = function (string $field, string $label, ?Carbon $from, ?Carbon $to, int $seconds) use (&$out) {
@@ -165,7 +166,7 @@ class RouteComparison
             // Was in „Neue Fahrt“ steht, trägt niemand ein zweites Mal ein
             return [
                 'number' => $document?->number, 'type' => $document?->type->value,
-                'date_from' => $section->start_on?->toDateString(), 'date_to' => $journey->date_to?->toDateString(),
+                'date_from' => $section->start_on?->toDateString(), 'date_to' => ($section->isCollected() ? $section->endsOn() : $journey->date_to)?->toDateString(),
                 'by_hand' => false, 'date_fixed' => false, 'locked' => false, 'return_expected' => ! $section->one_way,
                 'depot_time' => null, 'customer_time' => null, 'departure_at' => null, 'return_at' => null,
             ];

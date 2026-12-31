@@ -257,6 +257,13 @@ describe('Streckenplanung: Strecke nach einem Auftrag von Hand', () => {
   it('wer nur die Hinfahrt will, bekommt den Haken nicht wieder', () => {
     expect(open({ ...unplanned, one_way: true }).roundTrip()).toBe(false);
   });
+
+  for (const kind of ['hinfahrt', 'rueckfahrt'] as const) {
+    it(`nur ${kind}: Die leere Fahrt vom und zum Betriebshof ist vorgewählt`, () => {
+      const c = open({ ...unplanned, kind, one_way: true, by_route: { bus_no: 1, abroad: false } } as SectionEditData);
+      expect([c.roundTrip(), c.fromDepot(), c.returnToDepot()]).toEqual([false, true, true]);
+    });
+  }
 });
 
 describe('Streckenplanung: neue Strecke einer Reise', () => {

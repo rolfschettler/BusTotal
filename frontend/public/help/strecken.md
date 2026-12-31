@@ -49,7 +49,8 @@ Bei einer **neuen Strecke einer Reise** ist passend zur Art vorgewählt:
 |---|---|
 | Hinfahrt | Betriebshof → Von → Nach |
 | Rückfahrt | Von → Nach → Betriebshof |
-| Fahrt vor Ort | Von → Nach (kein Betriebshof) |
+| **Nur hin** oder **Nur zurück** bei „Neue Fahrt“ und in einer Reise | Betriebshof → Von → Nach → Betriebshof, die Leerfahrt zählt im Preis mit |
+| Ausflug vor Ort | Von → Nach (kein Betriebshof) |
 
 Sie können jede Vorgabe ändern.
 
@@ -73,7 +74,7 @@ Die Planung rechnet nach der Verordnung (EG) Nr. 561/2006 mit der einfachen, sic
 - Pro Tag sind höchstens **9 Stunden** Lenkzeit erlaubt. Mit **Lange Tage** erlauben Sie an den ersten ein oder zwei Tagen 10 Stunden (je Woche höchstens zweimal).
 - Danach folgt die **Tagesruhezeit von 11 Stunden**. Ein Arbeitstag mit Lenken, Pausen und Halten dauert höchstens 13 Stunden.
 
-Der **Zeitplan** zeigt jeden Abschnitt: Fahrt, Pause, Halt und Ruhezeit, gegliedert nach Tagen. Die Kennzahl „Fahrtage“ zählt nur Tage, an denen gefahren wird.
+Der **Zeitplan** zeigt jeden Abschnitt: Fahrt, Pause, Halt und Ruhezeit, gegliedert nach Tagen. Die Kennzahl „Fahrtage“ zählt nur Tage, an denen gefahren wird. Tagespauschale und Übernachtung im Angebot rechnen dagegen alle Tage von der Abfahrt bis zur Rückkehr.
 
 > **Nicht geprüft** werden die Wochenlenkzeit (56 Stunden), die Doppelwoche, die Wochenruhezeit, die verkürzte Tagesruhezeit und mehrere Fahrer. Dauert eine Tour länger als 6 Tage oder lenkt der Fahrer mehr als 56 Stunden, erscheint ein Hinweis. Ob eine Tour wirklich zulässig ist, klären Sie fachlich ab (Entwurf zur Prüfung durch den Auftraggeber).
 
@@ -106,9 +107,11 @@ Die Fahrt wird **nach gefahrenen Kilometern** abgerechnet: Der Preis im Angebot 
 
 Nach der Berechnung legt **Angebot erstellen** (oben rechts) aus der berechneten Tour ein Angebot als [Entwurf](/hilfe/belege#entwurf-und-festschreiben) an und öffnet es. Die Positionen schlägt die Software aus den [Preisen](/hilfe/einstellungen#preise) vor: Fahrstrecke, Fahrerzeit, Tagespauschale, Übernachtung und, falls nötig, ein Ausgleich auf den Mindestpreis.
 
+- **Zusammensetzung:** Unter jeder Position steht, wie sich ihre Menge ergibt, zum Beispiel „5,94 Std. Lenkzeit laut Planung × 2 Fahrer“ oder „2 Nächte × 2 Fahrer“. Wollen Sie es anders berechnen, ändern Sie Menge oder Preis im Entwurf von Angebot, Auftrag oder Rechnung. Ändern Sie die Menge, entfällt die Angabe, denn sie würde nicht mehr stimmen.
 - **Fahrtart:** Vor dem Erstellen wählen Sie die **Fahrtart** (bei der Strecke). **Angebot erstellen** öffnet ein Fenster mit **Feiertage in** (vorbelegt: Betriebssitz) und **Zuschlag**. Vorbelegt ist Gelegenheitsverkehr (Charter, Ausflug, Gruppenfahrt) mit dem Regelsatz. Bei **Linienverkehr** oder **Schülerfahrt** gilt der ermäßigte Satz aus den [Einstellungen](/hilfe/einstellungen#preise-steuersatz), aber nur bis 50 km. Ist die Fahrt länger, erscheint ein Hinweis (bei Fahrten ins Ausland zählt nur der Inlandsteil). Alle Positionen des Angebots tragen die Fahrtart, auch die Zuschläge. Mehr unter [Fahrtart und Steuersatz](/hilfe/belege#fahrtart).
 - **Wochenende und Feiertag:** Hat die Tour einen Starttermin, setzt die Software die [Zuschläge](/hilfe/einstellungen#preise-zuschlaege) für Samstag, Sonntag und Feiertag selbst, je Tag nach den Sätzen in den Einstellungen. **Feiertage in** wählt das Bundesland, nach dem die Feiertage gelten. Vorbelegt ist das Bundesland Ihres Betriebssitzes. Ändern Sie es, wenn die Fahrt in einem anderen Land liegt. Ohne Starttermin gibt es keine automatischen Zuschläge.
 - **Zuschlag (%):** Hier tragen Sie von Hand einen weiteren Zuschlag auf die Summe ein, zum Beispiel für Besonderheiten. Er erscheint als eigene Position und kommt zu den automatischen Zuschlägen hinzu.
+- **Anzahl Fahrer:** Fahren zwei Fahrer mit, wählen Sie **2**. Fahrerzeit und Übernachtung zählen dann für beide, die Tagespauschale bleibt einmal je Bus. Wer fährt, teilt die Dispo später im Fahrtauftrag ein. Bei einem Festpreis gibt es das Feld nicht, dort ist die Besatzung im Preis enthalten.
 - **Ausland:** Setzen Sie das Häkchen, wenn die Fahrt über die Grenze geht. Nach der Fahrt sind dann die Kilometerstände an der Grenze Pflicht.
 - **Fahrzeugtyp:** Er ist Pflicht. Es gelten die [Preise des gewählten Fahrzeugtyps](/hilfe/einstellungen#preise-fahrzeugtyp), soweit für den Typ welche hinterlegt sind, sonst die Standardpreise. Wählen Sie ein bestimmtes Fahrzeug, wird dessen Typ vorgeschlagen.
 - **Anzahl:** Fahren mehrere Busse, bekommt jeder dieselbe Strecke und eigene Positionen im Angebot. Fährt einer anders, ändern Sie seine Strecke auf der Reise, siehe [Fahrt nach Strecke](/hilfe/fahrten#nach-strecke).
@@ -123,14 +126,14 @@ Nach der Berechnung legt **Angebot erstellen** (oben rechts) aus der berechneten
 
 Bei einer **einzelnen Fahrt nach Strecke** planen Sie je Bus eine Strecke. Oben steht dann, für welchen Bus Sie planen. Den Ablauf zeigt [Fahrt nach Strecke](/hilfe/fahrten#nach-strecke).
 
-Hat eine Reise mehrere Strecken (Hinfahrt, Fahrten vor Ort, Rückfahrt), planen Sie sie **von der Reise aus**: **Strecke hinzufügen** öffnet die Streckenplanung für eine neue Strecke, der **Stift** eine vorhandene.
+Die Strecken einer Reise planen Sie **von der Reise aus**: **Fahrt hinzufügen** und **Nach Strecke** öffnet die Streckenplanung für die neue Fahrt, der **Stift** eine vorhandene. Wie Sie Fahrten sammeln, steht unter [Reise: Fahrten sammeln](/hilfe/fahrten#reise-sammeln).
 
-- Oben wählen Sie die **Art der Strecke**. Vorgeschlagen ist die passende nächste. Bei der **Fahrt vor Ort** ist kein Betriebshof vorgewählt. Bei der **Rückfahrt** sind Von und Nach mit den vertauschten Orten der Hinfahrt belegt, die Fahrzeuge kommen von der ersten Strecke.
+- Die Art steht mit der Fahrt fest. Beim **Ausflug vor Ort** ist kein Betriebshof vorgewählt.
 - Darunter geben Sie die Route ein oder holen sie mit **Vorlage laden** aus dem Tour-Archiv. Bei **Angaben zur Strecke** stehen Bezeichnung (wird aus „Von – Nach“ vorgeschlagen), Zuschlag und Fahrzeuge, bei **Werte für den Preis** Kilometer, Fahrzeit und Tage.
 - **Speichern** legt die Strecke auf der Reise an und führt dorthin zurück. Ist sie noch nicht berechnet, fragt die Software, ob sie das jetzt tun soll. **Abbrechen** verwirft die Eingabe. Ins Tour-Archiv kommt nur etwas mit **Als Vorlage speichern**.
 - **Aus der freien Planung:** **Angebot erstellen** legt eine einzelne Fahrt mit dieser Strecke an. Weitere Strecken hat sie nicht. Gehört eine frei berechnete Strecke zu einer bestehenden Reise, speichern Sie sie **als Vorlage** und laden sie auf der Reise unter **Strecke hinzufügen** mit **Vorlage laden**.
 
-Siehe [Mehrere Strecken und Fahrzeugtypen](/hilfe/belege#mehrere-strecken).
+Siehe [Mehrere Fahrten in einer Reise](/hilfe/belege#mehrere-strecken).
 
 ## Wenn etwas nicht klappt {#fehler}
 
