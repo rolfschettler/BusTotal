@@ -25,6 +25,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class DocumentController extends Controller
 {
@@ -81,6 +82,7 @@ class DocumentController extends Controller
         $document->setAttribute('existing_followups', $this->documents->existingFollowUps($document));
         $document->setAttribute('replaced_by', $document->replaced_by_id ? $document->replacedBy()->first(['id', 'number']) : null);
 
+        $document->setAttribute('sent_by_name', $document->sent_at ? $document->sentBy()->value('name') : null);
         $document->setAttribute('restarts', $document->restarts()->first(['id', 'number']));
 
         return $document->setAttribute('warnings', $this->hints->forDocument($document));
@@ -231,6 +233,22 @@ class DocumentController extends Controller
         $document = $this->documents->finalize($document, (bool) ($data['accept_partial_advance'] ?? false), (bool) ($data['without_trip_values'] ?? false));
 
         return response()->json($this->withHints($document->load(['lines', 'customer'])));
+    }
+
+    /** Häkchen „an den Kunden verschickt“ setzen oder wegnehmen. Datum und Benutzer trägt der Server ein. */
+    public function sent(Request $request, Document $document): JsonResponse
+    {
+        $sent = (bool) $request->validate(['sent' => ['required', 'boolean']])['sent'];
+        if ($document->isDraft() || ! $document->type->isInvoice()) {
+            throw ValidationException::withMessages(['sent' => 'Verschickt werden kann nur eine festgeschriebene Rechnung.']);
+        }
+        // Schon so eingetragen (zweiter Klick, zweiter Arbeitsplatz): Das erste Datum bleibt
+        if ($sent !== ($document->sent_at !== null)) {
+            $document->forceFill(['sent_at' => $sent ? now() : null, 'sent_by' => $sent ? $request->user()->id : null])->save();
+            AuditLog::record($sent ? 'document_sent' : 'document_sent_undone', $document, null, ['number' => $document->number]);
+        }
+
+        return $this->show($document->fresh());
     }
 
     /** Einen Vorschlag aus der Rückerfassung in den Rechnungsentwurf übernehmen. */

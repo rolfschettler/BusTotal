@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Enums\DocumentStatus;
 use App\Enums\DocumentType;
+use App\Enums\TripOrderStatus;
 use App\Models\ContactNote;
 use App\Models\Customer;
 use App\Models\Document;
@@ -232,7 +233,7 @@ class ProcessList
             ->orderBy('contacted_on')->orderBy('created_at')->orderBy('id')->get()->keyBy('document_id');
         $byProcess = $documents->groupBy(fn (Document $d) => $d->journey_id ?? $members[$d->id]);
 
-        $orders = TripOrder::with(['vehicle', 'driver', 'driver2'])->notVoided()->whereIn('journey_id', $journeyIds)
+        $orders = TripOrder::with(['vehicle', 'driver', 'driver2', 'legs'])->notVoided()->whereIn('journey_id', $journeyIds)
             ->orderBy('date_from')->orderBy('bus_no')->orderBy('number')->get()->groupBy('journey_id');
 
         $customers = Customer::withTrashed()->whereIn('id', $heads->pluck('customer_id')->filter())
@@ -271,7 +272,7 @@ class ProcessList
                     'id' => $d->id, 'type' => $d->type->value, 'number' => $d->number, 'status' => $d->status->value,
                     'cancelled' => $d->isVoid(), 'replaced' => $d->isReplaced(), 'subject' => $d->subject,
                     'document_date' => $d->document_date?->toDateString(), 'gross_total' => $d->gross_total,
-                    'due_date' => $d->due_date?->toDateString(),
+                    'due_date' => $d->due_date?->toDateString(), 'sent_at' => $d->sent_at?->toIso8601String(),
                     'payment' => $this->payments->summary($d, $paid[$d->id] ?? 0, $settled),
                     'contact' => ($n = $contacts->get($d->id)) ? [
                         'result' => $n->result, 'contacted_on' => $n->contacted_on->toDateString(), 'follow_up_on' => $n->follow_up_on?->toDateString(),
@@ -282,6 +283,8 @@ class ProcessList
                     'date_from' => $o->date_from?->toDateString(), 'date_to' => $o->date_to?->toDateString(),
                     'vehicle' => $o->vehicle?->display_name, 'external_company' => $o->external_company,
                     'drivers' => array_values(array_filter([$o->driver?->display_name, $o->driver2?->display_name])),
+                    // Was im Fahrtauftrag noch einzutragen ist, damit der nächste Schritt es beim Namen nennt
+                    'missing' => $o->status === TripOrderStatus::Entwurf ? $o->missingNames() : [],
                 ])->values()->all(),
             ];
 

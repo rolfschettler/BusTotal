@@ -1,5 +1,6 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
+import { busy } from './busy.service';
 import { Page } from './customer.service';
 
 export type TripOrderStatus = 'entwurf' | 'disponiert' | 'ausgegeben' | 'erledigt';
@@ -37,6 +38,8 @@ export interface TripNextStep {
   document_id?: string | null;
   /** Noch keine Rechnung: der Auftrag, aus dem sie entsteht */
   create_from?: string | null;
+  /** Dieser Bus ist fertig, ein anderer derselben Reise noch nicht: dorthin führt die Taste (`report`: gleich zur Rückerfassung) */
+  trip?: { id: string; report: boolean };
 }
 
 /** Bezeichnungen für Beginn und Ende einer Strecke: Am Ziel der Reise startet der Bus nicht vom Betriebshof. */
@@ -398,11 +401,11 @@ export class TripOrderService {
   }
 
   createTrip(data: NewTripInput) {
-    return this.http.post<CreatedTrip>('/api/new-trip', data);
+    return this.http.post<CreatedTrip>('/api/new-trip', data, busy('Fahrt wird angelegt …'));
   }
 
   createSeries(data: SeriesInput) {
-    return this.http.post<{ created: number; skipped: number }>(`${this.base}/series`, data);
+    return this.http.post<{ created: number; skipped: number }>(`${this.base}/series`, data, busy('Fahrten werden angelegt …'));
   }
 
   /** Regelmäßige Fahrt streichen (`dropped`) oder wieder aufnehmen */
@@ -415,7 +418,7 @@ export class TripOrderService {
   }
 
   createMonthInvoice(ids: string[]) {
-    return this.http.post<{ id: string }>(`${this.base}/billing`, { ids });
+    return this.http.post<{ id: string }>(`${this.base}/billing`, { ids }, busy('Monatsrechnung wird erstellt …'));
   }
 
   /** Fahrer-PDF (ohne Preise) für die Druckvorschau */
@@ -431,7 +434,7 @@ export const TRIP_STEPS: { value: TripStep; label: string; planning: boolean; wa
   { value: 'ausgeben', label: 'An Fahrer ausgeben', planning: true },
   { value: 'erfassen', label: 'Rückerfassen: Fahrt ist vorbei', planning: false },
   { value: 'abrechnen', label: 'Abrechnen: regelmäßige Fahrt ist vorbei', planning: false },
-  { value: 'berechnen', label: 'Rechnung erstellen oder festschreiben', planning: false },
+  { value: 'berechnen', label: 'Rechnung erstellen, festschreiben oder verschicken', planning: false },
   { value: 'abwarten', label: 'Beim Fahrer: Fahrt steht bevor', planning: false, waiting: true },
   { value: 'zahlung', label: 'Rechnung noch nicht bezahlt', planning: false, waiting: true },
 ];
@@ -439,6 +442,8 @@ export const TRIP_STEPS: { value: TripStep; label: string; planning: boolean; wa
 /** Wohin der nächste Schritt führt */
 export function tripStepLink(o: Pick<TripOrder, 'id' | 'next_step'>): string[] {
   if (o.next_step?.step === 'abrechnen') return ['/fahrtauftraege/monatsrechnung'];
+  const other = o.next_step?.trip;
+  if (other) return ['/fahrtauftraege', other.id, ...(other.report ? ['rueckerfassung'] : [])];
   if (o.next_step?.document_id) return ['/belege', o.next_step.document_id];
   return o.next_step?.step === 'erfassen' ? ['/fahrtauftraege', o.id, 'rueckerfassung'] : ['/fahrtauftraege', o.id];
 }

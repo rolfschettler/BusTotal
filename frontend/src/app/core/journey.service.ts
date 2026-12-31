@@ -1,6 +1,7 @@
 import { Process } from './process.service';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
+import { busy } from './busy.service';
 import { Page } from './customer.service';
 import { DocumentTypeValue, JourneyDocument, JourneyTripOrders, OwnFigures, SectionKindValue, TripKindValue } from './document.service';
 import { TourPayload } from './pricing.service';
@@ -321,7 +322,7 @@ export class JourneyService {
 
   /** Reise absagen: Die offenen Fahrtaufträge gelten mit ab, Belege bleiben. */
   cancel(id: string, date: string, reason: string) {
-    return this.http.post<JourneyDetail>(`${this.base}/${id}/cancel`, { date, reason });
+    return this.http.post<JourneyDetail>(`${this.base}/${id}/cancel`, { date, reason }, busy('Reise wird abgesagt …'));
   }
 
   /** Absage zurücknehmen. */
@@ -356,6 +357,6 @@ export class JourneyService {
    * Auftrag beginnen, je nach `QuoteStatus.action`. `auftragsbestaetigung`: ohne Angebot gleich bestätigen.
    */
   quote(id: string, type: 'angebot' | 'auftragsbestaetigung' = 'angebot') {
-    return this.http.post<QuoteResult>(`${this.base}/${id}/quote`, { type });
+    return this.http.post<QuoteResult>(`${this.base}/${id}/quote`, { type }, busy(type === 'angebot' ? 'Angebot wird erstellt …' : 'Auftragsbestätigung wird erstellt …'));
   }
 }

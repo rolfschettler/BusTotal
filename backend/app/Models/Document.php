@@ -30,7 +30,7 @@ class Document extends Model
     /** Felder, die auch nach dem Festschreiben noch gesetzt werden dürfen. */
     private const MUTABLE_AFTER_FINALIZE = [
         'cancelled_by_id', 'replaced_by_id', 'cancel_reason', 'updated_at', 'archive_path', 'archive_sha256', 'archived_at',
-        'einvoice_path', 'einvoice_sha256', 'einvoice_format', 'einvoice_at',
+        'einvoice_path', 'einvoice_sha256', 'einvoice_format', 'einvoice_at', 'sent_at', 'sent_by',
     ];
 
     /** Archiv-Angaben: Pfad und Prüfsumme gehören nicht in die Schnittstelle. */
@@ -56,6 +56,7 @@ class Document extends Model
             'finalized_at' => 'datetime',
             'archived_at' => 'datetime',
             'einvoice_at' => 'datetime',
+            'sent_at' => 'datetime',
         ];
     }
 
@@ -86,6 +87,12 @@ class Document extends Model
                 throw new LogicException('Ein festgeschriebener Beleg darf nicht gelöscht werden (GoBD). Bitte stornieren.');
             }
         });
+    }
+
+    /** Wer das Häkchen „an den Kunden verschickt“ gesetzt hat */
+    public function sentBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'sent_by');
     }
 
     public function isDraft(): bool

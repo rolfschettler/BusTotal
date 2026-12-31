@@ -8,8 +8,8 @@ Unter **Belege** sehen Sie zuerst die **Vorgänge**. Jede Zeile ist eine Fahrt m
 
 Ein Vorgang ist eine [Reise](#reise) mit allen ihren Belegen und Fahrtaufträgen. Auch ein Angebot oder eine Auftragsbestätigung, die Sie mit [Neue Fahrt](/hilfe/fahrten#neue-fahrt) anlegen, bekommt eine Reise. Nur eine **Rechnung ohne Auftrag** und eine Monatsrechnung stehen für sich.
 
-- **So lesen Sie die Spalten:** Ein Haken heißt erledigt, fett steht, was noch zu tun ist, überfällige Beträge sind rot. Unter *Auftrag* stehen auch die Anzahlungen. Bei mehreren Bussen steht unter *Fahrtauftrag* zum Beispiel „1 von 2 geplant“. Stornierte und ersetzte Belege erscheinen nur als kleiner Hinweis.
-- **Nächster Schritt:** Die Taste führt dorthin, wo es weitergeht, zum Beispiel zum Festschreiben, zum Fahrtauftrag oder zum Zahlungseingang. Ist der Auftrag beim Fahrer, steht darüber, ab wann Sie die Fahrt rückerfassen können. Sie sehen nur Schritte, die Ihr Benutzerkonto ausführen darf. Eine von Hand angelegte Rechnung steht als eigener Vorgang in der Liste, siehe [Folgebelege und Rechnung](#rechnung-nach-ab).
+- **So lesen Sie die Spalten:** Ein Haken heißt erledigt, fett steht, was noch zu tun ist, überfällige Beträge sind rot. Unter *Rechnung* stehen auch die Anzahlungen, mit Betrag und ob sie bezahlt sind. **Noch nicht erstellt** heißt, der Beleg kommt noch; **ohne Angebot** heißt, es ging gleich mit dem Auftrag los. Bei mehreren Bussen steht unter *Fahrtauftrag* zum Beispiel „1 von 2 geplant“. Stornierte und ersetzte Belege erscheinen nur als kleiner Hinweis.
+- **Nächster Schritt:** Die Taste führt dorthin, wo es weitergeht, zum Beispiel zum Festschreiben, zum Fahrtauftrag oder zum Zahlungseingang. Fehlt im Fahrtauftrag noch etwas, steht es darüber, zum Beispiel „Noch einzutragen: Uhrzeiten, Bus, Fahrer“. Ist der Auftrag beim Fahrer, steht dort, ab wann Sie die Fahrt rückerfassen können. Sie sehen nur Schritte, die Ihr Benutzerkonto ausführen darf. Eine von Hand angelegte Rechnung steht als eigener Vorgang in der Liste, siehe [Folgebelege und Rechnung](#rechnung-nach-ab).
 - **Öffnen:** Ein Klick auf eine unterstrichene Nummer oder auf „Entwurf“ öffnet den Beleg oder Fahrtauftrag. Ein Klick auf die Zeile öffnet die Reise, ohne Reise den neuesten Beleg.
 - **Suche:** Kunde, Fahrtziel (Name der Reise und alle Orte ihrer Strecken, auch Zwischenhalte), Betreff sowie Nummern von Belegen und Fahrtaufträgen, jeweils am Wortanfang. Trifft die Suche einen Ort, der nicht in der Zeile steht, nennt die Zeile ihn („Treffer im Ort“).
 - **Abfahrt von … bis:** zeigt nur Fahrten, die in diesem Zeitraum beginnen.
@@ -106,7 +106,28 @@ Ein **Entwurf** ist frei änderbar und hat noch keine Nummer. Sie können ihn je
 - Absender und Empfänger werden **als Kopie** im Beleg gespeichert. Ändern Sie später den Kunden oder Ihre Firmendaten, bleibt der Beleg, wie er war.
 - Die Nummer kommt aus dem [Nummernkreis](/hilfe/einstellungen#nummernkreise) der Belegart. Rechnungen und Anzahlungsrechnungen teilen sich einen Kreis, damit die Rechnungsnummern fortlaufend bleiben.
 
-Ein festgeschriebener Beleg lässt sich nicht mehr ändern oder löschen, weder in der Oberfläche noch im Hintergrund. Das verlangen die Grundsätze ordnungsmäßiger Buchführung (GoBD). Eine falsche Rechnung [stornieren](#stornieren) Sie und erstellen eine neue. Für ein Angebot gibt es **Neues Angebot**, für einen Auftrag **Stornieren und neu**, siehe [Wenn sich etwas ändert](#aendern).
+### Was danach von selbst fertig ist {#fertige-dateien}
+
+Mit dem Festschreiben entstehen die Dateien des Belegs **von selbst**. Sie müssen dafür nichts anklicken:
+
+| Datei | Wann sie entsteht | Wo Sie sie bekommen |
+|---|---|---|
+| **PDF** | bei jedem Beleg | oben rechts mit **Drucken** |
+| **E-Rechnung** | bei Rechnung, Anzahlungsrechnung und Stornorechnung, wenn beim Kunden **E-Rechnung statt PDF** angehakt ist | rechts unter **Fertige Dateien** mit **XML herunterladen** oder **PDF mit Daten herunterladen (ZUGFeRD)** |
+
+- **{{app}} verschickt nichts.** Drucken Sie die Rechnung oder laden Sie die Datei herunter und schicken Sie sie selbst an den Kunden, per Post, E-Mail oder Rechnungsportal. Danach setzen Sie das Häkchen **An den Kunden verschickt**, siehe [unten](#verschickt). Das Zahlungsziel läuft ab dem Belegdatum, auch wenn die Rechnung noch bei Ihnen liegt.
+- **Häkchen beim Kunden vergessen?** Dann steht rechts **E-Rechnung erstellen**. Damit entsteht sie nachträglich, ein Storno ist nicht nötig. Mehr unter [E-Rechnung](#e-rechnung).
+
+### Häkchen „An den Kunden verschickt“ {#verschickt}
+
+An jeder festgeschriebenen Rechnung, Anzahlungsrechnung und Stornorechnung steht rechts im Kasten das Häkchen **An den Kunden verschickt**. Setzen Sie es, sobald die Rechnung unterwegs ist. Datum, Uhrzeit und Ihr Name erscheinen von selbst daneben.
+
+- **Solange es bei einer offenen Rechnung fehlt**, steht überall **noch nicht verschickt**: als nächster Schritt, in der Liste der Belege, bei den Fahrtaufträgen und unter **Was steht an?**. Erst danach heißt der nächste Schritt **Zahlung erfassen**.
+- **Aus Versehen gesetzt?** Klicken Sie es wieder weg.
+- **Schon bezahlt?** Dann erinnert {{app}} nicht mehr daran. Zahlungen können Sie auch ohne das Häkchen buchen.
+- Bei einer **Stornorechnung** steht das Häkchen nur zur Bestätigung da, erinnert wird nicht.
+
+Ein festgeschriebener Beleg lässt sich nicht mehr ändern oder löschen, weder in der Oberfläche noch im Hintergrund. Das verlangen die Grundsätze ordnungsmäßiger Buchführung (GoBD). Eine falsche Rechnung [stornieren](#stornieren) Sie und erstellen eine neue. Für ein Angebot gibt es **Angebot bearbeiten**, für einen Auftrag **Stornieren und neu**, siehe [Wenn sich etwas ändert](#aendern).
 
 **So sieht ein festgeschriebener Beleg aus:** Weil nichts mehr zu ändern ist, zeigt {{app}} ihn als Belegblatt: oben Kunde (wie beim Festschreiben gespeichert), Reisetermin, Belegdatum und Betrag, darunter Betreff, Positionen und direkt darunter die Summen. Leere Angaben erscheinen nicht. Der Absender steht klein am Ende. Zahlungen stehen bei Rechnungen und Anzahlungsrechnungen oben.
 
@@ -179,7 +200,7 @@ Danach sind die Tasten wieder da. Ausnahme: Eine Strecke mit **Preis von Hand** 
 - Oben auf der Reise ist unter **Nächster Schritt** immer eine Taste hervorgehoben, nach dem Auftrag zum Beispiel **Fahrtauftrag öffnen** oder **Zahlung erfassen**. Was dort zu tun ist, steht daneben.
 - **Angebot erstellen** (Karte „Nächster Schritt“ auf der Reise) legt einen Entwurf mit **allen Strecken** an: Für jeden Fahrzeugtyp entstehen Positionen aus Ihren [Preisen](/hilfe/einstellungen#preise), mit den **Preisen des Typs**, wo welche hinterlegt sind. Bei mehreren gleichen Bussen sind die Mengen entsprechend höher. Im Beleg stehen die Positionen **gruppiert** unter einer Überschrift mit Strecke und Fahrzeugen („Rückfahrt: Wien – München · 2 × Doppeldeckerbus“). Alle Positionen lassen sich danach ändern.
 - In der Tabelle der Strecken zeigt die Spalte **Im Beleg**, wie jede Strecke zum geltenden Beleg steht (zum Entwurf, sonst zum Auftrag oder Angebot): **neu** (noch keine Positionen), **geändert** (Datum, Fahrzeuge, Zuschlag oder Strecke haben sich seit der Berechnung geändert) oder **aktuell**. **Preis von Hand** heißt: Der Preis im Beleg ist fest eingetragen und hängt nicht an der Strecke. **ohne Preis** heißt: Die Strecke ist nicht geplant und im Beleg steht kein Preis dazu. Planen Sie sie, dann wird der Preis gerechnet, oder tragen Sie ihn im Beleg ein. Ohne Kilometer rechnet {{app}} nie einen Preis.
-- **Angebot aktualisieren** rechnet nur die Positionen der **neuen und geänderten Strecken** neu. Positionen **unveränderter Strecken bleiben mit allen Ihren Änderungen** unberührt. Bei geänderten Strecken fragt {{app}} vorher nach, weil von Hand geänderte Preise oder Texte genau dieser Positionen verloren gehen. Ist das Angebot festgeschrieben, heißt die Taste **Neues Angebot**. Hat der Kunde zugesagt, sind die Strecken fest, siehe [Wenn sich etwas ändert](#aendern).
+- **Angebot aktualisieren** rechnet nur die Positionen der **neuen und geänderten Strecken** neu. Positionen **unveränderter Strecken bleiben mit allen Ihren Änderungen** unberührt. Bei geänderten Strecken fragt {{app}} vorher nach, weil von Hand geänderte Preise oder Texte genau dieser Positionen verloren gehen. Ist das Angebot festgeschrieben, heißt die Taste **Angebot bearbeiten**. Hat der Kunde zugesagt, sind die Strecken fest, siehe [Wenn sich etwas ändert](#aendern).
 - Mit dem **Stift** [ändern Sie eine Strecke](#strecke-aendern). **Entfernen** (Papierkorb) nimmt die Strecke und ihre Positionen aus dem Entwurf. Ein festgeschriebenes Angebot nennt sie weiter, bis ein neues es ersetzt.
 - Fehlen Preise (Einstellungen › Preise), kommt eine Meldung und es wird nichts angelegt.
 - Auftragsbestätigung, Anzahlung, Rechnung und Storno übernehmen die Gruppen. Das Fahrzeug wählt später der Disponent. Hier geht es nur um Typ und Anzahl.
@@ -225,13 +246,13 @@ Der Kunde will einen Bus mehr, einen anderen Tag oder ein anderes Ziel? Was Sie 
 | Stand | Taste | Was geschieht |
 |---|---|---|
 | Angebot ist noch ein Entwurf | **Angebot aktualisieren** | Neue und geänderte Strecken werden neu gerechnet, der Rest bleibt. |
-| Angebot ist festgeschrieben | **Neues Angebot** | Ein neuer Entwurf mit allen Positionen. Mit dem Festschreiben bekommt er eine eigene Nummer und **ersetzt** das alte Angebot. |
+| Angebot ist festgeschrieben | **Angebot bearbeiten** | Ein neuer Entwurf mit allen Positionen. Mit dem Festschreiben bekommt er eine eigene Nummer und **ersetzt** das alte Angebot. |
 | Auftrag ist bestätigt | **Stornieren und neu** | Der Auftrag und seine Fahrtaufträge sind storniert. Sie bekommen einen neuen Entwurf mit denselben Angaben. |
 | Fahrt ist rückerfasst | erst **Rückerfassung zurücknehmen** | Danach wie oben. |
 | Rechnung ist noch ein Entwurf | erst **Entwurf löschen** | Danach wie oben. |
 | Rechnung ist festgeschrieben | erst Rechnung **Stornieren** | Danach wie oben. |
 
-**Neues Angebot:** Bis zum Festschreiben gilt das alte Angebot weiter. Den Entwurf können Sie jederzeit löschen.
+**Angebot bearbeiten:** Bis zum Festschreiben gilt das alte Angebot weiter. Den Entwurf können Sie jederzeit löschen.
 
 **Stornieren und neu:** Was der Kunde zugesagt hat, steht fest: Ort, Ziel, Tag, Busse und Preis. Die Taste finden Sie auf der Reise und oben rechts im Auftrag.
 
@@ -312,10 +333,10 @@ Zu jeder **festgeschriebenen Rechnung** und **Anzahlungsrechnung** gehört der Z
 
 Für Kunden mit dem Kennzeichen **E-Rechnung statt PDF** ([Kunde](/hilfe/kunden#e-rechnung)) entsteht beim **Festschreiben** einer Rechnung, Anzahlungsrechnung oder Stornorechnung zusätzlich die **XRechnung**: eine XML-Datei nach der europäischen Norm EN 16931 (Format XRechnung 3.0).
 
-- **Download:** In der festgeschriebenen Rechnung steht in der rechten Spalte **E-Rechnung (XML)**. Beim ersten Mal kann das Erstellen einige Sekunden dauern; die Taste zeigt so lange **Wird erstellt …**, danach steht darunter, wo die Datei liegt. Einen festen Ordner wählen Sie einmal in den [Einstellungen](/hilfe/einstellungen#dieser-pc). Neben dem Status zeigt die Marke **E-Rechnung**, dass es eine Datei gibt. Sie schicken die XML selbst an den Kunden (E-Mail oder Rechnungsportal). Das PDF bleibt daneben als Archiv-PDF und Ansicht bestehen.
+- **Download:** PDF und E-Rechnung entstehen beim Festschreiben **von selbst**, Sie müssen dafür nichts anklicken. In der festgeschriebenen Rechnung stehen sie rechts unter **Fertige Dateien**. Mit **XML herunterladen** holen Sie die E-Rechnung auf Ihren PC, danach steht darunter, wo die Datei liegt. Einen festen Ordner wählen Sie einmal in den [Einstellungen](/hilfe/einstellungen#dieser-pc). Neben dem Status zeigt die Marke **E-Rechnung**, dass es eine Datei gibt. Sie schicken die XML selbst an den Kunden (E-Mail oder Rechnungsportal). Das PDF bleibt daneben als Archiv-PDF und Ansicht bestehen.
 - **Einmal erzeugt, nie geändert:** Die XML wird beim Festschreiben erzeugt, mit einer Prüfsumme abgelegt und nie neu erzeugt. Spätere Änderungen an Kunde oder Firmendaten ändern sie nicht. Stimmt die Prüfsumme nicht mehr, meldet das Programm es, statt still eine neue zu erzeugen.
 - **Prüfung vor dem Festschreiben:** Fehlt etwas, das die XRechnung verlangt, wird **nicht festgeschrieben** und keine Nummer verbraucht. Die Meldung nennt jede fehlende Angabe, zum Beispiel „Beim Kunden fehlt die E-Mail-Adresse oder eine Leitweg-ID“ oder „In den Firmendaten fehlt die IBAN“. Tragen Sie sie nach und schreiben Sie erneut fest.
-- **Ältere Rechnungen:** Klicken Sie bei einer festgeschriebenen Rechnung ohne XML auf **E-Rechnung (XML)**, entsteht sie jetzt einmal aus den Daten, die beim Festschreiben gespeichert wurden. Eine Leitweg-ID, die erst später beim Kunden eingetragen wurde, wird dafür übernommen.
+- **Ältere Rechnungen:** War der Kunde beim Festschreiben noch nicht auf E-Rechnung gestellt, steht rechts **E-Rechnung erstellen**. Damit entsteht sie jetzt einmal aus den Daten, die beim Festschreiben gespeichert wurden. Eine Leitweg-ID, die erst später beim Kunden eingetragen wurde, wird dafür übernommen.
 - **Stornorechnung:** Sie geht als **Gutschriftsanzeige** mit **positiven** Beträgen hinaus und verweist auf die stornierte Rechnung. Im Beleg selbst stehen die Beträge negativ.
 - **Schlussrechnung:** Die Anzahlungen stehen als **vorausgezahlter Betrag**, die Anzahlungsrechnungen werden namentlich genannt.
 - **Steuerfrei und nicht steuerbar:** Positionen mit 0 % Steuer übernehmen den **Steuerhinweis** als Grund. Steht dort „nicht steuerbar“, „Ausland“ oder „außerhalb“, gilt die Position als nicht steuerbar, sonst als steuerbefreit.
@@ -324,7 +345,7 @@ Für Kunden mit dem Kennzeichen **E-Rechnung statt PDF** ([Kunde](/hilfe/kunden#
 - **Prüfung der Datei:** {{app}} prüft die erzeugte XML gegen das Schema der Norm. Die fachlichen Regeln der Rechnungsportale (zum Beispiel des Bundes) prüft ein eigenes Werkzeug, der KoSIT-Validator. Prüfen Sie eine erste Beispieldatei damit, bevor Sie sie an einen Kunden schicken.
 - **Wer darf:** Alle, die Belege sehen (Administrator, Disponent, Buchhaltung). Festschreiben dürfen Administrator und Buchhaltung.
 
-- **ZUGFeRD (PDF):** Die Taste **ZUGFeRD (PDF)** liefert das archivierte Beleg-PDF mit der eingebetteten XRechnung, also eine Datei, die ein Mensch lesen und ein Programm einlesen kann. Sie wird bei jedem Abruf aus dem archivierten PDF und der archivierten XML zusammengesetzt, beide nach Prüfsumme. Nutzen Sie sie für Empfänger, die ein lesbares PDF mit Daten wünschen. Für Behörden und Rechnungsportale ist die reine **XML** der sichere Weg.
+- **ZUGFeRD:** Die Taste **PDF mit Daten herunterladen (ZUGFeRD)** liefert das archivierte Beleg-PDF mit der eingebetteten XRechnung, also eine Datei, die ein Mensch lesen und ein Programm einlesen kann. Sie wird bei jedem Abruf aus dem archivierten PDF und der archivierten XML zusammengesetzt, beide nach Prüfsumme. Nutzen Sie sie für Empfänger, die ein lesbares PDF mit Daten wünschen. Für Behörden und Rechnungsportale ist die reine **XML** der sichere Weg.
 
 - **Anlage:** Bei der [Monatsrechnung](#monatsrechnung) steckt die Fahrtenliste als PDF mit in der XML.
 
@@ -351,9 +372,9 @@ Die Software legt einen neuen **Entwurf** an und übernimmt Kunde, Texte und Pos
 
 **Die Rechnung beginnt beim Auftrag.** Nur so wird eine Anzahlung abgezogen. Wählen Sie unter **Belege › Rechnung ohne Fahrt** einen Kunden mit noch nicht abgerechnetem Auftrag, steht oben ein Hinweis mit der Taste **Rechnung zu diesem Auftrag erstellen**. Für etwas, das zu keinem Auftrag gehört (zum Beispiel eine Stornogebühr), füllen Sie das Formular einfach weiter aus. Eine so angelegte Rechnung zieht keine Anzahlung ab.
 
-Bei einer **Reise** übernimmt die Rechnung die Beträge des Auftrags. Was unterwegs dazugekommen ist, steht im Kasten [Aus der Fahrt](#aus-der-fahrt).
+Bei einer **Reise** übernimmt die Rechnung die Beträge des Auftrags. Was unterwegs dazugekommen ist, steht [von selbst](#aus-der-fahrt) mit in der Rechnung.
 
-Eine **Anzahlungsrechnung** gibt es nur zur Auftragsbestätigung, und zwar **eine** je Reise (auch ein Entwurf zählt). Erst nach ihrem Storno oder dem Löschen des Entwurfs lässt sich eine neue erstellen. Die Software schlägt 30 % des Auftrags vor, je Steuersatz eine Position („Anzahlung 30 % auf Auftragsbestätigung …“). Den Betrag ändern Sie im Entwurf wie jede Position. Ist die Fahrt schon rückerfasst oder der Auftrag abgerechnet, gibt es keine neue Anzahlung mehr.
+Eine **Anzahlungsrechnung** gibt es nur zur Auftragsbestätigung, und zwar **eine** je Reise (auch ein Entwurf zählt). Erst nach ihrem Storno oder dem Löschen des Entwurfs lässt sich eine neue erstellen. Die Software schlägt 30 % des Auftrags vor, je Steuersatz eine Position („Anzahlung 30 % auf Auftragsbestätigung …“). Den Betrag ändern Sie im Entwurf wie jede Position. Passt der Prozentsatz dann nicht mehr, entfällt er beim Speichern: „Anzahlung auf Auftragsbestätigung …“. Ist die Fahrt schon rückerfasst oder der Auftrag abgerechnet, gibt es keine neue Anzahlung mehr.
 
 ## Festpreis oder nach Kilometern {#preisart}
 
@@ -370,38 +391,34 @@ Nur in Belegen **ohne** solche Fahrt, zum Beispiel bei einer **Rechnung ohne Fah
 
 Zusatzleistungen und Kosten von unterwegs kommen in **beiden** Fällen dazu.
 
-## Aus der Fahrt {#aus-der-fahrt}
+## Was aus der Rückerfassung in die Rechnung kommt {#aus-der-fahrt}
 
-Eine Rechnung zu einem Auftrag mit [Reise](/hilfe/fahrten#fahrtauftrag) zeigt im Entwurf den Kasten **Aus der Fahrt**. Er liest die [Rückerfassung](/hilfe/fahrten#rueckerfassung) und schlägt vor, was noch in die Rechnung gehört. Beim **Nächsten Schritt** übernimmt **In die Rechnung übernehmen** alles auf einmal, im Kasten geht es auch einzeln. Prüfen Sie danach den neuen Betrag. Schreiben Sie fest, obwohl noch etwas fehlt, fragt {{app}} nach und zählt es auf: So geht nichts verloren.
+Alles, was Sie in der [Rückerfassung](/hilfe/fahrten#rueckerfassung) für den Kunden erfasst haben, steht **von selbst** in der Rechnung. Sie müssen nichts übernehmen. Gibt es den Rechnungsentwurf schon, wird er ergänzt, sobald Sie die Rückerfassung abschließen.
 
-| Vorschlag | Was in der Rechnung entsteht |
+| In der Rückerfassung | In der Rechnung |
 |---|---|
-| Gefahrene Kilometer (nur bei „Nach gefahrenen Kilometern“) | Die Menge der Kilometerposition wird ersetzt. |
-| Zusatzleistung „auf Rechnung“ | Eine Position. Fehlt der Betrag, tragen Sie den Bruttopreis beim Übernehmen ein. |
-| Zusatzleistung „bar bezahlt“ | Eine Position und in der Summe die Zeile **abzüglich bereits bar bezahlt**. |
+| Gefahrene Kilometer (nur bei „Nach gefahrenen Kilometern“) | Die Menge der Kilometerposition. |
+| Leistung „auf Rechnung“ | Eine Position. |
+| Leistung „bar bezahlt“ | Eine Position und in der Summe die Zeile **abzüglich bereits bar bezahlt**. Der Kunde zahlt also nicht doppelt. |
 | Kosten „dem Kunden berechnen“ | Eine Position. Der Kunde zahlt brutto den Betrag des Belegs. |
+| Grenzübertritt | Aufteilung in Inland und Ausland, siehe [Auslandsanteil](#auslandsanteil). |
 
-- **Rechnung schon vor der Fahrt angelegt:** Erfassen geht erst ab dem ersten Fahrttag, der Kasten nennt den Tag. Soll der Kunde die Rechnung vorher bekommen, schreiben Administrator oder Buchhaltung sie trotzdem fest, siehe [Fahrt noch nicht erfasst](#fahrt-fehlt).
-- Übernommene Positionen können Sie frei ändern oder löschen. Eine gelöschte Zusatzleistung oder Kostenposition wird nach dem Speichern wieder vorgeschlagen. Übernommene Kilometer werden nicht erneut angeboten; ändern Sie dort die Menge selbst.
+- Diese Positionen können Sie im Entwurf ändern oder löschen. Haben Sie eine Leistung gelöscht, fragt {{app}} beim Festschreiben einmal nach, ob sie wirklich nicht berechnet werden soll.
+- **Rechnung schon vor der Fahrt angelegt:** Erfassen geht erst ab dem ersten Fahrttag. Soll der Kunde die Rechnung vorher bekommen, siehe [Fahrt noch nicht erfasst](#fahrt-fehlt).
 - Bei einer Fahrt **nach Strecke** rechnet jeder Bus für sich, seine Positionen stehen unter „Bus 1“, „Bus 2“. Bei einer Reise zählen die Kilometer je Strecke und Fahrzeugtyp zusammen. Leerfahrten zählen mit dem Prozentsatz aus den Preisen.
-- Fehlen Angaben (zum Beispiel Kilometerstände), steht statt des Vorschlags ein Hinweis.
-- Eine **bar bezahlte** Leistung ohne Betrag tragen Sie zuerst in der Rückerfassung nach.
+- Ist etwas unklar, steht oben im Entwurf ein gelber Hinweis **Bitte prüfen**.
 - Bar Bezahltes wird beim Festschreiben als Zahlung gebucht. Die Quittung für unterwegs erstellt die Software noch nicht.
 - **Fahrten ins Ausland:** siehe [Auslandsanteil](#auslandsanteil).
 
 ### Fahrt ins Ausland {#auslandsanteil}
 
-Deutsche Umsatzsteuer fällt nur für den Teil der Beförderung im Inland an (§ 3b Abs. 1 UStG). Sind alle Fahrten erfasst und ist in der Rückerfassung ein **Grenzübertritt** eingetragen, zeigt der Kasten den Vorschlag **Fahrt ins Ausland**:
-
-1. Prüfen Sie die **km im Ausland**. Die Zahl kommt aus den Grenzständen; fehlen sie, tragen Sie sie selbst ein.
-2. Klicken Sie auf **Aufteilen**.
+Deutsche Umsatzsteuer fällt nur für den Teil der Beförderung im Inland an (§ 3b Abs. 1 UStG). Sind alle Fahrten erfasst und ist in der Rückerfassung ein **Grenzübertritt** eingetragen, teilt die Rechnung den Preis von selbst auf. Die Kilometer im Ausland kommen aus den Grenzständen.
 
 Jede Beförderungsposition wird zu einer Zeile **Inland** (mit Steuer) und einer Zeile **Ausland** (0 %, „nicht steuerbar“). Der Nettopreis bleibt gleich.
 
 **Rechenbeispiel zum Weitergeben an Ihren Steuerberater:** 2.000 € netto, 800 km Beförderung, davon 450 km in Österreich. Inland: 2.000 × 350 / 800 = 875 € mit 19 % = 166,25 €. Ausland: 1.125 € ohne deutsche Steuer.
 
 - Gezählt werden die Kilometer **ohne** die leere Fahrt vom und zum Betriebshof; Leerfahrten unterwegs zählen mit (Anwendungserlass 3b.1 Abs. 6). Ein Anteil gilt für den ganzen Auftrag.
-- Rechnen Sie nach Kilometern ab, übernehmen Sie **zuerst** die gefahrenen Kilometer.
 - **Angebot, Auftragsbestätigung und Anzahlung** rechnen mit voller deutscher Steuer. Erst die Rechnung teilt auf, der Kunde zahlt dann entsprechend weniger.
 - **Nicht automatisch:** Zusatzleistungen und Kosten von unterwegs, Positionen ohne Strecke, Sonderregeln für kurze Strecken. Ändern Sie dort bei Bedarf die Zeilen selbst.
 - **Zurück:** Löschen Sie den Entwurf und erstellen Sie die Rechnung neu, oder ändern Sie die Zeilen von Hand.
@@ -418,7 +435,7 @@ Den Entwurf können Sie jederzeit anlegen. Klicken Sie auf **Festschreiben**, be
 - **Ohne diese Angaben festschreiben:** Leistungen von unterwegs lassen sich dann nicht mehr ergänzen, nur noch mit Storno und neuer Rechnung.
 - **Vor der Fahrt** heißen die Tasten **Noch warten** und **Trotzdem festschreiben**.
 - **Nach gefahrenen Kilometern:** Auch hier gibt es keine Wahl. Ohne die Rückerfassung aller Busse steht der Preis nicht fest, deshalb lässt sich die Rechnung erst danach festschreiben.
-- **Fahrt ins Ausland:** Ist das Häkchen **Die Fahrt geht ins Ausland** gesetzt, gibt es keine Wahl. Die Rechnung lässt sich erst festschreiben, wenn alle Busse rückerfasst sind und der [Auslandsanteil](#auslandsanteil) übernommen ist. Sonst stünde auf der Rechnung zu viel deutsche Umsatzsteuer.
+- **Fahrt ins Ausland:** Ist das Häkchen **Die Fahrt geht ins Ausland** gesetzt, gibt es keine Wahl. Die Rechnung lässt sich erst festschreiben, wenn alle Busse rückerfasst sind und der [Auslandsanteil](#auslandsanteil) in der Rechnung steht. Sonst stünde auf der Rechnung zu viel deutsche Umsatzsteuer.
 
 Die Fahrt können Sie auch später noch rückerfassen. Ist die Rechnung ganz bezahlt, ist das freiwillig.
 
@@ -478,4 +495,4 @@ Die abgezogene Anzahlung ist **gesperrt**: keine Zahlung buchen oder stornieren 
 
 > Die Steuer auf eine Anzahlung entsteht steuerlich mit dem Zahlungseingang. Den Zahlungseingang erfassen Sie an der Anzahlungsrechnung. Klären Sie mit Ihrem Steuerberater, wie Sie Anzahlungen verbuchen.
 
-Noch nicht möglich sind Teilgutschriften und neue Versionen eines Angebots. PDF, E-Mail-Versand, DATEV-Export und die E-Rechnung folgen später.
+Noch nicht möglich sind Teilgutschriften, der Versand per E-Mail aus {{app}} und der DATEV-Export.

@@ -63,6 +63,17 @@ export function replacedBy(draft: JourneyDocument, documents: JourneyDocument[])
     ? [...documents].reverse().find((d) => d.type === draft.type && d.status === 'festgeschrieben' && !d.cancelled) : undefined;
 }
 
+/** Zu bezahlen, aber noch nicht beim Kunden */
+const isUnsent = (d: JourneyDocument) => isOpen(d) && !d.sent_at;
+
+/** Erst verschicken, dann auf das Geld warten. `here`: Der Beleg ist gerade offen, das Häkchen steht rechts. */
+export function sendStep(d: Pick<JourneyDocument, 'id' | 'type' | 'number'>, here = false): Step {
+  return here
+    ? { text: `Schicken Sie die ${NOUNS[d.type]} dem Kunden und setzen Sie danach rechts das Häkchen „An den Kunden verschickt“.` }
+    : { text: `${NAMES[d.type]} ${d.number} ist noch nicht verschickt. Schicken Sie sie dem Kunden und setzen Sie dort das Häkchen.`,
+        action: { kind: 'link', label: `${NOUNS[d.type]} öffnen`, icon: 'bi-arrow-right-circle', link: ['/belege', d.id] } };
+}
+
 /** Zahlung zu einer festgeschriebenen Rechnung oder Anzahlungsrechnung */
 export function paymentStep(d: Pick<JourneyDocument, 'id' | 'type' | 'number' | 'payment_state'>, book: boolean): Step {
   const action = (label: string): StepAction | undefined =>
@@ -146,14 +157,16 @@ export function journeyStep(j: StepData, rights: StepRights): Step | null {
 
   // Strecken nach dem Festschreiben geändert: Der Kunde muss die neue Fassung bekommen
   if (q.pending > 0 && rights.plan && q.action === 'new_offer') {
-    return { text: 'Sie haben Strecken geändert. Das festgeschriebene Angebot nennt noch den alten Stand; ein neues ersetzt es.', action: { kind: 'quote', label: 'Neues Angebot', icon: 'bi-file-earmark-plus' } };
+    return { text: 'Sie haben Strecken geändert. Das festgeschriebene Angebot nennt noch den alten Stand; bearbeiten Sie es, damit der Kunde den neuen bekommt.', action: { kind: 'quote', label: 'Angebot bearbeiten', icon: 'bi-pencil' } };
   }
 
   const invoice = last('rechnung');
-  if (invoice) return paymentStep(invoice, rights.book);
+  if (invoice) return isUnsent(invoice) ? sendStep(invoice) : paymentStep(invoice, rights.book);
 
   const order = last('auftragsbestaetigung');
   if (order) {
+    const advance = last('anzahlung');
+    if (advance && isUnsent(advance)) return sendStep(advance);
     const trips = j.trip_order_list.filter((t) => !t.cancelled_at);
     const todo = trips.filter((t) => t.next_step?.label && ['umplanen', 'einteilen', 'ausgeben', 'erfassen'].includes(t.next_step.step));
     // Vor der Fahrt gehen Widersprüche zwischen Auftrag, Strecke und Uhrzeiten vor, danach zählt, was gefahren wurde
@@ -169,7 +182,6 @@ export function journeyStep(j: StepData, rights: StepRights): Step | null {
       const more = todo.length > 1 ? ` Danach ${todo.length === 2 ? 'ein weiterer' : `${todo.length - 1} weitere`}.` : '';
       return { text: `${which}${text.replace(/\.?$/, '.')}${then}${more}`, action: { kind: 'link', label: step === 'erfassen' ? label! : 'Fahrtauftrag öffnen', icon: 'bi-bus-front', link: ['/fahrtauftraege', todo[0].id, ...(step === 'erfassen' ? ['rueckerfassung'] : [])] } };
     }
-    const advance = last('anzahlung');
     if (advance && isOpen(advance)) return paymentStep(advance, rights.book);
     // Beim Fahrer: sagen, ab wann es weitergeht, und dorthin führen
     const waiting = trips.filter((t) => t.next_step?.report_from).sort((a, b) => a.next_step!.report_from!.localeCompare(b.next_step!.report_from!))[0];

@@ -183,11 +183,8 @@ class RouteTripTest extends TestCase
         $invoice = $this->invoice($order);
         $this->postJson("/api/documents/$invoice/finalize", ['without_trip_values' => true])->assertUnprocessable();
         $this->report($trips[1], 1500)->assertOk();
-        $this->postJson("/api/documents/$invoice/finalize", ['without_trip_values' => true])->assertUnprocessable();
-        $refs = array_column(array_filter($this->getJson("/api/documents/$invoice")->json('trip_check.suggestions'), fn ($s) => $s['kind'] === 'km'), 'ref');
-        foreach ($refs as $ref) {
-            $this->postJson("/api/documents/$invoice/trip-lines", ['ref' => $ref])->assertOk();
-        }
+        // Mit dem Abschluss der letzten Rückerfassung stehen die Kilometer beider Busse im schon vorhandenen Entwurf
+        $this->assertSame([], $this->getJson("/api/documents/$invoice")->json('trip_check.suggestions'));
         // Bus 1: 310 + 20 = 330 km, Bus 2: 460 + 20 = 480 km
         $this->postJson("/api/documents/$invoice/finalize")->assertOk()->assertJsonPath('net_total', '1620.00');
     }
@@ -203,9 +200,7 @@ class RouteTripTest extends TestCase
         $this->report($trip, 1400)->assertUnprocessable()->assertJsonValidationErrors('borders.0.country');
         $this->report($trip, 1400, ['borders' => [['country' => 'Österreich', 'km_in' => 1100, 'km_out' => 1190, 'source' => 'fahrer']]])->assertOk();
         $invoice = $this->invoice($order);
-        $this->postJson("/api/documents/$invoice/finalize", ['without_trip_values' => true])->assertUnprocessable();
-        // Ein Viertel der 360 km mit Gästen liegt im Ausland
-        $this->postJson("/api/documents/$invoice/trip-lines", ['ref' => 'abroad', 'km' => 90])->assertOk();
+        // Ein Viertel der 360 km mit Gästen liegt im Ausland, die Rechnung ist schon aufgeteilt
         $this->postJson("/api/documents/$invoice/finalize")->assertOk()->assertJsonPath('net_total', '760.00')->assertJsonPath('gross_total', '868.30');
     }
 

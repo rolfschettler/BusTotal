@@ -111,7 +111,6 @@ describe('Beleg bedienen', () => {
     it('vor der Fahrt: nennt den Tag statt der Taste „Fahrt rückerfassen“', async () => {
       const p = await open(invoice('2027-01-30'));
       expect(p.text()).toContain('Die Fahrt ist erst am 30.01.2027.');
-      expect(p.text()).toContain('Erfassen geht ab dem 30.01.2027.');
       expect(p.text()).not.toContain('Fahrt rückerfassen');
     });
 
@@ -159,12 +158,13 @@ describe('Beleg bedienen', () => {
       p.http.expectNone('/api/documents/d1/finalize');
     });
 
-    it('rückerfasste Leistungen fehlen: eine Taste übernimmt sie, danach wird normal festgeschrieben', async () => {
+    it('gelöschte Leistung: kein Kasten, erst das Festschreiben fragt nach und kann sie zurückholen', async () => {
       const line = (ref: string, net: string | null) => ({ ref, kind: 'extra', title: ref, detail: '', net, takeable: true, note: null });
       const base = invoice(null);
       const withLines = (suggestions: unknown[]) => ({ ...base, trip_check: { open_orders: [], hints: [], suggestions } });
       const p = await open(withLines([line('Sonderfahrt', '100.00'), line('Parken', '20.00')]) as never);
-      expect(p.text()).toContain('In der Rechnung fehlt noch: Sonderfahrt, Parken.');
+      expect(p.text()).not.toContain('Aus der Fahrt');
+      expect(p.text()).not.toContain('Sonderfahrt');
       const choose = spyOn(TestBed.inject(ConfirmService), 'choose').and.resolveTo('main');
       await p.click('Festschreiben');
       expect(choose.calls.mostRecent().args[0].message).toMatch(/• Sonderfahrt, 100,00/);
@@ -176,9 +176,10 @@ describe('Beleg bedienen', () => {
       expect(p.http.expectOne('/api/documents/d1/finalize').request.body.without_trip_values).toBeFalse();
     });
 
-    it('fehlt der Betrag, sagt die Seite, wo er einzutragen ist', async () => {
-      const p = await open({ ...invoice(null), trip_check: { open_orders: [], hints: [], suggestions: [{ ref: 'x', kind: 'extra', title: 'Wartezeit', detail: '', net: null, takeable: true, note: null }] } } as never);
-      expect(p.text()).toContain('Bitte im Kasten „Aus der Fahrt“ noch ergänzen: Wartezeit.');
+    it('Hinweise zur Steuer stehen als „Bitte prüfen“ da', async () => {
+      const p = await open({ ...invoice(null), trip_check: { open_orders: [], hints: ['Reisevorleistung klären.'], suggestions: [] } } as never);
+      expect(p.text()).toContain('Bitte prüfen');
+      expect(p.text()).toContain('Reisevorleistung klären.');
     });
   });
 
@@ -241,28 +242,59 @@ describe('Beleg bedienen', () => {
     expect(p.field('#subject').value).toBe('Villach');
   });
 
-  it('E-Rechnung: Die Taste zeigt, dass gearbeitet wird, danach steht der Dateiname da', async () => {
+  it('noch keine E-Rechnung: sagt warum, die Taste erstellt sie nachträglich und zeigt, dass gearbeitet wird', async () => {
     const save = spyOn(HTMLAnchorElement.prototype, 'click');
     const p = await open(doc({ type: 'rechnung', status: 'festgeschrieben', number: 'RE-1', net_total: '100.00', tax_total: '19.00', gross_total: '119.00' }));
-    await p.click('E-Rechnung (XML)');
+    expect(p.text()).toContain('Das PDF ist mit dem Festschreiben entstanden');
+    expect(p.text()).toContain('war sie beim Kunden nicht eingestellt');
+    expect(p.text()).not.toContain('herunterladen');
+    await p.click('E-Rechnung erstellen');
     await p.settle(20);
     expect(p.text()).toContain('Wird erstellt …');
-    expect(p.text()).toContain('Die Datei wird erstellt.');
+    expect(p.text()).toContain('Das kann einige Sekunden dauern.');
     await p.answer('GET', '/api/documents/d1/einvoice', new Blob(['<xml/>']));
     expect(save).toHaveBeenCalledTimes(1);
     expect(p.text()).not.toContain('Wird erstellt …');
     expect(p.text()).toContain('RE-1.xml wurde heruntergeladen.');
   });
 
+  it('Rechnung festschreiben: sagt vorher und nachher, dass PDF und E-Rechnung von selbst entstehen', async () => {
+    const base = { type: 'rechnung' as const, customer: { id: 'k', display_name: 'Schule', customer_number: 'K-1', einvoice: true } };
+    const p = await open(doc(base as never));
+    await p.click('Festschreiben');
+    expect(p.ask.calls.mostRecent().args[0].message).toContain('PDF und E-Rechnung werden dabei von selbst erstellt');
+    await p.answer('POST', '/api/documents/d1/finalize', doc({ ...base, status: 'festgeschrieben', number: 'RE-1', einvoice_format: 'xrechnung' } as never));
+    expect(p.text()).toContain('Festgeschrieben als RE-1. PDF und E-Rechnung sind erstellt und gespeichert.');
+    expect(p.text()).toContain('XML herunterladen');
+    expect(p.text()).not.toContain('E-Rechnung erstellen');
+  });
+
+  it('Häkchen „An den Kunden verschickt“: speichert sofort, danach stehen Datum und Name da; ein Fehler nimmt es zurück', async () => {
+    const base = { type: 'rechnung' as const, status: 'festgeschrieben' as const, number: 'RE-1', payment: { payable: '119.00', paid: '0.00', open: '119.00', state: 'offen' as const, overdue: false } };
+    const p = await open(doc(base as never));
+    expect(p.text()).toContain('Schicken Sie die Rechnung dem Kunden');
+    const box = () => p.field('#sent') as unknown as HTMLInputElement;
+    expect(box().checked).toBeFalse();
+    box().click();
+    await p.answer('PUT', '/api/documents/d1/sent', doc({ ...base, sent_at: '2027-01-05T10:00:00Z', sent_by_name: 'Rolf' } as never));
+    expect(box().checked).toBeTrue();
+    expect(p.text()).toContain('am 05.01.2027');
+    expect(p.text()).toContain('eingetragen von Rolf');
+    expect(p.text()).not.toContain('Schicken Sie die Rechnung dem Kunden');
+    box().click();
+    await p.answer('PUT', '/api/documents/d1/sent', { message: 'x' }, 500);
+    expect(box().checked).toBeTrue();
+  });
+
   it('E-Rechnung geht nicht: Die Anzeige verschwindet, der Grund steht da', async () => {
-    const p = await open(doc({ type: 'rechnung', status: 'festgeschrieben', number: 'RE-1', net_total: '100.00', tax_total: '19.00', gross_total: '119.00' }));
-    await p.click('ZUGFeRD (PDF)');
+    const p = await open(doc({ type: 'rechnung', status: 'festgeschrieben', einvoice_format: 'xrechnung', number: 'RE-1', net_total: '100.00', tax_total: '19.00', gross_total: '119.00' }));
+    await p.click('PDF mit Daten herunterladen');
     await p.settle(20);
     const errors = { document: ['E-Rechnung: Beim Kunden fehlt das Land.'] };
     await p.answer('GET', '/api/documents/d1/zugferd', new Blob([JSON.stringify({ message: 'x', errors })]), 422);
     await p.settle(20);
     expect(p.text()).toContain('Beim Kunden fehlt das Land.');
-    expect(p.text()).not.toContain('Wird erstellt …');
+    expect(p.text()).not.toContain('Wird geholt …');
     expect(p.text()).not.toContain('heruntergeladen');
   });
 

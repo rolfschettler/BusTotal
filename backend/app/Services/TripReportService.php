@@ -18,7 +18,7 @@ use Illuminate\Validation\ValidationException;
  *
  * Erfasst wird ab dem ersten Fahrttag, je Strecke ein Abschnitt. Pflicht ist, was Rechnung und Auslandsanteil brauchen
  * (`missingFields()`): Kilometerstände am Anfang und Ende jeder Strecke (nicht bei Fremdunternehmern), beide Kilometerstände je
- * Grenze, der Betrag bei Barzahlung und bei Kosten. Zwischenspeichern geht auch ohne sie, abschließen nicht. Alles andere sind
+ * Grenze, der Betrag bei Leistungen und Kosten. Zwischenspeichern geht auch ohne sie, abschließen nicht. Alles andere sind
  * Hinweise; abgelehnt wird nur Unmögliches. Solange nicht abgerechnet ist, lässt sich „erledigt“ zurücknehmen.
  */
 class TripReportService
@@ -140,6 +140,8 @@ class TripReportService
                 'completed_at' => now(), 'completed_by' => auth()->id(),
             ])->save();
             AuditLog::record('completed', $order, null, ['number' => $number]);
+            // Erst hier geholt: Die Belege brauchen ihrerseits die Fahrtaufträge
+            app(DocumentService::class)->takeReport($order);
 
             return $order->fresh();
         });
@@ -154,9 +156,10 @@ class TripReportService
                 $this->fail('Zurücknehmen lässt sich nur ein rückerfasster, noch nicht abgerechneter Fahrtauftrag.');
             }
 
-            if ($order->legs()->get()->contains(fn (TripOrderLeg $l) => $l->isByRoute())
-                && Document::where('journey_id', $order->journey_id)->where('type', DocumentType::Rechnung)->where('status', DocumentStatus::Entwurf)->exists()) {
-                $this->fail('Zu dieser Fahrt gibt es schon einen Rechnungsentwurf mit den gefahrenen Kilometern. Bitte zuerst den Entwurf löschen, danach die Rückerfassung zurücknehmen.');
+            // Kilometer und Auslandsanteil stecken schon in den Beträgen, eine Korrektur käme dort nicht mehr an
+            if (Document::where('journey_id', $order->journey_id)->where('type', DocumentType::Rechnung)->where('status', DocumentStatus::Entwurf)
+                ->whereHas('lines', fn ($q) => $q->where('source_ref', 'like', 'km:%')->orWhere('source_ref', 'like', 'abroad:%'))->exists()) {
+                $this->fail('Zu dieser Fahrt gibt es schon einen Rechnungsentwurf, der mit diesen Kilometern rechnet. Bitte zuerst den Entwurf löschen, danach die Rückerfassung zurücknehmen.');
             }
 
             $completedAt = $order->completed_at?->toIso8601String();
@@ -249,8 +252,8 @@ class TripReportService
             }
         }
         foreach ($order->extras->values() as $i => $e) {
-            if ($e->payment === 'bar' && $e->amount === null) {
-                $add("extras.$i.amount", "Betrag für „{$e->title}“ (bar bezahlt)", 'Bitte den bar bezahlten Betrag eintragen.');
+            if ($e->amount === null) {
+                $add("extras.$i.amount", "Betrag für „{$e->title}“", 'Bitte den Betrag eintragen. Er steht danach in der Rechnung.');
             }
         }
         foreach ($order->costs->values() as $i => $c) {
@@ -338,12 +341,6 @@ class TripReportService
             }
         }
 
-        foreach ($order->extras as $e) {
-            // Bar bezahlt ohne Betrag ist ein Fehler, siehe missingFields()
-            if ($e->payment !== 'bar' && $e->amount === null) {
-                $out[] = "Bei „{$e->title}“ fehlt der Betrag. Sie können ihn auch erst in der Rechnung eintragen.";
-            }
-        }
         if ($order->borders->isNotEmpty()) {
             $out[] = 'Fahrt ins Ausland: Bitte prüfen, ob ausländische Umsatzsteuer anfällt.';
         }

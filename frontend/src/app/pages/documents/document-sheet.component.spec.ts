@@ -49,5 +49,7 @@ describe('Belegblatt', () => {
     expect([0, 1, 2].map((i) => lineGroupTitle(sections, lines, i))).toEqual(['Hinfahrt: Sylt · 2 × Reisebus', null, 'Weitere Positionen']);
     const buses = [1, 2].map((bus_no) => ({ ...(sections as object[])[0], id: 'b' + bus_no, bus_no })) as never;
     expect(lineGroupTitle(buses, [{ journey_section_id: 'b2' }], 0)).toContain('Bus 2, Hinfahrt: Sylt');
+    // Von unterwegs dazugekommen, ein Fahrzeugtyp: keine zweite Überschrift für dieselbe Strecke
+    expect(lineGroupTitle(buses, [{ journey_section_id: 'b2' }, { journey_section_id: 'b2', vehicle_type: 'reisebus' }], 1)).toBeNull();
   });
 });

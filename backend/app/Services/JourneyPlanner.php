@@ -17,7 +17,7 @@ use Illuminate\Validation\ValidationException;
  * Es gibt immer genau eine nächste Aktion (`action` in status()):
  *  - create        noch kein Beleg: „Angebot erstellen“ (oder bei telefonischer Zusage gleich die Auftragsbestätigung)
  *  - sync          offener Entwurf: neue und geänderte Strecken übernehmen; unveränderte behalten alle Handänderungen
- *  - new_offer     Angebot ist fest: „Neues Angebot“, es ersetzt das alte beim Festschreiben
+ *  - new_offer     Angebot ist fest: „Angebot bearbeiten“, es ersetzt das alte beim Festschreiben
  *  - restart       Auftrag ist bestätigt: „Stornieren und neu“ (DocumentService::restart), nur dort, nie über quote()
  *
  * Zustand einer Strecke gegenüber diesem Beleg (Signatur: QuoteService::signature, gespeichert am Beleg):
@@ -177,7 +177,7 @@ class JourneyPlanner
     /**
      * Die nächste Aktion ausführen (siehe oben). `$type` zählt nur, solange es noch keinen Beleg gibt.
      *
-     * @return array{id: string, created: bool, updated: list<string>}  `updated`: Titel der neu berechneten Strecken
+     * @return array{id: string, created: bool, updated: list<string>} `updated`: Titel der neu berechneten Strecken
      */
     public function quote(Journey $journey, DocumentType $type = DocumentType::Angebot): array
     {

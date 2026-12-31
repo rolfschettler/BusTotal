@@ -109,6 +109,27 @@ class TripBillingService
         ];
     }
 
+    /**
+     * Was als Nächstes in die Rechnung gehört und ohne Eingabe feststeht. Der Auslandsanteil teilt die fertigen Beträge auf und kommt
+     * deshalb zuletzt. Mit $only nur Leistungen und Kosten dieses Fahrtauftrags: Was das Büro bei den anderen gelöscht hat, bleibt gelöscht.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function next(Document $invoice, ?TripOrder $only = null): ?array
+    {
+        return collect($this->check($invoice)['suggestions'] ?? [])->first(fn (array $i) => $i['takeable'] && match ($i['kind']) {
+            'km' => true,
+            'abroad' => (float) $i['quantity'] > 0,
+            default => $i['gross'] !== null && ($only === null || $i['order_id'] === $only->id),
+        });
+    }
+
+    /** @return list<string> Kennungen aller Einträge aus der Rückerfassung, auch der schon übernommenen */
+    public function refs(Document $invoice): array
+    {
+        return array_column($this->items($invoice, $this->orders($invoice))[0], 'ref');
+    }
+
     /** Einzelne Fahrt nach Strecke: Abgerechnet wird immer nach gefahrenen Kilometern. */
     private function byRoute(Document $invoice): bool
     {
@@ -353,8 +374,11 @@ class TripBillingService
                     'gross' => $missing ? null : (string) $c->amount,
                     'net' => $missing ? null : $this->net((string) $c->amount, $rate),
                     'tax_rate' => $rate, 'cash' => false, 'takeable' => true,
-                    'note' => $c->travel_service ? 'Reisevorleistung: Für die Steuer gelten Besonderheiten (§ 25 UStG). Bitte mit dem Steuerberater klären.' : null,
+                    'note' => null,
                 ];
+                if ($c->travel_service) {
+                    $hints[] = "„{$c->category->label()}“ ist eine Reisevorleistung: Für die Steuer gelten Besonderheiten (§ 25 UStG). Bitte mit dem Steuerberater klären.";
+                }
             }
         }
 
@@ -443,8 +467,7 @@ class TripBillingService
      * geplante Leerfahrt. Null ohne Kilometerstände am Anfang und Ende.
      *
      * @param  list<string>  $empty  Arten, die als leer zählen
-     * Fehlt ein Kilometerstand dazwischen, reicht es, wenn die Teilstrecken davor und danach beide leer oder beide nicht leer sind.
-     *
+     *                               Fehlt ein Kilometerstand dazwischen, reicht es, wenn die Teilstrecken davor und danach beide leer oder beide nicht leer sind.
      * @return array{total: float, empty: float, known: bool}|null
      */
     private function legKm(TripOrderLeg $leg, array $empty): ?array

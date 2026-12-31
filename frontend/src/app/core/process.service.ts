@@ -20,6 +20,8 @@ export interface ProcessDocument {
   gross_total: string;
   payment: PaymentSummary | null;
   due_date?: string | null;
+  /** Häkchen „an den Kunden verschickt“ */
+  sent_at?: string | null;
   /** Letzter Kontakt zum Angebot: Reaktion des Kunden und Wiedervorlage */
   contact?: { result: 'offen' | 'zugesagt' | 'abgesagt'; contacted_on: string; follow_up_on: string | null } | null;
 }
@@ -40,6 +42,8 @@ export interface ProcessTripOrder {
   vehicle: string | null;
   external_company: string | null;
   drivers: string[];
+  /** Was im Fahrtauftrag noch fehlt, zum Beispiel „Uhrzeiten“, „Bus“ */
+  missing?: string[];
 }
 
 /** Ein Vorgang: eine Reise (`journey`) oder eine Rechnung ohne Reise (`document`). */

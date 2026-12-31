@@ -36,6 +36,10 @@ describe('Neue Fahrt bedienen', () => {
     await p.type('#nFrom', '2027-02-10');
     await p.click('Fahrt anlegen');
     expect(p.red()).toEqual(['nFixed', 'nRoute']);
+    // Die Frage steht als letzte im farbigen Block, nicht darüber: Dort wurde sie übersehen
+    const block = p.root.querySelector('.form-core')!;
+    expect(block.querySelector('#nRoute')).not.toBeNull();
+    expect(block.querySelector('#nAbroad')!.compareDocumentPosition(block.querySelector('#nFixed')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(p.text().split('Bitte wählen, wie die Fahrt abgerechnet wird.').length).toBe(2);
     await choose(p, '#nRoute');
     expect(p.red()).toEqual([]);

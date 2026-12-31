@@ -110,6 +110,22 @@ class DocumentAdvanceTest extends TestCase
             ->assertJsonPath('gross_total', '357.00');
     }
 
+    public function test_geaenderte_anzahlung_nennt_keinen_falschen_prozentsatz(): void
+    {
+        $ab = $this->angebot();
+        $doc = $this->convert($ab['id'], 'anzahlung');
+        $title = "Anzahlung 30 % auf Auftragsbestätigung {$ab['number']}";
+        $save = fn (string $price, string $title) => $this->as(Role::Buchhaltung)->putJson("/api/documents/{$doc['id']}", ['customer_id' => $this->customer->id,
+            'lines' => [['title' => $title, 'quantity' => 1, 'unit' => 'pauschal', 'unit_price' => $price, 'tax_rate' => 19]]])->assertOk();
+
+        // Unverändert gespeichert: Die Angabe stimmt und bleibt
+        $save('300.00', $title)->assertJsonPath('lines.0.title', $title);
+        $save('500.00', $title)->assertJsonPath('lines.0.title', "Anzahlung auf Auftragsbestätigung {$ab['number']}");
+        // Ein passender Satz und eigene Texte bleiben
+        $save('500.00', "Anzahlung 50 % auf Auftragsbestätigung {$ab['number']}")->assertJsonPath('lines.0.title', "Anzahlung 50 % auf Auftragsbestätigung {$ab['number']}");
+        $save('500.00', 'Anzahlung wie besprochen')->assertJsonPath('lines.0.title', 'Anzahlung wie besprochen');
+    }
+
     public function test_anzahlung_mit_eigenem_prozentsatz_und_mehreren_steuersaetzen(): void
     {
         $angebot = $this->angebot([
@@ -271,6 +287,7 @@ class DocumentAdvanceTest extends TestCase
         $this->assertSame([], $hint());
         $this->finalize($schluss['id']);
     }
+
     public function test_die_auftragsbestaetigung_zeigt_den_zahlstand_der_anzahlung(): void
     {
         $ab = $this->angebot();
@@ -286,6 +303,7 @@ class DocumentAdvanceTest extends TestCase
         $this->pay($anzahlung['id'], '257.00')->assertCreated();
         $this->assertSame('bezahlt', $state()['payment']['state']);
     }
+
     public function test_storno_der_schlussrechnung_spiegelt_den_abzug(): void
     {
         $angebot = $this->angebot();

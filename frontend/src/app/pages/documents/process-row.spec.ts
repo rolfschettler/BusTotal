@@ -9,7 +9,7 @@ const plain = (text: string) => text.replace(/ /g, ' ');
 function doc(over: Partial<ProcessDocument> = {}): ProcessDocument {
   return {
     id: 'd1', type: 'angebot', number: 'AN-1', status: 'festgeschrieben', cancelled: false, subject: null,
-    document_date: '2027-01-05', gross_total: '100.00', payment: null, ...over,
+    document_date: '2027-01-05', gross_total: '100.00', payment: null, sent_at: '2027-01-05T10:00:00Z', ...over,
   };
 }
 function order(over: Partial<ProcessTripOrder> = {}): ProcessTripOrder {
@@ -38,8 +38,23 @@ describe('Angebot und Kontakte in der Vorgangszeile', () => {
 describe('Vorgangszeile', () => {
   it('zeigt leere Spalten als offen', () => {
     for (const cell of [offerCell, orderCell, tripCell, invoiceCell]) {
-      expect(cell(process())[0].text).toBe('noch offen');
+      expect(cell(process())[0].text).toBe('noch nicht erstellt');
+      expect(cell(process({ state: 'abgesagt' }))[0].text).toBe('–');
     }
+  });
+
+  it('sagt, wenn ein Beleg übersprungen wurde und nicht mehr kommt', () => {
+    const direct = process({ documents: [doc({ type: 'auftragsbestaetigung', number: 'AB-1' })] });
+    expect(offerCell(direct)[0].text).toBe('ohne Angebot');
+    expect(tripCell(direct)[0].text).toBe('noch nicht erstellt');
+    const invoice = process({ kind: 'document', documents: [doc({ type: 'rechnung', number: 'RE-1' })] });
+    expect([offerCell, orderCell, tripCell].map((cell) => cell(invoice)[0].text)).toEqual(['ohne Angebot', 'ohne Auftrag', 'ohne Fahrtauftrag']);
+  });
+
+  it('nennt jeden weiteren Beleg mit Nummer und Link', () => {
+    const lines = offerCell(process({ documents: [doc({ id: 'a', number: 'AN-1' }), doc({ id: 'b', number: null, status: 'entwurf' })] }));
+    expect(lines[0].text).toBe('Entwurf');
+    expect(lines.at(-1)).toEqual(jasmine.objectContaining({ text: 'AN-1', link: ['/belege', 'a'] }));
   });
 
   it('zeigt den gültigen Beleg und nennt den stornierten', () => {
@@ -70,8 +85,8 @@ describe('Vorgangszeile', () => {
     expect(nextStep(process({ documents: [doc()] }), all, today)?.label).toBe('Auftrag bestätigen');
 
     const confirmed = [doc(), doc({ id: 'ab', type: 'auftragsbestaetigung' })];
-    expect(nextStep(process({ documents: confirmed, trip_orders: [order()] }), all, today))
-      .toEqual({ label: 'Fahrtauftrag planen', link: ['/fahrtauftraege', 't1'] });
+    expect(nextStep(process({ documents: confirmed, trip_orders: [order({ missing: ['Uhrzeiten', 'Bus', 'Fahrer'] })] }), all, today))
+      .toEqual({ text: 'Noch einzutragen: Uhrzeiten, Bus, Fahrer', label: 'Fahrtauftrag öffnen', link: ['/fahrtauftraege', 't1'] });
     expect(nextStep(process({ documents: confirmed, trip_orders: [order(), order({ id: 't2' })] }), all, today)?.queryParams)
       .toEqual({ journey_id: 'p1' });
     expect(nextStep(process({ documents: confirmed, trip_orders: [order({ status: 'ausgegeben', date_to: '2027-03-01' })] }), all, today)?.label)
@@ -109,8 +124,8 @@ describe('Vorgangszeile', () => {
     expect(nextStep(p(), all, today)).toEqual({ text: 'Die Fahrt ist vorbei', label: 'Fahrt rückerfassen', link: ['/fahrtauftraege', 'a', 'rueckerfassung'] });
     expect(tripCell(p(), today)[0]).toEqual({ text: '0 von 2 rückerfasst', tone: 'todo' });
     // Am letzten Fahrttag lässt sich noch ausgeben, und ohne Bus und Fahrer ist zuerst die Einteilung dran
-    expect(nextStep(p({ date_to: today }), all, today)?.label).toBe('Fahrtaufträge ausgeben');
-    expect(nextStep(p({ status: 'entwurf', vehicle: null }), all, today)?.label).toBe('Fahrtaufträge planen');
+    expect(nextStep(p({ date_to: today }), all, today)).toEqual(jasmine.objectContaining({ text: 'Fertig geplant, noch nicht an den Fahrer ausgegeben', label: 'Fahrtaufträge öffnen' }));
+    expect(nextStep(p({ status: 'entwurf', vehicle: null }), all, today)?.label).toBe('Fahrtaufträge öffnen');
   });
 
   it('nennt bei einem Guthaben die Rückzahlung und eine verrechnete Anzahlung', () => {
@@ -120,8 +135,21 @@ describe('Vorgangszeile', () => {
     expect(nextStep(invoice, all, today)?.label).toBe('Rückzahlung erfassen');
 
     const settled = { payable: '100.00', paid: '40.00', open: '0.00', state: 'erledigt' as const, overdue: false };
-    expect(orderCell(process({ documents: [doc({ type: 'anzahlung', number: 'RE-1', payment: settled })] })).at(-1))
-      .toEqual(jasmine.objectContaining({ text: 'Anzahlung verrechnet', tone: 'done' }));
+    const both = [doc({ type: 'anzahlung', number: 'RE-1', payment: settled }), doc({ id: 'd2', type: 'rechnung', number: 'RE-2', payment: credit })];
+    expect(invoiceCell(process({ documents: both })).map((l) => plain(l.text)).slice(-3)).toEqual(['RE-1', 'Anzahlung · 100,00 €', 'verrechnet']);
+  });
+
+  it('zeigt eine Anzahlung mit Nummer, Betrag und Zahlstand in der Spalte Rechnung', () => {
+    const open = { payable: '100.00', paid: '0.00', open: '100.00', state: 'offen' as const, overdue: false };
+    const advance = (over: Partial<ProcessDocument>) => process({ documents: [doc({ type: 'auftragsbestaetigung', number: 'AB-1' }), doc({ id: 'a1', type: 'anzahlung', number: 'RE-1', payment: open, ...over })] });
+    const texts = (over: Partial<ProcessDocument> = {}) => invoiceCell(advance(over)).map((l) => plain(l.text));
+
+    expect(texts()).toEqual(['RE-1', 'Anzahlung · 100,00 €', 'noch nicht bezahlt', 'Schlussrechnung noch nicht erstellt']);
+    expect(invoiceCell(advance({}))[0].link).toEqual(['/belege', 'a1']);
+    expect(orderCell(advance({})).map((l) => plain(l.text))).toEqual(['AB-1', '05.01.2027 · 100,00 €']);
+    expect(texts({ payment: { ...open, state: 'bezahlt' } })[2]).toBe('bezahlt');
+    expect(texts({ payment: { ...open, overdue: true } })[2]).toBe('überfällig');
+    expect(texts({ number: null, status: 'entwurf', payment: null }).slice(0, 2)).toEqual(['Entwurf', 'Anzahlung · 100,00 €']);
   });
 
   it('Rechnung als Entwurf: Festschreiben erst, wenn die Fahrt erfasst ist', () => {
@@ -129,7 +157,7 @@ describe('Vorgangszeile', () => {
     const at = (o: Partial<ProcessTripOrder>, rights = all) => nextStep(process({ documents: docs, trip_orders: [order(o)] }), rights, today);
     expect(at({ status: 'ausgegeben' })).toEqual(jasmine.objectContaining({ text: 'Beim Fahrer, Rückerfassung ab 01.05.2027', label: 'Fahrtauftrag öffnen' }));
     expect(at({ status: 'ausgegeben', date_from: '2027-03-10', date_to: '2027-03-10' })?.label).toBe('Fahrt rückerfassen');
-    expect(at({ status: 'entwurf' })?.label).toBe('Fahrtauftrag planen');
+    expect(at({ status: 'entwurf', missing: ['Bus'] })?.text).toBe('Noch einzutragen: Bus');
     expect(at({ status: 'entwurf' }, { plan: false, book: true })).toEqual(jasmine.objectContaining({ text: 'Die Rechnung wartet auf die Rückerfassung', label: 'Rechnung öffnen' }));
     expect(at({ status: 'erledigt' })?.label).toBe('Rechnung öffnen');
   });
@@ -146,6 +174,18 @@ describe('Vorgangszeile', () => {
     expect(doneText(p({ trip_orders: [order({ status: 'ausgegeben' })] }), today)).toBeNull();
     expect(doneText(p({ state: 'abgesagt' }), today)).toBeNull();
     expect(doneText(process(), today)).toBeNull();
+  });
+
+  it('noch nicht verschickt: steht in der Spalte und geht der Zahlung vor', () => {
+    const payment = { payable: '100.00', paid: '0.00', open: '100.00', state: 'offen' as const, overdue: false };
+    const p = (type: 'rechnung' | 'anzahlung', over = {}) => process({ documents: [doc({ type, number: 'RE-1', payment, sent_at: null, ...over })] });
+    for (const type of ['rechnung', 'anzahlung'] as const) {
+      expect(invoiceCell(p(type)).map((l) => l.text)).toContain('noch nicht verschickt');
+      expect(nextStep(p(type), { plan: true, book: false }, today)?.text).toBe('Noch nicht an den Kunden verschickt');
+    }
+    expect(nextStep(p('rechnung', { sent_at: '2027-03-01T10:00:00Z' }), all, today)?.label).toBe('Zahlung erfassen');
+    // Schon bezahlt: Das fehlende Häkchen hält nichts mehr auf
+    expect(invoiceCell(p('rechnung', { payment: { ...payment, state: 'bezahlt' } })).map((l) => l.text)).not.toContain('noch nicht verschickt');
   });
 
   it('offene Rechnung: sagt, dass der Kunde dran ist, mit dem Fälligkeitstag', () => {

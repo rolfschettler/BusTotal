@@ -117,6 +117,34 @@ class FixedPriceTripTest extends TestCase
         $this->pay($invoice);
     }
 
+    public function test_zwei_busse_die_rechnung_kommt_erst_wenn_beide_rueckerfasst_sind(): void
+    {
+        $trip = $this->start(['buses' => 2]);
+        [$one, $two] = TripOrder::orderBy('bus_no')->pluck('id')->all();
+        $this->dispatchOrder($one);
+        $this->travelTo(Carbon::parse('2027-02-11 10:00', 'Europe/Berlin'));
+        $this->report($one)->assertOk();
+        $show = fn (string $id) => $this->getJson("/api/trip-orders/$id")->assertOk();
+
+        // Bus 2 ist noch nicht einmal geplant: Die Taste führt zu seinem Fahrtauftrag, nicht zur Rückerfassung
+        $show($one)->assertJsonPath('invoice_from', null)->assertJsonPath('next_step.label', 'Bus 2 öffnen')
+            ->assertJsonPath('next_step.text', 'Bus 2 ist noch nicht rückerfasst. Danach kommt eine gemeinsame Rechnung')
+            ->assertJsonPath('next_step.trip', ['id' => $two, 'report' => false])->assertJsonMissingPath('next_step.create_from');
+
+        $this->dispatchOrder($two);
+        $show($one)->assertJsonPath('next_step.label', 'Bus 2 rückerfassen')->assertJsonPath('next_step.trip', ['id' => $two, 'report' => true]);
+        // Auch der noch offene Bus bietet die gemeinsame Rechnung nicht vorzeitig an
+        $show($two)->assertJsonPath('invoice_from', null)->assertJsonPath('next_step.step', 'erfassen');
+
+        $this->report($two)->assertOk();
+        foreach ([$one, $two] as $id) {
+            $show($id)->assertJsonPath('next_step.label', 'Rechnung für beide Busse erstellen')->assertJsonPath('next_step.create_from', $trip['document_id']);
+        }
+        $invoice = $this->invoice($trip['document_id']);
+        $show($one)->assertJsonPath('invoice.id', $invoice)->assertJsonPath('invoice_from', null);
+        $show($two)->assertJsonPath('invoice.id', $invoice)->assertJsonPath('invoice_from', null);
+    }
+
     public function test_inland_geht_ausdruecklich_auch_ohne_rueckerfassung(): void
     {
         $order = $this->start()['document_id'];
@@ -126,6 +154,29 @@ class FixedPriceTripTest extends TestCase
         $this->postJson("/api/documents/$invoice/finalize")->assertUnprocessable();
         $this->postJson("/api/documents/$invoice/finalize", ['without_trip_values' => true])->assertOk();
         $this->pay($invoice);
+    }
+
+    public function test_leistungen_und_kosten_stehen_von_selbst_im_rechnungsentwurf(): void
+    {
+        $trip = $this->start();
+        $id = $trip['trip_order_ids'][0];
+        $this->dispatchOrder($id);
+        $this->travelTo(Carbon::parse('2027-02-11 10:00', 'Europe/Berlin'));
+        $invoice = $this->invoice($trip['document_id']);
+        $lines = fn () => array_column($this->getJson("/api/documents/$invoice")->json('lines'), 'net_amount', 'title');
+        $before = $lines();
+        $this->report($id)->assertOk();
+        $this->assertSame($before, $lines());
+
+        // Zurückgenommen und ergänzt: Der Entwurf zieht nach
+        $body = fn (string $amount) => ['legs' => $this->getJson("/api/trip-orders/$id/report")->json('report.legs'), 'borders' => [], 'extras' => [['title' => 'Parkgebühr', 'amount' => $amount, 'payment' => 'bar', 'tax_rate' => 19]], 'costs' => []];
+        foreach (['120.00' => '100.84', '60.00' => '50.42'] as $gross => $net) {
+            $this->postJson("/api/trip-orders/$id/report/reopen")->assertOk();
+            $this->putJson("/api/trip-orders/$id/report", $body((string) $gross))->assertOk();
+            $this->postJson("/api/trip-orders/$id/report/complete")->assertOk();
+            $this->assertSame($before + ['Parkgebühr' => $net], $lines());
+        }
+        $this->getJson("/api/documents/$invoice")->assertJsonPath('cash_paid', '60.00')->assertJsonPath('trip_check.hints', []);
     }
 
     public function test_ausland_nur_mit_rueckerfassung_grenze_und_auslandsanteil(): void
@@ -145,11 +196,10 @@ class FixedPriceTripTest extends TestCase
         // Nur die Kilometer mit Fahrgästen zählen: Ohne die Stände beim Ein- und Ausstieg geht es nicht, die Ankunft am Ziel darf fehlen
         $this->report($id, $border)->assertUnprocessable()->assertJsonValidationErrors(['legs.0.times.1.km', 'legs.0.times.4.km']);
         $this->report($id, $border, ['Abfahrt erster Halt' => 1050, 'Ankunft Rückreise' => 1450])->assertOk();
-        $abroad = $this->getJson("/api/documents/$invoice")->json('trip_check.suggestions.0');
-        $this->assertEquals([100, 400], [$abroad['quantity'], $abroad['total']]);
-
-        $this->postJson("/api/documents/$invoice/finalize", ['without_trip_values' => true])->assertUnprocessable();
-        $this->postJson("/api/documents/$invoice/trip-lines", ['ref' => 'abroad', 'km' => 100])->assertOk();
+        // 100 von 400 km im Ausland: Der Entwurf ist mit dem Abschluss der Rückerfassung schon aufgeteilt
+        $this->assertSame([], $this->getJson("/api/documents/$invoice")->json('trip_check.suggestions'));
+        $this->getJson("/api/documents/$invoice")->assertJsonPath('lines.0.net_amount', '750.00')->assertJsonPath('lines.1.net_amount', '250.00');
+        $this->postJson("/api/trip-orders/$id/report/reopen")->assertUnprocessable();
         $this->postJson("/api/documents/$invoice/finalize")->assertOk()->assertJsonPath('net_total', '1000.00');
         $this->pay($invoice);
     }
@@ -166,6 +216,15 @@ class FixedPriceTripTest extends TestCase
         // Am Abend vorher los und erst nach Mitternacht zurück
         $save(['pickup_place' => 'Schulhof', 'destination' => 'Ulm', 'starts_at' => '2027-02-09T23:00:00+01:00', 'departure_at' => '2027-02-10T00:30:00+01:00', 'ends_at' => '2027-02-11T01:00:00+01:00'])->assertOk();
         $save(['departure_at' => '2027-02-09T23:30:00+01:00'])->assertUnprocessable()->assertJsonValidationErrors('legs.0.departure_at');
+    }
+
+    public function test_die_liste_nennt_was_im_fahrtauftrag_noch_fehlt(): void
+    {
+        $id = $this->start()['trip_order_ids'][0];
+        $missing = fn () => $this->getJson('/api/journeys')->assertOk()->json('data.0.process.trip_orders.0.missing');
+        $this->assertSame(['Uhrzeiten', 'Bus', 'Fahrer'], $missing());
+        $this->dispatchOrder($id);
+        $this->assertSame([], $missing());
     }
 
     public function test_nur_hin_kennt_keine_rueckfahrt_der_gaeste(): void

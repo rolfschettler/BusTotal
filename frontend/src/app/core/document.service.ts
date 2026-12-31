@@ -1,9 +1,14 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
+import { busy } from './busy.service';
 import { Page } from './customer.service';
 import type { JourneyState, JourneyTripOrderRow, QuoteStatus, RouteCheck } from './journey.service';
 
 export type DocumentTypeValue = 'angebot' | 'auftragsbestaetigung' | 'anzahlung' | 'rechnung' | 'gutschrift';
+
+const DOCUMENT_LABELS: Record<DocumentTypeValue, string> = {
+  angebot: 'Angebot', auftragsbestaetigung: 'Auftragsbestätigung', anzahlung: 'Anzahlungsrechnung', rechnung: 'Rechnung', gutschrift: 'Gutschrift',
+};
 
 export interface DocumentTypeInfo {
   value: DocumentTypeValue;
@@ -203,6 +208,9 @@ export interface BusDocument {
   /** Brutto minus Anzahlungen */
   payable_total: string;
   finalized_at: string | null;
+  /** Häkchen „an den Kunden verschickt“ (Rechnungen, Anzahlungs- und Stornorechnungen): wann und von wem gesetzt */
+  sent_at?: string | null;
+  sent_by_name?: string | null;
   lines?: DocumentLine[];
   /** Prüfhinweise zum Steuersatz (nur Warnungen, vom Server bei Anzeige und Speichern berechnet) */
   warnings?: string[];
@@ -221,6 +229,8 @@ export interface BusDocument {
   /** Entwurf aus „Stornieren und neu“: der stornierte Auftrag, an dessen Stelle er tritt */
   restarts?: { id: string; number: string } | null;
   customer?: {
+    /** Der Kunde bekommt E-Rechnungen: Beim Festschreiben entsteht zusätzlich die XRechnung */
+    einvoice?: boolean;
     id: string; customer_number: string; display_name: string;
     company_name?: string | null; first_name?: string | null; last_name?: string | null; postal_code?: string | null; city?: string | null;
   } | null;
@@ -324,19 +334,24 @@ export class DocumentService {
     return this.http.get<OpenOrder[]>(`${this.base}/open-orders`, { params: new HttpParams().set('customer_id', customerId) });
   }
   /** `accept_partial_advance`: Antwort „Nur den bezahlten Betrag abziehen“ (nur bei Rechnungen). */
-  finalize(id: string, confirmed: { accept_partial_advance?: boolean; without_trip_values?: boolean } = {}) {
-    return this.http.post<BusDocument>(`${this.base}/${id}/finalize`, confirmed);
+  finalize(id: string, type: DocumentTypeValue, confirmed: { accept_partial_advance?: boolean; without_trip_values?: boolean } = {}) {
+    const detail = type === 'auftragsbestaetigung' ? 'Das PDF und die Fahrtaufträge werden erstellt.' : 'Das PDF wird erstellt und abgelegt.';
+    return this.http.post<BusDocument>(`${this.base}/${id}/finalize`, confirmed, busy(`${DOCUMENT_LABELS[type]} wird festgeschrieben …`, detail));
   }
   /** Vorschlag aus der Rückerfassung übernehmen; `price` (brutto) nur, wenn dort der Betrag fehlt. */
   takeTripLine(id: string, ref: string, value: { price?: number; km?: number } = {}) {
     return this.http.post<BusDocument>(`${this.base}/${id}/trip-lines`, { ref, ...value });
   }
+  /** Häkchen „an den Kunden verschickt“ */
+  setSent(id: string, sent: boolean) {
+    return this.http.put<BusDocument>(`${this.base}/${id}/sent`, { sent });
+  }
   cancel(id: string) {
-    return this.http.post<BusDocument>(`${this.base}/${id}/cancel`, {});
+    return this.http.post<BusDocument>(`${this.base}/${id}/cancel`, {}, busy('Beleg wird storniert …', 'Die Stornorechnung wird erstellt und abgelegt.'));
   }
   /** `percent` gilt nur für die Anzahlungsrechnung (Anteil am Auftrag, Vorbelegung 30). */
   convert(id: string, type: DocumentTypeValue, percent?: number) {
-    return this.http.post<BusDocument>(`${this.base}/${id}/convert`, percent ? { type, percent } : { type });
+    return this.http.post<BusDocument>(`${this.base}/${id}/convert`, percent ? { type, percent } : { type }, busy(`${DOCUMENT_LABELS[type]} wird erstellt …`));
   }
 
   // ---------- Zahlungen (Rechnungen und Anzahlungsrechnungen) ----------
@@ -357,7 +372,7 @@ export class DocumentService {
   /** Buchung stornieren (nie löschen); der Grund ist Pflicht. */
   /** „Stornieren und neu“: storniert den Auftrag mit seinen Fahrtaufträgen; zurück kommt der neue Entwurf */
   restart(id: string, reason: string) {
-    return this.http.post<{ id: string }>(`${this.base}/${id}/restart`, { reason });
+    return this.http.post<{ id: string }>(`${this.base}/${id}/restart`, { reason }, busy('Auftrag wird storniert …', 'Danach öffnet sich der neue Entwurf.'));
   }
 
   cancelPayment(id: string, paymentId: string, reason: string) {
@@ -377,15 +392,17 @@ export interface JourneyDocument {
   gross_total: string;
   /** nur bei festgeschriebenen Rechnungen und Anzahlungsrechnungen */
   payment_state: PaymentSummary['state'] | null;
+  /** Häkchen „an den Kunden verschickt“ */
+  sent_at?: string | null;
 }
 
 /** Stand eines Belegs in einem Wort, mit der Farbe seines Abzeichens */
-export function documentState(d: Pick<JourneyDocument, 'status' | 'cancelled' | 'replaced' | 'payment_state'>): { text: string; badge: string } {
+export function documentState(d: Pick<JourneyDocument, 'status' | 'cancelled' | 'replaced' | 'payment_state' | 'sent_at'>): { text: string; badge: string } {
   if (d.status === 'entwurf') return { text: 'Entwurf', badge: 'text-bg-warning' };
   if (d.replaced) return { text: 'Ersetzt', badge: 'text-bg-secondary' };
   if (d.cancelled) return { text: 'Storniert', badge: 'text-bg-secondary' };
   switch (d.payment_state) {
-    case 'offen': return { text: 'Nicht bezahlt', badge: 'text-bg-warning' };
+    case 'offen': return !d.sent_at ? { text: 'Noch nicht verschickt', badge: 'text-bg-warning' } : { text: 'Nicht bezahlt', badge: 'text-bg-warning' };
     case 'teilweise': return { text: 'Teilweise bezahlt', badge: 'text-bg-warning' };
     case 'guthaben': return { text: 'Guthaben offen', badge: 'text-bg-warning' };
     case 'bezahlt': return { text: 'Bezahlt', badge: 'text-bg-success' };

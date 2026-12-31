@@ -107,6 +107,13 @@ class ProcessAttention
             }
             if ($pay['state'] === 'guthaben') {
                 $todo[] = 'Guthaben zurückzahlen';
+
+                continue;
+            }
+            // Erst verschicken, dann auf das Geld warten: Vorher gibt es beim Kunden nichts nachzufassen
+            if (self::unsent($d)) {
+                $todo[] = self::label($d['type']).' verschicken';
+
                 continue;
             }
             if (! in_array($pay['state'], ['offen', 'teilweise'], true) || empty($d['due_date'])) {
@@ -122,6 +129,12 @@ class ProcessAttention
         }
 
         return ['todo' => array_values(array_unique($todo)), 'follow_up' => $follow];
+    }
+
+    /** Festgeschrieben und noch zu bezahlen, aber das Häkchen „an den Kunden verschickt“ fehlt. @param array<string, mixed> $doc */
+    public static function unsent(array $doc): bool
+    {
+        return empty($doc['sent_at']) && in_array($doc['payment']['state'] ?? null, ['offen', 'teilweise'], true);
     }
 
     private static function departureText(Carbon $departure, Carbon $today): string

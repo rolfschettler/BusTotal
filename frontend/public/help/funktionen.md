@@ -50,7 +50,7 @@ Diese Seite zeigt, was {{app}} für Ihr Busunternehmen leistet: **von der Streck
 - **Vorgangsliste:** Eine Zeile je Fahrt mit Angebot, Auftrag, Fahrtauftrag, Rechnung und dem nächsten Schritt nebeneinander. Suche nach Kunde, Fahrtziel (auch Zwischenhalte) und Nummer, Filter nach Abfahrtsdatum, nächste Abfahrt zuerst. Siehe [Vorgänge](/hilfe/belege#vorgaenge).
 - **Reisen und Tour-Archiv als Listen:** Alle Reisen mit Stand und Betrag, abgeleitet aus den Belegen, und alle gespeicherten Touren mit Suche, Öffnen in der Streckenplanung und Löschen. Siehe [Die Liste der Reisen](/hilfe/belege#reisen) und [Das Tour-Archiv als Liste](/hilfe/strecken#tour-archiv-liste).
 - **Ein klarer Ablauf für jede Fahrt:** Reise und Belege zeigen dieselbe Leiste von den Strecken bis zur Zahlung und genau einen nächsten Schritt. Siehe [So entstehen die Belege](/hilfe/start#belegkette).
-- **Neues Angebot, Auftrag stornieren und neu:** Ein Bus mehr, ein anderer Tag, ein anderes Ziel: Ein neues Angebot ersetzt das alte. Ein zugesagter Auftrag wird mit einer Taste storniert und mit denselben Angaben neu angelegt, Busse und Fahrer sind sofort frei, die Anzahlung bleibt erhalten. Siehe [Wenn sich etwas ändert](/hilfe/belege#aendern).
+- **Angebot bearbeiten, Auftrag stornieren und neu:** Ein Bus mehr, ein anderer Tag, ein anderes Ziel: Die bearbeitete Fassung ersetzt das alte Angebot. Ein zugesagter Auftrag wird mit einer Taste storniert und mit denselben Angaben neu angelegt, Busse und Fahrer sind sofort frei, die Anzahlung bleibt erhalten. Siehe [Wenn sich etwas ändert](/hilfe/belege#aendern).
 - **Fahrzeugtyp und Anzahl statt Fahrzeug:** Sie planen mit „Doppeldecker“ oder „Kleinbus“ und der Zahl der Busse. Das konkrete Fahrzeug wählt der Disponent kurz vor der Fahrt. Der Typ bestimmt die Preise im Angebot.
 
 
@@ -81,7 +81,7 @@ Diese Seite zeigt, was {{app}} für Ihr Busunternehmen leistet: **von der Streck
 - **Anzahlung und Rechnung:** Die Anzahlungsrechnung schlägt 30 % vor. Aus der Auftragsbestätigung entsteht die Rechnung mit einem Klick. Sie zieht nur das **tatsächlich eingegangene** Geld ab, mit Steuer je Satz, führt bei unbezahlten Anzahlungen mit Tasten zur Lösung und weist ein Guthaben aus. Wer von Hand eine Rechnung beginnt, wird auf den offenen Auftrag hingewiesen. Siehe [Rechnung mit Anzahlung](/hilfe/belege#schlussrechnung).
 - **Festpreis oder nach Kilometern, von Anfang an:** Die Wahl fällt beim Anlegen der Fahrt, steht auf Angebot und Auftragsbestätigung und gilt bis in die Rechnung. „Nach Kilometern“ gilt fair in beide Richtungen, zum vereinbarten Kilometerpreis. **Ihr Vorteil:** Nach der Fahrt weiß jeder, was vereinbart war. Siehe [Festpreis oder nach Kilometern](/hilfe/belege#preisart).
 - **Je Bus eine eigene Strecke:** Einmal planen, auf weitere Busse kopieren, einzelne Busse ändern. Jeder Bus wird nach seinen gefahrenen Kilometern abgerechnet, auch ein Fremdunternehmer. Siehe [Fahrt nach Strecke](/hilfe/fahrten#nach-strecke).
-- **Rechnung aus der Rückerfassung:** Gefahrene Kilometer, Sonderfahrten, Wartezeiten und weiterberechnete Kosten werden im Rechnungsentwurf vorgeschlagen und mit einer Taste übernommen. **Ihr Vorteil:** Nichts von unterwegs geht verloren, und nichts wird von selbst berechnet. Siehe [Aus der Fahrt](/hilfe/belege#aus-der-fahrt).
+- **Rechnung aus der Rückerfassung:** Gefahrene Kilometer, Sonderfahrten, Wartezeiten und weiterberechnete Kosten stehen von selbst in der Rechnung. **Ihr Vorteil:** Nichts von unterwegs geht verloren, und niemand muss etwas abtippen. Siehe [Rückerfassung und Rechnung](/hilfe/belege#aus-der-fahrt).
 - **Nichts doppelt abgerechnet:** Bar an den Fahrer Gezahltes steht als „bereits bar bezahlt“ auf der Rechnung. Jeder Fahrtauftrag zeigt, mit welcher Rechnung er abgerechnet ist.
 - **Erst erfassen, dann abrechnen:** Fehlt beim Festschreiben die Rückerfassung oder eine Leistung daraus, sagt die Software, was nicht in der Rechnung steht. Sie holen es mit einer Taste nach oder schreiben bewusst ohne fest. Bei Fahrten nach Kilometern und ins Ausland ist die Rückerfassung Pflicht. Siehe [Fahrt noch nicht erfasst](/hilfe/belege#fahrt-fehlt).
 - **Pflichtangaben-Prüfung** vor dem Festschreiben: Anschriften, Steuernummer oder USt-IdNr., Leistungszeitpunkt, Positionen.
@@ -129,8 +129,8 @@ Die Pflicht zur E-Rechnung an inländische Unternehmer beginnt für Aussteller m
 - **Originalformat archiviert:** Die XML wird einmal erzeugt, mit Prüfsumme abgelegt und nie neu erzeugt, neben dem Archiv-PDF.
 - **Prüfung vor dem Festschreiben:** Fehlt etwas, das die XRechnung verlangt (zum Beispiel die E-Mail-Adresse, die IBAN oder die Leitweg-ID), wird nicht festgeschrieben, und die Meldung nennt, was fehlt. Es wird keine Nummer verbraucht.
 - **Kundenmerkmale:** Leitweg-ID für öffentliche Auftraggeber und das Kennzeichen „E-Rechnung statt PDF“. Siehe [E-Rechnung beim Kunden](/hilfe/kunden#e-rechnung).
-- **Download am Beleg** mit der Taste **E-Rechnung (XML)**.
-- **ZUGFeRD:** Die Taste **ZUGFeRD (PDF)** liefert das archivierte Beleg-PDF mit eingebetteter XRechnung.
+- **Download am Beleg** mit der Taste **XML herunterladen**.
+- **ZUGFeRD:** Die Taste **PDF mit Daten herunterladen (ZUGFeRD)** liefert das archivierte Beleg-PDF mit eingebetteter XRechnung.
 - **Anlage Fahrtenliste** der Monatsrechnung, in die E-Rechnung eingebettet.
 
 **In Planung**

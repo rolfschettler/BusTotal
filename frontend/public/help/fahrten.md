@@ -59,7 +59,7 @@ Die Touren „München – Wien“ und „Wien – München“ liegen im Archiv 
 - Eine Änderung an einer Tour im Archiv ändert **keinen** festgeschriebenen Beleg. Beim Festschreiben wird der Stand im Beleg festgehalten.
 - Auch eine mit **Neue Fahrt** angelegte Fahrt (Pauschalpreis) bekommt eine Reise mit einer Strecke. Sie müssen die Reise nie selbst anlegen. So stehen auch diese Fahrten auf der Plantafel.
 - Mit der Auftragsbestätigung entsteht **je Bus ein Fahrtauftrag** mit allen Strecken, die er fährt, siehe [Schritt 5](#fahrt).
-- **Nach der Fahrt** tragen Sie die [Rückerfassung](#rueckerfassung) ein (Schritt 6). Die Rechnung schlägt daraus vor, was dazugehört, siehe [Aus der Fahrt](/hilfe/belege#aus-der-fahrt).
+- **Nach der Fahrt** tragen Sie die [Rückerfassung](#rueckerfassung) ein (Schritt 6). Leistungen und Kosten für den Kunden stehen danach von selbst in der Rechnung, siehe [Rückerfassung und Rechnung](/hilfe/belege#aus-der-fahrt).
 
 ## Vorbereitung: einmal einrichten {#einrichten}
 
@@ -93,16 +93,16 @@ Bevor Sie das erste Angebot schreiben, richtet der **Administrator** diese Dinge
 | 6 | Fahrt rückerfassen | **Rückerfassung** im Fahrtauftrag: Zeiten, Kilometerstände, Zusatzleistungen, Kosten | Verfügbar |
 | 7 | Rechnung schreiben | **Rechnung erstellen** aus dem Auftrag | Verfügbar |
 | 8 | Zahlung erfassen | Abschnitt **Zahlungen** in der Rechnung | Verfügbar |
-| 9 | Ändern und korrigieren | **Neues Angebot**, Auftrag **Stornieren und neu**, Rechnung **Stornieren** | Verfügbar |
+| 9 | Ändern und korrigieren | **Angebot bearbeiten**, Auftrag **Stornieren und neu**, Rechnung **Stornieren** | Verfügbar |
 
 ## Neue Fahrt: der schnellste Weg {#neue-fahrt}
 
 **Wo:** die Taste **Neue Fahrt** oben rechts auf den Seiten **Fahrtaufträge**, **Reisen**, **Belege** und **Plantafel**, außerdem beim Kunden (er ist dann schon gewählt).
 
-1. Wählen Sie zuerst, **wie abgerechnet wird**. Das gilt von Anfang an und lässt sich später nicht umstellen:
+1. Tragen Sie **Kunde**, **Abholort**, **Ziel**, **Abreise** und **Rückkehr** ein, dazu **Fahrzeugtyp** und **Anzahl Busse**. Bei einer Tagesfahrt folgt die Rückkehr von selbst der Abreise. **Umfang** sagt, ob der Bus die Gäste auch zurückbringt. Geht die Fahrt ins **Ausland**, setzen Sie das Häkchen: Die [Rückerfassung](#rueckerfassung) mit den Kilometerständen an der Grenze ist dann Pflicht, sonst lässt sich die Rechnung nicht festschreiben.
+2. Wählen Sie darunter, **wie abgerechnet wird**. Ohne diese Wahl lässt sich die Fahrt nicht anlegen. Das gilt von Anfang an und lässt sich später nicht umstellen:
    - **Festpreis:** Der Preis ist vereinbart, egal wie viele Kilometer es werden.
    - **Nach Strecke:** Sie planen den Weg, daraus entsteht der vorläufige Preis. Berechnet werden die **gefahrenen** Kilometer. Weiter geht es mit [Fahrt nach Strecke](#nach-strecke).
-2. Tragen Sie **Kunde**, **Abholort**, **Ziel**, **Abreise** und **Rückkehr** ein, dazu **Fahrzeugtyp** und **Anzahl Busse**. Bei einer Tagesfahrt folgt die Rückkehr von selbst der Abreise. **Umfang** sagt, ob der Bus die Gäste auch zurückbringt. Geht die Fahrt ins **Ausland**, setzen Sie das Häkchen: Die [Rückerfassung](#rueckerfassung) mit den Kilometerständen an der Grenze ist dann Pflicht, sonst lässt sich die Rechnung nicht festschreiben.
 3. Nur beim Festpreis: Beantworten Sie die Frage **Hat der Kunde schon zugesagt?**
    - **Nein:** Mit **Angebot erstellen** öffnet sich das Angebot als Entwurf. Der Preis darf noch fehlen, Sie tragen ihn dann dort ein.
    - **Ja:** Mit **Auftrag anlegen** wird die Auftragsbestätigung gleich festgeschrieben, und der Fahrtauftrag öffnet sich. Der Preis ist dafür Pflicht.
@@ -235,9 +235,11 @@ Die Liste **Fahrtaufträge** beginnt mit der Ansicht **Laufende**. Dort steht **
 | **Rückerfassen** | Die Reise ist vorbei, Zeiten und Kilometer fehlen noch |
 | **Abrechnen** | Eine regelmäßige Fahrt ist vorbei und steht noch auf keiner Rechnung |
 | *ohne Taste* | Der Auftrag ist beim Fahrer, die Fahrt steht bevor oder läuft. Nach der Fahrt erscheint dort **Rückerfassen** oder **Abrechnen** |
-| **Rechnung erstellen** | Die Fahrt ist rückerfasst, die Rechnung fehlt noch |
+| **Bus 2 rückerfassen** oder **Bus 2 öffnen** | Dieser Bus ist fertig, ein anderer derselben Fahrt noch nicht. Die Taste führt dorthin |
+| **Rechnung erstellen** | Die Fahrt ist rückerfasst, die Rechnung fehlt noch. Bei mehreren Bussen heißt die Taste zum Beispiel **Rechnung für beide Busse erstellen** und kommt erst, wenn alle rückerfasst sind |
 | **Rechnung öffnen** | Die Rechnung ist noch Entwurf. Die Taste öffnet sie nur; **Festschreiben** klicken Sie dort, nachdem Sie sie geprüft haben |
-| **Zahlung erfassen** | Die Rechnung ist festgeschrieben, aber noch nicht vollständig bezahlt. Der Disponent sieht nur den Stand |
+| **Rechnung öffnen** (noch nicht verschickt) | Die Rechnung ist festgeschrieben, das Häkchen **An den Kunden verschickt** fehlt noch |
+| **Zahlung erfassen** | Die Rechnung ist verschickt, aber noch nicht vollständig bezahlt. Der Disponent sieht nur den Stand |
 
 **Regelmäßige Fahrten in einer Zeile:** Warten mehrere regelmäßige Fahrten mit gleicher Bezeichnung auf dieselbe Rechnung, stehen sie als eine Zeile da: oben die Bezeichnung, darunter zum Beispiel „25 regelmäßige Fahrten“. So verdecken sie die einzelnen Fahrten nicht. Ein Klick öffnet die Rechnung mit allen Fahrten. Wenn Sie suchen oder einen Schritt auswählen, erscheint jede Fahrt einzeln.
 
@@ -374,7 +376,7 @@ Wurde die Rechnung schon **ohne Rückerfassung festgeschrieben** und ist die Rec
 - bei einer Fahrt **nach Strecke** mit einem **Fremdunternehmer**: die **Gefahrenen Kilometer**. Fragen Sie das Unternehmen danach, sie kommen in die Rechnung. Nennt es die km-Stände, tragen Sie diese ein, dann gelten sie,
 - bei einem Grenzübertritt **Land** und **km-Stand bei Ein- und Ausfahrt**,
 - bei einer **Fahrt ins Ausland** mindestens ein Grenzübertritt und der km-Stand dort, wo die Gäste **ein- und aussteigen**: Für den Auslandsanteil zählen nur die Kilometer mit Fahrgästen,
-- bei einer Zusatzleistung die **Leistung**, bei Barzahlung auch der **Betrag**,
+- bei einer Zusatzleistung die **Leistung** und der **Betrag**,
 - bei Kosten unterwegs der **Betrag**.
 
 Ist der letzte Fahrttag erreicht und fehlt davon etwas, wird das Feld **rot** und oben steht, was fehlt. Ihre Eingaben sind trotzdem gespeichert, nur abschließen lässt sich die Rückerfassung noch nicht. Während der Fahrt können Sie ohne Fehlermeldung zwischendurch speichern.
@@ -383,17 +385,17 @@ Ist der letzte Fahrttag erreicht und fehlt davon etwas, wird das Feld **rot** un
 
 **Fehler nach dem Abschließen?** Mit **Rückerfassung zurücknehmen** steht der Auftrag wieder auf **Ausgegeben**, Ihre Eingaben bleiben und lassen sich ändern.
 
-Die **Rechnung** übernimmt diese Angaben auf Wunsch, auch den [Auslandsanteil](/hilfe/belege#auslandsanteil), siehe [Aus der Fahrt](/hilfe/belege#aus-der-fahrt). Eine Quittung für Barzahlungen erstellt die Software noch nicht.
+Die **Rechnung** enthält diese Angaben von selbst, auch den [Auslandsanteil](/hilfe/belege#auslandsanteil), siehe [Rückerfassung und Rechnung](/hilfe/belege#aus-der-fahrt). Eine Quittung für Barzahlungen erstellt die Software noch nicht.
 
 ## Schritt 7: Rechnung schreiben {#rechnung}
 
-**Wo:** nach der Fahrt direkt im **Fahrtauftrag** mit **Rechnung erstellen**: vor der Rückerfassung oben rechts, danach als nächster Schritt. Der Entwurf öffnet sich sofort. Fahren mehrere Busse, gibt es **eine** Rechnung für alle; sie steht dann bei jedem Fahrtauftrag unter **Gehört zu**. Es geht auch auf der Reise oder in der festgeschriebenen Auftragsbestätigung. Eine Anzahlung wird dabei abgezogen, siehe [Rechnung mit Anzahlung](/hilfe/belege#schlussrechnung). Nur was zu keinem Auftrag gehört, legen Sie unter **Belege › Rechnung ohne Fahrt** an, siehe [Folgebelege und Rechnung](/hilfe/belege#rechnung-nach-ab).
+**Wo:** nach der Fahrt direkt im **Fahrtauftrag** mit **Rechnung erstellen**: vor der Rückerfassung oben rechts, danach als nächster Schritt. Der Entwurf öffnet sich sofort. Fahren mehrere Busse, gibt es **eine** Rechnung für alle, und die Taste erscheint erst, wenn jeder Bus rückerfasst ist (wer bei einer Fahrt mit Festpreis im Inland auf die Rückerfassung verzichtet, erstellt die Rechnung aus der Auftragsbestätigung); sie steht dann bei jedem Fahrtauftrag unter **Gehört zu**. Es geht auch auf der Reise oder in der festgeschriebenen Auftragsbestätigung. Eine Anzahlung wird dabei abgezogen, siehe [Rechnung mit Anzahlung](/hilfe/belege#schlussrechnung). Nur was zu keinem Auftrag gehört, legen Sie unter **Belege › Rechnung ohne Fahrt** an, siehe [Folgebelege und Rechnung](/hilfe/belege#rechnung-nach-ab).
 
 1. Prüfen Sie die übernommenen Positionen und ergänzen Sie die tatsächlichen Werte und Zusatzleistungen.
 2. Die **Abreise** ist Pflicht (bei mehrtägigen Fahrten mit **Rückkehr**). Auf der Rechnung steht sie als **Leistung**.
 3. **Festschreiben:** Die Software prüft die Pflichtangaben und nennt, was fehlt. Danach bekommt die Rechnung ihre Nummer. Fehlt etwas, wird keine Nummer verbraucht.
-4. **Drucken** oder als PDF an den Kunden.
-5. **Hat der Kunde E-Rechnung statt PDF**, steht nach dem Festschreiben in der rechten Spalte **E-Rechnung (XML)**: Das ist die Datei, die Sie dem Kunden schicken (E-Mail oder Rechnungsportal). Was dafür beim Kunden und in den Firmendaten stehen muss, steht unter [E-Rechnung](/hilfe/belege#e-rechnung). Fehlt etwas, wird nicht festgeschrieben und die Meldung nennt es.
+4. **An den Kunden schicken:** Das PDF ist mit dem Festschreiben schon entstanden, Sie öffnen es mit **Drucken**. {{app}} verschickt nichts, das machen Sie selbst. Setzen Sie danach rechts das Häkchen [An den Kunden verschickt](/hilfe/belege#verschickt). Siehe [Was danach von selbst fertig ist](/hilfe/belege#fertige-dateien).
+5. **Hat der Kunde E-Rechnung statt PDF**, ist mit dem Festschreiben auch die E-Rechnung fertig. Rechts steht **XML herunterladen**: Das ist die Datei, die Sie dem Kunden schicken (E-Mail oder Rechnungsportal). Was dafür beim Kunden und in den Firmendaten stehen muss, steht unter [E-Rechnung](/hilfe/belege#e-rechnung). Fehlt etwas, wird nicht festgeschrieben und die Meldung nennt es.
 
 **Regelmäßige Fahrten** rechnen Sie gesammelt mit der [Monatsrechnung](/hilfe/belege#monatsrechnung) ab.
 
@@ -412,7 +414,7 @@ Die **Rechnung** übernimmt diese Angaben auf Wunsch, auch den [Auslandsanteil](
 ## Schritt 9: Korrigieren {#korrigieren}
 
 - **Entwurf falsch:** einfach ändern oder **Entwurf löschen**.
-- **Angebot oder Auftrag ändert sich:** **Neues Angebot** oder **Stornieren und neu**, siehe [Wenn sich etwas ändert](/hilfe/belege#aendern).
+- **Angebot oder Auftrag ändert sich:** **Angebot bearbeiten** oder **Stornieren und neu**, siehe [Wenn sich etwas ändert](/hilfe/belege#aendern).
 - **Festgeschriebene Rechnung falsch:** **Stornieren**. Es entsteht eine **Stornorechnung** mit negativen Beträgen und dem Verweis auf die Rechnung. Danach schreiben Sie die richtige Rechnung neu. Eine festgeschriebene Rechnung lässt sich nie ändern (GoBD).
 - **Bereits Geld erhalten:** Nach dem Storno **Rückzahlung** buchen, wenn Sie das Geld zurückgeben.
 

@@ -123,7 +123,7 @@ describe('Tasten der Reise', () => {
       documents: [doc('d1', { type: 'angebot', number: 'AN-18', status: 'festgeschrieben', gross_total: '952.00' }), doc('d2', { type: 'angebot' })],
       quote: { ...quote, action: null, draft_id: 'd2', issued_id: 'd1', sections: [{ id: 's1', state: 'ohne_preis' }] },
     });
-    expect(p.text()).toContain('Neues Angebot zu AN-18. Bis zum Festschreiben gilt AN-18.');
+    expect(p.text()).toContain('Bearbeitete Fassung von AN-18. Bis zum Festschreiben gilt AN-18.');
     expect(p.text()).toContain('Das neue Angebot zu AN-18 ist noch nicht festgeschrieben.');
     expect(p.text()).toMatch(/über 952,00 € brutto\./);
     expect(p.text()).toContain('ohne Preis');

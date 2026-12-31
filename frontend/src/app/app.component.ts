@@ -4,6 +4,7 @@ import { APP_NAME, isSuperadminHost } from './core/app-info';
 import { AppUpdate } from './core/app-update.service';
 import { BackNavigation } from './core/back-navigation.service';
 import { BrandService } from './core/brand.service';
+import { BusyComponent } from './shared/busy.component';
 import { PrintPreviewComponent } from './shared/print-preview.component';
 
 /** Erkennungsfarbe der Betreiber-Oberfläche: bewusst dunkel, damit man sie nie mit einer Firma verwechselt. */
@@ -11,9 +12,9 @@ const OPERATOR_COLOR = '#2b3440';
 
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, PrintPreviewComponent],
+  imports: [RouterOutlet, PrintPreviewComponent, BusyComponent],
   // Die Druckvorschau für PDFs gehört an die Wurzel: Sie ist von jeder Seite aus erreichbar (PrintPreviewService).
-  template: '<router-outlet /><app-print-preview />',
+  template: '<router-outlet /><app-print-preview /><app-busy />',
 })
 export class AppComponent {
   constructor() {

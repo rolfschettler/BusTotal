@@ -8,11 +8,11 @@
     <span class="badge" [class]="badge(o)">{{ o.status_label }}</span>
     @if (!canEdit()) { <span class="flag">Nur Ansicht</span> }
     <app-help-link topic="fahrten" anchor="fahrtauftrag" label="Fahrtauftrag" />
-    <p class="form-meta">
+    <p class="form-meta form-subject">
       @if (o.unit_price) {
         {{ o.title }}, regelmäßige Fahrt, {{ o.unit_price | currency: 'EUR' }} netto
       } @else {
-        {{ o.title }}, {{ o.vehicle_type_label ? o.vehicle_type_label + ', ' : '' }}Bus {{ o.bus_no }}
+        {{ o.title }} · Bus {{ o.bus_no }}{{ o.vehicle_type_label ? ' (' + o.vehicle_type_label + ')' : '' }}
       }
     </p>
   }

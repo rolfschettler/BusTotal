@@ -61,7 +61,7 @@ Drei Sätze genügen: **Jede Fahrt ist eine Reise. Jeder Bus der Reise hat einen
 
 Der Balken hat zwei farbige Bereiche: **Vor der Fahrt** (bis zum Fahrtauftrag) und **Nach der Fahrt** (ab der Rückerfassung).
 
-**Ändert sich etwas?** Im Entwurf ändern Sie es direkt. Danach heißt die Taste **Neues Angebot** oder, wenn der Kunde schon zugesagt hat, **Stornieren und neu**. Siehe [Wenn sich etwas ändert](/hilfe/belege#aendern).
+**Ändert sich etwas?** Im Entwurf ändern Sie es direkt. Danach heißt die Taste **Angebot bearbeiten** oder, wenn der Kunde schon zugesagt hat, **Stornieren und neu**. Siehe [Wenn sich etwas ändert](/hilfe/belege#aendern).
 
 **Zwei Wege brauchen keine Reise:** [regelmäßige Fahrten](/hilfe/fahrten#regelmaessige-fahrten) mit ihrer Monatsrechnung und eine Rechnung ohne Fahrt, zum Beispiel eine Stornogebühr.
 

@@ -172,7 +172,13 @@ class DemoDocumentService
         $next = $this->documents->convert($source, $type, $percent);
         $next->forceFill(['document_date' => $date->toDateString()])->save();
 
-        return $this->documents->finalize($next);
+        $final = $this->documents->finalize($next);
+        // Demo-Rechnungen sind beim Kunden, sonst stünden sie alle als „noch nicht verschickt“ da
+        if ($final->type->isInvoice()) {
+            $final->forceFill(['sent_at' => now(), 'sent_by' => auth()->id()])->save();
+        }
+
+        return $final;
     }
 
     /** Zahlung buchen: ganz, oder nur der Anteil $part (0 bis 1) des offenen Betrags; nie in der Zukunft. */

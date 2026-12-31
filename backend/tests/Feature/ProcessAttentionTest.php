@@ -172,6 +172,28 @@ class ProcessAttentionTest extends TestCase
         $this->as(Role::Fahrer)->postJson("/api/documents/{$id}/contacts", [])->assertForbidden();
     }
 
+    public function test_haekchen_verschickt_nur_an_festgeschriebenen_rechnungen(): void
+    {
+        $offer = $this->offer();
+        $this->as(Role::Admin)->putJson("/api/documents/{$offer}/sent", ['sent' => true])->assertUnprocessable();
+        $ab = $this->as(Role::Buchhaltung)->postJson("/api/documents/{$offer}/convert", ['type' => 'auftragsbestaetigung'])->json('id');
+        $this->as(Role::Buchhaltung)->postJson("/api/documents/{$ab}/finalize")->assertOk();
+        $id = $this->as(Role::Buchhaltung)->postJson("/api/documents/{$ab}/convert", ['type' => 'anzahlung'])->json('id');
+        $put = fn (bool $sent) => $this->putJson("/api/documents/{$id}/sent", ['sent' => $sent]);
+        $put(true)->assertUnprocessable();   // Entwurf
+        $this->postJson("/api/documents/{$id}/finalize")->assertOk()->assertJsonPath('sent_at', null);
+
+        $user = User::factory()->create(['role' => Role::Disponent, 'name' => 'Erika Büro']);
+        $this->actingAs($user, 'sanctum');
+        $first = $put(true)->assertOk()->assertJsonPath('sent_by_name', 'Erika Büro')->json('sent_at');
+        // Zweimal gesetzt: Das erste Datum bleibt
+        Carbon::setTestNow('2027-03-20 12:00:00');
+        $put(true)->assertOk()->assertJsonPath('sent_at', $first);
+        $put(false)->assertOk()->assertJsonPath('sent_at', null)->assertJsonPath('sent_by_name', null);
+        $this->as(Role::Fahrer);
+        $put(true)->assertForbidden();
+    }
+
     public function test_zahlungen_ueberfaellig_und_bald_faellig_sind_nachfassen(): void
     {
         $text = fn (array $row) => array_column($row['attention']['follow_up'], 'text');
@@ -182,6 +204,10 @@ class ProcessAttentionTest extends TestCase
 
         $id = collect($this->as(Role::Disponent)->getJson('/api/processes?view=laufende')->json('data'))->first()['id'];
         $this->assertSame([], $text($this->row($id)));
+        // Noch nicht verschickt: Das ist zu tun, nachzufassen gibt es beim Kunden noch nichts
+        $this->assertContains('Anzahlungsrechnung verschicken', $this->row($id)['attention']['todo']);
+        $this->as(Role::Disponent)->putJson("/api/documents/{$advance}/sent", ['sent' => true])->assertOk();
+        $this->assertNotContains('Anzahlungsrechnung verschicken', $this->row($id)['attention']['todo']);
 
         Carbon::setTestNow('2027-03-26 12:00:00');
         $this->assertSame(['Anzahlung in 3 Tagen fällig'], $text($this->row($id)));

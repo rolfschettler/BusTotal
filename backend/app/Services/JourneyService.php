@@ -463,7 +463,7 @@ class JourneyService
             'documents' => $documents->map(fn (Document $d) => [
                 'id' => $d->id, 'type' => $d->type->value, 'number' => $d->number, 'status' => $d->status->value,
                 'cancelled' => $d->isVoid(), 'replaced' => $d->isReplaced(),
-                'gross_total' => $d->gross_total, 'payment_state' => $this->payments->summary($d, $paid[$d->id] ?? 0, $settled)['state'] ?? null,
+                'gross_total' => $d->gross_total, 'payment_state' => $this->payments->summary($d, $paid[$d->id] ?? 0, $settled)['state'] ?? null, 'sent_at' => $d->sent_at?->toIso8601String(),
             ])->all(),
             'trip_orders' => $this->tripOrderSummary($journey),
             'trip_order_list' => $this->tripOrderRows($journey),
@@ -541,7 +541,7 @@ class JourneyService
             'documents' => $documents->map(fn (Document $d) => [
                 'id' => $d->id, 'type' => $d->type->value, 'number' => $d->number, 'status' => $d->status->value, 'cancelled' => $d->isVoid(), 'replaced' => $d->isReplaced(),
                 'document_date' => $d->document_date?->toDateString(), 'gross_total' => $d->gross_total, 'subject' => $d->subject,
-                'payment_state' => $this->payments->summary($d, $paid[$d->id] ?? 0, $settled)['state'] ?? null,
+                'payment_state' => $this->payments->summary($d, $paid[$d->id] ?? 0, $settled)['state'] ?? null, 'sent_at' => $d->sent_at?->toIso8601String(),
             ])->all(),
             'trip_orders' => $this->tripOrderSummary($journey),
             'trip_order_list' => $this->tripOrderRows($journey),

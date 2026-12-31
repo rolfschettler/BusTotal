@@ -29,16 +29,23 @@ export interface Rights {
   book: boolean;
 }
 
-const OPEN: CellLine[] = [{ text: 'noch offen', tone: 'muted' }];
+/** Leere Spalte: Der Beleg kommt noch. Gibt es schon einen späteren, kommt er nicht mehr, ebenso bei einem beendeten Vorgang. */
+function empty(p: Process, skipped = '', later: string[] = []): CellLine[] {
+  const text = later.some((type) => valid(p, type).length) ? skipped : p.state === 'laufend' ? 'noch nicht erstellt' : '–';
+  return [{ text, tone: 'muted' }];
+}
 const TYPE_LABELS: Record<string, string> = {
   angebot: 'Angebot', auftragsbestaetigung: 'Auftragsbestätigung', anzahlung: 'Anzahlung', rechnung: 'Rechnung', gutschrift: 'Stornorechnung',
 };
 const ORDER_STATES: Record<ProcessTripOrder['status'], { text: string; tone: Tone }> = {
-  entwurf: { text: 'zu planen', tone: 'todo' },
+  entwurf: { text: 'unvollständig', tone: 'todo' },
   disponiert: { text: 'geplant', tone: 'todo' },
   ausgegeben: { text: 'ausgegeben', tone: 'done' },
   erledigt: { text: 'rückerfasst', tone: 'done' },
 };
+
+/** Zu bezahlen, aber das Häkchen „an den Kunden verschickt“ fehlt */
+const isUnsent = (d: ProcessDocument) => !d.sent_at && (d.payment?.state === 'offen' || d.payment?.state === 'teilweise');
 
 export function shortDate(iso: string | null): string {
   return iso ? `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(0, 4)}` : '';
@@ -66,7 +73,7 @@ function typeCell(p: Process, type: string): CellLine[] {
   const docs = valid(p, type);
   const cancelled = p.documents.filter((d) => d.type === type && d.cancelled);
   const lines = docs.length ? documentLines(docs[docs.length - 1]) : [];
-  if (docs.length > 1) lines.push({ text: `+ ${docs.length - 1} weitere`, tone: 'muted' });
+  for (const d of docs.slice(0, -1).reverse()) lines.push({ text: d.number ?? 'weiterer Entwurf', number: d.number ?? undefined, tone: 'muted', link: docLink(d) });
   for (const d of cancelled.slice(-1)) lines.push({ text: `${d.number} ${d.replaced ? 'ersetzt' : 'storniert'}`, number: d.number ?? '', tone: 'muted', link: docLink(d) });
   return lines;
 }
@@ -80,23 +87,26 @@ export function offerCell(p: Process): CellLine[] {
     else if (contact.result === 'zugesagt') lines.push({ text: `Kunde hat zugesagt (${when})`, tone: 'done' });
     else lines.push({ text: `Kontakt ${when}${contact.follow_up_on ? `, nachfassen ${shortDate(contact.follow_up_on)}` : ''}`, tone: 'muted' });
   }
-  return lines.length ? lines : OPEN;
+  return lines.length ? lines : empty(p, 'ohne Angebot', ['auftragsbestaetigung', 'anzahlung', 'rechnung']);
 }
 
-/** Auftragsbestätigung, darunter die Anzahlungen mit ihrem Zahlstand. */
 export function orderCell(p: Process): CellLine[] {
   const lines = typeCell(p, 'auftragsbestaetigung');
-  const base = lines.length ? lines : [...OPEN];
-  for (const d of valid(p, 'anzahlung')) {
-    const pay = d.payment;
-    base.push({
-      link: docLink(d),
-      number: d.number ?? undefined,
-      text: !pay ? 'Anzahlung: Entwurf' : pay.state === 'bezahlt' ? 'Anzahlung bezahlt' : pay.state === 'erledigt' ? 'Anzahlung verrechnet' : pay.overdue ? 'Anzahlung überfällig' : 'Anzahlung offen',
-      tone: !pay ? 'todo' : pay.state === 'bezahlt' || pay.state === 'erledigt' ? 'done' : pay.overdue ? 'danger' : 'todo',
-    });
-  }
-  return base;
+  return lines.length ? lines : empty(p, 'ohne Auftrag', ['anzahlung', 'rechnung']);
+}
+
+/** Eine Anzahlungsrechnung: Nummer, darunter Betrag und Zahlstand. */
+function advanceLines(d: ProcessDocument): CellLine[] {
+  const pay = d.payment;
+  const head: CellLine = !pay ? { text: 'Entwurf', tone: 'todo', link: docLink(d) }
+    : { text: d.number ?? '', number: d.number ?? '', tone: pay.overdue ? 'danger' : 'done', link: docLink(d) };
+  const state = !pay ? null : pay.state === 'bezahlt' ? 'bezahlt' : pay.state === 'erledigt' ? 'verrechnet' : pay.state === 'guthaben' ? `Guthaben ${formatAmount(pay.credit)}`
+    : (pay.overdue ? 'überfällig' : 'noch nicht bezahlt') + (pay.state === 'teilweise' ? `, offen ${formatAmount(pay.open)}` : '');
+  const lines: CellLine[] = [head, { text: `Anzahlung · ${formatAmount(d.gross_total)}`, tone: 'muted' }];
+  if (isUnsent(d)) lines.push({ text: 'noch nicht verschickt', tone: 'todo' });
+  // Eigene Zeile: In einer schmalen Spalte würde sonst gerade der Zahlstand abgeschnitten
+  if (state) lines.push({ text: state, tone: pay?.overdue ? 'danger' : 'muted' });
+  return lines;
 }
 
 /** Die Fahrt ist vorbei und eingeteilt: Jetzt zählt nur noch die Rückerfassung, auch wenn der Auftrag nie ausgegeben wurde (Regel im Server: TripAttention) */
@@ -108,7 +118,7 @@ function driven(o: ProcessTripOrder, today: string): boolean {
 export function tripCell(p: Process, today = new Date().toLocaleDateString('sv-SE')): CellLine[] {
   const orders = p.trip_orders.filter((o) => !o.cancelled);
   if (!orders.length) {
-    return p.trip_orders.length ? [{ text: 'abgesagt', tone: 'muted' }] : OPEN;
+    return p.trip_orders.length ? [{ text: 'abgesagt', tone: 'muted' }] : empty(p, 'ohne Fahrtauftrag', ['rechnung']);
   }
   const who = (o: ProcessTripOrder) => [o.vehicle ?? o.external_company, ...o.drivers].filter(Boolean).join(' · ');
   const link = (o: ProcessTripOrder) => ['/fahrtauftraege', o.id];
@@ -140,6 +150,7 @@ export function tripCell(p: Process, today = new Date().toLocaleDateString('sv-S
   return lines;
 }
 
+/** Die Rechnung, darunter die Anzahlungen. Solange es nur Anzahlungen gibt, stehen sie oben und die Schlussrechnung als offen. */
 export function invoiceCell(p: Process): CellLine[] {
   const docs = valid(p, 'rechnung');
   const lines = typeCell(p, 'rechnung');
@@ -149,10 +160,13 @@ export function invoiceCell(p: Process): CellLine[] {
     if (pay.state === 'bezahlt') lines[0] = { ...lines[0], text: `${latest.number} bezahlt` };
     else if (pay.overdue) lines[0] = { ...lines[0], text: `${latest.number} überfällig`, tone: 'danger' };
     else lines[0] = { ...lines[0], tone: 'todo' };
+    if (isUnsent(latest)) lines.splice(2, 0, { text: 'noch nicht verschickt', tone: 'todo' });
     if (pay.state === 'guthaben') lines.splice(2, 0, { text: `Guthaben ${formatAmount(pay.credit)}`, tone: 'muted' });
     else if (pay.state !== 'bezahlt') lines.splice(2, 0, { text: `offen ${formatAmount(pay.open)}`, tone: pay.overdue ? 'danger' : 'muted' });
   }
-  return lines.length ? lines : OPEN;
+  const advances = valid(p, 'anzahlung').flatMap(advanceLines);
+  if (advances.length) return latest ? [...lines, ...advances] : [...advances, { text: 'Schlussrechnung noch nicht erstellt', tone: 'muted' }, ...lines];
+  return lines.length ? lines : empty(p);
 }
 
 /**
@@ -183,6 +197,8 @@ export function nextStep(p: Process, rights: Rights, today: string): NextStep | 
   }
 
   const pay = (d: ProcessDocument): NextStep => ({ label: 'Zahlung erfassen', link: docLink(d), fragment: 'zahlungen' });
+  const unsent = docs.find((d) => d.type === 'rechnung' && isUnsent(d)) ?? docs.find((d) => d.type === 'anzahlung' && isUnsent(d));
+  if (unsent) return { text: 'Noch nicht an den Kunden verschickt', label: unsent.type === 'rechnung' ? 'Rechnung öffnen' : 'Anzahlungsrechnung öffnen', link: docLink(unsent) };
   const openInvoice = docs.find((d) => d.type === 'rechnung' && d.payment && d.payment.state !== 'bezahlt');
   if (openInvoice && rights.book) {
     return openInvoice.payment!.state === 'guthaben' ? { ...pay(openInvoice), label: 'Rückzahlung erfassen' } : pay(openInvoice);
@@ -192,9 +208,14 @@ export function nextStep(p: Process, rights: Rights, today: string): NextStep | 
   if (confirmed && rights.plan) {
     const target = (list: ProcessTripOrder[]) => (list.length === 1 ? { link: ['/fahrtauftraege', list[0].id] } : { link: ['/fahrtauftraege'], queryParams: { journey_id: p.id } });
     const todo = orders.filter((o) => o.status === 'entwurf' && !driven(o, today));
-    if (todo.length) return { label: todo.length === 1 ? 'Fahrtauftrag planen' : 'Fahrtaufträge planen', ...target(todo) };
+    // Den Auftrag gibt es schon: Die Taste öffnet ihn, der Satz darüber nennt, was darin zu tun ist
+    const label = (list: ProcessTripOrder[]) => (list.length === 1 ? 'Fahrtauftrag öffnen' : 'Fahrtaufträge öffnen');
+    if (todo.length) {
+      const missing = [...new Set(todo.flatMap((o) => o.missing ?? []))].join(', ');
+      return { text: missing ? `Noch einzutragen: ${missing}` : 'Es fehlen noch Angaben', label: label(todo), ...target(todo) };
+    }
     const planned = orders.filter((o) => o.status === 'disponiert' && !driven(o, today));
-    if (planned.length) return { label: planned.length === 1 ? 'Fahrtauftrag ausgeben' : 'Fahrtaufträge ausgeben', ...target(planned) };
+    if (planned.length) return { text: 'Fertig geplant, noch nicht an den Fahrer ausgegeben', label: label(planned), ...target(planned) };
   }
   // Rückerfassen darf auch die Buchhaltung
   const away = confirmed && (rights.plan || rights.book)

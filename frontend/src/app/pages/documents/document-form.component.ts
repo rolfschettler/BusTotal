@@ -26,7 +26,7 @@ import { CalcLine, deductionNote, formatAmount, formatCents, summarize } from '.
 import { DayRateLine, DayRateSuggestion, suggestDayRate } from './day-rate-suggestion';
 import { draftStep } from './document-next-action';
 import { journeyLine } from '../journeys/journey-line';
-import { Step, StepAction, journeyStep, paymentStep } from '../journeys/journey-step';
+import { Step, StepAction, journeyStep, paymentStep, sendStep } from '../journeys/journey-step';
 import { DocumentContactsComponent } from './document-contacts.component';
 import { DocumentPaymentsComponent } from './document-payments.component';
 import { OrderRestartModalComponent } from './order-restart-modal.component';
@@ -170,14 +170,11 @@ export class DocumentFormComponent implements OnInit {
   /** Festschreiben geht erst, wenn jede offene Anzahlung geklärt ist (der Server prüft es ebenfalls). */
   advanceBlocks = computed(() => !this.readonly() && this.openAdvances().some((a) => a.state !== 'teilweise' || !this.acceptPartial()));
 
-  // ---------- Aus der Fahrt (Rückerfassung) ----------
-  tripCheck = computed(() => {
-    const t = this.doc()?.trip_check;
-    return t && (t.open_orders.length || t.suggestions.length || t.hints.length) ? t : null;
-  });
+  // ---------- Rückerfassung ----------
+  tripCheck = computed(() => this.doc()?.trip_check ?? null);
   /** Fahrten dieser Rechnung, die noch nicht rückerfasst sind. Festschreiben geht trotzdem, aber erst nach einer Rückfrage. */
   openTrips = computed(() => (this.readonly() ? [] : (this.tripCheck()?.open_orders ?? [])));
-  /** Rückerfasst, steht aber noch nicht in der Rechnung */
+  /** Rückerfasst, steht aber nicht (mehr) in der Rechnung, etwa weil jemand die Position gelöscht hat */
   openSuggestions = computed(() => (this.readonly() ? [] : (this.tripCheck()?.suggestions ?? [])));
   /** Alle offenen Fahrten kommen erst noch: der Tag, ab dem die erste sich erfassen lässt */
   tripsFrom = computed(() => {
@@ -190,7 +187,7 @@ export class DocumentFormComponent implements OnInit {
     return s.takeable && (s.kind === 'abroad' ? Number(s.quantity) > 0 : s.kind === 'km' || s.net !== null);
   }
 
-  /** Alles aus der Rückerfassung in die Rechnung, eins nach dem anderen. Was noch eine Eingabe braucht, bleibt im Kasten stehen. */
+  /** Was fehlt, wieder in die Rechnung, eins nach dem anderen */
   takeAll() {
     const next = () => {
       const s = this.openSuggestions().find((x) => this.complete(x));
@@ -198,7 +195,7 @@ export class DocumentFormComponent implements OnInit {
         this.working.set(false);
         const left = this.openSuggestions();
         this.notify(!left.length, left.length
-          ? `Bitte im Kasten „Aus der Fahrt“ noch ergänzen: ${left.map((x) => x.title).join(', ')}.`
+          ? `Das ließ sich nicht übernehmen: ${left.map((x) => x.title).join(', ')}. Bitte tragen Sie es als Position ein.`
           : 'Übernommen. Prüfen Sie die Positionen und den neuen Betrag, dann schreiben Sie die Rechnung fest.');
         return;
       }
@@ -215,32 +212,6 @@ export class DocumentFormComponent implements OnInit {
   openReport(orderId: string, status?: string) {
     // Ohne Bus und Fahrer gibt es noch keine Rückerfassung
     void this.router.navigate(status === 'entwurf' ? ['/fahrtauftraege', orderId] : ['/fahrtauftraege', orderId, 'rueckerfassung']);
-  }
-
-  /** Vorschlag übernehmen. Offene Änderungen werden zuerst gespeichert, damit nichts verloren geht. */
-  takeSuggestion(s: TripSuggestion, input: string) {
-    const amount = input === '' ? undefined : Number(input);
-    const abroad = s.kind === 'abroad';
-    if ((abroad || (s.kind !== 'km' && s.net === null)) && !(amount! > 0)) {
-      this.notify(false, abroad ? 'Bitte zuerst die Kilometer im Ausland eintragen.' : 'Bitte zuerst den Betrag bei „' + s.title + '“ eintragen.');
-      return;
-    }
-    const run = () => {
-      this.working.set(true);
-      this.api.takeTripLine(this.id!, s.ref, amount ? (abroad ? { km: amount } : { price: amount }) : {}).subscribe({
-        next: (d) => {
-          this.working.set(false);
-          this.message.set(null);
-          this.apply(d);
-        },
-        error: (e: HttpErrorResponse) => {
-          this.working.set(false);
-          this.fail(e, 'Übernehmen fehlgeschlagen.');
-        },
-      });
-    };
-    if (this.form.dirty) this.save(run);
-    else run();
   }
 
   /** Neue Rechnung: Aufträge des gewählten Kunden, aus denen sie besser entsteht */
@@ -300,12 +271,12 @@ export class DocumentFormComponent implements OnInit {
     return !!this.step() && this.step()!.action?.kind !== 'finalize' && !this.form.dirty && !this.advanceBlocks() && !!this.doc()?.customer_id;
   }
 
-  /** „Neues Angebot“ oder „Stornieren und neu“: nur am geltenden Beleg, und nur, wenn es nicht schon der nächste Schritt ist */
+  /** „Angebot bearbeiten“ oder „Stornieren und neu“: nur am geltenden Beleg, und nur, wenn es nicht schon der nächste Schritt ist */
   reviseLabel(): string | null {
     const d = this.doc();
     const q = d?.journey?.quote;
     if (!d || !q || q.issued_id !== d.id || !this.canPlan() || this.step()?.action?.kind === 'quote') return null;
-    return q.action === 'new_offer' ? 'Neues Angebot' : q.action === 'restart' ? 'Stornieren und neu' : null;
+    return q.action === 'new_offer' ? 'Angebot bearbeiten' : q.action === 'restart' ? 'Stornieren und neu' : null;
   }
 
   /** Nächster Schritt: im Entwurf dieser Beleg, danach derselbe wie auf der Reise, ohne Reise die Zahlung. */
@@ -326,16 +297,18 @@ export class DocumentFormComponent implements OnInit {
           return { text: plan ? 'Die Fahrt ist noch nicht rückerfasst. Dafür fehlen im Fahrtauftrag noch Angaben.' : 'Die Fahrt ist noch nicht rückerfasst. Erfassen Sie sie zuerst, dann kommen Zusatzleistungen und Kosten von unterwegs in die Rechnung.',
             action: { kind: 'link', label: plan ? 'Fahrtauftrag öffnen' : 'Fahrt rückerfassen', icon: plan ? 'bi-bus-front' : 'bi-clipboard-check', link: ['/fahrtauftraege', trip.id, ...(plan ? [] : ['rueckerfassung'])] } };
         }
-        const open = this.openSuggestions();
-        if (open.some((s) => this.complete(s))) {
-          return { text: `Die Fahrt ist rückerfasst. In der Rechnung fehlt noch: ${open.map((s) => s.title).join(', ')}.`, action: { kind: 'take', label: 'In die Rechnung übernehmen', icon: 'bi-box-arrow-in-down' } };
+        // Ohne gefahrene Kilometer oder Auslandsanteil lässt sich nicht festschreiben. Eine gelöschte Leistung dagegen ist entschieden
+        const open = this.openSuggestions().filter((s) => this.tripCheck()?.required && (s.kind === 'km' || s.kind === 'abroad') && this.complete(s));
+        if (open.length) {
+          return { text: `In der Rechnung fehlt noch: ${open.map((s) => s.title).join(', ')}.`, action: { kind: 'take', label: 'In die Rechnung übernehmen', icon: 'bi-box-arrow-in-down' } };
         }
-        if (open.length) return { text: `Die Fahrt ist rückerfasst. Bitte im Kasten „Aus der Fahrt“ noch ergänzen: ${open.map((s) => s.title).join(', ')}.` };
       }
       const q = d.journey?.quote;
       const outdated = q?.draft_id === d.id && q.pending > 0 && this.canPlan();
       return draftStep({ type: d.type, dirty, hasCustomer, canFinalize: this.canFinalize(), outdatedJourney: outdated ? d.journey!.id : null, noPrice: this.noPrice(), restarted: !!d.restarts });
     }
+    // Diese Rechnung ist noch nicht verschickt: Das Häkchen steht rechts im Kasten
+    if (!d.sent_at && (d.payment?.state === 'offen' || d.payment?.state === 'teilweise')) return sendStep({ id: d.id, type: d.type, number: d.number }, true);
     if (d.journey) return journeyStep(d.journey, { plan: this.canPlan(), book: this.canBook() });
     return paymentStep({ id: d.id, type: d.type, number: d.number, payment_state: d.payment?.state ?? null }, this.canBook());
   }
@@ -359,7 +332,7 @@ export class DocumentFormComponent implements OnInit {
     }
   }
 
-  /** Neues Angebot: Bis es festgeschrieben ist, gilt das alte weiter. Ein zugesagter Auftrag wird dagegen storniert und neu angelegt. */
+  /** Angebot bearbeiten: Bis es festgeschrieben ist, gilt das alte weiter. Ein zugesagter Auftrag wird dagegen storniert und neu angelegt. */
   async revise() {
     const j = this.doc()?.journey;
     if (!j || this.working()) return;
@@ -369,9 +342,9 @@ export class DocumentFormComponent implements OnInit {
       return;
     }
     const ok = await this.confirm.ask({
-      title: 'Neues Angebot',
-      message: 'Es entsteht ein Entwurf mit denselben Positionen, geänderte Strecken werden neu gerechnet. Mit dem Festschreiben ersetzt es das bisherige Angebot.',
-      confirmLabel: 'Neues Angebot anlegen',
+      title: 'Angebot bearbeiten',
+      message: 'Sie bearbeiten eine Kopie als Entwurf, geänderte Strecken werden neu gerechnet. Das bisherige Angebot gilt weiter, bis Sie die Kopie festschreiben. Sie bekommt dann eine eigene Nummer.',
+      confirmLabel: 'Bearbeiten',
     });
     if (!ok) return;
     this.working.set(true);
@@ -382,7 +355,7 @@ export class DocumentFormComponent implements OnInit {
       },
       error: (e: HttpErrorResponse) => {
         this.working.set(false);
-        this.fail(e, 'Die neue Fassung konnte nicht erstellt werden.');
+        this.fail(e, 'Der Entwurf zum Bearbeiten konnte nicht erstellt werden.');
       },
     });
   }
@@ -624,6 +597,26 @@ export class DocumentFormComponent implements OnInit {
     }
     this.form.markAsPristine();
     this.tick.update((n) => n + 1);
+  }
+
+  /** Häkchen „An den Kunden verschickt“: an jeder festgeschriebenen Rechnung, nach einem Storno nur noch, wenn es gesetzt ist */
+  showSent = computed(() => this.readonly() && !!this.typeInfo()?.invoice && (!this.cancelled() || !!this.doc()?.sent_at));
+
+  setSent(e: Event) {
+    const box = e.target as HTMLInputElement;
+    this.working.set(true);
+    this.message.set(null);
+    this.api.setSent(this.id!, box.checked).subscribe({
+      next: (d) => {
+        this.working.set(false);
+        this.doc.update((cur) => (cur ? { ...cur, sent_at: d.sent_at, sent_by_name: d.sent_by_name, journey: d.journey } : cur));
+      },
+      error: (err: HttpErrorResponse) => {
+        this.working.set(false);
+        box.checked = !!this.doc()?.sent_at;
+        this.fail(err, 'Das Häkchen konnte nicht gespeichert werden.');
+      },
+    });
   }
 
   /** Nach einer Zahlungsbuchung: Zahlstand des Belegs neu holen (nur dieser Teil, das Formular bleibt unberührt). */
@@ -919,20 +912,24 @@ export class DocumentFormComponent implements OnInit {
       title: `${this.typeInfo()?.label ?? 'Beleg'} festschreiben`,
       message:
         'Der Beleg erhält jetzt seine Nummer und kann danach nicht mehr geändert oder gelöscht werden.\n' +
+        `${this.doc()?.customer?.einvoice && this.typeInfo()?.invoice ? 'PDF und E-Rechnung werden' : 'Das PDF wird'} dabei von selbst erstellt und gespeichert. Verschickt wird nichts, das machen Sie danach selbst.\n` +
         (type === 'auftragsbestaetigung'
           ? 'Die Fahrtaufträge entstehen, je Bus einer. Der Auftrag ist damit fest; ändert sich später etwas, gibt es „Stornieren und neu“.'
-          : type === 'angebot' ? 'Ändert sich später etwas, gibt es „Neues Angebot“.' : 'Korrekturen sind nur noch über eine Stornierung möglich.'),
+          : type === 'angebot' ? 'Ändert sich später etwas, gibt es „Angebot bearbeiten“.' : 'Korrekturen sind nur noch über eine Stornierung möglich.'),
       confirmLabel: 'Festschreiben',
     });
     if (!ok) return;
 
     const run = () => {
       this.working.set(true);
-      this.api.finalize(this.id!, { accept_partial_advance: this.acceptPartial(), without_trip_values: withoutTrips }).subscribe({
+      this.api.finalize(this.id!, this.doc()!.type, { accept_partial_advance: this.acceptPartial(), without_trip_values: withoutTrips }).subscribe({
         next: (d) => {
           this.working.set(false);
           this.apply(d);
-          this.notify(true, `Festgeschrieben als ${d.number}.`);
+          const files = !this.typeInfo()?.invoice ? '' : d.einvoice_format
+            ? ' PDF und E-Rechnung sind erstellt und gespeichert. Bitte schicken Sie die Rechnung jetzt dem Kunden.'
+            : ' Das PDF ist erstellt und gespeichert. Bitte schicken Sie die Rechnung jetzt dem Kunden.';
+          this.notify(true, `Festgeschrieben als ${d.number}.${files}`);
         },
         error: (e: HttpErrorResponse) => {
           this.working.set(false);
@@ -973,8 +970,8 @@ export class DocumentFormComponent implements OnInit {
       return null;
     }
     if (open.length) {
-      const way = await this.confirm.choose({ title: 'In der Rechnung fehlt noch etwas aus der Fahrt',
-        message: `Rückerfasst, aber noch nicht in der Rechnung:\n${open.map((s) => `• ${s.title}${s.net !== null ? `, ${this.amount(s.net)} netto` : ''}`).join('\n')}\n\n${final}`,
+      const way = await this.confirm.choose({ title: 'Das steht nicht in der Rechnung',
+        message: `Bei der Fahrt erfasst, aber nicht in der Rechnung:\n${open.map((s) => `• ${s.title}${s.net !== null ? `, ${this.amount(s.net)} netto` : ''}`).join('\n')}\n\n${final}`,
         confirmLabel: 'In die Rechnung übernehmen', altLabel: alt });
       if (way === 'main') this.takeAll();
       if (way !== 'alt') return null;

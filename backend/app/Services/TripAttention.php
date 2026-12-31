@@ -11,6 +11,7 @@ use App\Models\TripOrder;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -26,10 +27,10 @@ use Illuminate\Support\Facades\DB;
  *  - `umplanen`: Bus oder Fahrer doppelt verplant, oder Fahrer abwesend
  *  - `ausgeben`: alles geplant, der Fahrer hat den Auftrag noch nicht
  *  - `abwarten`: Der Auftrag ist beim Fahrer, die Fahrt steht bevor oder läuft
- *  - `berechnen`: rückerfasst, aber die Rechnung fehlt oder ist noch Entwurf
+ *  - `berechnen`: rückerfasst, aber die Rechnung fehlt, ist noch Entwurf oder noch nicht verschickt
  *  - `zahlung`: Rechnung festgeschrieben, aber noch nicht vollständig bezahlt
  * Kein Schritt heißt: Rechnung bezahlt oder Fahrt abgesagt. Vorher verschwindet eine Fahrt nie aus der Übersicht (Vorgabe des
- * Nutzers, 2026-12-26). „Versendet“ hält das Programm nicht fest: Eine nicht verschickte Rechnung bleibt als unbezahlt sichtbar.
+ * Nutzers, 2026-12-26). Ob eine Rechnung verschickt ist, sagt ihr Häkchen (`sent_at`).
  */
 class TripAttention
 {
@@ -173,13 +174,27 @@ class TripAttention
         $invoice = $order->billing_document_id !== null
             ? Document::find($order->billing_document_id)
             : Document::where('type', DocumentType::Rechnung)->whereNull('cancelled_by_id')->where('journey_id', $order->journey_id)
-                ->whereNotNull('journey_id')->whereIn('id', $open)->orderByRaw("status = 'entwurf' desc")->orderBy('created_at')->first();
+                ->whereNotNull('journey_id')->whereIn('id', $open)->orderByRaw("status = 'entwurf' desc, sent_at is null desc")->orderBy('created_at')->first();
         // Festschreiben und Zahlungen buchen dürfen nur Administrator und Buchhaltung
         $books = $role !== Role::Disponent;
         $out = ['step' => $step, 'soon' => true, 'document_id' => $invoice?->id ?? $order->document_id];
 
+        // Eine Rechnung für alle Busse: Erst wenn jeder rückerfasst ist, ist sie dran
+        if (($invoice === null || $invoice->isDraft()) && $order->status === TripOrderStatus::Erledigt && ($open = $this->unreported($order))->isNotEmpty()) {
+            return array_merge($out, $this->describeUnreported($order, $open));
+        }
         if ($invoice === null) {
-            return $out + ['label' => 'Rechnung erstellen', 'text' => 'Noch keine Rechnung', 'create_from' => $this->invoiceLink($order)['invoice_from']];
+            $link = $this->invoiceLink($order);
+            $for = match (true) {
+                $link['invoice_buses'] < 2 => '',
+                $link['invoice_buses'] === 2 => 'für beide Busse ',
+                default => "für alle {$link['invoice_buses']} Busse ",
+            };
+
+            return $out + ['label' => "Rechnung {$for}erstellen", 'text' => 'Noch keine Rechnung', 'create_from' => $link['invoice_from']];
+        }
+        if ($step === 'berechnen' && ! $invoice->isDraft()) {
+            return $out + ['label' => 'Rechnung öffnen', 'text' => "$invoice->number ist noch nicht verschickt"];
         }
         if ($step === 'berechnen') {
             // Die Taste öffnet nur: „Festschreiben“ stünde für etwas Endgültiges, das erst in der Rechnung geschieht
@@ -198,11 +213,48 @@ class TripAttention
         return array_merge($out, ['label' => $books ? $label : null, 'text' => $text, 'soon' => $pay['overdue']]);
     }
 
+    /** Die anderen Fahrtaufträge derselben Reise, die noch nicht rückerfasst sind. @return Collection<int, TripOrder> */
+    private function unreported(TripOrder $order): Collection
+    {
+        if ($order->journey_id === null) {
+            return collect();
+        }
+        $query = TripOrder::query()->select('trip_orders.*')->where('trip_orders.journey_id', $order->journey_id)->whereKeyNot($order->id)
+            ->whereNull('trip_orders.cancelled_at')->where('trip_orders.status', '!=', TripOrderStatus::Erledigt->value);
+        $this->select($query);
+
+        return $query->orderBy('bus_no')->orderBy('date_from')->get()->toBase();
+    }
+
+    /**
+     * Dieser Bus ist fertig, ein anderer noch nicht: sagen, welcher, und dorthin führen.
+     *
+     * @param  Collection<int, TripOrder>  $open
+     * @return array<string, mixed>
+     */
+    private function describeUnreported(TripOrder $order, Collection $open): array
+    {
+        $name = fn (TripOrder $o) => match (true) {
+            $o->vehicle_type !== $order->vehicle_type => "Bus $o->bus_no ({$o->vehicle_type?->label()})",
+            $o->bus_no === $order->bus_no => "„{$o->title}“",
+            default => "Bus $o->bus_no",
+        };
+        $first = $open->first();
+        $report = $first->step === 'erfassen';
+
+        return [
+            'label' => $name($first).($report ? ' rückerfassen' : ' öffnen'),
+            'text' => $open->map($name)->join(', ', ' und ').($open->count() === 1 ? ' ist' : ' sind').' noch nicht rückerfasst. Danach kommt eine gemeinsame Rechnung',
+            'soon' => false, 'trip' => ['id' => $first->id, 'report' => $report],
+        ];
+    }
+
     /**
      * Der direkte Weg vom Fahrtauftrag zur Rechnung: `invoice` ist die Rechnung der Fahrt (auch als Entwurf), `invoice_from` der Auftrag,
      * aus dem sie jetzt entstehen kann. Vor dem letzten Fahrttag bleibt es beim Weg über die Auftragsbestätigung.
      *
-     * Eine Rechnung gilt für alle Busse der Reise: `invoice_buses` sagt, für wie viele.
+     * Eine Rechnung gilt für alle Busse der Reise: `invoice_buses` sagt, für wie viele. Bei mehreren gibt es sie hier erst, wenn alle
+     * rückerfasst sind; wer darauf verzichtet, erstellt sie aus der Auftragsbestätigung.
      *
      * @return array{invoice: ?array{id: string, number: ?string}, invoice_from: ?string, invoice_buses: int}
      */
@@ -218,8 +270,11 @@ class TripAttention
             && $source->cancelled_by_id === null && $source->replaced_by_id === null
             && ! Document::where('journey_id', $source->journey_id)->where('type', $source->type)->where('status', DocumentStatus::Entwurf)->exists();
 
+        $buses = $order->journey_id === null ? 1 : TripOrder::where('journey_id', $order->journey_id)->whereNull('cancelled_at')->distinct()->count(DB::raw('concat(coalesce(vehicle_type, \'\'), bus_no)'));
+        $possible = $possible && ($buses < 2 || ($order->status === TripOrderStatus::Erledigt && $this->unreported($order)->isEmpty()));
+
         return ['invoice' => $invoice?->only(['id', 'number']), 'invoice_from' => $possible ? $source->id : null,
-            'invoice_buses' => $order->journey_id === null ? 1 : TripOrder::where('journey_id', $order->journey_id)->whereNull('cancelled_at')->distinct()->count(DB::raw('concat(coalesce(vehicle_type, \'\'), bus_no)'))];
+            'invoice_buses' => $buses];
     }
 
     /** @return array{string, string} Taste und Grund */
@@ -296,14 +351,15 @@ class TripAttention
                 when {$this->in('trip_orders.billing_document_id', $drafts)} then 'berechnen'
                 when {$this->in('trip_orders.billing_document_id', $unpaid)} then 'zahlung' end)
             when trip_orders.unit_price is not null then 'abrechnen'
-            when {$journey("d.status = 'entwurf'")} then 'berechnen'
+            when {$journey($this->in('d.id', $drafts))} then 'berechnen'
             when {$journey($this->in('d.id', $unpaid))} then 'zahlung'
             when {$journey("d.status <> 'entwurf'")} then null
-            else 'berechnen' end)", [...$drafts, ...$unpaid, ...$unpaid]];
+            else 'berechnen' end)", [...$drafts, ...$unpaid, ...$drafts, ...$unpaid]];
     }
 
     /**
-     * Alle Rechnungen, die noch Entwurf oder nicht ausgeglichen sind (bezahlt wie in Journey::completionRule).
+     * Alle Rechnungen, die noch nicht erledigt sind (bezahlt wie in Journey::completionRule). `drafts`: Wir sind dran (Entwurf, oder
+     * festgeschrieben und noch nicht verschickt), `unpaid`: Der Kunde ist dran.
      *
      * @return array{drafts: list<string>, unpaid: list<string>}
      */
@@ -317,8 +373,8 @@ class TripAttention
         $rows = DB::table('documents as d')->leftJoinSub($paid, 'p', 'p.document_id', '=', 'd.id')
             ->where('d.type', DocumentType::Rechnung->value)->whereNull('d.cancelled_by_id')
             ->where(fn ($w) => $w->where('d.status', DocumentStatus::Entwurf->value)->orWhereRaw('round(d.payable_total - coalesce(p.paid, 0), 2) <> 0'))
-            ->get(['d.id', 'd.status']);
-        [$drafts, $unpaid] = $rows->partition(fn ($d) => $d->status === DocumentStatus::Entwurf->value);
+            ->selectRaw('d.id, d.status, d.sent_at, round(d.payable_total - coalesce(p.paid, 0), 2) as open')->get();
+        [$drafts, $unpaid] = $rows->partition(fn ($d) => $d->status === DocumentStatus::Entwurf->value || ($d->sent_at === null && (float) $d->open > 0));
 
         return $this->invoices = ['drafts' => $drafts->pluck('id')->all(), 'unpaid' => $unpaid->pluck('id')->all()];
     }

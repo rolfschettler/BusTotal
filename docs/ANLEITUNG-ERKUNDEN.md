@@ -56,10 +56,10 @@ Dafür brauchen Sie eine **Reise** mit Strecke und eine festgeschriebene Auftrag
 
 1. **Fahrtaufträge:** Mit der Auftragsbestätigung entsteht je Bus ein Fahrtauftrag mit allen seinen Strecken. Öffnen Sie ihn, weisen Sie **Fahrzeug und Fahrer** zu. Der Linienplan oben zeigt den Stand.
 2. **Rückerfassung** (Taste in der Liste oder im Fahrtauftrag): Tragen Sie Zeiten und Kilometerstände ein. Probieren Sie eine **Zusatzleistung** (zum Beispiel Maut) und eine **Barzahlung**. Für den Auslandsteil: erfassen Sie einen **Grenzübertritt** mit Kilometerständen. Danach mit **Fahrt erledigt …** abschließen.
-3. Aus der Auftragsbestätigung **Rechnung erstellen**. Im Kasten **Aus der Fahrt** stehen Vorschläge:
-   - Zusatzleistungen und Kosten: **Übernehmen** setzt sie als Position in die Rechnung. Probieren Sie, die Position danach zu ändern oder zu löschen.
+3. Aus der Auftragsbestätigung **Rechnung erstellen**. Aus der Rückerfassung steht von selbst darin:
+   - Zusatzleistungen und Kosten, jede als eigene Position. Probieren Sie, eine Position zu ändern oder zu löschen.
    - Bei **nach Kilometern**: Die Menge der Fahrstrecke wird durch die gefahrenen Kilometer ersetzt, auch nach unten.
-   - Bei Grenzübertritt: **Fahrt ins Ausland … Aufteilen**. Die Kilometer lassen sich ändern. Jede Beförderungsposition wird zu Inland (mit Steuer) und Ausland (ohne Steuer), der Nettopreis bleibt gleich.
+   - Bei Grenzübertritt: Jede Beförderungsposition ist aufgeteilt in Inland (mit Steuer) und Ausland (ohne Steuer), der Nettopreis bleibt gleich.
 4. Fehlt die Rückerfassung, ist **Festschreiben** gesperrt. Probieren Sie **Ohne Fahrtwerte abrechnen**.
 5. **Festschreiben**. Der Fahrtauftrag zeigt jetzt „abgerechnet mit Rechnung …“ und lässt sich nicht mehr ändern. **Stornieren** macht ihn wieder frei.
 

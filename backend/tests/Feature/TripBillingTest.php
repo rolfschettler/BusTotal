@@ -166,19 +166,14 @@ class TripBillingTest extends TestCase
         $this->drive(600, [[]], [[], ['category' => 'maut', 'charge_customer' => false]]);
         $invoice = $this->invoice($confirmation);
 
-        $suggestions = $invoice['trip_check']['suggestions'];
-        $this->assertSame(['extra', 'cost'], array_column($suggestions, 'kind'));
-        $this->assertSame(['100.00', '20.17'], array_column($suggestions, 'net'));
+        // Ohne einen Handgriff: beides steht als Position in der Rechnung, die nicht berechnete Maut nicht
+        $this->assertSame([], $invoice['trip_check']['suggestions']);
+        $this->assertSame(['1060.00', '100.00', '20.17'], array_column($invoice['lines'], 'net_amount'));
+        $this->assertSame('1180.17', $invoice['net_total']);
+        $this->take($invoice['id'], ['ref' => $invoice['lines'][1]['source_ref']])->assertUnprocessable();
 
-        $this->take($invoice['id'], $suggestions[0])->assertOk();
-        $after = $this->take($invoice['id'], $suggestions[1])->assertOk()->json();
-        $this->assertSame([], $after['trip_check']['suggestions']);
-        $this->assertCount(3, $after['lines']);
-        $this->assertSame('1180.17', $after['net_total']);
-        $this->take($invoice['id'], $suggestions[0])->assertUnprocessable();
-
-        // Speichern behält die Herkunft; eine entfernte Position wird wieder vorgeschlagen.
-        $lines = array_slice($after['lines'], 0, 2);
+        // Speichern behält die Herkunft; eine entfernte Position gilt als fehlend.
+        $lines = array_slice($invoice['lines'], 0, 2);
         $saved = $this->as(Role::Buchhaltung)->putJson("/api/documents/{$invoice['id']}", [
             'customer_id' => $this->customer->id, 'service_date_from' => '2020-05-10', 'service_date_to' => '2020-05-10', 'lines' => $lines,
         ])->assertOk()->json();
@@ -191,21 +186,16 @@ class TripBillingTest extends TestCase
         $order = $this->drive(560);   // 560 mit Gästen + 60 leer zu 50 % = 590 km
         $invoice = $this->invoice($confirmation);
 
-        $km = $invoice['trip_check']['suggestions'][0];
-        $this->assertSame('km', $km['kind']);
-        $this->assertSame('120.00', $km['net']);
-        $after = $this->take($invoice['id'], $km)->assertOk()->json();
-        $this->assertSame(590.0, (float) $after['lines'][0]['quantity']);
-        $this->assertSame('1180.00', $after['net_total']);
-        $this->assertStringContainsString('590 km statt 530 km', $after['lines'][0]['description']);
-        $this->assertSame([], $after['trip_check']['suggestions']);
+        $this->assertSame(590.0, (float) $invoice['lines'][0]['quantity']);
+        $this->assertSame('1180.00', $invoice['net_total']);
+        $this->assertStringContainsString('590 km statt 530 km', $invoice['lines'][0]['description']);
+        $this->assertSame([], $invoice['trip_check']['suggestions']);
 
         // Weniger gefahren: 440 + 30 = 470 km
         $this->as(Role::Buchhaltung)->deleteJson("/api/documents/{$invoice['id']}")->assertOk();
         $order->times()->where('position', 3)->update(['km' => 1470]);
         $order->times()->where('position', 4)->update(['km' => 1500]);
-        $less = $this->invoice($confirmation)['trip_check']['suggestions'][0];
-        $this->assertSame('-120.00', $less['net']);
+        $this->assertSame('940.00', $this->invoice($confirmation)['net_total']);
     }
 
     public function test_festschreiben_rechnet_die_fahrt_ab_und_bucht_bar_bezahltes(): void
@@ -213,8 +203,7 @@ class TripBillingTest extends TestCase
         $confirmation = $this->order();
         $order = $this->drive(extras: [['payment' => 'bar']]);
         $invoice = $this->invoice($confirmation);
-        $draft = $this->take($invoice['id'], $invoice['trip_check']['suggestions'][0])->assertOk()->json();
-        $this->assertSame('119.00', $draft['cash_paid']);
+        $this->assertSame('119.00', $invoice['cash_paid']);
         $this->assertStringContainsString('abzüglich bereits bar bezahlt', $this->html($invoice['id']));
 
         $done = $this->finalize($invoice['id'])->assertOk()->json();
@@ -229,14 +218,14 @@ class TripBillingTest extends TestCase
         $this->assertSame($invoice['id'], $order->billing_document_id);
         $this->as(Role::Disponent)->postJson("/api/trip-orders/{$order->id}/report/reopen")->assertUnprocessable();
 
-        // Der Storno gibt alles wieder frei, die neue Rechnung bietet es erneut an.
+        // Der Storno gibt alles wieder frei, die neue Rechnung enthält es erneut.
         $this->as(Role::Buchhaltung)->postJson("/api/documents/{$invoice['id']}/cancel")->assertCreated();
         $order->refresh();
         $this->assertSame('offen', $order->billing_status);
         $this->assertNull($order->billing_document_id);
         $this->assertDatabaseMissing('document_payments', ['document_id' => $invoice['id'], 'cancelled_at' => null]);
         $again = $this->invoice($confirmation);
-        $this->assertCount(1, $again['trip_check']['suggestions']);
+        $this->assertCount(2, $again['lines']);
     }
 
     public function test_bar_bezahltes_steht_auch_in_der_e_rechnung(): void
@@ -245,7 +234,6 @@ class TripBillingTest extends TestCase
         $confirmation = $this->order();
         $this->drive(extras: [['payment' => 'bar']]);
         $invoice = $this->invoice($confirmation);
-        $this->take($invoice['id'], $invoice['trip_check']['suggestions'][0])->assertOk();
         $this->finalize($invoice['id'])->assertOk();
 
         $xml = $this->as(Role::Buchhaltung)->get("/api/documents/{$invoice['id']}/einvoice")->assertOk()->getContent();
@@ -275,12 +263,14 @@ class TripBillingTest extends TestCase
         $this->assertDatabaseHas('audit_logs', ['event' => 'billed_without_trip_values', 'auditable_id' => $invoice['id']]);
     }
 
-    /** Rückerfasste Leistungen gehen nicht verloren: übernehmen oder ausdrücklich weglassen. */
+    /** Rückerfasste Leistungen gehen nicht verloren: Wer sie aus der Rechnung löscht, muss das beim Festschreiben bestätigen. */
     public function test_fehlt_etwas_aus_der_rueckerfassung_haelt_das_festschreiben_an(): void
     {
         $confirmation = $this->order();
         $this->drive(560, [[]]);
         $invoice = $this->invoice($confirmation);
+        Document::findOrFail($invoice['id'])->lines()->where('source_ref', 'like', 'extra:%')->delete();
+        $invoice = $this->show($invoice['id']);
         $this->assertCount(1, $invoice['trip_check']['suggestions']);
 
         $errors = $this->finalize($invoice['id'])->assertUnprocessable()->json('errors.trips');
@@ -355,9 +345,7 @@ class TripBillingTest extends TestCase
         $order->times()->create(['position' => 6, 'event' => 'Ende', 'km' => 1700, 'leg' => 'befoerderung', 'trip_order_leg_id' => $leg->id]);
 
         // Hinfahrt 330 statt 530 km zu 2,00 €. Die 80 km dazwischen stehen nirgends.
-        $check = $this->invoice($confirmation)['trip_check'];
-        $this->assertSame('-400.00', $check['suggestions'][0]['net']);
-        $this->assertStringContainsString('gefahren 330 km', $check['suggestions'][0]['detail']);
+        $this->assertSame('660.00', $this->invoice($confirmation)['net_total']);
     }
 
     public function test_fahrt_ins_ausland_wird_nach_kilometern_aufgeteilt(): void
@@ -372,11 +360,7 @@ class TripBillingTest extends TestCase
         $order->borders()->create(['position' => 1, 'country' => 'Österreich', 'km_in' => 1100, 'km_out' => 1520]);
         $invoice = $this->invoice($confirmation);
 
-        [$abroad] = $invoice['trip_check']['suggestions'];
-        $this->assertSame(['abroad', '420', '560'], [$abroad['kind'], $abroad['quantity'], $abroad['total']]);
-        $this->take($invoice['id'], $abroad, ['km' => 561])->assertUnprocessable();
-
-        $result = $this->take($invoice['id'], $abroad)->assertOk()->json();
+        $result = $invoice;
         // 1060 € netto: ein Viertel Inland (265 €), drei Viertel Ausland (795 €)
         $this->assertSame(['265.00', '795.00'], array_column($result['lines'], 'net_amount'));
         $this->assertSame(['1060.00', '50.35', '1110.35'], [$result['net_total'], $result['tax_total'], $result['gross_total']]);
@@ -397,13 +381,11 @@ class TripBillingTest extends TestCase
         $this->drive()->borders()->create(['position' => 1, 'country' => 'Österreich']);
         $invoice = $this->invoice($confirmation);
 
-        [$km, $abroad] = $invoice['trip_check']['suggestions'];
+        // Die Kilometer stehen schon in der Rechnung, nur der Auslandsanteil ist offen
+        [$abroad] = $invoice['trip_check']['suggestions'];
+        $this->assertSame('abroad', $abroad['kind']);
         $this->assertNull($abroad['quantity']);   // Grenzstände fehlen
-        $this->assertFalse($abroad['takeable']);
-        $this->take($invoice['id'], $abroad, ['km' => 140])->assertUnprocessable();
-        $this->take($invoice['id'], $km)->assertOk();
-
-        [$abroad] = $this->show($invoice['id'])['trip_check']['suggestions'];
+        $this->take($invoice['id'], $abroad, ['km' => 561])->assertUnprocessable();
         $this->take($invoice['id'], $abroad)->assertUnprocessable();   // ohne Kilometer
         $result = $this->take($invoice['id'], $abroad, ['km' => 140])->assertOk()->json();
         $this->assertSame($result['net_total'], number_format(array_sum(array_column($result['lines'], 'net_amount')), 2, '.', ''));

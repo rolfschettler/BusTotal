@@ -128,6 +128,7 @@
               }
               @if (d.payment; as p) {
                 <div class="small mt-1">
+                  @if (!d.sent_at && (p.state === 'offen' || p.state === 'teilweise')) { <div class="text-warning-emphasis">noch nicht verschickt</div> }
                   @if (p.state === 'bezahlt') {
                     <span class="text-success"><i class="bi bi-check-circle"></i> bezahlt</span>
                   } @else if (p.state === 'erledigt') {

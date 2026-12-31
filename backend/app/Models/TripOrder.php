@@ -8,6 +8,7 @@ use App\Enums\TripOrderStatus;
 use App\Enums\VehicleType;
 use App\Models\Concerns\Auditable;
 use App\Support\PlaceName;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -216,6 +217,14 @@ class TripOrder extends Model
         ]);
     }
 
+    /** @return list<string> alles, was noch fehlt, in kurzen Worten: „Uhrzeiten“, „Bus“, „Fahrer“ */
+    public function missingNames(): array
+    {
+        $m = $this->missing();
+
+        return [...array_keys($this->missingFacts()), ...array_keys(array_filter(['Bus' => $m['vehicle'], 'Fahrer' => $m['driver']]))];
+    }
+
     /** Mit der Reise abgesagt: wird nicht mehr disponiert, behält aber seinen Stand für den Fall, dass die Absage zurückgenommen wird. */
     public function isCancelled(): bool
     {
@@ -229,7 +238,7 @@ class TripOrder extends Model
     }
 
     /** Ohne die Fahrtaufträge stornierter Aufträge: An ihre Stelle sind neue getreten */
-    public function scopeNotVoided(\Illuminate\Database\Eloquent\Builder $query): void
+    public function scopeNotVoided(Builder $query): void
     {
         $query->whereNot(fn ($w) => $w->whereNotNull('trip_orders.cancelled_at')->whereHas('document', fn ($d) => $d->whereNotNull('cancel_reason')));
     }

@@ -12,10 +12,12 @@ export interface GroupedLine {
  */
 export function lineGroupTitle(sections: DocumentJourney['sections'] | undefined, lines: GroupedLine[], i: number): string | null {
   if (!sections?.length) return null;
-  const key = (l: GroupedLine) => `${l.journey_section_id ?? ''}|${l.vehicle_type ?? ''}`;
+  const section = sections.find((s) => s.id === lines[i].journey_section_id);
+  // Der Fahrzeugtyp trennt nur, wenn auf der Strecke verschiedene Fahrzeuge fahren
+  const mixed = (section?.vehicles.length ?? 0) > 1;
+  const key = (l: GroupedLine) => `${l.journey_section_id ?? ''}|${mixed ? (l.vehicle_type ?? '') : ''}`;
   if (i > 0 && key(lines[i]) === key(lines[i - 1])) return null;
 
-  const section = sections.find((s) => s.id === lines[i].journey_section_id);
   if (!section) return 'Weitere Positionen';
 
   const vehicle = section.vehicles.find((v) => v.type === lines[i].vehicle_type);

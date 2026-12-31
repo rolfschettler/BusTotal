@@ -137,6 +137,16 @@ describe('Fahrtauftrag bedienen', () => {
     expect(go.calls.mostRecent().args[0]).toEqual(['/belege', 're1']);
   });
 
+  it('ein anderer Bus ist noch nicht rückerfasst: Der Kasten führt dorthin statt zur Rechnung', async () => {
+    const p = await open(order({ status: 'erledigt', number: 'FA-1', invoice: null, invoice_from: null, invoice_buses: 2,
+      next_step: { step: 'berechnen', label: 'Bus 2 rückerfassen', text: 'Bus 2 ist noch nicht rückerfasst. Danach kommt eine gemeinsame Rechnung', soon: false, document_id: 'ab1', trip: { id: 't2', report: true } } as TripOrder['next_step'] }));
+    expect(p.buttons('.next-step')).toEqual(['Bus 2 rückerfassen']);
+    expect(p.buttons('.head-actions')).not.toContain('Rechnung erstellen');
+    const go = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
+    await p.click('Bus 2 rückerfassen');
+    expect(go.calls.mostRecent().args[0]).toEqual(['/fahrtauftraege', 't2', 'rueckerfassung']);
+  });
+
   it('rückerfasst: „Rechnung erstellen“ steht nur im Kasten und legt sie an', async () => {
     const p = await open(order({ status: 'erledigt', number: 'FA-1', invoice: null, invoice_from: 'ab1',
       next_step: { step: 'berechnen', label: 'Rechnung erstellen', text: 'Noch keine Rechnung', soon: true, document_id: 'ab1', create_from: 'ab1' } as TripOrder['next_step'] }));

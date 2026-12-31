@@ -263,7 +263,7 @@
           @if (d.depart && d.arrive) { <div class="form-text">Mit den Gästen ab {{ d.depart | date: 'HH:mm' }} Uhr, Ankunft etwa {{ d.arrive | date: 'EEE, dd.MM., HH:mm' }} Uhr.</div> }
         }
         @if (se.data.order?.date_fixed) {
-          <div class="form-text">Der Reisetag steht in {{ se.data.order!.number }}. Dort ändern Sie ihn mit „Neues Angebot“ auf der Reise.</div>
+          <div class="form-text">Der Reisetag steht in {{ se.data.order!.number }}. Sie ändern ihn mit „Angebot bearbeiten“ auf der Reise.</div>
         } @else {
           <div class="form-text">Der Tag bestimmt die Zuschläge für Wochenende und Feiertage.</div>
         }

@@ -38,7 +38,7 @@ const STATE_LABELS: Record<SectionState, string> = { neu: 'neu', geaendert: 'ge�
 /**
  * Die Reise: Hier plant man sie Schritt für Schritt. Name und Kunde ändern, Strecken hinzufügen, ändern und entfernen
  * (Hinfahrt, Fahrten vor Ort, Rückfahrt) und aus ihnen das Angebot erstellen. Ändert man später eine Strecke, gleicht
- * „Angebot aktualisieren“ die Positionen dieser Strecke im Entwurf ab; nach dem Festschreiben heißt es „Neues Angebot“, nach der Zusage „Stornieren und neu“. Dazu die Belege und der nächste Schritt.
+ * „Angebot aktualisieren“ die Positionen dieser Strecke im Entwurf ab; nach dem Festschreiben heißt es „Angebot bearbeiten“, nach der Zusage „Stornieren und neu“. Dazu die Belege und der nächste Schritt.
  */
 @Component({
   selector: 'app-journey-detail',
@@ -306,7 +306,7 @@ export class JourneyDetailComponent implements OnInit {
     const ok = await this.confirm.ask({
       title: s.by_route ? 'Bus entfernen' : 'Strecke entfernen',
       message: j.quote.issued_id && !j.quote.draft_id && this.stateOf(s.id) !== 'neu'
-        ? `${what} aus der Reise entfernen? Der festgeschriebene Beleg nennt sie weiter, bis Sie ein neues Angebot erstellen.`
+        ? `${what} aus der Reise entfernen? Der festgeschriebene Beleg nennt sie weiter, bis Sie das Angebot bearbeiten und neu festschreiben.`
         : inDraft
         ? `${what} aus der Reise entfernen? Der Entwurf wird danach mit „Aktualisieren“ angepasst.`
         : `${what} aus der Reise entfernen?`,
@@ -355,7 +355,7 @@ export class JourneyDetailComponent implements OnInit {
   /** Taste für eine neue Fassung oder den Abgleich des Entwurfs */
   quoteLabel(): string {
     const q = this.journey()?.quote;
-    if (q?.action === 'new_offer') return 'Neues Angebot';
+    if (q?.action === 'new_offer') return 'Angebot bearbeiten';
     return q?.draft_type === 'auftragsbestaetigung' ? 'Auftrag aktualisieren' : 'Angebot aktualisieren';
   }
 

@@ -196,7 +196,7 @@ class TripReportTest extends TestCase
             ],
             'costs' => [['category' => 'parken', 'amount' => null, 'receipt_no' => 'P1', 'travel_service' => false, 'charge_customer' => false]],
         ]);
-        $fields = ["legs.0.times.$last.km", 'borders.0.km_out', 'extras.1.amount', 'costs.0.amount'];
+        $fields = ["legs.0.times.$last.km", 'borders.0.km_out', 'extras.0.amount', 'extras.1.amount', 'costs.0.amount'];
         $saved = $this->as(Role::Disponent)->putJson($this->url($order), $body)->assertOk()->json('report.missing_fields');
         $this->assertSame($fields, array_keys($saved));
         $errors = $this->as(Role::Disponent)->postJson($this->url($order, '/complete'))->assertUnprocessable()->json('errors');
@@ -229,11 +229,11 @@ class TripReportTest extends TestCase
         $order = $this->order(['vehicle_id' => $vehicle->id]);
         $res = $this->as(Role::Disponent)->putJson($this->url($order), $this->body($order, 900, 2000, [
             'borders' => [['country' => 'Österreich', 'km_in' => 100, 'km_out' => 200, 'source' => 'tachograph']],
-            'extras' => [['title' => 'Wartezeit', 'payment' => 'rechnung', 'tax_rate' => 19]],
+            'extras' => [['title' => 'Wartezeit', 'amount' => 50, 'payment' => 'rechnung', 'tax_rate' => 19]],
         ]))->assertOk();
 
         $text = implode(' | ', $res->json('report.warnings'));
-        foreach (['geplant waren 560 km', 'nicht zwischen Anfang und Ende', 'letzten Stand dieses Busses', 'fehlt der Betrag', 'ausländische Umsatzsteuer'] as $expected) {
+        foreach (['geplant waren 560 km', 'nicht zwischen Anfang und Ende', 'letzten Stand dieses Busses', 'ausländische Umsatzsteuer'] as $expected) {
             $this->assertStringContainsString($expected, $text);
         }
         $this->as(Role::Disponent)->postJson($this->url($order, '/complete'))->assertOk();

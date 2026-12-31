@@ -331,3 +331,25 @@ mark {
 
 // Formularseiten (Formular-Muster, siehe docs/ClaudeCodePatterns/EditFormPattern.md)
 @import 'styles/edit-form';
+
+// Längerer Schritt läuft (shared/busy.component.ts): liegt über allem, auch über Fenstern
+.busy-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  display: grid;
+  place-items: center;
+  background: rgba(0, 0, 0, 0.35);
+  cursor: wait;
+}
+.busy-box {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+  max-width: 34rem;
+  padding: 1.5rem 2rem;
+  border-radius: 0.75rem;
+  background: #fff;
+  box-shadow: 0 1rem 3rem rgba(0, 0, 0, 0.2);
+  .spinner-border { flex: none; }
+}

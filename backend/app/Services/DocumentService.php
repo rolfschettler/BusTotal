@@ -12,9 +12,11 @@ use App\Models\Document;
 use App\Models\Journey;
 use App\Models\JourneySection;
 use App\Models\TripOrder;
+use App\Support\LineTexts;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -138,12 +140,20 @@ class DocumentService
             $fromChanged = $document->isDirty('service_date_from');
             $toChanged = $document->isDirty('service_date_to');
             $document->save();
-            $this->replaceLines($document, $lines);
+            $this->replaceLines($document, $this->honestTexts($document, $lines));
             // Kunde und Fahrtdatum des ersten Belegs gelten auch für die Reise und ihre Strecken.
             $this->journeys->syncFromDraft($document, $fromChanged, $toChanged);
 
             return $document->fresh(['lines', 'customer']);
         });
+    }
+
+    /** Nach einer Änderung von Hand: Angaben zur Berechnung, die nicht mehr zum Betrag passen, entfallen (LineTexts). */
+    private function honestTexts(Document $document, array $lines): array
+    {
+        $lines = LineTexts::calculated($this->lineArrays($document), array_values($lines));
+
+        return $document->type === DocumentType::Anzahlung ? LineTexts::advance($lines, $document->source?->tax_summary ?? []) : $lines;
     }
 
     /** Entwurf löschen. Erlaubt, weil noch keine Nummer vergeben ist (keine Lücke im Nummernkreis). */
@@ -419,28 +429,47 @@ class DocumentService
 
             $document = $this->copy($source, $target, $source->id, $lines);
 
-            return $target === DocumentType::Rechnung ? $this->takeKilometres($document) : $document;
+            return $target === DocumentType::Rechnung ? $this->takeTripValues($document) : $document;
         });
     }
 
-    /** Nach Strecke: Sind die Fahrten rückerfasst, stehen die gefahrenen Kilometer gleich in der Rechnung. */
-    private function takeKilometres(Document $invoice): Document
+    /**
+     * Was rückerfasst ist, steht von selbst in der Rechnung: gefahrene Kilometer, Leistungen und Kosten für den Kunden, zuletzt der
+     * Auslandsanteil. Niemand muss dafür etwas übernehmen.
+     */
+    private function takeTripValues(Document $invoice, ?TripOrder $only = null): Document
     {
-        if ($this->agreedPriceMode($invoice) !== 'km') {
-            return $invoice;
-        }
-        foreach ($this->tripBilling->check($invoice)['suggestions'] ?? [] as $item) {
-            if ($item['kind'] === 'km' && $item['takeable']) {
-                $this->replaceLines($invoice, $this->tripBilling->take($invoice, $this->lineArrays($invoice), $item['ref'], null));
-                $invoice = $invoice->fresh(['lines', 'customer']);
-            }
+        while ($item = $this->tripBilling->next($invoice, $only)) {
+            $this->takeLine($invoice, $item['ref']);
+            $invoice = $invoice->fresh(['lines', 'customer']);
         }
 
         return $invoice;
     }
 
     /**
-     * „Neues Angebot“: dasselbe Angebot noch einmal als Entwurf. Es ersetzt das alte erst mit dem Festschreiben.
+     * Eine Fahrt wurde rückerfasst: Gibt es schon einen Rechnungsentwurf, stehen ihre Angaben auch dort. Positionen dieser Fahrt, die
+     * nach einer Korrektur der Rückerfassung nicht mehr gelten, entfallen.
+     */
+    public function takeReport(TripOrder $order): void
+    {
+        $draft = $order->journey_id === null || $order->collective_only ? null : Document::where('journey_id', $order->journey_id)
+            ->where('type', DocumentType::Rechnung)->where('status', DocumentStatus::Entwurf)->lockForUpdate()->first();
+        if ($draft === null) {
+            return;
+        }
+        $lines = $this->lineArrays($draft);
+        $known = $this->tripBilling->refs($draft);
+        $own = ["extra:{$order->id}:", "cost:{$order->id}:"];
+        $valid = array_values(array_filter($lines, fn (array $l) => ! Str::startsWith((string) $l['source_ref'], $own) || in_array($l['source_ref'], $known, true)));
+        if (count($valid) !== count($lines)) {
+            $this->replaceLines($draft, $valid);
+        }
+        $this->takeTripValues($draft->fresh(['lines', 'customer']), $order);
+    }
+
+    /**
+     * „Angebot bearbeiten“: dasselbe Angebot noch einmal als Entwurf. Es ersetzt das alte erst mit dem Festschreiben.
      * Positionen entfernter Strecken fallen weg.
      */
     public function revise(Document $source): Document
@@ -598,10 +627,17 @@ class DocumentService
     {
         return DB::transaction(function () use ($document, $ref, $price, $km) {
             $document = $this->lockDraft($document);
-            $this->replaceLines($document, $this->tripBilling->take($document, $this->lineArrays($document), $ref, $price, $km));
+            $this->takeLine($document, $ref, $price, $km);
 
             return $document->fresh(['lines', 'customer']);
         });
+    }
+
+    private function takeLine(Document $document, string $ref, ?string $price = null, ?string $km = null): void
+    {
+        $before = $this->lineArrays($document);
+        // Der Zuschlag bleibt wie im Auftrag, der Ausgleich zum Mindestpreis ist schon neu berechnet
+        $this->replaceLines($document, LineTexts::calculated($before, $this->tripBilling->take($document, $before, $ref, $price, $km), true));
     }
 
     /** Abzüge eines Rechnungsentwurfs nach dem heutigen Zahlungsstand neu bestimmen und die Summen nachrechnen. */

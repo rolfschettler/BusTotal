@@ -279,7 +279,7 @@
               <td>
                 <a [routerLink]="['/belege', d.id]">{{ typeLabel(d.type) }} @if (d.number) { <code>{{ d.number }}</code> } @else { (Entwurf) }</a>
                 @if (d.subject) { <div class="small text-body-secondary">{{ d.subject }}</div> }
-                @if (replaces(d); as number) { <div class="small">Neues Angebot zu {{ number }}. Bis zum Festschreiben gilt {{ number }}.</div> }
+                @if (replaces(d); as number) { <div class="small">Bearbeitete Fassung von {{ number }}. Bis zum Festschreiben gilt {{ number }}.</div> }
               </td>
               <td class="text-nowrap">{{ d.document_date ? (d.document_date | date: 'dd.MM.yyyy') : '' }}</td>
               <td>

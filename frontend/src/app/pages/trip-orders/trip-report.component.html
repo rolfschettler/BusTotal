@@ -7,8 +7,9 @@
   @if (data()?.order; as o) {
     <span class="badge" [class]="badge(o)">{{ o.status_label }}</span>
     <app-help-link topic="fahrten" anchor="rueckerfassung" label="Rückerfassung" />
+    <p class="form-meta form-subject">{{ o.title }}@if (o.journey_id) { · Bus {{ o.bus_no }} }</p>
     <p class="form-meta">
-      <a [routerLink]="['/fahrtauftraege', o.id]">Fahrtauftrag {{ o.title }}</a>
+      <a [routerLink]="['/fahrtauftraege', o.id]">zum Fahrtauftrag</a>
       @if (o.journey_id) { · <a [routerLink]="['/reisen', o.journey_id]">zur Reise</a> }
     </p>
   }
@@ -216,12 +217,12 @@
             <input class="form-control" [id]="'place_' + i" formControlName="place" maxlength="100" />
           </div>
           <div class="col-6 col-lg-3">
-            <label class="form-label" [for]="'amount_' + i">Betrag brutto €@if (row.value.payment === 'bar') { <span class="text-danger">*</span> }</label>
+            <label class="form-label" [for]="'amount_' + i">Betrag brutto € <span class="text-danger">*</span></label>
             <input type="number" min="0" step="0.01" class="form-control" [id]="'amount_' + i" formControlName="amount" />
           </div>
           <div class="col-6 col-lg-3">
             <label class="form-label" [for]="'payment_' + i">Bezahlung</label>
-            <select class="form-select" [id]="'payment_' + i" formControlName="payment" (change)="errors.clear('extras.' + i + '.amount')">
+            <select class="form-select" [id]="'payment_' + i" formControlName="payment">
               <option value="rechnung">auf Rechnung</option>
               <option value="bar">bar bezahlt</option>
             </select>

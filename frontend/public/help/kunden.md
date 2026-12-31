@@ -73,7 +73,7 @@ Ist **E-Rechnung statt PDF** gesetzt, entsteht beim Festschreiben jeder Rechnung
 
 **Was beim Kunden vorhanden sein muss:** Name und Anschrift (Straße, PLZ, Ort, Land) und entweder eine **E-Mail-Adresse** oder eine **Leitweg-ID**. Fehlt das, wird die Rechnung nicht festgeschrieben, und die Meldung nennt, was fehlt.
 
-**Ältere Rechnungen:** Stellen Sie einen Kunden erst später auf E-Rechnung um, entsteht die XML seiner bereits festgeschriebenen Rechnungen beim ersten Klick auf **E-Rechnung (XML)** im Beleg, einmal und danach unverändert.
+**Ältere Rechnungen:** Stellen Sie einen Kunden erst später auf E-Rechnung um, entsteht die XML seiner bereits festgeschriebenen Rechnungen mit **E-Rechnung erstellen** im Beleg, einmal und danach unverändert.
 
 ## Ansprechpartner {#ansprechpartner}
 

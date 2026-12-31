@@ -150,15 +150,15 @@ describe('Rückerfassung bedienen', () => {
     }
   });
 
-  it('Barzahlung ohne Betrag ist rot; auf Rechnung umgestellt ist der Betrag keine Pflicht mehr', async () => {
+  it('Leistung ohne Betrag ist rot, bar wie auf Rechnung: Der Betrag gehört in die Rechnung', async () => {
     const extra = { title: 'Sonderfahrt', quantity: null, place: null, amount: null, payment: 'bar' as const, tax_rate: 19 };
-    const p = await open(data({ extras: [extra], missing: ['Betrag'], missing_fields: { 'extras.0.amount': 'Bitte den bar bezahlten Betrag eintragen.' } }));
+    const p = await open(data({ extras: [extra], missing: ['Betrag'], missing_fields: { 'extras.0.amount': 'Bitte den Betrag eintragen.' } }));
     expect(p.red()).toEqual(['amount_0']);
 
     await p.type('#payment_0', 'rechnung');
 
-    expect(p.red()).toEqual([]);
-    expect(p.root.querySelector('label[for=amount_0]')!.textContent).not.toContain('*');
+    expect(p.red()).toEqual(['amount_0']);
+    expect(p.root.querySelector('label[for=amount_0]')!.textContent).toContain('*');
   });
 
   it('von zwei Grenzen die obere entfernt: rot bleibt das Feld der anderen', async () => {

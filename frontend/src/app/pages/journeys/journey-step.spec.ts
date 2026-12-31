@@ -2,7 +2,7 @@ import { StepData, journeyStep, paymentStep } from './journey-step';
 
 describe('Nächster Schritt der Reise', () => {
   const all = { plan: true, book: true };
-  const doc = (type: string, over: object = {}) => ({ id: type, type, number: 'X-1', status: 'festgeschrieben', cancelled: false, replaced: false, payment_state: null, ...over });
+  const doc = (type: string, over: object = {}) => ({ id: type, type, number: 'X-1', status: 'festgeschrieben', cancelled: false, replaced: false, payment_state: null, sent_at: '2027-01-05T10:00:00Z', ...over });
   const trip = (over: object = {}) => ({ id: 't', title: 'Dresden', bus_no: 1, status: 'entwurf', cancelled_at: null, next_step: { step: 'einteilen', label: 'Disponieren', text: 'Bus fehlt' }, ...over });
   const quote = { draft_id: null, issued_id: null, sections: [], action: null, pending: 0, locked: null };
   const at = (over: object, rights = all) => journeyStep({ id: 'j', state: 'laufend', sections: [{}], documents: [], trip_order_list: [], quote, ...over } as unknown as StepData, rights);
@@ -18,10 +18,20 @@ describe('Nächster Schritt der Reise', () => {
     expect(at({ documents: [doc('angebot')] })?.action).toEqual(jasmine.objectContaining({ kind: 'order', documentId: 'angebot' }));
   });
 
+  it('erst verschicken, dann auf die Zahlung warten', () => {
+    const open = { payment_state: 'offen', sent_at: null };
+    const invoice = [...ordered, doc('rechnung', open)];
+    expect(at({ documents: invoice })?.text).toContain('noch nicht verschickt');
+    expect(at({ documents: invoice }, { plan: true, book: false })?.action?.label).toBe('Rechnung öffnen');
+    expect(at({ documents: [...ordered, doc('anzahlung', open)], trip_order_list: [trip()] })?.action?.label).toBe('Anzahlungsrechnung öffnen');
+    expect(at({ documents: [...ordered, doc('rechnung', { ...open, sent_at: '2027-01-05' })] })?.action?.label).toBe('Zahlung erfassen');
+    expect(at({ documents: [...ordered, doc('rechnung', { payment_state: 'bezahlt', sent_at: null })] })?.done).toBeTrue();
+  });
+
   it('bringt geänderte Strecken in Entwurf, Angebot oder Auftrag', () => {
     const draft = [doc('angebot', { status: 'entwurf' })];
     expect(at({ documents: draft, quote: { ...quote, draft_id: 'angebot', action: 'sync', pending: 1 } })?.action?.label).toBe('Angebot aktualisieren');
-    expect(at({ documents: [doc('angebot')], quote: { ...quote, action: 'new_offer', pending: 1 } })?.action?.label).toBe('Neues Angebot');
+    expect(at({ documents: [doc('angebot')], quote: { ...quote, action: 'new_offer', pending: 1 } })?.action?.label).toBe('Angebot bearbeiten');
     // Ohne Änderung bleibt es beim normalen Weg
     expect(at({ documents: [doc('angebot')], quote: { ...quote, action: 'new_offer' } })?.action?.kind).toBe('order');
   });

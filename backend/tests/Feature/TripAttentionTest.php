@@ -160,6 +160,10 @@ class TripAttentionTest extends TestCase
 
         DB::table('documents')->where('id', $doc->id)->update(['status' => 'festgeschrieben', 'number' => 'RE-9']);
         DB::table('trip_orders')->where('id', $trip->id)->update(['billing_status' => 'abgerechnet']);
+        // Erst muss sie zum Kunden: Das ist zu tun, nicht abzuwarten
+        $this->assertSame(['berechnen', 'Rechnung öffnen', 'RE-9 ist noch nicht verschickt'], [$this->next($trip)['step'], $this->next($trip)['label'], $this->next($trip)['text']]);
+        $this->assertSame(['Werk' => 'berechnen'], $this->steps('step=zu_tun'));
+        $this->putJson("/api/documents/$doc->id/sent", ['sent' => true])->assertOk();
         $this->assertSame('RE-9 noch nicht bezahlt, fällig am 24.05.2027', $this->next($trip)['text']);
         $this->assertSame(['Werk' => 'zahlung'], $this->steps('step=laufend'));
         $this->assertSame([], $this->steps('step=zu_tun'));   // wir warten auf den Kunden
@@ -189,6 +193,8 @@ class TripAttentionTest extends TestCase
         $doc = $this->invoice('500.00', ['status' => 'entwurf', 'number' => null, 'journey_id' => $journey]);
         $this->assertSame('Rechnung ist noch Entwurf: prüfen und festschreiben', $this->next($trip)['text']);
         DB::table('documents')->where('id', $doc->id)->update(['status' => 'festgeschrieben', 'number' => 'RE-10']);
+        $this->assertSame(['berechnen', 'RE-10 ist noch nicht verschickt'], [$this->next($trip)['step'], $this->next($trip)['text']]);
+        $this->putJson("/api/documents/$doc->id/sent", ['sent' => true])->assertOk();
         $this->assertSame(['zahlung', $doc->id], [$this->next($trip)['step'], $this->next($trip)['document_id']]);
         $this->pay($doc, '500.00');
         $this->assertNull($this->next($trip));
@@ -311,6 +317,8 @@ class TripAttentionTest extends TestCase
 
         // Gestellt und noch nicht fällig: Sie bleibt sichtbar. Überfällig: nachfassen
         DB::table('documents')->where('id', $doc->id)->update(['status' => 'festgeschrieben', 'number' => 'RE-7']);
+        $this->assertSame([['document', $doc->id, 'Rechnung öffnen', 'warn']], $rows());
+        $this->putJson("/api/documents/$doc->id/sent", ['sent' => true])->assertOk();
         $this->assertSame([['document', $doc->id, 'Zahlung erfassen', null]], $rows());
         Carbon::setTestNow('2027-05-30 10:00:00');
         $this->assertSame([['document', $doc->id, 'Zahlung erfassen', 'danger']], $rows());
@@ -341,6 +349,7 @@ class TripAttentionTest extends TestCase
             'ohne Strecke' => ['Reise angelegt, noch keine Strecke geplant', 'Strecke hinzufügen'],
             'wartet bald' => ['Abfahrt in 6 Tagen, noch keine Antwort', 'Nachfassen'],
             'vorbei' => ['Noch keine Rechnung', 'Rechnung erstellen'],
+            'nicht verschickt' => ['Rechnung noch nicht verschickt', 'Rechnung öffnen'],
             'gestellt' => ['Rechnung offen, fällig am 24.05.2027', 'Zahlung erfassen'],
         ];
         $doc($journey('Dresden', '2027-05-14'), 'angebot', 'entwurf');
@@ -351,6 +360,8 @@ class TripAttentionTest extends TestCase
         $doc($journey('wartet bald', '2027-05-16'), 'angebot');
         $doc($journey('vorbei', '2027-05-01'), 'auftragsbestaetigung');
         $doc($journey('gestellt', '2027-05-02'), 'rechnung');
+        DB::table('documents')->where('type', 'rechnung')->update(['sent_at' => now()]);
+        $doc($journey('nicht verschickt', '2027-05-02'), 'rechnung');
         $doc($journey('wartet spaeter', '2028-01-10'), 'angebot');   // nur gezählt
         $this->pay($doc($journey('bezahlt', '2027-05-03'), 'rechnung'), '100.00');   // fertig
 
@@ -369,7 +380,7 @@ class TripAttentionTest extends TestCase
         foreach ([Role::Admin, Role::Disponent, Role::Buchhaltung] as $role) {
             foreach (['woche', 'monat', 'quartal'] as $range) {
                 $r = $this->as($role)->getJson("/api/worklist?range=$range")->assertOk()->json();
-                $this->assertSame(9, $r['total'] + $r['later_processes'], $role->value.' '.$range);
+                $this->assertSame(10, $r['total'] + $r['later_processes'], $role->value.' '.$range);
             }
         }
     }

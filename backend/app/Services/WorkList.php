@@ -143,6 +143,9 @@ class WorkList
             foreach ($docs->filter(fn ($d) => ($d['payment']['state'] ?? null) === 'guthaben') as $d) {
                 $add($d, 'Guthaben zurückzahlen', $books ? 'Rückzahlung erfassen' : ProcessAttention::label($d['type']).' öffnen', $today, null, true);
             }
+            foreach ($docs->filter(fn ($d) => ProcessAttention::unsent($d)) as $d) {
+                $add($d, ProcessAttention::label($d['type']).' noch nicht verschickt', ProcessAttention::label($d['type']).' öffnen', $today, 'warn');
+            }
             foreach ($p['attention']['follow_up'] as $f) {
                 $d = $docs->firstWhere('id', $f['document_id']);
                 $f['kind'] === 'angebot'
@@ -151,7 +154,7 @@ class WorkList
             }
             $followed = array_column($p['attention']['follow_up'], 'document_id');
             foreach ($docs->where('type', 'rechnung')->filter(fn ($d) => in_array($d['payment']['state'] ?? null, ['offen', 'teilweise'], true)) as $d) {
-                if (! in_array($d['id'], $followed, true)) {
+                if (! in_array($d['id'], $followed, true) && ! ProcessAttention::unsent($d)) {
                     $due = $d['due_date'];
                     $add($d, 'Rechnung offen'.($due ? ', fällig am '.Carbon::parse($due)->format('d.m.Y') : ''), $books ? 'Zahlung erfassen' : null, $due ?? '9999', null, true, '2');
                 }

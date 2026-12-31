@@ -101,7 +101,7 @@ Hier legen Sie fest, in welchem Ordner **E-Rechnungen** (XML und ZUGFeRD) auf di
 1. Klicken Sie auf **Ordner wählen …** und wählen Sie einen Ordner, zum Beispiel „E-Rechnungen“ unter „Dokumente“. Auch ein Netzlaufwerk geht.
 2. Fragt der Browser, ob er den Ordner bearbeiten darf, erlauben Sie es.
 
-Ab dann legt die Taste **E-Rechnung (XML)** in der [Rechnung](/hilfe/belege#e-rechnung) die Datei dort ab, ohne weitere Auswahl.
+Ab dann legt die Taste **XML herunterladen** in der [Rechnung](/hilfe/belege#e-rechnung) die Datei dort ab, ohne weitere Auswahl.
 
 - **Gilt nur hier:** Die Wahl gehört zu diesem PC und diesem Browser. An einem anderen PC wählen Sie den Ordner einmal neu.
 - **Rückfrage des Browsers:** Nach einem Neustart kann der Browser noch einmal um Erlaubnis fragen. Wählen Sie „Bei jedem Besuch zulassen“, wenn er es anbietet.
