@@ -11,7 +11,7 @@ export interface ChoiceGroup {
   items: Choice[];
 }
 
-const STATE_WORD: Record<Availability['state'], string> = { busy: 'belegt', absent: 'abwesend', tight: 'knapp', same_day: 'fährt am selben Tag' };
+const STATE_WORD: Record<Availability['state'], string> = { busy: 'belegt', absent: 'abwesend', blocked: 'gesperrt', tight: 'knapp', same_day: 'fährt am selben Tag' };
 
 /**
  * Busse oder Fahrer für die Auswahl: Freie zuerst, dann die mit einer weiteren Fahrt am selben Tag, zuletzt Belegte und Abwesende.
@@ -30,7 +30,7 @@ export function choiceGroups(choices: Choice[], availability: Record<string, Ava
     { label: 'Frei', items: pick([undefined]) },
     { label: 'Am selben Tag noch eine Fahrt', items: pick(['same_day']) },
     { label: 'Frei, aber knapp', items: pick(['tight']) },
-    { label: 'Belegt oder abwesend', items: pick(['busy', 'absent']) },
+    { label: 'Belegt, abwesend oder gesperrt', items: pick(['busy', 'absent', 'blocked']) },
   ].filter((g) => g.items.length);
 }
 
@@ -38,5 +38,5 @@ export function choiceGroups(choices: Choice[], availability: Record<string, Ava
 export function choiceNote(id: string, availability: Record<string, Availability> | null): string | null {
   const a = id ? availability?.[id] : undefined;
   if (!a) return null;
-  return a.state === 'busy' ? `Schon eingesetzt: ${a.text}` : a.state === 'tight' ? `Hat ${a.text}` : a.state === 'absent' ? `Abwesend: ${a.text}` : `Fährt ${a.text}`;
+  return a.state === 'busy' ? `Schon eingesetzt: ${a.text}` : a.state === 'tight' ? `Hat ${a.text}` : a.state === 'absent' ? `Abwesend: ${a.text}` : a.state === 'blocked' ? `Gesperrt: ${a.text}` : `Fährt ${a.text}`;
 }

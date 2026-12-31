@@ -140,8 +140,8 @@ Weitere Regeln:
 - **Angebot:** sperrt nichts. Gesperrt wird ab der Zusage und Einteilung.
 - **Storniert oder gestrichen:** gibt sofort frei.
 - **Fremdunternehmer:** sperrt keinen eigenen Bus und keinen eigenen Fahrer.
-- **Doppelt verplant oder Fahrer abwesend [Vorschlag]:** Einteilen geht mit Warnung, damit die Dispo umplanen kann. **An Fahrer ausgeben geht erst, wenn der Widerspruch gelöst ist.**
-- **Zwischen zwei Einsätzen:** unter 30 Minuten Hinweis „knapp“ (Annahme, wie bisher). Liegt eine Nacht dazwischen, zusätzlich ein Hinweis, wenn der Fahrer weniger als 11 Stunden Ruhe hat **[Vorschlag]** (`lenk-ruhezeiten.md`; verkürzt sind 9 Stunden zulässig, deshalb nur ein Hinweis).
+- **Doppelt verplant, Fahrer abwesend oder Bus gesperrt [entschieden 2026-12-31]:** Das Programm warnt nur. Einteilen und Ausgeben gehen trotzdem.
+- **Zwischen zwei Einsätzen:** unter 30 Minuten Hinweis „knapp“ (Annahme, wie bisher). Die Ruhezeit über Nacht prüft das Programm nicht **[entschieden 2026-12-31]**.
 
 ## 7. Was im Programm heute abweicht
 Geprüft am Code, 2026-12-30. „Erledigt“ heißt: seitdem umgebaut, die Spalte „Heute“ beschreibt den alten Stand.
@@ -160,11 +160,11 @@ Geprüft am Code, 2026-12-30. „Erledigt“ heißt: seitdem umgebaut, die Spalt
 | 10 (erledigt) | Abholort, Ziel und Reisetag sind im Fahrtauftrag frei änderbar | fest, nur Uhrzeiten änderbar |
 | 11 (erledigt, bis zur Zusage als `journey_sections.bus_no`) | Eine Strecke gehört zur Reise und gilt für alle ihre Busse; Fahrtaufträge werden erst mit der Zusage daraus abgeleitet (`journey_sections`, `TripOrderBuilder`) | Strecke gehört zum Fahrtauftrag, je Bus eine, kopierbar |
 | 12 (erledigt) | Ein Fahrtauftrag je Bus und Reise mit mehreren Strecken, dazu „Strecken abtrennen“ und „Wieder zusammenlegen“ | Hin- und Rückfahrt ein Auftrag, wenn so geplant; Fahrt vor Ort immer ein eigener. Beide Funktionen entfallen |
-| 13 | Gesperrt wird je Fahrtauftrag. Bei geplanter Leerfahrt nach Hause ist der Bus dazwischen frei, ein Bus für den Ausflug nur an diesem Tag gesperrt | bleibt so (entschieden 2026-12-31); in Schritt 5 prüfen, dass Auswahl, Hinweise und Plantafel dasselbe sagen und ein Bus am Ziel durchgehend gesperrt ist |
-| 14 | Doppelt verplant oder Fahrer abwesend ist nur ein Hinweis, Ausgeben geht trotzdem | Ausgeben gesperrt |
+| 13 | Gesperrt wird je Fahrtauftrag. Bei geplanter Leerfahrt nach Hause ist der Bus dazwischen frei, ein Bus für den Ausflug nur an diesem Tag gesperrt | bleibt so (entschieden 2026-12-31). Die durchgehende Sperre bei getrennt geplanter Hin- und Rückfahrt, wenn der Bus am Ziel bleibt, wird nicht umgesetzt: Das Programm zeigt ihn an den Tagen dazwischen als frei |
+| 14 | Doppelt verplant oder Fahrer abwesend ist nur ein Hinweis, Ausgeben geht trotzdem | bleibt so (entschieden 2026-12-31) |
 | 15 | Zwei Teile derselben Reise und desselben Busses werden nie gegeneinander geprüft, auch wenn sich ihre Zeiten überschneiden (`TripAvailability::compare`) | prüfen |
-| 16 | Die Ruhezeit des Fahrers zwischen zwei Einsätzen wird nicht geprüft | Hinweis |
-| 17 | Ein Bus in der Werkstatt lässt sich nicht als gesperrt eintragen | Zeitraum sperren, wie der Urlaub eines Fahrers (Schritt 5) |
+| 16 | Die Ruhezeit des Fahrers zwischen zwei Einsätzen wird nicht geprüft | bleibt so (entschieden 2026-12-31) |
+| 17 (erledigt) | Ein Bus in der Werkstatt lässt sich nicht als gesperrt eintragen | Zeitraum sperren, wie der Urlaub eines Fahrers (Schritt 5) |
 | 18 (erledigt) | Ein Ausflug heißt im Fahrtauftrag „Abfahrt“ und „Ende der Fahrt“, als letzte Strecke „Rückkehr Betriebshof“ (`TripOrderLeg::labels`) | „Abfahrt vor Ort“ und „Rückkehr vor Ort“ |
 
 ## 8. Offen

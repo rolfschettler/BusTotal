@@ -17,6 +17,17 @@ export interface Deadline {
   status: DeadlineStatus;
 }
 
+/** Zeitraum, in dem der Bus nicht fahren kann (Werkstatt, Prüfung) */
+export interface VehicleBlock {
+  id?: string;
+  type: string;
+  /** Kalendertag, YYYY-MM-DD */
+  start_date: string;
+  /** letzter Tag, einschließlich */
+  end_date: string;
+  notes: string | null;
+}
+
 export interface Vehicle {
   id: string;
   fleet_number: string;
@@ -43,11 +54,15 @@ export interface Vehicle {
   notes: string | null;
   deadlines: Deadline[];
   next_deadline: Deadline | null;
+  /** Steht heute in der Werkstatt oder ist anders gesperrt */
+  blocked_today?: boolean;
+  /** nur im Einzelabruf */
+  blocks?: VehicleBlock[];
   deleted_at: string | null;
   is_demo: boolean;
 }
 
-export type VehicleInput = Omit<Vehicle, 'id' | 'display_name' | 'deadlines' | 'next_deadline' | 'is_demo' | 'deleted_at'>;
+export type VehicleInput = Omit<Vehicle, 'id' | 'display_name' | 'deadlines' | 'next_deadline' | 'blocked_today' | 'blocks' | 'is_demo' | 'deleted_at'>;
 
 export interface Option {
   value: string;
@@ -67,6 +82,7 @@ export interface VehicleChoice {
 
 export interface VehicleOptions {
   types: Option[];
+  block_types?: Option[];
   equipment: Option[];
   deadlines: { field: string; label: string }[];
   warn_days: number;
@@ -104,6 +120,14 @@ export class VehicleService {
   }
   archive(id: string) {
     return this.http.delete(`${this.base}/${id}`);
+  }
+  saveBlock(vehicleId: string, b: VehicleBlock) {
+    return b.id
+      ? this.http.put<VehicleBlock>(`${this.base}/${vehicleId}/blocks/${b.id}`, b)
+      : this.http.post<VehicleBlock>(`${this.base}/${vehicleId}/blocks`, b);
+  }
+  deleteBlock(vehicleId: string, id: string) {
+    return this.http.delete(`${this.base}/${vehicleId}/blocks/${id}`);
   }
   restore(id: string) {
     return this.http.post<Vehicle>(`${this.base}/${id}/restore`, {});

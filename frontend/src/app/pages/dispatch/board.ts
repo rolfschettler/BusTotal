@@ -1,4 +1,4 @@
-import { Board, BoardAbsence, BoardConflict, BoardLeg, BoardTrip, TripOrderInput } from '../../core/trip-order.service';
+import { Board, BoardAway, BoardConflict, BoardLeg, BoardTrip, TripOrderInput } from '../../core/trip-order.service';
 
 /** `drivers2` zeigt dieselben Zeilen wie `drivers`, aber wer hier eine Fahrt ablegt, teilt Fahrer 2 ein. */
 export type BoardView = 'vehicles' | 'drivers' | 'drivers2';
@@ -54,8 +54,8 @@ export function boardDays(from: string, to: string): BoardDay[] {
 export interface BoardBar {
   key: string;
   trip: BoardTrip | null;
-  /** Der Fahrer ist abwesend */
-  absence: BoardAbsence | null;
+  /** Der Fahrer ist abwesend oder der Bus gesperrt */
+  absence: BoardAway | null;
   /** erste Tagesspalte, ab 0 */
   start: number;
   /** Zahl der Tage */
@@ -92,7 +92,7 @@ export function boardRows(board: Board, view: BoardView): BoardRow[] {
   const resources = (view === 'vehicles' ? board.vehicles : board.drivers) ?? [];
   const rows = resources.map((r) => {
     const trips = dated.filter((t) => (view === 'vehicles' ? t.vehicle_id === r.id : t.driver_id === r.id || t.driver2_id === r.id));
-    const absences = view === 'vehicles' ? [] : board.absences.filter((a) => a.driver_id === r.id);
+    const absences = view === 'vehicles' ? board.blocks.filter((b) => b.vehicle_id === r.id) : board.absences.filter((a) => a.driver_id === r.id);
     return { ...r, ...placeBars(board, trips, absences) };
   });
   const external = dated.filter((t) => t.external_company && (view === 'vehicles' || !t.driver_id));
@@ -142,7 +142,7 @@ export function touchesHour(bar: BarHours, hour: number): boolean {
 }
 
 /** Tagesansicht: Fahrten nacheinander stehen nebeneinander, nur was sich überschneidet, steht untereinander. */
-function placeHours(day: string, trips: BoardTrip[], absences: BoardAbsence[]): { bars: BoardBar[]; lanes: number } {
+function placeHours(day: string, trips: BoardTrip[], absences: BoardAway[]): { bars: BoardBar[]; lanes: number } {
   const away = absences.flatMap((a, i) => {
     const days = daySpan({ from: day, to: day }, a.start_date, a.end_date);
     return days ? [{ key: `a${i}`, trip: null, absence: a, ...days, hours: { left: 0, width: 100, untimed: false } }] : [];
@@ -163,7 +163,7 @@ function placeHours(day: string, trips: BoardTrip[], absences: BoardAbsence[]): 
   return { bars, lanes: Math.max(1, laneEnds.length) };
 }
 
-function placeBars(board: Board, trips: BoardTrip[], absences: BoardAbsence[]): { bars: BoardBar[]; lanes: number } {
+function placeBars(board: Board, trips: BoardTrip[], absences: BoardAway[]): { bars: BoardBar[]; lanes: number } {
   if (isDayBoard(board)) return placeHours(board.from, trips, absences);
   const items = [
     ...absences.map((a, i) => ({ key: `a${i}`, trip: null, absence: a, from: a.start_date, to: a.end_date, time: '' })),
@@ -291,8 +291,8 @@ function ownConflicts(t: BoardTrip, view: BoardView, rowId: string): BoardConfli
   return t.conflicts.filter((c) => (view === 'vehicles' ? c.field === 'vehicle' : c.field !== 'vehicle' && (c.field === 'driver' ? t.driver_id : t.driver2_id) === rowId));
 }
 
-/** Überschneidung oder Abwesenheit: So kann die Fahrt nicht stattfinden. „Knapp“ und „Uhrzeit prüfen“ sind nur Hinweise. */
-const isClash = (c: BoardConflict) => ['busy', 'absent'].includes(c.state);
+/** Überschneidung, Abwesenheit oder Bus gesperrt: So kann die Fahrt nicht stattfinden. „Knapp“ und „Uhrzeit prüfen“ sind nur Hinweise. */
+const isClash = (c: BoardConflict) => ['busy', 'absent', 'blocked'].includes(c.state);
 
 export function hasClash(t: BoardTrip, view: BoardView, rowId: string): boolean {
   return ownConflicts(t, view, rowId).some(isClash);
@@ -316,7 +316,7 @@ export function rowConflicts(row: BoardRow, view: BoardView): { css: string; tex
   return [...new Set(shown.map((c) => c.state))].map((state) => {
     const days = [...new Set(shown.filter((c) => c.state === state).map((c) => c.day))];
     const [, m, d] = days[0].split('-');
-    const label = { busy: 'Überschneidung', absent: 'Abwesend', tight: 'Knapp', same_day: 'Uhrzeit prüfen' }[state];
+    const label = { busy: 'Überschneidung', absent: 'Abwesend', blocked: 'Gesperrt', tight: 'Knapp', same_day: 'Uhrzeit prüfen' }[state];
     return { css: clashes.length ? 'board-clash' : 'step-todo', text: `${label} ${d}.${m}.${days.length > 1 ? ` +${days.length - 1}` : ''}` };
   });
 }

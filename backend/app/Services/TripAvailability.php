@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\DriverAbsence;
 use App\Models\TripOrder;
+use App\Models\VehicleBlock;
 use Closure;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -13,6 +14,7 @@ use Illuminate\Support\Collection;
  * dieselbe, damit sie nie Verschiedenes sagen. Das Ergebnis ist immer ein Hinweis, nie eine Sperre.
  *
  * - `absent`: der Fahrer hat Urlaub, ist krank oder in Schulung
+ * - `blocked`: der Bus ist gesperrt, zum Beispiel für die Werkstatt
  * - `busy`: ein anderer Fahrtauftrag überschneidet sich
  * - `tight`: die Fahrten liegen nacheinander, aber mit weniger als MIN_GAP Minuten dazwischen
  * - `same_day`: eine andere Fahrt am selben Tag, beide eintägig und mit verschiedener Abfahrtszeit, bei mindestens einer fehlt die
@@ -49,6 +51,19 @@ class TripAvailability
             ->orderBy('start_date')->get();
     }
 
+    /** @return Collection<int, VehicleBlock> */
+    public function blocks(Carbon $from, Carbon $to): Collection
+    {
+        return VehicleBlock::where('start_date', '<=', $to->toDateString())->where('end_date', '>=', $from->toDateString())
+            ->orderBy('start_date')->get();
+    }
+
+    /** Alles, was zum Prüfen dieses Zeitraums nötig ist. @return array{trips: Collection, absences: Collection, blocks: Collection} */
+    public function pool(Carbon $from, Carbon $to): array
+    {
+        return ['trips' => $this->nearby($from, $to), 'absences' => $this->absences($from, $to), 'blocks' => $this->blocks($from, $to)];
+    }
+
     /**
      * Alle Busse und Fahrer, die im Zeitraum der Fahrt nicht einfach frei sind. Wer fehlt, ist frei.
      *
@@ -61,12 +76,13 @@ class TripAvailability
             return ['vehicles' => [], 'drivers' => []];
         }
         $to = $order->date_to ?? $order->date_from;
-        $trips = $this->nearby($order->date_from, $to);
-        $absences = $this->absences($order->date_from, $to);
+        ['trips' => $trips, 'absences' => $absences, 'blocks' => $blocks] = $this->pool($order->date_from, $to);
 
         $vehicles = [];
-        foreach ($trips->pluck('vehicle_id')->filter()->unique() as $id) {
-            if ($hit = $this->vehicle($order, $id, $trips)) {
+        foreach ($trips->pluck('vehicle_id')->merge($blocks->pluck('vehicle_id'))->filter()->unique() as $id) {
+            if ($block = $this->block($order, $id, $blocks)) {
+                $vehicles[$id] = ['state' => 'blocked', 'text' => $this->describeAbsence($block)];
+            } elseif ($hit = $this->vehicle($order, $id, $trips)) {
                 $vehicles[$id] = ['state' => $hit['state'], 'text' => $this->short($hit)];
             }
         }
@@ -103,6 +119,15 @@ class TripAvailability
 
         return $absences->first(fn (DriverAbsence $a) => $a->driver_id === $driverId
             && $a->start_date->lte($to) && $a->end_date->gte($order->date_from));
+    }
+
+    /** @param Collection<int, VehicleBlock> $blocks */
+    public function block(TripOrder $order, string $vehicleId, Collection $blocks): ?VehicleBlock
+    {
+        $to = $order->date_to ?? $order->date_from;
+
+        return $blocks->first(fn (VehicleBlock $b) => $b->vehicle_id === $vehicleId
+            && $b->start_date->lte($to) && $b->end_date->gte($order->date_from));
     }
 
     /** Das Wichtigste zuerst: belegt, dann knapp, dann „am selben Tag“. @return array{state: string, trip: TripOrder, minutes: ?int}|null */
@@ -185,7 +210,7 @@ class TripAvailability
         return ($hit['minutes'] === 0 ? 'keinen Abstand' : 'nur '.$hit['minutes'].($hit['minutes'] === 1 ? ' Minute' : ' Minuten').' Abstand')." zu {$this->describe($hit['trip'])}";
     }
 
-    public function describeAbsence(DriverAbsence $a): string
+    public function describeAbsence(DriverAbsence|VehicleBlock $a): string
     {
         return "{$a->type->label()} {$a->start_date->format('d.m.Y')} bis {$a->end_date->format('d.m.Y')}";
     }

@@ -8,7 +8,7 @@ const trip = (over: Partial<BoardTrip> = {}): BoardTrip => ({
 });
 const res = (id: string) => ({ id, name: id, detail: '', archived: false });
 const board = (over: Partial<Board> = {}): Board => ({
-  from: '2027-05-10', to: '2027-05-23', vehicles: [res('v1'), res('v2')], drivers: [res('d1'), res('d2')], absences: [], trips: [], earlier: { count: 0, date: null }, later: { count: 0, date: null }, ...over,
+  from: '2027-05-10', to: '2027-05-23', vehicles: [res('v1'), res('v2')], drivers: [res('d1'), res('d2')], absences: [], blocks: [], trips: [], earlier: { count: 0, date: null }, later: { count: 0, date: null }, ...over,
 });
 
 describe('Plantafel', () => {
@@ -73,6 +73,13 @@ describe('Plantafel', () => {
   it('zeigt einen abwesenden Fahrer am ganzen Tag und Fahrten darunter', () => {
     const b = board({ to: '2027-05-10', absences: [{ driver_id: 'd1', label: 'Urlaub', start_date: '2027-05-10', end_date: '2027-05-10' }], trips: [trip({ driver_id: 'd1', time: '06:00', time_to: '07:00', times_missing: false })] });
     expect(boardRows(b, 'drivers')[0].bars.map((x) => [x.key, x.hours!.width > 99, x.lane])).toEqual([['a0', true, 0], ['t', false, 1]]);
+  });
+
+  it('zeigt einen gesperrten Bus nur bei den Bussen, Fahrten darunter', () => {
+    const b = board({ blocks: [{ vehicle_id: 'v1', label: 'Werkstatt', start_date: '2027-05-01', end_date: '2027-05-12' }], trips: [trip({ vehicle_id: 'v1', driver_id: 'd1' })] });
+    expect(boardRows(b, 'vehicles')[0].bars.map((x) => [x.absence?.label ?? x.key, x.start, x.span, x.lane, x.before])).toEqual([['Werkstatt', 0, 3, 0, true], ['t', 0, 1, 1, false]]);
+    expect(boardRows(b, 'vehicles')[1].bars).toEqual([]);
+    expect(boardRows(b, 'drivers')[0].bars.map((x) => x.key)).toEqual(['t']);
   });
 
   it('nennt am Balken beide Fahrer und beim Fahrer den Kollegen', () => {

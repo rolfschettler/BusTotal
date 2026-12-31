@@ -8,6 +8,7 @@ use App\Enums\Role;
 use App\Enums\TripOrderStatus;
 use App\Models\Document;
 use App\Models\TripOrder;
+use App\Models\VehicleBlock;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
@@ -24,7 +25,7 @@ use Illuminate\Support\Facades\DB;
  *  - `einteilen`: Datum, Ziel, eine Uhrzeit, Bus oder Fahrer 1 fehlt (Fahrer 2 ist freiwillig)
  *  - `erfassen`: Fahrt einer Reise ist vorbei, aber noch nicht rückerfasst. Ist ihre Rechnung schon ganz bezahlt (ohne
  *    Rückerfassung festgeschrieben), ist die Rückerfassung freiwillig (Entscheidung des Nutzers, 2026-12-29)
- *  - `umplanen`: Bus oder Fahrer doppelt verplant, oder Fahrer abwesend
+ *  - `umplanen`: Bus oder Fahrer doppelt verplant, Fahrer abwesend oder Bus gesperrt
  *  - `ausgeben`: alles geplant, der Fahrer hat den Auftrag noch nicht
  *  - `abwarten`: Der Auftrag ist beim Fahrer, die Fahrt steht bevor oder läuft
  *  - `berechnen`: rückerfasst, aber die Rechnung fehlt, ist noch Entwurf oder noch nicht verschickt
@@ -137,7 +138,7 @@ class TripAttention
             'einteilen' => $this->planning($order),
             'erfassen' => ['Rückerfassen', 'Die Fahrt ist vorbei'],
             'abrechnen' => ['Abrechnen', 'Die Fahrt ist vorbei'],
-            'umplanen' => ['Umplanen', collect($this->orders->warnings($order))->first(fn (array $w) => in_array($w['state'] ?? null, ['busy', 'absent'], true))['text'] ?? 'Doppelt verplant oder abwesend'],
+            'umplanen' => ['Umplanen', collect($this->orders->warnings($order))->first(fn (array $w) => in_array($w['state'] ?? null, ['busy', 'absent', 'blocked'], true))['text'] ?? 'Doppelt verplant, abwesend oder gesperrt'],
             'abwarten' => [null, $this->waiting($order)],
             'ausgeben' => ['An Fahrer ausgeben', $this->hints($order)],
         };
@@ -393,7 +394,7 @@ class TripAttention
     }
 
     /**
-     * Kommende Fahrten, deren Bus oder Fahrer doppelt verplant oder deren Fahrer abwesend ist. Ob es sich wirklich überschneidet,
+     * Kommende Fahrten, deren Bus oder Fahrer doppelt verplant, deren Fahrer abwesend oder deren Bus gesperrt ist. Ob es sich wirklich überschneidet,
      * entscheidet TripAvailability; hier werden nur schnell die Paare gefunden, die dafür in Frage kommen.
      *
      * @return list<string>
@@ -441,9 +442,10 @@ class TripAttention
             }
         }
 
-        $absences = $this->availability->absences($this->today(), Carbon::parse($trips->max('until') ?? $today));
+        $last = Carbon::parse($trips->max('until') ?? $today);
+        $absences = $this->availability->absences($this->today(), $last)->toBase()->concat($this->availability->blocks($this->today(), $last));
         foreach ($absences as $absence) {
-            foreach ($byResource["d$absence->driver_id"] ?? [] as $t) {
+            foreach ($byResource[$absence instanceof VehicleBlock ? "v$absence->vehicle_id" : "d$absence->driver_id"] ?? [] as $t) {
                 if ($absence->start_date->toDateString() <= $t->until && $absence->end_date->toDateString() >= $t->date_from) {
                     $found[$t->id] = true;
                 }

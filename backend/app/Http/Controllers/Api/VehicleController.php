@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\BlockType;
 use App\Enums\VehicleEquipment;
 use App\Enums\VehicleType;
 use App\Http\Controllers\Controller;
@@ -41,7 +42,7 @@ class VehicleController extends Controller
             'dir' => ['nullable', Rule::in(['asc', 'desc'])],
         ]);
 
-        $query = Vehicle::query();
+        $query = Vehicle::query()->withBlockedToday();
 
         if ($request->boolean('archived')) {
             $query->onlyTrashed();
@@ -86,19 +87,19 @@ class VehicleController extends Controller
 
     public function store(VehicleRequest $request): JsonResponse
     {
-        return response()->json(Vehicle::create($request->validated())->fresh(), 201);
+        return response()->json($this->loaded(Vehicle::create($request->validated())->id), 201);
     }
 
     public function show(Vehicle $vehicle): JsonResponse
     {
-        return response()->json($vehicle);
+        return response()->json($this->loaded($vehicle->id));
     }
 
     public function update(VehicleRequest $request, Vehicle $vehicle): JsonResponse
     {
         $vehicle->update($request->validated());
 
-        return response()->json($vehicle->fresh());
+        return response()->json($this->loaded($vehicle->id));
     }
 
     /**
@@ -112,7 +113,7 @@ class VehicleController extends Controller
 
         $vehicle->update(['tachograph_read_due_date' => $readOn->copy()->addDays(Vehicle::TACHOGRAPH_READ_EVERY_DAYS)->toDateString()]);
 
-        return response()->json($vehicle->fresh());
+        return response()->json($this->loaded($vehicle->id));
     }
 
     /** "Löschen" bedeutet Archivieren: Das Fahrzeug bleibt für spätere Aufträge und Belege erhalten. */
@@ -128,7 +129,13 @@ class VehicleController extends Controller
         $vehicle = Vehicle::onlyTrashed()->findOrFail($id);
         $vehicle->restore();
 
-        return response()->json($vehicle->fresh());
+        return response()->json($this->loaded($vehicle->id));
+    }
+
+    /** Fahrzeug mit seinen Sperren */
+    private function loaded(string $id): Vehicle
+    {
+        return Vehicle::withTrashed()->withBlockedToday()->with('blocks')->findOrFail($id);
     }
 
     /**
@@ -153,6 +160,7 @@ class VehicleController extends Controller
         return response()->json([
             'types' => collect(VehicleType::cases())->map(fn ($t) => ['value' => $t->value, 'label' => $t->label()]),
             'equipment' => collect(VehicleEquipment::cases())->map(fn ($e) => ['value' => $e->value, 'label' => $e->label()]),
+            'block_types' => collect(BlockType::cases())->map(fn ($t) => ['value' => $t->value, 'label' => $t === BlockType::Sonstige ? 'Sonstiges' : $t->label()]),
             'deadlines' => collect(Vehicle::DEADLINES)->map(fn ($label, $col) => ['field' => $col, 'label' => $label])->values(),
             'warn_days' => Vehicle::WARN_DAYS,
         ]);

@@ -13,7 +13,7 @@ describe('Auswahl mit Belegung', () => {
     expect(choiceGroups(choices, taken).map((g) => [g.label, g.items.map((i) => i.label)])).toEqual([
       ['Frei', ['Dorn']],
       ['Am selben Tag noch eine Fahrt', ['Conrad (fährt am selben Tag)']],
-      ['Belegt oder abwesend', ['Adler (belegt)', 'Bauer (abwesend)']],
+      ['Belegt, abwesend oder gesperrt', ['Adler (belegt)', 'Bauer (abwesend)']],
     ]);
   });
 
@@ -30,6 +30,7 @@ describe('Auswahl mit Belegung', () => {
     expect(choiceNote('a', taken)).toBe('Schon eingesetzt: Salzburg am 12.05.2027');
     expect(choiceNote('b', taken)).toBe('Abwesend: Urlaub 01.05.2027 bis 14.05.2027');
     expect(choiceNote('c', taken)).toBe('Fährt am selben Tag auch um 14:00: Spätschicht');
+    expect(choiceNote('a', { a: { state: 'blocked', text: 'Werkstatt 12.05.2027 bis 14.05.2027' } })).toBe('Gesperrt: Werkstatt 12.05.2027 bis 14.05.2027');
     expect(choiceNote('d', taken)).toBeNull();
     expect(choiceNote('', taken)).toBeNull();
   });

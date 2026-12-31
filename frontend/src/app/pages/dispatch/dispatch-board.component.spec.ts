@@ -19,7 +19,7 @@ const trip = (over: Partial<BoardTrip>): BoardTrip => ({
   driver2_id: null, driver2: null, external_company: null, warnings: [], conflicts: [], legs: [leg('l1', '2027-05-11')], ...over,
 });
 const board = (trips: BoardTrip[], over: Partial<Board> = {}): Board => ({
-  from: '2027-05-10', to: '2027-05-23', trips, absences: [], earlier: { count: 0, date: null }, later: { count: 0, date: null },
+  from: '2027-05-10', to: '2027-05-23', trips, absences: [], blocks: [], earlier: { count: 0, date: null }, later: { count: 0, date: null },
   vehicles: [{ id: 'v1', name: 'B-01', detail: '49 Plätze', archived: false }, { id: 'v2', name: 'B-02', detail: '', archived: false }],
   drivers: [{ id: 'd1', name: 'Bauer, Stefan', detail: 'D', archived: false }], ...over,
 });
@@ -67,7 +67,7 @@ describe('DispatchBoardComponent', () => {
     answerAvailability({ v1: { state: 'busy', text: 'Salzburg am 12.05.2027' } });
 
     const select = el.querySelector<HTMLSelectElement>('#board_vehicle')!;
-    expect(Array.from(select.querySelectorAll('optgroup')).map((g) => g.label)).toEqual(['Frei', 'Belegt oder abwesend']);
+    expect(Array.from(select.querySelectorAll('optgroup')).map((g) => g.label)).toEqual(['Frei', 'Belegt, abwesend oder gesperrt']);
     select.value = 'v1';
     select.dispatchEvent(new Event('change'));
     fixture.detectChanges();
@@ -315,5 +315,17 @@ describe('DispatchBoardComponent', () => {
     await settle();
     expect(el.querySelector('.board-panel select')).toBeNull();
     expect(el.querySelector('.board-panel')!.textContent).toContain('B-01');
+  });
+
+  it('rückerfasste Fahrt in einer Sperre ist rot, die Taste führt zur Sperre', async () => {
+    start(board([trip({ status: 'erledigt', status_label: 'Rückerfasst', locked: true, vehicle_id: 'v1', vehicle: 'B-01', warnings: ['Der Bus war gesperrt'], conflicts: [{ field: 'vehicle', state: 'blocked', day: '2027-05-11' }] })],
+      { blocks: [{ vehicle_id: 'v1', label: 'Werkstatt', start_date: '2027-05-10', end_date: '2027-05-13' }] }));
+    const bar = el.querySelector<HTMLElement>('.board-bar.is-clash')!;
+    expect(row(0).textContent).toContain('Gesperrt 11.05.');
+    bar.click();
+    await settle();
+    answerAvailability();
+    const link = Array.from(el.querySelectorAll('a')).find((a) => a.textContent!.includes('Sperre öffnen'))!;
+    expect(link.getAttribute('href')).toBe('/fahrzeuge/v1#sperren');
   });
 });

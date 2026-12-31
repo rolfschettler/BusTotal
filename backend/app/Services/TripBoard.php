@@ -8,6 +8,7 @@ use App\Models\DriverAbsence;
 use App\Models\TripOrder;
 use App\Models\TripOrderLeg;
 use App\Models\Vehicle;
+use App\Models\VehicleBlock;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -36,7 +37,7 @@ class TripBoard
         if ($withDrivers && $trips->isNotEmpty()) {
             $first = $trips->min('date_from');
             $last = $trips->map(fn (TripOrder $t) => $t->date_to ?? $t->date_from)->max();
-            $pool = ['trips' => $this->availability->nearby($first, $last), 'absences' => $this->availability->absences($first, $last)];
+            $pool = $this->availability->pool($first, $last);
         }
 
         $later = $this->open()->where('date_from', '>', $to->toDateString());
@@ -50,6 +51,11 @@ class TripBoard
             'absences' => $absences->map(fn (DriverAbsence $a) => [
                 'driver_id' => $a->driver_id, 'label' => $a->type->label(),
                 'start_date' => $a->start_date->toDateString(), 'end_date' => $a->end_date->toDateString(),
+            ])->values(),
+            // Werkstatt und andere Sperren der Busse: keine Personendaten, auch die Buchhaltung sieht sie
+            'blocks' => $this->availability->blocks($from, $to)->map(fn (VehicleBlock $b) => [
+                'vehicle_id' => $b->vehicle_id, 'label' => $b->type->label(),
+                'start_date' => $b->start_date->toDateString(), 'end_date' => $b->end_date->toDateString(),
             ])->values(),
             'trips' => $trips->concat($undated)->map(fn (TripOrder $t) => $this->trip($t, $withDrivers, $pool))->values(),
             // Offene Fahrten vor und nach dem Zeitraum gehen nicht vergessen: Anzahl und der nächstgelegene Tag
@@ -100,11 +106,14 @@ class TripBoard
             ])->values();
     }
 
-    /** @param array{trips: Collection, absences: Collection}|null $pool @return array<string, mixed> */
+    /** @param array{trips: Collection, absences: Collection, blocks: Collection}|null $pool @return array<string, mixed> */
     private function trip(TripOrder $t, bool $withWarnings, ?array $pool): array
     {
-        // Eine erledigte Fahrt lässt sich nicht mehr umplanen, Hinweise dazu wären nur Lärm
-        $warnings = $withWarnings && $t->status !== TripOrderStatus::Erledigt ? $this->orders->warnings($t, $pool) : [];
+        $warnings = $withWarnings ? $this->orders->warnings($t, $pool) : [];
+        // Eine erledigte Fahrt lässt sich nicht mehr umplanen, Hinweise dazu wären nur Lärm. Ausnahme: Die Sperre des Busses lässt sich berichtigen.
+        if ($t->status === TripOrderStatus::Erledigt) {
+            $warnings = array_values(array_filter($warnings, fn (array $w) => $w['code'] === 'vehicle_blocked'));
+        }
 
         return [
             'id' => $t->id, 'number' => $t->number, 'title' => $t->title,

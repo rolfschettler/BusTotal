@@ -432,7 +432,7 @@ export class DispatchBoardComponent implements OnInit {
     else void this.store(d.trip, result.change);
   }
 
-  /** Während des Ziehens an jeder Zeile: frei, belegt oder abwesend */
+  /** Während des Ziehens an jeder Zeile: frei, belegt, abwesend oder gesperrt */
   rowState(rowId: string): { css: string; text: string; title: string } | null {
     // Die eigene Fahrt zählt nicht als Belegung, sonst stünde bei Fahrer 1 „frei“
     if (this.view() === 'drivers2' && this.drag()?.trip.driver_id === rowId) return { css: 'step-todo', text: 'ist Fahrer 1', title: 'Auf dieser Fahrt schon Fahrer 1' };
@@ -440,7 +440,7 @@ export class DispatchBoardComponent implements OnInit {
     if (!this.drag() || !found || !this.rowUsable(rowId)) return null;
     const a = (this.view() === 'vehicles' ? found.vehicles : found.drivers)[rowId];
     if (!a) return { css: 'step-done', text: 'frei', title: 'frei' };
-    return { css: 'step-todo', text: { busy: 'belegt', absent: 'abwesend', tight: 'knapp', same_day: 'fährt am selben Tag' }[a.state], title: a.text };
+    return { css: 'step-todo', text: { busy: 'belegt', absent: 'abwesend', blocked: 'gesperrt', tight: 'knapp', same_day: 'fährt am selben Tag' }[a.state], title: a.text };
   }
 
   /** Auf Archivierte und Fremdunternehmer lässt sich nicht einteilen */
@@ -480,6 +480,11 @@ export class DispatchBoardComponent implements OnInit {
 
   readonly partners = barPartners;
   readonly canAdd = canAddDriver2;
+
+  /** Der Bus ist in dieser Zeit gesperrt: Dann führt eine Taste zur Sperre */
+  blocked(t: BoardTrip): boolean {
+    return t.conflicts.some((c) => c.state === 'blocked');
+  }
 
   barTitle(t: BoardTrip): string {
     const who = [t.vehicle ?? t.external_company, t.driver, t.driver2].filter(Boolean).join(', ');

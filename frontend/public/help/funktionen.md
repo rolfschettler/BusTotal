@@ -63,7 +63,7 @@ Diese Seite zeigt, was {{app}} für Ihr Busunternehmen leistet: **von der Streck
 - **Reise absagen und abschließen:** Eine Absage mit Datum und Grund sagt die offenen Fahrtaufträge mit ab, zeigt schon eingegangene Beträge und lässt sich zurücknehmen. Belege bleiben erhalten. Die Reisenliste zeigt Laufende, Abgeschlossene (von selbst, sobald vorbei und bezahlt oder vom Kunden abgelehnt) und Abgesagte getrennt. Siehe [Reise absagen](/hilfe/belege#reise-absagen).
 - **Offene Fahrten auf einen Blick:** Zu jeder Fahrt steht der nächste Schritt mit Grund da: umplanen, einteilen, ausgeben, rückerfassen oder abrechnen. Sie bleibt in der Übersicht, bis die Rechnung bezahlt ist. Die Startseite zeigt in einer einzigen Liste, was jetzt ansteht: die Fahrten der nächsten Woche, des nächsten Monats oder der nächsten drei Monate und alles, was liegen geblieben ist. Eine Vertretung kann sofort übernehmen. Siehe [Was ist zu tun?](/hilfe/fahrten#fahrten-zu-tun).
 - **Ein Fahrtauftrag je Fahrt und Bus:** Der Fahrer bekommt für den Ausflug eine eigene Anweisung mit eigenen Zeiten. **Ihr Vorteil:** Fährt derselbe Bus, erfassen Sie Kilometer und Kosten trotzdem nur einmal, bei der Hin- und Rückfahrt.
-- **Plantafel:** Ein ganzer Monat auf einer Tafel, je Bus oder Fahrer eine Zeile, mit Abwesenheiten und einer Liste der noch offenen Fahrten. Die Tagesansicht zeigt jede Fahrt mit Uhrzeiten in echter Länge, freie Lücken fallen sofort auf. Einteilen durch Ziehen oder Anklicken; wer frei, belegt oder abwesend ist, steht schon vor dem Speichern da. Siehe [Die Plantafel](/hilfe/fahrten#plantafel).
+- **Plantafel:** Ein ganzer Monat auf einer Tafel, je Bus oder Fahrer eine Zeile, mit Abwesenheiten und einer Liste der noch offenen Fahrten. Die Tagesansicht zeigt jede Fahrt mit Uhrzeiten in echter Länge, freie Lücken fallen sofort auf. Einteilen durch Ziehen oder Anklicken; wer frei, belegt, abwesend oder gesperrt ist, steht schon vor dem Speichern da. Siehe [Die Plantafel](/hilfe/fahrten#plantafel).
 - **Erfassungsblatt:** Auf der letzten Seite des Fahrer-PDFs notiert der Fahrer Zusatzleistungen (Sonderfahrten vor Ort), unvorhergesehene Kosten (Maut, Parken) und die **Kilometerstände bei Grenzein- und -austritt**.
 
 - **Rückerfassung:** Das Büro tippt das Erfassungsblatt ab, die Software prüft Kilometerstände und Zeiten und weist auf Unstimmigkeiten hin. Die Rückerfassung lässt sich zurücknehmen. Siehe [Rückerfassung](/hilfe/fahrten#rueckerfassung).
@@ -163,6 +163,7 @@ Die Pflicht zur E-Rechnung an inländische Unternehmer beginnt für Aussteller m
 - **Fristen im Blick:** HU, SP, Fahrtenschreiber, Wartung, Führerschein, P-Schein, Fahrerkarte, Code 95 und Untersuchung. Kacheln auf der Startseite melden, was fällig wird. Siehe [Fristen](/hilfe/fuhrpark#fristen).
 - **Erinnerung ans Auslesen:** Fahrerkarte alle 28 Tage, Fahrzeugeinheit alle 90 Tage. Die Software erinnert, sie liest den Fahrtenschreiber nicht aus.
 - **Abwesenheiten:** Urlaub, Krank, Schulung. Sie erscheinen in der Plantafel und bei der Auswahl der Fahrer.
+- **Bus in der Werkstatt:** Für einen Zeitraum gesperrt. Beim Einteilen steht der Bus als gesperrt da, schon eingeteilte Fahrten werden auf der Plantafel rot. Siehe [Werkstatt und Sperren](/hilfe/fuhrpark#sperren).
 
 **In Planung**
 - **Fahrer-Zeitkonto je Woche:** Lenk- und Ruhezeiten über mehrere Fahrten.

@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, ElementRef, OnInit, computed, inject, signal } from '@angular/core';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormBuilder, FormsModule, NgForm, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { FormErrorsDirective } from '../../shared/form-errors.directive';
 import { EmptyDateDirective } from '../../shared/empty-date.directive';
@@ -9,18 +9,22 @@ import { AuthService } from '../../core/auth.service';
 import { ConfirmService } from '../../core/confirm.service';
 import { ListMemory } from '../../core/list-memory.service';
 import { useFormPage } from '../../core/form-page';
-import { httpErrorText } from '../../core/http-error';
+import { fieldErrors, httpErrorText } from '../../core/http-error';
 import { HelpLinkComponent } from '../../help/help-link.component';
-import { Option, Vehicle, VehicleInput, VehicleOptions, VehicleService } from '../../core/vehicle.service';
+import { HelpService } from '../../help/help.service';
+import { Option, Vehicle, VehicleBlock, VehicleInput, VehicleOptions, VehicleService } from '../../core/vehicle.service';
 import { daysUntil, deadlineState, deadlineText, germanDate } from '../../shared/deadline';
+
+type Tab = 'stamm' | 'sperren';
 
 /**
  * Fahrzeugformular nach dem Formular-Muster (docs/ClaudeCodePatterns/EditFormPattern.md), Vorbild: Kundenformular.
+ * Reiter „Werkstatt und Sperren“: Zeiträume, in denen der Bus nicht fahren kann (wie die Abwesenheiten beim Fahrer).
  * Die Buchhaltung darf lesen, aber nicht ändern: Für sie ist das Formular gesperrt.
  */
 @Component({
   selector: 'app-vehicle-form',
-  imports: [FormErrorsDirective, ReactiveFormsModule, HelpLinkComponent, EmptyDateDirective],
+  imports: [FormErrorsDirective, ReactiveFormsModule, FormsModule, HelpLinkComponent, EmptyDateDirective],
   templateUrl: './vehicle-form.component.html',
   host: { class: 'form-page form-page-record' },
 })
@@ -34,6 +38,7 @@ export class VehicleFormComponent implements OnInit {
   private auth = inject(AuthService);
   private confirm = inject(ConfirmService);
   private memory = inject(ListMemory);
+  private help = inject(HelpService);
 
   isAdmin = computed(() => this.auth.user()?.role === 'admin');
   canEdit = computed(() => ['admin', 'disponent'].includes(this.auth.user()?.role ?? ''));
@@ -47,6 +52,12 @@ export class VehicleFormComponent implements OnInit {
   loading = signal(false);
   /** Nach dem ersten Speichern-Versuch markiert das Formular fehlerhafte Felder. */
   formSubmitted = signal(false);
+  tab = signal<Tab>('stamm');
+  blockEdit = signal<VehicleBlock | null>(null);
+  blockSubmitted = signal(false);
+  /** Stand beim Öffnen der Sperre: Daran ist zu erkennen, ob etwas geändert wurde. */
+  private blockBefore = '';
+  readonly date = germanDate;
   archived = computed(() => !!this.vehicle()?.deleted_at);
   /** Gesperrt: archiviert oder keine Berechtigung zum Ändern. */
   readOnly = computed(() => this.archived() || !this.canEdit());
@@ -87,6 +98,7 @@ export class VehicleFormComponent implements OnInit {
     this.api.options().subscribe((o) => this.options.set(o));
     this.id = this.route.snapshot.paramMap.get('id');
     if (this.id) {
+      if (this.route.snapshot.fragment === 'sperren') void this.show('sperren'); // von der Plantafel
       this.memory.follow('fahrzeuge', this.id); // der Rücksprung zur Liste landet auf diesem Fahrzeug
       this.load(this.id);
     }
@@ -117,6 +129,92 @@ export class VehicleFormComponent implements OnInit {
     const value = { ...v, equipment: v.equipment ?? [] } as Record<string, unknown>;
     for (const k of Object.keys(value)) if (value[k] === null && typeof this.form.controls[k as keyof typeof this.form.controls]?.value === 'string') value[k] = '';
     return value as never;
+  }
+
+  // ---------- Werkstatt und Sperren ----------
+
+  /** Wechselt den Reiter. Angefangene Eingaben gehen nie still verloren. */
+  async show(tab: Tab) {
+    if (tab === this.tab()) return;
+    if (this.form.dirty || this.blockChanged()) {
+      const ok = await this.confirm.ask({ title: 'Änderungen verwerfen?', message: 'Auf diesem Reiter gibt es ungespeicherte Änderungen.', confirmLabel: 'Verwerfen', cancelLabel: 'Weiter bearbeiten', danger: true });
+      if (!ok) return;
+      this.cancel();
+    }
+    this.blockEdit.set(null);
+    this.message.set(null);
+    this.fieldErrors.set({});
+    this.tab.set(tab);
+    this.help.setAnchor(tab === 'sperren' ? 'sperren' : null);
+  }
+
+  private blockChanged(): boolean {
+    const b = this.blockEdit();
+    return !!b && JSON.stringify(b) !== this.blockBefore;
+  }
+
+  newBlock() {
+    this.editBlock({ type: 'werkstatt', start_date: '', end_date: '', notes: null });
+  }
+
+  editBlock(b: VehicleBlock) {
+    this.blockSubmitted.set(false);
+    this.fieldErrors.set({});
+    this.message.set(null);
+    this.blockBefore = JSON.stringify(b);
+    this.blockEdit.set({ ...b });
+  }
+
+  endBeforeStart(b: VehicleBlock): boolean {
+    return !!b.start_date && !!b.end_date && b.end_date < b.start_date;
+  }
+
+  saveBlock(f: NgForm) {
+    const b = this.blockEdit();
+    if (!b || !this.id) return;
+    this.blockSubmitted.set(true);
+    if (f.invalid || this.endBeforeStart(b)) return;
+    this.api.saveBlock(this.id, { ...b, notes: b.notes || null }).subscribe({
+      next: () => {
+        this.blockEdit.set(null);
+        this.fieldErrors.set({});
+        this.reloadBlocks('Sperre gespeichert.');
+      },
+      error: (e: HttpErrorResponse) => {
+        this.fieldErrors.set(fieldErrors(e));
+        this.notify(false, httpErrorText(e, 'Die Sperre konnte nicht gespeichert werden.'));
+      },
+    });
+  }
+
+  async deleteBlock(b: VehicleBlock) {
+    if (!this.id || !b.id) return;
+    const ok = await this.confirm.ask({
+      title: 'Sperre löschen',
+      message: `${this.blockLabel(b.type)} vom ${germanDate(b.start_date)} bis ${germanDate(b.end_date)} wirklich löschen? Der Bus ist dann in dieser Zeit wieder frei.`,
+      confirmLabel: 'Löschen', danger: true,
+    });
+    if (!ok) return;
+    this.api.deleteBlock(this.id, b.id).subscribe({
+      next: () => this.reloadBlocks('Sperre gelöscht.'),
+      error: (e: HttpErrorResponse) => this.notify(false, httpErrorText(e, 'Die Sperre konnte nicht gelöscht werden.')),
+    });
+  }
+
+  private reloadBlocks(text: string) {
+    this.api.get(this.id!).subscribe((v) => {
+      this.vehicle.set(v);
+      this.notify(true, text);
+    });
+  }
+
+  blockLabel(value: string): string {
+    return this.options()?.block_types?.find((t) => t.value === value)?.label ?? value;
+  }
+
+  /** Dauer in Kalendertagen, Beginn und Ende zählen mit. */
+  days(b: VehicleBlock): number {
+    return Math.round((Date.parse(b.end_date) - Date.parse(b.start_date)) / 86_400_000) + 1;
   }
 
   // ---------- Ausstattung ----------
@@ -187,8 +285,12 @@ export class VehicleFormComponent implements OnInit {
   }
 
   canLeave = useFormPage({
-    unsaved: () => !this.readOnly() && this.form.dirty,
+    unsaved: () => !this.readOnly() && (this.form.dirty || this.blockChanged()),
     save: () => {
+      if (this.tab() === 'sperren') {
+        this.host.nativeElement.querySelector<HTMLFormElement>('#blockForm')?.requestSubmit();
+        return;
+      }
       if (!this.readOnly() && !this.saving() && !this.loading() && (!this.id || this.form.dirty)) this.save();
     },
   });

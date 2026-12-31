@@ -73,6 +73,7 @@
             <td><code><app-highlight [text]="v.fleet_number" [query]="shownQuery()" /></code></td>
             <td>
               <a [routerLink]="['/fahrzeuge', v.id]" class="fw-semibold"><app-highlight [text]="v.license_plate" [query]="shownQuery()" /></a>
+              @if (v.blocked_today) { <span class="badge text-bg-secondary ms-2" title="Steht heute in der Werkstatt oder ist anders gesperrt">Heute gesperrt</span> }
               @for (h of hiddenHits(v); track h.label) {
                 <div class="small text-body-secondary">Treffer in {{ h.label }}: <app-highlight [text]="h.value" [query]="shownQuery()" /></div>
               }

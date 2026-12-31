@@ -30,6 +30,7 @@ use App\Http\Controllers\Api\TripController;
 use App\Http\Controllers\Api\TripOrderController;
 use App\Http\Controllers\Api\TripReportController;
 use App\Http\Controllers\Api\UserController;
+use App\Http\Controllers\Api\VehicleBlockController;
 use App\Http\Controllers\Api\VehicleController;
 use App\Http\Controllers\Api\WorkListController;
 use Illuminate\Support\Facades\Route;
@@ -142,6 +143,10 @@ Route::middleware(['no-maintenance', 'auth:sanctum', 'account.ok'])->group(funct
         Route::put('/{vehicle}', [VehicleController::class, 'update']);
         Route::post('/{vehicle}/tachograph-read', [VehicleController::class, 'markTachographRead']);
         Route::delete('/{vehicle}', [VehicleController::class, 'destroy']);
+
+        Route::post('/{vehicle}/blocks', [VehicleBlockController::class, 'store']);
+        Route::put('/{vehicle}/blocks/{block}', [VehicleBlockController::class, 'update']);
+        Route::delete('/{vehicle}/blocks/{block}', [VehicleBlockController::class, 'destroy']);
     });
     Route::get('/dashboard/vehicle-deadlines', [DashboardController::class, 'vehicleDeadlines'])
         ->middleware('role:admin,disponent');

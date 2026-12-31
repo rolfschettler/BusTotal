@@ -6,9 +6,11 @@ use App\Enums\VehicleType;
 use App\Models\Concerns\Auditable;
 use App\Models\Concerns\HasDeadlines;
 use Database\Factories\VehicleFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Vehicle extends Model
@@ -54,6 +56,19 @@ class Vehicle extends Model
             'tachograph_read_due_date' => 'date:Y-m-d',
             'service_due_date' => 'date:Y-m-d',
         ];
+    }
+
+    /** Werkstatt, Prüfung: in dieser Zeit steht der Bus nicht zur Verfügung */
+    public function blocks(): HasMany
+    {
+        return $this->hasMany(VehicleBlock::class)->orderByDesc('start_date');
+    }
+
+    /** Fügt `blocked_today` (Ja/Nein) hinzu */
+    public function scopeWithBlockedToday(Builder $query): void
+    {
+        $today = now()->toDateString();
+        $query->withExists(['blocks as blocked_today' => fn ($q) => $q->where('start_date', '<=', $today)->where('end_date', '>=', $today)]);
     }
 
     /** "B-01 · M-AB 123" */

@@ -74,6 +74,17 @@ Der Massenspeicher der Fahrzeugeinheit des digitalen Fahrtenschreibers muss nach
 - [Bußgeldkatalog.org: Fahrerkarte auslesen](https://www.bussgeldkatalog.org/lkw-fahrerkarte-auslesen/): Fristen 28 Tage (Karte) und 90 Tage (Fahrzeugeinheit)
 - [EUR-Lex: Lenk- und Ruhezeiten im Straßenverkehr (Zusammenfassung der Verordnung 561/2006)](https://eur-lex.europa.eu/DE/legal-content/summary/driving-time-and-rest-periods-in-the-road-transport-sector.html)
 
+## Werkstatt und Sperren {#sperren}
+
+Kann ein Bus eine Zeit lang nicht fahren, tragen Sie das im Fahrzeug im Reiter **Werkstatt und Sperren** ein: Grund (**Werkstatt**, **Prüfung (HU, SP)** oder **Sonstiges**), **erster und letzter Tag** (der letzte Tag zählt mit) und auf Wunsch eine Notiz. Den Reiter gibt es, sobald das Fahrzeug gespeichert ist.
+
+- Auf der [Plantafel](/hilfe/fahrten#plantafel) steht die Sperre als schraffierter Balken in der Zeile des Busses.
+- In der Auswahl steht der Bus unter **Belegt, abwesend oder gesperrt**. Ist er trotzdem eingeteilt, wird die Fahrt auf der Plantafel rot.
+- Ist der Bus in dieser Zeit schon eingeteilt, heißt der nächste Schritt dieser Fahrt **Umplanen**. Die Sperre ist ein Hinweis: Einteilen und ausgeben können Sie die Fahrt trotzdem.
+- Auch eine schon **rückerfasste** Fahrt wird rot, wenn sie in einer Sperre liegt. Der Bus ist dann ja gefahren: Klicken Sie auf der Plantafel auf die Fahrt und auf **Sperre öffnen**, und berichtigen Sie den Zeitraum.
+- Zwei Sperren desselben Busses dürfen sich nicht überschneiden.
+- Ist der Bus heute gesperrt, steht das in der Fahrzeugliste und im Kopf seiner Seite.
+
 ## Fahrzeug archivieren {#archivieren}
 
 Fahrzeuge werden nie gelöscht, sondern **archiviert**: Sie verschwinden aus der Liste und aus den Fristen der Startseite, bleiben aber für spätere Aufträge und Belege erhalten. Zum Beispiel, wenn Sie ein Fahrzeug verkauft haben. Den Archivbestand zeigt das Häkchen **Archivierte** in der Liste. Nur der **Administrator** kann ein Fahrzeug **wiederherstellen**.

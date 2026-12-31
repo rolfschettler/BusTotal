@@ -168,7 +168,7 @@ export interface TripOrder {
 
 /** Warum ein Bus oder Fahrer im Zeitraum nicht einfach frei ist (immer ein Hinweis, nie eine Sperre). */
 export interface Availability {
-  state: 'busy' | 'absent' | 'tight' | 'same_day';
+  state: 'busy' | 'absent' | 'blocked' | 'tight' | 'same_day';
   text: string;
 }
 
@@ -227,7 +227,7 @@ export interface BoardTrip {
   external_company: string | null;
   legs: BoardLeg[];
   warnings: string[];
-  /** Terminkonflikte daraus: Bus oder Fahrer ist zur selben Zeit schon verplant oder abwesend */
+  /** Terminkonflikte daraus: Bus oder Fahrer ist zur selben Zeit schon verplant, abwesend oder gesperrt */
   conflicts: BoardConflict[];
 }
 
@@ -238,8 +238,8 @@ export interface BoardResource {
   archived: boolean;
 }
 
-export interface BoardAbsence {
-  driver_id: string;
+/** Zeitraum, in dem ein Fahrer abwesend oder ein Bus gesperrt ist */
+export interface BoardAway {
   label: string;
   start_date: string;
   end_date: string;
@@ -251,7 +251,9 @@ export interface Board {
   vehicles: BoardResource[];
   /** null: ohne Berechtigung für Personendaten (Buchhaltung) */
   drivers: BoardResource[] | null;
-  absences: BoardAbsence[];
+  absences: (BoardAway & { driver_id: string })[];
+  /** Bus gesperrt, zum Beispiel für die Werkstatt */
+  blocks: (BoardAway & { vehicle_id: string })[];
   trips: BoardTrip[];
   /** noch einzuteilende Fahrten vor und nach dem Zeitraum, mit dem nächstgelegenen Tag */
   earlier: { count: number; date: string | null };
@@ -374,7 +376,7 @@ export class TripOrderService {
     return this.http.get<Board>(`${this.base}/board`, { params: { from, days } });
   }
 
-  /** Wer ist im Zeitraum belegt oder abwesend? `except`: die Fahrt selbst zählt nicht. */
+  /** Wer ist im Zeitraum belegt, abwesend oder gesperrt? `except`: die Fahrt selbst zählt nicht. */
   availability(o: { from: string; to: string | null; startsAt: string | null; endsAt: string | null; except: string }) {
     let params = new HttpParams().set('from', o.from).set('except', o.except);
     if (o.to) params = params.set('to', o.to);
@@ -421,7 +423,7 @@ export class TripOrderService {
 
 /** Die Schritte in der Reihenfolge, in der sie dringend sind. Texte für Startseite und Filter. */
 export const TRIP_STEPS: { value: TripStep; label: string; planning: boolean; waiting?: boolean }[] = [
-  { value: 'umplanen', label: 'Umplanen: doppelt verplant oder abwesend', planning: true },
+  { value: 'umplanen', label: 'Umplanen: doppelt verplant, abwesend oder gesperrt', planning: true },
   { value: 'einteilen', label: 'Disponieren: Ziel, Termine, Bus oder Fahrer offen', planning: true },
   { value: 'ausgeben', label: 'An Fahrer ausgeben', planning: true },
   { value: 'erfassen', label: 'Rückerfassen: Fahrt ist vorbei', planning: false },

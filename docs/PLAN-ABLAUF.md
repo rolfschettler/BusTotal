@@ -72,13 +72,14 @@ Vorläufige Fahrtaufträge (vor der Zusage) erscheinen weder in der Liste der Fa
 - Ein Bus, der am Tag des Ausflugs nicht am Reiseziel steht (`JourneySection::stays`), fährt keinen Ausflug vor Ort: `RideService::way` macht daraus „Hin und zurück“ ab Betriebshof.
 - „Strecken abtrennen“ und „Wieder zusammenlegen“ sind schon entfernt, `rebuild.ts` ebenso.
 
-### Schritt 5: Disposition
-- Sperrzeit je Bus und Fahrer von der Abfahrt bis zur Rückkehr am Betriebshof. Kehrt der Bus zwischen zwei Fahrten einer Reise heim, ist er dazwischen frei; bleibt er am Ziel, ist er durchgehend gesperrt (entschieden 2026-12-31). Auswahl, Hinweise und Plantafel nutzen dieselbe Regel. (Nr. 13, 15)
-- Bus für einen Zeitraum sperren, zum Beispiel für die Werkstatt, nach dem Muster der Abwesenheit eines Fahrers (entschieden 2026-12-31). Gilt in Auswahl, Hinweisen, Plantafel und beim Ausgeben. (Nr. 17)
-- Alle Fahrtaufträge eines Busses gemeinsam einteilen und drucken.
-- Doppelt verplant oder abwesend sperrt das Ausgeben, nicht das Einteilen. (Nr. 14)
-- Hinweis bei weniger als 11 Stunden Ruhe über Nacht. (Nr. 16)
-- **Fertig, wenn:** Plantafel, Auswahlliste und Ausgeben bei jedem Fall aus Schritt 1 bis 4 dasselbe sagen.
+### Schritt 5: Disposition (in kleinen Teilen, neu geplant 2026-12-31)
+Jeder Teil wird einzeln gebaut, vom Nutzer getestet und erst dann festgeschrieben. Die Darstellung der Plantafel bleibt, wie sie ist; einzige Ausnahme ist der schraffierte Balken für gesperrte Busse (nach Skizze freigegeben 2026-12-31).
+- **Teil 2: Bus sperren** für einen Zeitraum, zum Beispiel für die Werkstatt, nach dem Muster der Abwesenheit eines Fahrers. Hinweis in Auswahl, Fahrtauftrag und Plantafel, keine Sperre beim Ausgeben. (Nr. 17) Fertig 2026-12-31.
+- **Teil 4: Ausflug prüfen:** nach der Ankunft am Ziel, vor der Abfahrt zur Rückfahrt, keine zwei Ausflüge zugleich. (Nr. 15)
+- **Teil 6: Alle Fahrtaufträge eines Busses in der Reise gemeinsam einteilen**, dazu ein Hinweis, wenn der Ausflug mit einem anderen Bus eingeteilt ist als seine Hin- und Rückfahrt.
+- **Teil 7 „gemeinsam drucken“ entfällt** (Entscheidung des Nutzers, 2026-12-31). Reihenfolge: Teil 6, dann Teil 4.
+- **Nicht umsetzen (Entscheidung des Nutzers, 2026-12-31):** Teil 1 „Ausgeben sperren“ (Nr. 14), Teil 3 „Bus bleibt am Ziel“ (Nr. 13), Teil 5 „Ruhezeit“ (Nr. 16).
+- **Fertig, wenn:** Plantafel, Auswahlliste und Fahrtauftrag bei jedem Fall aus Schritt 1 bis 4 dasselbe sagen.
 
 ### Schritt 6: Aufräumen und Abnahme
 - Reste des alten Ablaufs entfernen, darunter die alten Tabellen und die Zuordnung der Busse vom 2026-12-30.

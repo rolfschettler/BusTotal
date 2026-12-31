@@ -377,7 +377,7 @@ class TripOrderService
     /**
      * Hinweise zur Zuweisung. Nie eine Sperre, jeder Hinweis nennt, was zu prüfen ist.
      *
-     * @param  array{trips: Collection, absences: Collection}|null  $pool  schon geladene Fahrten und Abwesenheiten (Plantafel), sonst werden sie geladen
+     * @param  array{trips: Collection, absences: Collection, blocks: Collection}|null  $pool  schon geladene Fahrten, Abwesenheiten und Sperren (Plantafel), sonst werden sie geladen
      * @return list<array{code: string, field: string, text: string, state?: string, day?: string, other?: string}> state, day und other nur bei Terminkonflikten
      */
     public function warnings(TripOrder $order, ?array $pool = null): array
@@ -390,7 +390,7 @@ class TripOrderService
         $from = $order->date_from;
         $to = $order->date_to ?? $from;
         if ($from !== null && ($order->vehicle_id !== null || $order->driver_id !== null)) {
-            $pool ??= ['trips' => $this->availability->nearby($from, $to), 'absences' => $this->availability->absences($from, $to)];
+            $pool ??= $this->availability->pool($from, $to);
         }
         $out = [];
         $add = function (string $code, string $field, string $text, array $conflict = []) use (&$out) {
@@ -420,6 +420,14 @@ class TripOrderService
                 $add('vehicle_deadline', 'vehicle', "Fahrzeug {$vehicle->display_name}: $text");
             }
             if ($from !== null) {
+                $block = $this->availability->block($order, $vehicle->id, $pool['blocks']);
+                if ($block !== null) {
+                    $text = $this->availability->describeAbsence($block);
+                    // Schon gefahren: Umplanen geht nicht mehr, dann stimmt der Zeitraum der Sperre nicht
+                    $add('vehicle_blocked', 'vehicle', $order->status === TripOrderStatus::Erledigt
+                        ? "Der Bus {$vehicle->display_name} war in dieser Zeit gesperrt ($text), ist aber gefahren. Bitte die Sperre beim Fahrzeug berichtigen."
+                        : "Das Fahrzeug {$vehicle->display_name} ist gesperrt ($text).", ['state' => 'blocked', 'day' => $from->max($block->start_date)->toDateString(), 'other' => $text]);
+                }
                 $this->addConflict($add, $from, 'vehicle', 'vehicle', "Das Fahrzeug {$vehicle->display_name}", $this->availability->vehicle($order, $vehicle->id, $pool['trips']));
             }
         }

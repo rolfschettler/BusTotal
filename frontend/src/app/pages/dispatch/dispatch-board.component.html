@@ -215,6 +215,7 @@
           <div class="alert alert-warning py-2" role="status">
             <strong>Bitte prüfen</strong>
             <ul class="mb-0 mt-1 ps-3">@for (w of t.warnings; track $index) { <li>{{ w }}</li> }</ul>
+            @if (blocked(t)) { <a class="btn btn-outline-secondary btn-sm mt-2" [routerLink]="['/fahrzeuge', t.vehicle_id]" fragment="sperren">Sperre öffnen</a> }
           </div>
         }
 
@@ -280,7 +281,7 @@
   <span><i class="bi bi-check2" aria-hidden="true"></i> Geplant</span>
   <span><i class="bi bi-send-check" aria-hidden="true"></i> Ausgegeben</span>
   <span><i class="bi bi-check2-all" aria-hidden="true"></i> Rückerfasst</span>
-  @if (canEdit()) { <span class="board-clash"><i class="bi bi-exclamation-octagon-fill" aria-hidden="true"></i> Überschneidung oder abwesend</span> }
+  @if (canEdit()) { <span class="board-clash"><i class="bi bi-exclamation-octagon-fill" aria-hidden="true"></i> Überschneidung, abwesend oder gesperrt</span> }
   @if (canEdit()) { <span><i class="bi bi-exclamation-triangle-fill board-warn" aria-hidden="true"></i> Bitte prüfen</span> }
   <span><i class="board-standing-key" aria-hidden="true"></i> Bus steht vor Ort</span>
   <span class="ms-auto">Lenk- und Ruhezeiten prüft die Plantafel noch nicht.</span>
