@@ -170,6 +170,50 @@ class WholeBusTest extends TestCase
         $this->assertSame([true, false], [$step($other), $step($this->home)]);
     }
 
+    /** Abnahme: Hinfahrt am 10., Wartezeit, Rückfahrt am 20., dazu je Fall etwas, das sich mit Bus oder Fahrer überschneidet */
+    public function test_plantafel_auswahl_liste_und_fahrtauftrag_sagen_dasselbe(): void
+    {
+        $back = $this->wayBack();
+        $hard = fn (array $list) => collect($list)->whereIn('state', ['busy', 'absent', 'blocked'])->isNotEmpty();
+        $same = function (array $expected, string $case, ?string $kind = null) use ($back, $hard) {
+            $expected = collect($expected)->sort()->values()->all();
+            // Im Betrieb beginnt jede Anfrage neu, im Test merkt sich der Controller sonst die Prüfung der vorigen
+            collect(app('router')->getRoutes()->getRoutes())->each->flushController();
+            $ids = fn ($list) => collect($list)->pluck('id')->sort()->values()->all();
+            $board = $this->getJson('/api/trip-orders/board?from=2027-02-08&days=20')->assertOk()->json('trips');
+            $this->assertSame($expected, $ids(collect($board)->filter(fn (array $t) => $hard($t['conflicts']))), "Plantafel: $case");
+            $this->assertSame($expected, $ids($this->getJson('/api/trip-orders?step=umplanen')->assertOk()->json('data')), "Liste: $case");
+            $open = collect($board)->map(fn (array $t) => $this->getJson("/api/trip-orders/{$t['id']}")->assertOk()->json());
+            $this->assertSame($expected, $ids($open->filter(fn (array $o) => $hard($o['warnings']))), "Fahrtauftrag: $case");
+            $this->assertSame($expected, $ids($open->filter(fn (array $o) => $o['next_step']['step'] === 'umplanen')), "Nächster Schritt: $case");
+            // Die Auswahl prüft den ganzen Einsatz, egal welche der beiden Fahrten offen ist
+            foreach ([$this->home, $back] as $trip) {
+                $day = $trip->fresh()->date_from->toDateString();
+                $found = $this->getJson("/api/trip-orders/availability?from=$day&to=$day&except={$trip->id}")->assertOk()->json();
+                $taken = ['vehicles' => $found['vehicles'][$this->bus->id] ?? null, 'drivers' => $found['drivers'][$this->driver->id] ?? null];
+                $this->assertSame($kind === null ? [] : [$kind], array_keys(array_filter($taken)), "Auswahl: $case");
+            }
+        };
+        $same([], 'nichts überschneidet sich');
+
+        foreach (['2027-02-10' => $this->home, '2027-02-15' => $this->home, '2027-02-20' => $back] as $day => $hit) {
+            foreach (['vehicle_id' => 'vehicles', 'driver_id' => 'drivers'] as $field => $kind) {
+                $other = $this->home->fresh()->replicate()->forceFill(['title' => 'Messe', 'journey_id' => null, 'vehicle_id' => Vehicle::factory()->create(['seats' => 50])->id,
+                    'driver_id' => Driver::factory()->create(['license_classes' => ['D']])->id, 'date_from' => $day, 'date_to' => $day, 'starts_at' => "$day 08:00:00", 'ends_at' => "$day 10:00:00"]);
+                $other->forceFill([$field => $field === 'vehicle_id' ? $this->bus->id : $this->driver->id])->save();
+                $same([$hit->id, $other->id], "andere Fahrt am $day, $field", $kind);
+                $other->delete();
+            }
+            $block = $this->bus->blocks()->create(['type' => 'werkstatt', 'start_date' => $day, 'end_date' => $day]);
+            $same([$hit->id], "Werkstatt am $day", 'vehicles');
+            $block->delete();
+            $absence = $this->driver->absences()->create(['type' => 'urlaub', 'start_date' => $day, 'end_date' => $day]);
+            $same([$hit->id], "Urlaub am $day", 'drivers');
+            $absence->delete();
+        }
+        $same([], 'alles wieder frei');
+    }
+
     public function test_plantafel_zeigt_den_wartenden_bus_auch_ohne_die_hinfahrt_im_bild(): void
     {
         $this->wayBack();

@@ -319,6 +319,27 @@ describe('DispatchBoardComponent', () => {
     expect(el.querySelector('.board-panel')!.textContent).toContain('Fahrt a');
   });
 
+  it('führt in der Tagesansicht vom roten Text zum anderen Tag und behält die Fahrt', async () => {
+    const long = trip({ date_from: '2027-05-10', date_to: '2027-05-12', vehicle_id: 'v1', vehicle: 'B-01', conflicts: [{ field: 'vehicle', state: 'busy', day: '2027-05-12' }] });
+    start(board([long]));
+    const answer = (day: string) => {
+      const load = http.expectOne((r) => r.url.endsWith('/board'));
+      expect(load.request.params.get('from')).toBe(day);
+      load.flush(board([long], { from: day, to: day }));
+      fixture.detectChanges();
+    };
+    el.querySelectorAll<HTMLElement>('.board-day')[0].click();
+    await settle();
+    answer('2027-05-10');
+    row(0).querySelector<HTMLElement>('.board-jump')!.click();
+    await settle();
+    answerAvailability();
+    answer('2027-05-12');
+    await settle();
+    http.match((r) => r.url.endsWith('/availability')).forEach((r) => r.flush({ vehicles: {}, drivers: {} }));
+    expect(el.querySelector('.board-panel')).toBeTruthy();
+  });
+
   it('zeigt eine Reise mit mehreren Strecken als einen Eintrag und teilt sie einmal ein', async () => {
     start(board([trip({ id: 'a', title: 'Klassenfahrt', date_to: '2027-05-14', legs: [leg('Hin', '2027-05-11'), leg('Rück', '2027-05-14')] })]));
     expect(el.querySelectorAll('.board-open').length).toBe(1);
