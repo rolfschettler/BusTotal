@@ -82,7 +82,8 @@ describe('Vorgangszeile', () => {
 
   it('führt vom Entwurf über die Disposition zur Rückerfassung', () => {
     expect(nextStep(process({ documents: [doc({ status: 'entwurf' })] }), all, today)).toEqual(jasmine.objectContaining({ text: 'Noch Entwurf: prüfen und festschreiben', label: 'Angebot öffnen' }));
-    expect(nextStep(process({ documents: [doc()] }), all, today)?.label).toBe('Auftrag bestätigen');
+    expect(nextStep(process({ documents: [doc()] }), all, today)).toEqual({ text: 'Wartet auf die Antwort des Kunden', label: 'Angebot öffnen', link: ['/belege', 'd1'] });
+    expect(nextStep(process({ documents: [doc({ contact: { result: 'zugesagt', contacted_on: '2027-03-10', follow_up_on: null } })] }), all, today)?.label).toBe('Auftrag bestätigen');
 
     const confirmed = [doc(), doc({ id: 'ab', type: 'auftragsbestaetigung' })];
     expect(nextStep(process({ documents: confirmed, trip_orders: [order({ missing: ['Uhrzeiten', 'Bus', 'Fahrer'] })] }), all, today))
@@ -101,6 +102,25 @@ describe('Vorgangszeile', () => {
     expect(at(running)?.link).toEqual(['/fahrtauftraege', 't1', 'rueckerfassung']);
     expect(at(running, { plan: false, book: true })?.label).toBe('Fahrt rückerfassen');
     expect(at(running, { plan: false, book: false })).toBeNull();
+  });
+
+  it('sagt dasselbe wie die Fahrtaufträge: umplanen und Fahrer informieren gehen dem Warten vor', () => {
+    const documents = [doc({ type: 'auftragsbestaetigung' })];
+    const at = (step: ProcessTripOrder['step'], rights = all) => nextStep(process({ documents, trip_orders: [order({ status: 'ausgegeben', step }), order({ id: 't2', status: 'ausgegeben', step: 'abwarten' })] }), rights, today);
+    expect(at('umplanen')).toEqual({ text: 'Umplanen: doppelt verplant, abwesend oder gesperrt', label: 'Fahrtauftrag öffnen', link: ['/fahrtauftraege', 't1'] });
+    expect(at('informieren')?.text).toBe('Nach dem Ausgeben geändert: neu drucken und Fahrer informieren');
+    expect(at('umplanen', { plan: false, book: true })?.text).toContain('Beim Fahrer');
+  });
+
+  it('erinnert nach einer Absage an das Geld des Kunden und nennt das Guthaben', () => {
+    const payment = { payable: '317.73', paid: '317.73', open: '0.00', credit: '0.00', state: 'bezahlt' as const, overdue: false, settled_by: null };
+    const cancelled = (over = {}) => process({ state: 'abgesagt', documents: [doc({ id: 'az', type: 'anzahlung', payment: { ...payment, ...over } })] });
+    const next = nextStep(cancelled(), all, today)!;
+    expect([plain(next.text!), next.label, next.link, next.fragment]).toEqual(['Reise abgesagt, 317,73 € zurückzahlen', 'Rückzahlung erfassen', ['/belege', 'az'], 'zahlungen']);
+    expect(nextStep(cancelled({ settled_by: { id: 'r', number: 'RE-9' } }), all, today)).toBeNull();
+    expect(nextStep(cancelled({ paid: '0.00', state: 'offen' }), all, today)).toBeNull();
+    const credit = process({ documents: [doc({ type: 'rechnung', payment: { ...payment, payable: '-357.00', paid: '0.00', credit: '357.00', state: 'guthaben' } })] });
+    expect(plain(nextStep(credit, all, today)!.text!)).toBe('Guthaben: 357,00 € zurückzahlen');
   });
 
   it('bietet nichts an, was das Konto nicht darf, und nichts bei beendeten Vorgängen', () => {
@@ -137,6 +157,16 @@ describe('Vorgangszeile', () => {
     const settled = { payable: '100.00', paid: '40.00', open: '0.00', state: 'erledigt' as const, overdue: false };
     const both = [doc({ type: 'anzahlung', number: 'RE-1', payment: settled }), doc({ id: 'd2', type: 'rechnung', number: 'RE-2', payment: credit })];
     expect(invoiceCell(process({ documents: both })).map((l) => plain(l.text)).slice(-3)).toEqual(['RE-1', 'Anzahlung · 100,00 €', 'verrechnet']);
+  });
+
+  it('führt bei einer stornierten Rechnung mit Geld zuerst zur Rückzahlung', () => {
+    const paid = (amount: string) => process({ kind: 'document', documents: [
+      doc({ id: 'r1', type: 'rechnung', cancelled: true, payment: { payable: '100.00', paid: amount, open: '0.00', state: 'storniert', overdue: false } }),
+      doc({ id: 'g1', type: 'gutschrift' }),
+    ] });
+    const next = nextStep(paid('100.00'), all, today)!;
+    expect([plain(next.text!), next.label, next.link, next.fragment]).toEqual(['Rechnung storniert, 100,00 € zurückzahlen', 'Rückzahlung erfassen', ['/belege', 'r1'], 'zahlungen']);
+    expect(nextStep(paid('0.00'), all, today)).toBeNull();
   });
 
   it('zeigt eine Anzahlung mit Nummer, Betrag und Zahlstand in der Spalte Rechnung', () => {

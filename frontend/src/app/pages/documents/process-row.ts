@@ -176,6 +176,10 @@ export function invoiceCell(p: Process): CellLine[] {
  * Auftragsbestätigung zum Angebot.
  */
 export function nextStep(p: Process, rights: Rights, today: string): NextStep | null {
+  // Geld des Kunden auf einer stornierten Rechnung oder nach einer Absage: Das sieht sonst niemand mehr (Regel im Server: ProcessAttention::refunds)
+  const refund = p.documents.find((d) => Number(d.payment?.paid) > 0
+    && (d.payment!.state === 'storniert' || (p.state === 'abgesagt' && d.type === 'anzahlung' && !d.payment!.settled_by)));
+  if (refund && rights.book) return { text: `${refund.payment!.state === 'storniert' ? `${TYPE_LABELS[refund.type]} storniert` : 'Reise abgesagt'}, ${formatAmount(refund.payment!.paid)} zurückzahlen`, label: 'Rückzahlung erfassen', link: docLink(refund), fragment: 'zahlungen' };
   if (p.state !== 'laufend') return null;
   const docs = p.documents.filter((d) => !d.cancelled && d.type !== 'gutschrift');
   const orders = p.trip_orders.filter((o) => !o.cancelled);
@@ -201,7 +205,7 @@ export function nextStep(p: Process, rights: Rights, today: string): NextStep | 
   if (unsent) return { text: 'Noch nicht an den Kunden verschickt', label: unsent.type === 'rechnung' ? 'Rechnung öffnen' : 'Anzahlungsrechnung öffnen', link: docLink(unsent) };
   const openInvoice = docs.find((d) => d.type === 'rechnung' && d.payment && d.payment.state !== 'bezahlt');
   if (openInvoice && rights.book) {
-    return openInvoice.payment!.state === 'guthaben' ? { ...pay(openInvoice), label: 'Rückzahlung erfassen' } : pay(openInvoice);
+    return openInvoice.payment!.state === 'guthaben' ? { text: `Guthaben: ${formatAmount(openInvoice.payment!.credit)} zurückzahlen`, ...pay(openInvoice), label: 'Rückzahlung erfassen' } : pay(openInvoice);
   }
 
   const confirmed = docs.some((d) => d.type === 'auftragsbestaetigung');
@@ -210,12 +214,17 @@ export function nextStep(p: Process, rights: Rights, today: string): NextStep | 
     const todo = orders.filter((o) => o.status === 'entwurf' && !driven(o, today));
     // Den Auftrag gibt es schon: Die Taste öffnet ihn, der Satz darüber nennt, was darin zu tun ist
     const label = (list: ProcessTripOrder[]) => (list.length === 1 ? 'Fahrtauftrag öffnen' : 'Fahrtaufträge öffnen');
+    // Dieselbe Regel wie in der Liste der Fahrtaufträge: Auch ein ausgegebener Auftrag kann wieder zu tun sein
+    const replan = orders.filter((o) => o.step === 'umplanen');
+    if (replan.length) return { text: 'Umplanen: doppelt verplant, abwesend oder gesperrt', label: label(replan), ...target(replan) };
     if (todo.length) {
       const missing = [...new Set(todo.flatMap((o) => o.missing ?? []))].join(', ');
       return { text: missing ? `Noch einzutragen: ${missing}` : 'Es fehlen noch Angaben', label: label(todo), ...target(todo) };
     }
     const planned = orders.filter((o) => o.status === 'disponiert' && !driven(o, today));
     if (planned.length) return { text: 'Fertig geplant, noch nicht an den Fahrer ausgegeben', label: label(planned), ...target(planned) };
+    const changed = orders.filter((o) => o.step === 'informieren');
+    if (changed.length) return { text: 'Nach dem Ausgeben geändert: neu drucken und Fahrer informieren', label: label(changed), ...target(changed) };
   }
   // Rückerfassen darf auch die Buchhaltung
   const away = confirmed && (rights.plan || rights.book)
@@ -242,7 +251,12 @@ export function nextStep(p: Process, rights: Rights, today: string): NextStep | 
   }
 
   const offer = [...docs].reverse().find((d) => d.type === 'angebot');
-  if (offer && !confirmed && !docs.some((d) => d.type === 'rechnung')) return { label: 'Auftrag bestätigen', link: docLink(offer) };
+  if (offer && !confirmed && !docs.some((d) => d.type === 'rechnung')) {
+    // Bestätigt wird erst, wenn der Kunde zugesagt hat; bis dahin führt die Taste zum Angebot mit den Kontakten
+    return offer.contact?.result === 'zugesagt'
+      ? { text: 'Kunde hat zugesagt', label: 'Auftrag bestätigen', link: docLink(offer) }
+      : { ...(p.attention.follow_up.some((f) => f.kind === 'angebot') ? {} : { text: 'Wartet auf die Antwort des Kunden' }), label: 'Angebot öffnen', link: docLink(offer) };
+  }
 
   if (held) return { text: 'Die Rechnung wartet auf die Rückerfassung', label: 'Rechnung öffnen', link: docLink(held) };
 

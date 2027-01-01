@@ -20,7 +20,7 @@ export interface TripOrderBoarding {
   passengers: string | null;
 }
 
-export type TripStep = 'umplanen' | 'einteilen' | 'ausgeben' | 'erfassen' | 'abrechnen' | 'berechnen' | 'abwarten' | 'zahlung';
+export type TripStep = 'umplanen' | 'einteilen' | 'ausgeben' | 'informieren' | 'erfassen' | 'abrechnen' | 'berechnen' | 'abwarten' | 'zahlung';
 
 /** Was an einem Fahrtauftrag als Nächstes zu tun ist (Regel im Server: TripAttention) */
 export interface TripNextStep {
@@ -169,8 +169,10 @@ export interface TripOrder {
 
 /** Warum ein Bus oder Fahrer im Zeitraum nicht einfach frei ist (immer ein Hinweis, nie eine Sperre). */
 export interface Availability {
-  state: 'busy' | 'absent' | 'blocked' | 'tight' | 'same_day';
+  state: 'busy' | 'absent' | 'blocked' | 'tight' | 'same_day' | 'deadline';
   text: string;
+  /** Abgelaufene Frist (HU, Fahrerkarte …); bei `state` „deadline“ sonst frei */
+  deadline?: string;
 }
 
 /** Nicht genannte Busse und Fahrer sind frei. */
@@ -181,7 +183,7 @@ export interface AvailabilityResult {
 
 export interface BoardConflict {
   field: 'vehicle' | 'driver' | 'driver2';
-  state: Availability['state'];
+  state: Exclude<Availability['state'], 'deadline'>;
   /** Tag, an dem es zusammentrifft */
   day: string;
 }
@@ -355,7 +357,11 @@ export interface BillingGroup {
   customer: { id: string; display_name: string; customer_number: string };
   month: string;
   net: string;
-  trips: { id: string; date: string; time: string | null; title: string; number: string | null; vehicle: string | null; net: string }[];
+  /**
+   * `date`: Abfahrt beim Kunden; `shift`: Tag der Abfahrt am Betriebshof, wenn er ein anderer ist (Nachtschicht).
+   * `extras`: was unterwegs dazukam und mit in die Rechnung kommt (`net` null: Betrag fehlt noch)
+   */
+  trips: { id: string; date: string; shift: string | null; time: string | null; title: string; number: string | null; vehicle: string | null; net: string; extras: { title: string; net: string | null }[] }[];
 }
 
 @Injectable({ providedIn: 'root' })
@@ -436,6 +442,7 @@ export const TRIP_STEPS: { value: TripStep; label: string; planning: boolean; wa
   { value: 'umplanen', label: 'Umplanen: doppelt verplant, abwesend oder gesperrt', planning: true },
   { value: 'einteilen', label: 'Disponieren: Ziel, Termine, Bus oder Fahrer offen', planning: true },
   { value: 'ausgeben', label: 'An Fahrer ausgeben', planning: true },
+  { value: 'informieren', label: 'Geändert: neu drucken und Fahrer informieren', planning: true },
   { value: 'erfassen', label: 'Rückerfassen: Fahrt ist vorbei', planning: false },
   { value: 'abrechnen', label: 'Abrechnen: regelmäßige Fahrt ist vorbei', planning: false },
   { value: 'berechnen', label: 'Rechnung erstellen, festschreiben oder verschicken', planning: false },
@@ -450,6 +457,15 @@ export function tripStepLink(o: Pick<TripOrder, 'id' | 'next_step'>): string[] {
   if (other) return ['/fahrtauftraege', other.id, ...(other.report ? ['rueckerfassung'] : [])];
   if (o.next_step?.document_id) return ['/belege', o.next_step.document_id];
   return o.next_step?.step === 'erfassen' ? ['/fahrtauftraege', o.id, 'rueckerfassung'] : ['/fahrtauftraege', o.id];
+}
+
+/** Zu „Abrechnen“: Kunde und Monat dieser Fahrt, damit die Monatsrechnung gleich darauf steht */
+export function billingQuery(step: string | undefined, customerId: string | null | undefined, date: string | null): { kunde: string; monat: string } | undefined {
+  return step === 'abrechnen' && customerId && date ? { kunde: customerId, monat: date.slice(0, 7) } : undefined;
+}
+
+export function tripStepQuery(o: Pick<TripOrder, 'next_step' | 'customer' | 'date_from'>) {
+  return billingQuery(o.next_step?.step, o.customer?.id, o.date_from);
 }
 
 /** Filter der Liste: die Stände und zusätzlich „Abgesagt“. */

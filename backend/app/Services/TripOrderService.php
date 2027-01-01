@@ -246,7 +246,7 @@ class TripOrderService
     }
 
     /** Die erste Zahl aus einer Personenzahl wie „20“ oder „ca. 20 Pers.“; null, wenn keine Zahl darin steht. */
-    private function passengerCount(?string $text): ?int
+    public function passengerCount(?string $text): ?int
     {
         return $text !== null && preg_match('/\d+/', $text, $m) === 1 ? (int) $m[0] : null;
     }
@@ -564,6 +564,36 @@ class TripOrderService
         }
 
         return $out;
+    }
+
+    /**
+     * Für die Auswahl vor dem Einteilen: Busse und Fahrer, bei denen bis zum Ende der Fahrt eine Frist abläuft. Karte und Fahrzeugeinheit
+     * werden ohnehin alle paar Wochen ausgelesen: Hier zählt nur, was heute schon überfällig ist, sonst stünde der Hinweis bei jedem.
+     *
+     * @return array{vehicles: array<string, string>, drivers: array<string, string>} Hinweis nach ID
+     */
+    public function deadlineNotes(Carbon $end): array
+    {
+        $notes = fn (Collection $all, array $deadlines, array $routine) => $all->mapWithKeys(fn (Vehicle|Driver $m) => [$m->id => implode(' ', [
+            ...$this->deadlineProblems($m, array_diff_key($deadlines, $routine), $end),
+            ...$this->deadlineProblems($m, array_intersect_key($deadlines, $routine), now()),
+        ])])->filter()->all();
+
+        return [
+            'vehicles' => $notes(Vehicle::all()->toBase(), Vehicle::DEADLINES, Vehicle::WARN_DAYS_OVERRIDE),
+            'drivers' => $notes(Driver::all()->toBase(), Driver::DEADLINES, Driver::WARN_DAYS_OVERRIDE),
+        ];
+    }
+
+    /**
+     * Der Auftrag ist neu gedruckt: Der Fahrer bekommt den jetzigen Stand, der Hinweis „geändert“ entfällt. Hat ihn inzwischen jemand
+     * noch einmal geändert, bleibt er stehen.
+     */
+    public function printed(TripOrder $order): void
+    {
+        if ($order->status === TripOrderStatus::Ausgegeben && $order->changed_at !== null) {
+            TripOrder::whereKey($order->id)->where('changed_at', $order->changed_at)->update(['changed_at' => null]);
+        }
     }
 
     /** Große Busse brauchen D oder DE, kleine (bis 16 Fahrgäste) genügt auch D1 oder D1E. */

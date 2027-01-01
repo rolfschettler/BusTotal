@@ -27,6 +27,7 @@ use Illuminate\Support\Facades\DB;
  *    Rückerfassung festgeschrieben), ist die Rückerfassung freiwillig (Entscheidung des Nutzers, 2026-12-29)
  *  - `umplanen`: Bus oder Fahrer doppelt verplant, Fahrer abwesend oder Bus gesperrt
  *  - `ausgeben`: alles geplant, der Fahrer hat den Auftrag noch nicht
+ *  - `informieren`: nach dem Ausgeben geändert, der Fahrer hat noch den alten Stand. Erledigt ist das mit dem neuen Ausdruck (TripOrderPdf-Abruf)
  *  - `abwarten`: Der Auftrag ist beim Fahrer, die Fahrt steht bevor oder läuft
  *  - `berechnen`: rückerfasst, aber die Rechnung fehlt, ist noch Entwurf oder noch nicht verschickt
  *  - `zahlung`: Rechnung festgeschrieben, aber noch nicht vollständig bezahlt
@@ -35,13 +36,16 @@ use Illuminate\Support\Facades\DB;
  */
 class TripAttention
 {
-    public const STEPS = ['umplanen', 'einteilen', 'ausgeben', 'erfassen', 'abrechnen', 'berechnen', 'abwarten', 'zahlung'];
+    public const STEPS = ['umplanen', 'einteilen', 'ausgeben', 'informieren', 'erfassen', 'abrechnen', 'berechnen', 'abwarten', 'zahlung'];
 
     /** Hier wartet man auf den Fahrttag oder den Kunden; die Fahrt wird weiter verfolgt, ist aber nicht „zu tun“ */
     private const WAITING = ['abwarten', 'zahlung'];
 
     /** Schritte der Disposition; die Buchhaltung darf sie nicht ausführen */
-    private const PLANNING = ['umplanen', 'einteilen', 'ausgeben'];
+    private const PLANNING = ['umplanen', 'einteilen', 'ausgeben', 'informieren'];
+
+    /** Der Fahrer hat noch den alten Stand */
+    public const CHANGED = 'Nach dem Ausgeben geändert: neu drucken und Fahrer informieren';
 
     /** Fahrten, die so bald beginnen, sind dringend */
     public const SOON_DAYS = 7;
@@ -127,6 +131,10 @@ class TripAttention
         if ($step === null) {
             return null;
         }
+        // Für die Buchhaltung ist der Auftrag beim Fahrer; informieren muss ihn die Disposition
+        if ($step === 'informieren' && ! in_array($step, self::stepsFor($role), true)) {
+            $step = 'abwarten';
+        }
         // Die Buchhaltung plant nicht und sieht keine Gründe: Sie können Abwesenheiten nennen (Personendaten)
         if (! in_array($step, self::stepsFor($role), true)) {
             return ['step' => $step, 'label' => null, 'text' => 'Noch in der Disposition', 'soon' => false];
@@ -141,14 +149,15 @@ class TripAttention
             'umplanen' => ['Umplanen', collect($this->orders->warnings($order))->first(fn (array $w) => in_array($w['state'] ?? null, ['busy', 'absent', 'blocked'], true))['text'] ?? 'Doppelt verplant, abwesend oder gesperrt'],
             'abwarten' => [null, $this->waiting($order)],
             'ausgeben' => ['An Fahrer ausgeben', $this->hints($order)],
+            'informieren' => ['Fahrtauftrag öffnen', self::CHANGED],
         };
 
-        return ($step === 'abwarten' && ! $order->isRegular() && ! $order->instruction_only ? [
+        return (in_array($step, ['abwarten', 'informieren'], true) && ! $order->isRegular() && ! $order->instruction_only ? [
             // Ab wann die Rückerfassung geht: Jede Seite nennt den Tag, statt die Taste wegzulassen (Regel in TripReportService)
             'report_from' => $order->date_from->toDateString(), 'report_open' => $this->hasBegun($order),
         ] : []) + [
             'step' => $step, 'label' => $label, 'text' => $text,
-            'soon' => $step !== 'abwarten' && $order->date_from !== null && $order->date_from->toDateString() <= $this->today()->addDays(self::SOON_DAYS)->toDateString(),
+            'soon' => $step === 'informieren' || ($step !== 'abwarten' && $order->date_from !== null && $order->date_from->toDateString() <= $this->today()->addDays(self::SOON_DAYS)->toDateString()),
         ];
     }
 
@@ -208,7 +217,7 @@ class TripAttention
         $pay = $this->payments->summary($invoice);
         $due = $invoice->due_date?->format('d.m.Y');
         [$label, $text] = match (true) {
-            $pay['state'] === 'guthaben' => ['Rückzahlung erfassen', "$invoice->number: Guthaben zurückzahlen"],
+            $pay['state'] === 'guthaben' => ['Rückzahlung erfassen', "$invoice->number: ".ProcessAttention::creditText($pay['credit'])],
             $pay['state'] === 'bezahlt' => ['Zahlung prüfen', "$invoice->number: zu viel bezahlt"],
             $pay['overdue'] => ['Zahlung erfassen', "$invoice->number überfällig seit $due"],
             default => ['Zahlung erfassen', "$invoice->number noch nicht bezahlt".($due ? ", fällig am $due" : '')],
@@ -343,6 +352,7 @@ class TripAttention
             when $isClash then 'umplanen'
             when trip_orders.status = 'entwurf' then 'einteilen'
             when trip_orders.status = 'disponiert' then 'ausgeben'
+            when trip_orders.changed_at is not null then 'informieren'
             else 'abwarten'
             end)", [$today, $today, ...$billedBindings, $today, ...$open, $today, ...$clashes]];
     }

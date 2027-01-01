@@ -74,6 +74,7 @@ export interface TripReportOrder {
   date_to: string | null;
   journey_id: string | null;
   customer: string | null;
+  customer_id?: string | null;
   vehicle: string | null;
   external_company: string | null;
   drivers: string[];

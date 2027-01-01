@@ -280,7 +280,7 @@ class DocumentAdvanceTest extends TestCase
         $this->assertSame([], $schluss['deductions']);   // zählt beim Abzug nie
 
         $hint = fn () => $this->as(Role::Buchhaltung)->getJson("/api/documents/{$schluss['id']}")->json('advance_check.refunds');
-        $this->assertSame([['document_id' => $anzahlung['id'], 'number' => $anzahlung['number'], 'amount' => '357.00']], $hint());
+        $this->assertSame([['document_id' => $anzahlung['id'], 'type' => 'anzahlung', 'number' => $anzahlung['number'], 'amount' => '357.00']], $hint());
 
         // Nach der Rückzahlung ist der Hinweis weg; er blockiert das Festschreiben nie
         $this->pay($anzahlung['id'], '357.00', 'rueckzahlung')->assertCreated();

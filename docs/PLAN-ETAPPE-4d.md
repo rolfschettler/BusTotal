@@ -1,6 +1,6 @@
 # Plan Etappe 4d: Sammelrechnung für regelmäßige Fahrten (Werksverkehr)
 
-Stand 2026-12-08, **gebaut**, noch nicht im Browser geprüft; E-Rechnung nicht mit dem KoSIT-Prüftool geprüft.
+Stand 2026-12-08, **gebaut**, am 2027-01-01 im Browser durchgespielt und nachgebessert (siehe `FAHRPLAN.md`); E-Rechnung nicht mit dem KoSIT-Prüftool geprüft.
 Leitlinie des Nutzers: nur der Normalfall, einfach zu bedienen; Sonderfälle löst man von Hand im Entwurf.
 Grundlagen: `fachlich/workflow-reisevorhaben.md` (Abschnitt G), `fachlich/rechnungen-ergebnisse.md` (Frage 15). Keine Steuerberatung.
 

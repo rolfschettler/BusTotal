@@ -33,7 +33,7 @@ class ProcessList
 
     private const CUSTOMER_COLUMNS = ['last_name', 'first_name', 'city', 'postal_code', 'customer_number', 'company_name', 'email'];
 
-    public function __construct(private readonly PaymentService $payments) {}
+    public function __construct(private readonly PaymentService $payments, private readonly TripAttention $trips) {}
 
     /**
      * @param  array{q?: ?string, view?: ?string, from?: ?string, to?: ?string, sort?: ?string, dir?: ?string}  $filter
@@ -45,11 +45,11 @@ class ProcessList
         $q = trim((string) ($filter['q'] ?? ''));
 
         $query = $this->filtered($view, $filter);
-        // „Zu tun“ und „Nachfassen“ sind Ausschnitte der laufenden Vorgänge; die Regel steht in ProcessAttention.
+        // „Zu tun“ und „Nachfassen“ sind Ausschnitte von attentionRows(); die Regel steht in ProcessAttention.
         if (in_array($view, ['zu_tun', 'nachfassen'], true)) {
             $ids = $this->attentionRows($filter)->filter(fn (array $r) => $view === 'zu_tun' ? $r['attention']['todo'] !== [] : $r['attention']['follow_up'] !== [])
                 ->pluck('id')->all();
-            $query = $this->filtered('laufende', $filter);
+            $query = $this->filtered('alle', $filter);
             $ids === [] ? $query->whereRaw('1 = 0') : $query->whereIn('u.id', $ids);
             $view = 'laufende';
         }
@@ -65,7 +65,7 @@ class ProcessList
     }
 
     /**
-     * Alle laufenden Vorgänge, die zu Suche und Zeitraum passen, mit ihrer Zeile samt `attention` (zu tun, nachfassen).
+     * Alle laufenden Vorgänge und die abgesagten Reisen mit Geld des Kunden, die zu Suche und Zeitraum passen, mit ihrer Zeile samt `attention` (zu tun, nachfassen).
      * In Stücken gelesen; für den Filter „Zu tun“ und „Nachfassen“ und die Arbeitsliste der Startseite.
      *
      * @param  array<string, mixed>  $filter
@@ -73,7 +73,8 @@ class ProcessList
      */
     public function attentionRows(array $filter = []): Collection
     {
-        $heads = $this->filtered('laufende', $filter)->select('u.*')->get();
+        $heads = $this->filtered('laufende', $filter)->select('u.*')->get()
+            ->concat($this->filtered('rueckzahlung', $filter)->select('u.*')->get());
 
         return $heads->chunk(100)->flatMap(fn ($chunk) => $this->rows($chunk))->values();
     }
@@ -102,12 +103,13 @@ class ProcessList
             'laufende' => $journeys->running(),
             'abgeschlossen' => $journeys->completed(),
             'abgesagt' => $journeys->cancelled(),
+            'rueckzahlung' => $journeys->refundable(),
             default => null,
         };
         $union = $journeys->toBase();
 
         // Abgesagt wird nur eine Reise; eine Rechnung ohne Reise kommt in dieser Ansicht nicht vor.
-        if ($view !== 'abgesagt') {
+        if (! in_array($view, ['abgesagt', 'rueckzahlung'], true)) {
             $chains = DB::query()->fromSub($this->chainHeads(), 'k')->select('id', 'kind', 'customer_id', 'date_from', 'date_to', 'created_at');
             if ($view === 'laufende' || $view === 'abgeschlossen') {
                 $chains->where('done', $view === 'abgeschlossen' ? 1 : 0);
@@ -161,11 +163,16 @@ class ProcessList
 
     /**
      * Je Rechnung ohne Reise eine Zeile. `done`: wie bei der Reise (Journey::completionRule) vorbei, festgeschrieben und bezahlt.
+     * Eine stornierte Rechnung ist erledigt, sobald kein Geld des Kunden mehr darauf liegt, auch vor dem Ende ihres Zeitraums.
      */
     private function chainHeads(): Builder
     {
         $invoice = "d.type = '".DocumentType::Rechnung->value."' AND d.cancelled_by_id IS NULL";
         $final = "d.status = '".DocumentStatus::Festgeschrieben->value."'";
+
+        $voided = "d.type = '".DocumentType::Rechnung->value."' AND d.cancelled_by_id IS NOT NULL";
+        $paid = "COALESCE((SELECT SUM(CASE WHEN p.kind = 'eingang' THEN p.amount ELSE -p.amount END)
+                    FROM document_payments p WHERE p.document_id = d.id AND p.cancelled_at IS NULL), 0)";
 
         $members = DB::table(DB::raw(self::LOOSE.' as m'))
             ->join('documents as d', 'd.id', '=', 'm.id')
@@ -174,16 +181,17 @@ class ProcessList
                 ROW_NUMBER() OVER (PARTITION BY m.root_id ORDER BY (d.service_date_from IS NULL), (d.cancelled_by_id IS NOT NULL),
                     (d.type = '".DocumentType::Gutschrift->value."'), d.created_at DESC, d.id DESC) as rn,
                 CASE WHEN {$invoice} AND {$final} THEN 1 ELSE 0 END as billed,
-                CASE WHEN {$invoice} AND (NOT ({$final}) OR ROUND(d.payable_total - COALESCE((SELECT SUM(CASE WHEN p.kind = 'eingang' THEN p.amount ELSE -p.amount END)
-                    FROM document_payments p WHERE p.document_id = d.id AND p.cancelled_at IS NULL), 0), 2) <> 0) THEN 1 ELSE 0 END as unpaid");
+                CASE WHEN {$invoice} AND (NOT ({$final}) OR ROUND(d.payable_total - {$paid}, 2) <> 0) THEN 1
+                    WHEN {$voided} AND ROUND({$paid}, 2) <> 0 THEN 1 ELSE 0 END as unpaid,
+                CASE WHEN {$voided} THEN 1 ELSE 0 END as voided");
 
         return DB::query()->fromSub($members, 'x')->groupBy('root_id')->selectRaw(
             "root_id as id, 'document' as kind, MAX(root_customer) as customer_id,
              MAX(CASE WHEN rn = 1 THEN service_date_from END) as date_from,
              MAX(CASE WHEN rn = 1 THEN COALESCE(service_date_to, service_date_from) END) as date_to,
              MIN(created_at) as created_at,
-             CASE WHEN MAX(CASE WHEN rn = 1 THEN COALESCE(service_date_to, service_date_from) END) < ?
-                   AND SUM(billed) > 0 AND SUM(unpaid) = 0 THEN 1 ELSE 0 END as done",
+             CASE WHEN SUM(unpaid) = 0 AND (SUM(voided) > 0
+                   OR (SUM(billed) > 0 AND MAX(CASE WHEN rn = 1 THEN COALESCE(service_date_to, service_date_from) END) < ?)) THEN 1 ELSE 0 END as done",
             [$this->today()],
         );
     }
@@ -233,7 +241,8 @@ class ProcessList
             ->orderBy('contacted_on')->orderBy('created_at')->orderBy('id')->get()->keyBy('document_id');
         $byProcess = $documents->groupBy(fn (Document $d) => $d->journey_id ?? $members[$d->id]);
 
-        $orders = TripOrder::with(['vehicle', 'driver', 'driver2', 'legs'])->notVoided()->whereIn('journey_id', $journeyIds)
+        $orders = TripOrder::query()->select('trip_orders.*')->tap(fn ($q) => $this->trips->select($q))
+            ->with(['vehicle', 'driver', 'driver2', 'legs'])->notVoided()->whereIn('journey_id', $journeyIds)
             ->orderBy('date_from')->orderBy('bus_no')->orderBy('number')->get()->groupBy('journey_id');
 
         $customers = Customer::withTrashed()->whereIn('id', $heads->pluck('customer_id')->filter())
@@ -280,6 +289,8 @@ class ProcessList
                 ])->values()->all(),
                 'trip_orders' => $orders->get($head->id, collect())->map(fn (TripOrder $o) => [
                     'id' => $o->id, 'number' => $o->number, 'status' => $o->status->value, 'cancelled' => $o->isCancelled(),
+                    // Derselbe Schritt wie in der Liste der Fahrtaufträge, ohne Grund (kann eine Abwesenheit nennen)
+                    'step' => $o->step,
                     'date_from' => $o->date_from?->toDateString(), 'date_to' => $o->date_to?->toDateString(),
                     'vehicle' => $o->vehicle?->display_name, 'external_company' => $o->external_company,
                     'drivers' => array_values(array_filter([$o->driver?->display_name, $o->driver2?->display_name])),

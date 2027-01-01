@@ -1,6 +1,7 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { NameParts } from '../shared/customer-name.component';
+import { TripStep } from './trip-order.service';
 import { DocumentTypeValue, PaymentSummary } from './document.service';
 
 export type ProcessView = 'laufende' | 'zu_tun' | 'nachfassen' | 'abgeschlossen' | 'abgesagt' | 'alle';
@@ -37,6 +38,8 @@ export interface ProcessTripOrder {
   number: string | null;
   status: 'entwurf' | 'disponiert' | 'ausgegeben' | 'erledigt';
   cancelled: boolean;
+  /** Nächster Schritt wie in der Liste der Fahrtaufträge (Regel im Server: TripAttention) */
+  step?: TripStep | null;
   date_from: string | null;
   date_to: string | null;
   vehicle: string | null;

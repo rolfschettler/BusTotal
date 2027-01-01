@@ -37,9 +37,9 @@ Arbeiten Sie die Liste von oben nach unten ab. Ist ein Punkt erledigt, verschwin
 
 - **Oben:** alles zu Reisen und Fahrten des gewählten Zeitraums, der nächste Termin zuerst. Rechts oben wählen Sie **1 Woche**, **1 Monat** oder **3 Monate**. Die Liste beginnt immer mit einer Woche. Ist alles geplant, steht dort „Beim Fahrer“ und ab wann Sie die Fahrt rückerfassen können. Ab dem ersten Fahrttag führt die Taste **Rückerfassen** direkt dorthin.
 - **Darunter:** was liegen geblieben ist, unabhängig vom Zeitraum, das Älteste zuerst. Zum Beispiel geplante Reisen ohne Angebot (auch wenn sie erst in vielen Monaten stattfinden), Fahrten ohne Rückerfassung, fehlende Rechnungen, Entwürfe, Angebote ohne Antwort und überfällige Zahlungen. Fahrten ohne Datum stehen am Ende.
-- **Spätere Fahrten** stehen nicht in der Liste, unten steht nur ihre Anzahl. Sie erscheinen von selbst, wenn ihr Termin näher rückt.
+- **Spätere Fahrten** stehen nicht in der Liste, unten steht nur ihre Anzahl. Sind Fahrten darunter, die **umzuplanen** sind (doppelt verplant, abwesend oder gesperrt), steht das rot daneben, mit dem Weg dorthin. Sie erscheinen von selbst, wenn ihr Termin näher rückt.
 - **Ganz unten:** gestellte Rechnungen, die noch nicht fällig sind. 3 Tage vor der Fälligkeit rücken sie nach oben.
-- **Nichts geht verloren:** Eine Reise steht von der Planung bis zur bezahlten Rechnung in der Liste. Ist gerade nichts zu tun und der Termin liegt nach dem gewählten Zeitraum, wird sie unten mitgezählt. Jede Fahrt bis zur Bezahlung finden Sie unter [Fahrtaufträge](/hilfe/fahrten#fahrten-zu-tun).
+- **Nichts geht verloren:** Eine Reise steht von der Planung bis zur bezahlten Rechnung in der Liste. Bekommt der Kunde nach einer Absage oder einem Storno Geld zurück, steht der Betrag da, bis Sie die Rückzahlung erfasst haben. Ist gerade nichts zu tun und der Termin liegt nach dem gewählten Zeitraum, wird sie unten mitgezählt. Jede Fahrt bis zur Bezahlung finden Sie unter [Fahrtaufträge](/hilfe/fahrten#fahrten-zu-tun).
 
 ## So entstehen die Belege {#belegkette}
 

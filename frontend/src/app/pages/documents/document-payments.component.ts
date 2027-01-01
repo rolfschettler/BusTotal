@@ -103,9 +103,14 @@ export class DocumentPaymentsComponent implements OnInit {
 
   // ---------- Formular ----------
 
+  /** Was der Kunde zurückbekommt: sein Guthaben, oder was er auf einen stornierten Beleg bezahlt hat. */
+  owed(s: PaymentSummary): number {
+    return s.state === 'guthaben' ? Number(s.credit) : s.state === 'storniert' ? Math.max(0, Number(s.paid)) : 0;
+  }
+
   /** Ist noch etwas zu buchen (Geld erwartet oder zurückzuzahlen)? */
   due(s: PaymentSummary): boolean {
-    return s.state === 'offen' || s.state === 'teilweise' || s.state === 'guthaben';
+    return s.state === 'offen' || s.state === 'teilweise' || this.owed(s) > 0;
   }
 
   /** Was sich noch buchen lässt (gleiche Regel wie PaymentService::record): Eingang, solange etwas offen ist, Rückzahlung, solange Geld da ist. */

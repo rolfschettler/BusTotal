@@ -11,7 +11,7 @@ import { useFormPage } from '../../core/form-page';
 import { fieldErrors, httpErrorText } from '../../core/http-error';
 import { DocumentService } from '../../core/document.service';
 import { ReportBorder, ReportCost, ReportExtra, ReportInput, ReportTime, TripReportData, TripReportService } from '../../core/trip-report.service';
-import { statusBadge, tripStepLink } from '../../core/trip-order.service';
+import { billingQuery, statusBadge, tripStepLink } from '../../core/trip-order.service';
 import { HelpLinkComponent } from '../../help/help-link.component';
 import { TripOrderStepsComponent } from './trip-order-steps.component';
 import { NextAction, nextStepAction, reportAction } from './trip-order-steps';
@@ -355,7 +355,7 @@ export class TripReportComponent implements OnInit {
     else if (kind === 'open') {
       const o = this.data()!.order;
       if (o.next_step?.create_from) return this.createInvoice(o.next_step.create_from);
-      void this.router.navigate(tripStepLink(o), { fragment: o.next_step?.step === 'zahlung' ? 'zahlungen' : undefined });
+      void this.router.navigate(tripStepLink(o), { queryParams: billingQuery(o.next_step?.step, o.customer_id, o.date_from), fragment: o.next_step?.step === 'zahlung' ? 'zahlungen' : undefined });
     }
     else this.showMissing(); // springt zum ersten roten Feld (appFormErrors)
   }

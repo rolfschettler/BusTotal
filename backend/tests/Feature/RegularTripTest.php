@@ -7,8 +7,10 @@ use App\Enums\TripOrderStatus;
 use App\Models\CompanySetting;
 use App\Models\Customer;
 use App\Models\Document;
+use App\Models\Driver;
 use App\Models\TripOrder;
 use App\Models\User;
+use App\Models\Vehicle;
 use App\Services\DocumentPdf;
 use App\Services\EInvoiceService;
 use Database\Seeders\SettingsSeeder;
@@ -192,6 +194,126 @@ class RegularTripTest extends TestCase
         $this->finalize($invoice)->assertUnprocessable()->assertJsonFragment(['document' => [
             'Der Kunde passt nicht zu den Fahrten dieser Rechnung. Bitte den Entwurf löschen und die Monatsrechnung neu erstellen.',
         ]]);
+    }
+
+    /** Rückerfasst mit 85 € Wartezeit und 12 € Parken zum Weiterberechnen (brutto), dazu Parken auf eigene Kosten. */
+    private function report(TripOrder $order, string $payment = 'rechnung'): void
+    {
+        $order->forceFill(['status' => TripOrderStatus::Disponiert, 'vehicle_id' => Vehicle::factory()->create()->id, 'driver_id' => Driver::factory()->create()->id])->save();
+        $legs = $this->as(Role::Disponent)->getJson("/api/trip-orders/{$order->id}/report")->assertOk()->json('report.legs');
+        $legs[0]['times'][0]['km'] = 1000;
+        $legs[0]['times'][count($legs[0]['times']) - 1]['km'] = 1040;
+        $this->putJson("/api/trip-orders/{$order->id}/report", [
+            'legs' => $legs, 'borders' => [],
+            'extras' => [['title' => 'Wartezeit', 'amount' => '85.00', 'payment' => $payment, 'tax_rate' => 19]],
+            'costs' => [
+                ['category' => 'parken', 'amount' => '12.00', 'paid_by' => 'fahrer', 'charge_customer' => true, 'travel_service' => false],
+                ['category' => 'parken', 'amount' => '5.00', 'paid_by' => 'fahrer', 'charge_customer' => false, 'travel_service' => false],
+            ],
+        ])->assertOk();
+        $this->postJson("/api/trip-orders/{$order->id}/report/complete")->assertOk();
+    }
+
+    public function test_zusatzleistung_und_weiterberechnete_kosten_stehen_von_selbst_in_der_monatsrechnung(): void
+    {
+        $this->series();
+        $this->report(TripOrder::orderBy('date_from')->firstOrFail());
+
+        // Schon vor dem Erstellen zu sehen und in der Summe: 540,00 + 71,43 + 10,08
+        $group = $this->openGroups()[0];
+        $this->assertSame([['title' => 'Wartezeit', 'net' => '71.43'], ['title' => 'Parken', 'net' => '10.08']], $group['trips'][0]['extras']);
+        $this->assertSame([], $group['trips'][1]['extras']);
+        $this->assertSame('621.51', $group['net']);
+
+        $invoice = $this->monthInvoice();
+        $this->assertSame(['Werksfahrt Frühschicht', 'Wartezeit', 'Parken'], $invoice->lines->pluck('title')->all());
+        $this->assertStringContainsString('04.05.2020', $invoice->lines[1]->description);
+        $this->assertSame('621.51', (string) $invoice->net_total);
+
+        // Die beiden anderen Fahrten sind nicht rückerfasst: Das hält die Monatsrechnung nicht auf
+        $this->as(Role::Buchhaltung)->getJson("/api/documents/{$invoice->id}")->assertJsonPath('trip_check.open_orders', [])->assertJsonPath('trip_check.suggestions', []);
+        $this->finalize($invoice)->assertOk();
+
+        // Nach dem Storno kommt alles wieder mit
+        $this->as(Role::Buchhaltung)->postJson("/api/documents/{$invoice->id}/cancel")->assertSuccessful();
+        $this->assertSame('621.51', (string) $this->monthInvoice()->net_total);
+    }
+
+    public function test_rueckerfassung_nach_dem_entwurf_ergaenzt_ihn_und_geloeschtes_faellt_beim_festschreiben_auf(): void
+    {
+        $this->series();
+        $invoice = $this->monthInvoice();
+        $this->report(TripOrder::orderBy('date_from')->firstOrFail(), 'bar');
+
+        $invoice = $invoice->fresh('lines');
+        $this->assertSame(['Werksfahrt Frühschicht', 'Wartezeit', 'Parken'], $invoice->lines->pluck('title')->all());
+        $this->assertSame('85.00', (string) $invoice->cash_paid);
+
+        $invoice->lines->last()->delete();
+        $this->assertStringContainsString('Parken', $this->finalize($invoice)->assertUnprocessable()->json('errors.document.0'));
+        $this->as(Role::Buchhaltung)->postJson("/api/documents/{$invoice->id}/finalize", ['without_trip_values' => true])->assertOk()->assertJsonPath('payment.paid', '85.00');
+    }
+
+    public function test_nachtschicht_zeigt_den_tag_der_abfahrt_beim_kunden_und_bleibt_im_monat_der_schicht(): void
+    {
+        $this->series(['title' => 'Nachtschicht', 'dates' => ['2020-05-31'], 'depot_time' => '23:30', 'time' => '00:10', 'return_time' => '01:15'])->assertCreated();
+
+        $group = $this->openGroups()[0];
+        $this->assertSame('2020-05', $group['month']);
+        $this->assertSame(['2020-06-01', '2020-05-31', '00:10'], [$group['trips'][0]['date'], $group['trips'][0]['shift'], $group['trips'][0]['time']]);
+
+        $invoice = $this->monthInvoice();
+        $html = app(DocumentPdf::class)->html($invoice);
+        $this->assertStringContainsString('01.06.2020', $html);
+        $this->assertStringContainsString('Schicht vom 31.05.2020', $html);
+        $this->assertSame('2020-05-31', $invoice->service_date_to->toDateString());
+    }
+
+    public function test_gleiche_fahrten_mit_zwei_preisen_stehen_untereinander(): void
+    {
+        $this->series(['dates' => ['2020-05-04']]);
+        $this->series(['title' => 'Spätschicht', 'dates' => ['2020-05-04'], 'depot_time' => '13:00', 'time' => '13:30', 'return_time' => '15:00']);
+        $this->series(['dates' => ['2020-05-05'], 'unit_price' => '190']);
+
+        $this->assertSame([['Werksfahrt Frühschicht', '180.00'], ['Werksfahrt Frühschicht', '190.00'], ['Spätschicht', '180.00']],
+            $this->monthInvoice()->lines->map(fn ($l) => [$l->title, number_format((float) $l->unit_price, 2, '.', '')])->all());
+    }
+
+    public function test_hinweis_zum_steuersatz_entfaellt_nach_dem_festschreiben(): void
+    {
+        $this->series(['trip_kind' => 'schule']);
+        $invoice = $this->monthInvoice();
+        $this->assertCount(1, $this->as(Role::Buchhaltung)->getJson("/api/documents/{$invoice->id}")->json('warnings'));
+        $this->finalize($invoice)->assertOk()->assertJsonPath('warnings', []);
+    }
+
+    public function test_storno_einer_bezahlten_rechnung_bleibt_bis_zur_rueckzahlung_zu_tun(): void
+    {
+        $this->series();
+        $invoice = $this->monthInvoice();
+        $this->finalize($invoice)->assertOk();
+        $pay = fn (string $kind) => $this->as(Role::Buchhaltung)->postJson("/api/documents/{$invoice->id}/payments",
+            ['paid_on' => now()->toDateString(), 'amount' => '642.60', 'method' => 'ueberweisung', 'kind' => $kind])->assertSuccessful();
+        $pay('eingang');
+        $this->as(Role::Buchhaltung)->postJson("/api/documents/{$invoice->id}/cancel")->assertSuccessful();
+
+        $row = fn (Role $role) => collect($this->as($role)->getJson('/api/worklist')->assertOk()->json('data'))->where('kind', 'document')->values()->all();
+        $this->assertCount(1, $row(Role::Buchhaltung));
+        $this->assertSame([$invoice->id, 'zahlung', 'Rechnung storniert: 642,60 € zurückzahlen', 'Rückzahlung erfassen'],
+            array_values(array_intersect_key($row(Role::Buchhaltung)[0], array_flip(['id', 'text', 'action', 'step']))));
+        $this->assertSame('Rechnung öffnen', $row(Role::Disponent)[0]['action']);
+        $this->assertSame(['Rechnung storniert: 642,60 € zurückzahlen'], $this->getJson('/api/processes?view=zu_tun')->json('data.0.attention.todo'));
+
+        $pay('rueckzahlung');
+        $this->assertSame([], $row(Role::Buchhaltung));
+        $this->assertSame('abgeschlossen', $this->getJson('/api/processes?view=alle')->json('data.0.state'));
+    }
+
+    public function test_arbeitsliste_nennt_den_kunden_zum_abrechnen(): void
+    {
+        $this->series();
+        $row = collect($this->as(Role::Buchhaltung)->getJson('/api/worklist')->json('data'))->firstWhere('step', 'abrechnen');
+        $this->assertSame([$this->customer->id, '2020-05-04'], [$row['customer_id'], $row['date_from']]);
     }
 
     public function test_einvoice_carries_the_list_as_attachment(): void

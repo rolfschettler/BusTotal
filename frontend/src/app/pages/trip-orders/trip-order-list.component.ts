@@ -3,11 +3,12 @@ import { DatePipe } from '@angular/common';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { tap } from 'rxjs';
 import { AuthService } from '../../core/auth.service';
 import { httpErrorText } from '../../core/http-error';
 import { ListMemory } from '../../core/list-memory.service';
 import { PrintPreviewService } from '../../core/print-preview.service';
-import { TRIP_ORDER_STATUS, TRIP_STEPS, TripOrder, TripOrderService, TripStep, statusBadge, tripStepLink } from '../../core/trip-order.service';
+import { TRIP_ORDER_STATUS, TRIP_STEPS, TripOrder, TripOrderService, TripStep, statusBadge, tripStepLink, tripStepQuery } from '../../core/trip-order.service';
 import { CustomerNameComponent } from '../../shared/customer-name.component';
 import { HighlightComponent } from '../../shared/highlight.component';
 import { RevealCurrentDirective } from '../../shared/reveal-current.directive';
@@ -59,12 +60,15 @@ export class TripOrderListComponent implements OnInit {
   loaded = signal(false);
   loading = signal(false);
   error = signal<string | null>(null);
+  /** Nach „Regelmäßige Fahrten anlegen“: was dabei entstanden ist */
+  message = signal<string | null>(history.state?.seriesMessage ?? null);
   /** Der Suchbegriff, zu dem die angezeigte Liste gehört (Grundlage der Markierung) */
   shownQuery = signal('');
 
   readonly statuses = TRIP_ORDER_STATUS;
   readonly badge = statusBadge;
   readonly stepLink = tripStepLink;
+  readonly stepQuery = tripStepQuery;
   /** Planen darf die Buchhaltung nicht, ihr Filter zeigt nur ihre Schritte */
   steps = computed(() => TRIP_STEPS.filter((s) => (!s.planning || this.canCreate()) && (!s.waiting || this.view() === 'running')));
 
@@ -73,13 +77,16 @@ export class TripOrderListComponent implements OnInit {
 
   ngOnInit() {
     const journey = this.route.snapshot.queryParamMap.get('journey_id') ?? '';
-    const saved = this.memory.params<ListParams>(KEY);
+    // Die Startseite zeigt gleich die Fahrten eines Schritts, zum Beispiel alle umzuplanenden
+    const step = this.route.snapshot.queryParamMap.get('step');
+    const wanted = TRIP_STEPS.find((s) => s.value === step)?.value;
+    const saved = journey || wanted ? undefined : this.memory.params<ListParams>(KEY);
     this.journeyId.set(journey);
     // Ein Link von einer Reise zeigt deren Aufträge von vorn, nicht den gemerkten Stand der Liste.
     this.q = journey ? '' : (saved?.q ?? '');
     this.status = journey ? '' : (saved?.status ?? '');
     this.view.set(journey ? 'all' : (saved?.view ?? 'running'));
-    this.step = journey ? '' : (saved?.step ?? '');
+    this.step = journey ? '' : (wanted ?? saved?.step ?? '');
     this.page.set(journey ? 1 : (saved?.page ?? 1));
     this.load();
   }
@@ -100,7 +107,8 @@ export class TripOrderListComponent implements OnInit {
   open(id: string) {
     const row = this.rows().find((o) => o.id === id);
     // Eine zusammengefasste Zeile öffnet die gemeinsame Rechnung, dort stehen alle Fahrten
-    void this.router.navigate(row?.group ? tripStepLink(row) : ['/fahrtauftraege', id]);
+    if (row?.group) void this.router.navigate(tripStepLink(row), { queryParams: tripStepQuery(row) });
+    else void this.router.navigate(['/fahrtauftraege', id]);
   }
 
   /** Enter in der Suche, bevor die Verzögerung abgelaufen ist: sofort suchen. */
@@ -144,7 +152,8 @@ export class TripOrderListComponent implements OnInit {
     this.printPreview.open({
       title: `Fahrtauftrag ${o.number ?? o.title}`,
       filename: `${o.number ?? 'Fahrtauftrag-Entwurf'}.pdf`,
-      load: () => this.api.pdf(o.id),
+      // Mit dem neuen Ausdruck gilt „geändert“ im Server als erledigt
+      load: () => this.api.pdf(o.id).pipe(tap(() => o.next_step?.step === 'informieren' && this.load())),
     });
   }
 

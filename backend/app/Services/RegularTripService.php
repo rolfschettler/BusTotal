@@ -28,7 +28,7 @@ class RegularTripService
 
     private const TIMEZONE = 'Europe/Berlin';
 
-    public function __construct(private readonly TripOrderBuilder $builder) {}
+    public function __construct(private readonly TripOrderBuilder $builder, private readonly TripBillingService $billing) {}
 
     /**
      * Je Termin ein Fahrtauftrag. Einen Termin, den es für diesen Kunden mit gleicher Bezeichnung und Abfahrt schon gibt, legt
@@ -127,22 +127,28 @@ class RegularTripService
      */
     public function groups(): array
     {
-        return $this->open()->with(['customer', 'vehicle', 'legs'])->orderBy('date_from')->orderBy('starts_at')->get()
+        $pricing = PricingSetting::current();
+
+        return $this->open()->with(['customer', 'vehicle', 'legs', 'extras', 'costs'])->orderBy('date_from')->orderBy('starts_at')->get()
             ->groupBy(fn (TripOrder $o) => $o->customer_id.'|'.$o->date_from->format('Y-m'))
             ->map(fn (Collection $orders) => [
                 'customer' => $orders->first()->customer->only([
                     'id', 'customer_number', 'display_name', 'company_name', 'first_name', 'last_name', 'postal_code', 'city',
                 ]),
                 'month' => $orders->first()->date_from->format('Y-m'),
-                'net' => $this->money($orders->sum(fn (TripOrder $o) => $this->cents($o))),
-                'trips' => $orders->map(fn (TripOrder $o) => ['id' => $o->id] + $this->row($o))->values()->all(),
+                'trips' => $orders->map(fn (TripOrder $o) => ['id' => $o->id] + $this->row($o) + [
+                    // Kommt mit in die Rechnung; `net` null: Der Betrag fehlt noch
+                    'extras' => array_map(fn (array $i) => ['title' => $i['title'], 'net' => $i['net']], $this->billing->underway($o, $pricing)[0]),
+                ])->values()->all(),
             ])
+            ->map(fn (array $g) => $g + ['net' => $this->money(collect($g['trips'])
+                ->sum(fn (array $t) => $this->cents($t['net']) + collect($t['extras'])->sum(fn (array $e) => $this->cents($e['net']))))])
             ->sortBy(fn (array $g) => $g['month'].'|'.$g['customer']['display_name'])->values()->all();
     }
 
     /**
-     * Die Monatsrechnung als Entwurf: je Bezeichnung, Preis und Fahrtart eine Position. Die gewählten Fahrten gehören ab jetzt zu
-     * diesem Entwurf.
+     * Die Monatsrechnung als Entwurf: je Bezeichnung, Preis und Fahrtart eine Position, danach Zusatzleistungen und
+     * weiterberechnete Kosten aus der Rückerfassung. Die gewählten Fahrten gehören ab jetzt zu diesem Entwurf.
      *
      * @param  list<string>  $ids
      */
@@ -158,7 +164,9 @@ class RegularTripService
             }
 
             $pricing = PricingSetting::current();
-            $lines = $orders->groupBy(fn (TripOrder $o) => implode('|', [$o->title, $o->unit_price, $o->trip_kind?->value]))
+            // Gleiche Bezeichnung steht untereinander, auch wenn sich der Preis im Monat geändert hat
+            $lines = $orders->groupBy('title')
+                ->flatMap(fn (Collection $same) => $same->groupBy(fn (TripOrder $o) => $o->unit_price.'|'.$o->trip_kind?->value)->values())
                 ->map(function (Collection $group) use ($pricing) {
                     $first = $group->first();
 
@@ -182,7 +190,7 @@ class RegularTripService
                 $order->forceFill(['billing_document_id' => $document->id])->save();
             }
 
-            return $document;
+            return app(DocumentService::class)->takeMonthValues($document);
         });
     }
 
@@ -240,11 +248,20 @@ class RegularTripService
         }
     }
 
-    /** @return array{date: string, time: ?string, title: string, number: ?string, vehicle: ?string, net: string} */
+    /**
+     * `date` und `time`: Abfahrt beim Kunden. `shift`: Tag der Abfahrt am Betriebshof, wenn er ein anderer ist (Nachtschicht);
+     * nach ihm richtet sich der Monat der Abrechnung.
+     *
+     * @return array{date: string, shift: ?string, time: ?string, title: string, number: ?string, vehicle: ?string, net: string}
+     */
     private function row(TripOrder $order): array
     {
+        $date = $order->serviceDate()->toDateString();
+        $shift = $order->date_from->toDateString();
+
         return [
-            'date' => $order->date_from->toDateString(),
+            'date' => $date,
+            'shift' => $date === $shift ? null : $shift,
             'time' => ($order->legs->first()?->departure_at ?? $order->starts_at)?->copy()->timezone(self::TIMEZONE)->format('H:i'),
             'title' => $order->title,
             'number' => $order->number,
@@ -253,9 +270,9 @@ class RegularTripService
         ];
     }
 
-    private function cents(TripOrder $order): int
+    private function cents(?string $amount): int
     {
-        return (int) round((float) $order->unit_price * 100);
+        return (int) round((float) $amount * 100);
     }
 
     private function money(int $cents): string

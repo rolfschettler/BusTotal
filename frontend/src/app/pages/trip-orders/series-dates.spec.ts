@@ -1,4 +1,13 @@
-import { seriesDates } from './series-dates';
+import { seriesDates, seriesMessage } from './series-dates';
+
+describe('seriesMessage', () => {
+  it('sagt, was entstanden ist und was es schon gab', () => {
+    expect(seriesMessage(21, 0)).toBe('21 Fahrten angelegt.');
+    expect(seriesMessage(1, 1)).toBe('1 Fahrt angelegt. Ein Termin gab es schon.');
+    expect(seriesMessage(20, 3)).toBe('20 Fahrten angelegt. 3 Termine gab es schon.');
+    expect(seriesMessage(0, 21)).toBe('Keine neue Fahrt: Alle 21 Termine gab es schon.');
+  });
+});
 
 describe('seriesDates', () => {
   it('nimmt nur die gewählten Wochentage', () => {

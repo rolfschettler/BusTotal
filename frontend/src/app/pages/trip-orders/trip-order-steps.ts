@@ -107,7 +107,7 @@ export function nextStepAction(o: ActionOrder, state: { dirty: boolean; readOnly
       ? { kind: 'wait', text: 'Die Fahrt ist vorbei und die Rechnung bezahlt. Es ist nichts mehr zu tun. Die Rückerfassung können Sie freiwillig nachtragen.' }
       : null;
   }
-  if (n.step === 'abwarten') {
+  if (n.step === 'abwarten' || n.step === 'informieren') {
     const changed = 'Der Auftrag wurde nach dem Ausgeben geändert. Drucken Sie ihn oben rechts neu und informieren Sie den Fahrer.';
     if (n.report_open && !o.changed_at) {
       return { kind: 'report', label: 'Rückerfassen', icon: 'bi-clipboard-check', hint: 'Öffnet das Erfassungsblatt zum Eintragen',

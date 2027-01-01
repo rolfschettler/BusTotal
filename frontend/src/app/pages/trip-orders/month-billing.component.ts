@@ -2,7 +2,7 @@ import { CurrencyPipe, DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { BackNavigation } from '../../core/back-navigation.service';
 import { httpErrorText } from '../../core/http-error';
 import { BillingGroup, TripOrderService } from '../../core/trip-order.service';
@@ -18,6 +18,7 @@ import { HelpLinkComponent } from '../../help/help-link.component';
 export class MonthBillingComponent implements OnInit {
   private api = inject(TripOrderService);
   private router = inject(Router);
+  private route = inject(ActivatedRoute);
   private backNav = inject(BackNavigation);
 
   groups = signal<BillingGroup[]>([]);
@@ -29,7 +30,7 @@ export class MonthBillingComponent implements OnInit {
 
   group = computed(() => this.groups().find((g) => this.key(g) === this.selected()) ?? null);
   chosen = computed(() => (this.group()?.trips ?? []).filter((t) => !this.skipped().has(t.id)));
-  sum = computed(() => this.chosen().reduce((cents, t) => cents + Math.round(Number(t.net) * 100), 0) / 100);
+  sum = computed(() => this.chosen().flatMap((t) => [t.net, ...t.extras.map((e) => e.net)]).reduce((cents, net) => cents + Math.round(Number(net) * 100), 0) / 100);
 
   ngOnInit() {
     this.load();
@@ -77,7 +78,10 @@ export class MonthBillingComponent implements OnInit {
     this.api.billingGroups().subscribe({
       next: (groups) => {
         this.groups.set(groups);
-        this.selected.set(groups.length ? this.key(groups[0]) : '');
+        // Von einer Fahrt aus: ihr Kunde und ihr Monat. Sonst der älteste Monat
+        const query = this.route.snapshot.queryParamMap;
+        const wanted = groups.find((g) => this.key(g) === `${query.get('kunde')}|${query.get('monat')}`) ?? groups[0];
+        this.selected.set(wanted ? this.key(wanted) : '');
         this.loading.set(false);
       },
       error: (e: HttpErrorResponse) => {

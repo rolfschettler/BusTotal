@@ -20,7 +20,7 @@
                 <td style="border-bottom: 0.3pt solid #bbb; padding: 1mm 1.5mm">{{ $i + 1 }}</td>
                 <td style="border-bottom: 0.3pt solid #bbb; padding: 1mm 1.5mm">{{ \Illuminate\Support\Carbon::parse($row['date'])->format('d.m.Y') }}</td>
                 <td style="border-bottom: 0.3pt solid #bbb; padding: 1mm 1.5mm">{{ $row['time'] }}</td>
-                <td style="border-bottom: 0.3pt solid #bbb; padding: 1mm 1.5mm">{{ $row['title'] }}@if ($row['number']) <span style="color: #555">({{ $row['number'] }})</span>@endif</td>
+                <td style="border-bottom: 0.3pt solid #bbb; padding: 1mm 1.5mm">{{ $row['title'] }}@if ($row['number']) <span style="color: #555">({{ $row['number'] }})</span>@endif @if ($row['shift'] ?? null)<br><span style="color: #555">Schicht vom {{ \Illuminate\Support\Carbon::parse($row['shift'])->format('d.m.Y') }}</span>@endif</td>
                 <td style="border-bottom: 0.3pt solid #bbb; padding: 1mm 1.5mm">{{ $row['vehicle'] ?? '–' }}</td>
                 <td style="border-bottom: 0.3pt solid #bbb; padding: 1mm 1.5mm; text-align: right">{{ number_format((float) $row['net'], 2, ',', '.') }} €</td>
             </tr>

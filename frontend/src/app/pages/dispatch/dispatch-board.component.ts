@@ -11,7 +11,7 @@ import { ListMemory } from '../../core/list-memory.service';
 import { AvailabilityResult, Board, BoardResource, BoardTrip, TripOrderService } from '../../core/trip-order.service';
 import { HelpLinkComponent } from '../../help/help-link.component';
 import { issuedChange } from '../trip-orders/trip-order-steps';
-import { Choice } from '../trip-orders/assignment-choices';
+import { Choice, STATE_WORD } from '../trip-orders/assignment-choices';
 import { FormErrorsDirective } from '../../shared/form-errors.directive';
 import { MomentFieldComponent, isCompleteMoment, momentParts } from '../../shared/moment-field.component';
 import { fromLocalInput } from '../trip-orders/trip-order-time';
@@ -462,7 +462,7 @@ export class DispatchBoardComponent implements OnInit {
     if (!this.drag() || !found || !this.rowUsable(rowId)) return null;
     const a = (this.view() === 'vehicles' ? found.vehicles : found.drivers)[rowId];
     if (!a) return { css: 'step-done', text: 'frei', title: 'frei' };
-    return { css: 'step-todo', text: { busy: 'belegt', absent: 'abwesend', blocked: 'gesperrt', tight: 'knapp', same_day: 'fährt am selben Tag' }[a.state], title: a.text };
+    return { css: 'step-todo', text: STATE_WORD[a.state], title: [a.text, a.deadline].filter(Boolean).join('. ') };
   }
 
   /** Auf Archivierte und Fremdunternehmer lässt sich nicht einteilen */

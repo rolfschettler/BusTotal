@@ -243,6 +243,7 @@ Die Liste **Fahrtaufträge** beginnt mit der Ansicht **Laufende**. Dort steht **
 | **Datum, Ziel** oder **Uhrzeiten eintragen** | Genau das fehlt der Fahrt noch. Daneben steht, welche Uhrzeit offen ist, zum Beispiel „Abfahrt Betriebshof“. |
 | **Disponieren** | Die Eckdaten stehen fest, die Dispo teilt Bus und Fahrer 1 ein (Fahrer 2 ist freiwillig) |
 | **An Fahrer ausgeben** | Alles ist geplant, der Fahrer hat den Auftrag noch nicht. Ist die Fahrt vorbei, heißt der Schritt **Rückerfassen** |
+| **Fahrtauftrag öffnen** (nach dem Ausgeben geändert) | Der Fahrer hat noch den alten Stand. Drucken Sie den Auftrag neu und informieren Sie den Fahrer. Mit dem neuen Ausdruck verschwindet der Hinweis |
 | **Rückerfassen** | Die Reise ist vorbei, Zeiten und Kilometer fehlen noch |
 | **Abrechnen** | Eine regelmäßige Fahrt ist vorbei und steht noch auf keiner Rechnung |
 | *ohne Taste* | Der Auftrag ist beim Fahrer, die Fahrt steht bevor oder läuft. Nach der Fahrt erscheint dort **Rückerfassen** oder **Abrechnen** |
@@ -293,7 +294,7 @@ Felder mit **Stern** sind Pflicht. **Gelb** heißt: Ein Eintrag ist wahrscheinli
 
 **Gelber Kasten „Bitte prüfen“:** {{app}} weist darauf hin, wenn etwas nicht zusammenpasst. Das sind **nur Hinweise**, Sie können trotzdem so einteilen. Geprüft wird:
 - Das Fahrzeug ist **schon eingesetzt**, ebenso ein **Fahrer**, auch als Fahrer 2. Es zählt die Zeit vom ersten Beginn bis zum letzten Ende: Zwei Fahrten **nacheinander** am selben Tag sind in Ordnung. Liegen weniger als **30 Minuten** dazwischen, sagt der Hinweis, dass es knapp ist. Fehlen bei einer Fahrt die Uhrzeiten, zählt der ganze Tag.
-- **Fristen** von Fahrzeug oder Fahrer (zum Beispiel HU, Fahrerkarte, Code 95), die abgelaufen sind oder **vor dem Ende der Fahrt ablaufen**.
+- **Fristen** von Fahrzeug oder Fahrer (zum Beispiel HU, Fahrerkarte, Code 95), die abgelaufen sind oder **vor dem Ende der Fahrt ablaufen**. Schon die Auswahl zeigt dort „Frist prüfen“. Ist nur das Auslesen von Fahrerkarte oder Fahrzeugeinheit betroffen, steht das in der Auswahl erst, wenn es heute überfällig ist.
 - Ein Fahrer ist in dieser Zeit **abwesend** (Urlaub, krank, Schulung), oder der Bus ist [gesperrt](/hilfe/fuhrpark#sperren), zum Beispiel wegen der Werkstatt.
 - Die **Führerscheinklasse** passt nicht zum Fahrzeug. Für Busse bis 17 Sitzplätze genügt D1, sonst braucht der Fahrer D oder DE.
 - Bei einer Fahrt nach Strecke passt die **Zahl der Fahrer** nicht zum Auftrag: Es ist nur einer berechnet, aber zwei sind eingeteilt, oder umgekehrt. Der Preis ändert sich durch das Einteilen nicht. Soll der Kunde den zweiten Fahrer bezahlen, fügen Sie ihn in der Rechnung als eigene Position hinzu.
@@ -315,7 +316,7 @@ Bleibt der Bus am Reiseziel, gehören Hinfahrt, Ausflüge und Rückfahrt zusamme
 
 Soll den Ausflug oder die Rückfahrt ein **anderer Bus** fahren, legen Sie das schon in der Reise fest: bei **Anzahl weiterer Busse**, siehe [Welcher Bus fährt?](#reise-sammeln).
 
-**Nach dem Ausgeben** können Sie weiter alles ändern. Betrifft es Fahrzeug, Fahrer, Orte oder Termine, erinnert ein Fenster beim **Speichern** daran, dass der Fahrer den Auftrag schon hat: neu drucken und den Fahrer informieren.
+**Nach dem Ausgeben** können Sie weiter alles ändern. Betrifft es Fahrzeug, Fahrer, Orte oder Termine, erinnert ein Fenster beim **Speichern** daran, dass der Fahrer den Auftrag schon hat: neu drucken und den Fahrer informieren. Bis Sie neu gedruckt haben, steht das auch unter **Was steht an?**, in den Listen und als Hinweis auf der Plantafel. Druckt die Buchhaltung den Auftrag, bleibt der Hinweis stehen.
 
 **Zu früh ausgegeben?** Mit **Ausgabe zurücknehmen** (Administrator und Disponent, bis zum letzten Fahrttag) ist der Auftrag wieder frei änderbar und steht erneut auf **Geplant**. Er **behält seine Nummer** und bekommt sie beim nächsten Ausgeben wieder, so entsteht keine Lücke. Hat der Fahrer den Auftrag schon, informieren Sie ihn: Ein jetzt gedrucktes PDF trägt „AUSGABE ZURÜCKGENOMMEN“. Ein Fahrtauftrag mit Nummer wird nie gelöscht. Das **PDF** wird bei jedem Druck neu aus dem aktuellen Stand erzeugt.
 
@@ -386,7 +387,7 @@ Unter **Nächster Schritt** steht eine Taste: **Fehlende Pflichtfelder zeigen** 
 Der Fahrer bringt das ausgefüllte **Erfassungsblatt** zurück, Sie tippen es von oben nach unten ab:
 
 1. **Zeiten und Kilometer**, für jede Strecke der Reise ein Abschnitt: Datum und Ort sind vorbelegt. Unter der Uhrzeit steht die **geplante** Zeit aus dem Fahrtauftrag (Abfahrt Betriebshof, Bereitstellung, Abfahrt beim Kunden, Ankunft am Ziel, Abfahrt und Ankunft der Rückreise, Rückkehr), Sie tragen die **tatsächliche** ein. Lief es wie geplant, klicken Sie auf die geplante Zeit, dann steht sie im Feld. Bei der Bereitstellung ist kein km-Stand nötig. Fahren die Gäste mit zurück, gibt es die Zeile **Ankunft Rückreise**: Mit ihrem km-Stand rechnet {{app}} den leeren Weg zum Betriebshof heraus. Die **erste Zeile** ist der Anfang, die **letzte** das Ende der Strecke. Kilometer zwischen zwei Strecken, während der Bus am Ziel steht, zählen nicht zur Beförderung. Mit **Zeile** fügen Sie eine Zwischenstation ein. **Strecke bis hier** sagt, ob der Bus leer oder mit Fahrgästen gefahren ist. Darunter stehen die gefahrenen und die geplanten Kilometer.
-2. **Personen tatsächlich.**
+2. **Personen tatsächlich.** Sind es mehr, als der Bus Sitzplätze hat, steht ein Hinweis da. Er sperrt nichts.
 3. **Grenzübertritte:** je Land eine Zeile mit km-Stand bei Ein- und Ausfahrt und woher die Angabe stammt.
 4. **Zusatzleistungen** (Sonderfahrt, Wartezeit): Betrag brutto, bar bezahlt oder auf Rechnung, Steuersatz.
 5. **Kosten unterwegs** (Maut, Parken, Fähre): Betrag und Beleg-Nummer. **An Kunden weiterberechnen** ist vorgewählt, nur bei Treibstoff und Reparatur nicht. Übernehmen Sie Kosten selbst, nehmen Sie das Häkchen weg. Nur angehakte Kosten kommen auf die Rechnung; vor dem Abschließen steht dort, wie viele es nicht sind. **Reisevorleistung** ist je nach Art vorbelegt.

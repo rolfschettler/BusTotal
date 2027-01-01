@@ -15,7 +15,7 @@ import { HelpLinkComponent } from '../../help/help-link.component';
 import { FormErrorsDirective } from '../../shared/form-errors.directive';
 import { CustomerPickerComponent, PickedCustomer } from '../../shared/customer-picker.component';
 import { EmptyDateDirective } from '../../shared/empty-date.directive';
-import { seriesDates } from './series-dates';
+import { seriesDates, seriesMessage } from './series-dates';
 
 /** „Regelmäßige Fahrten anlegen“ (Werksverkehr): je gewähltem Termin entsteht ein Fahrtauftrag ohne Reise. */
 @Component({
@@ -127,9 +127,9 @@ export class RegularTripsComponent implements OnInit {
         depot_time: this.depotTime, staging_time: this.stagingTime || null, time: this.time || null, arrival_time: this.arrivalTime || null, back_time: this.backTime || null, back_arrival_time: this.backArrivalTime || null, return_place: this.returnPlace.trim() || null, return_time: this.returnTime, vehicle_id: this.vehicleId || null, driver_id: this.driverId || null,
       })
       .subscribe({
-        next: () => {
+        next: (r) => {
           this.done = true;
-          void this.router.navigate(['/fahrtauftraege']);
+          void this.router.navigate(['/fahrtauftraege'], { state: { seriesMessage: seriesMessage(r.created, r.skipped) } });
         },
         error: (e: HttpErrorResponse) => {
           this.saving.set(false);

@@ -7,7 +7,8 @@ use Illuminate\Support\Carbon;
 /**
  * Überblick je Vorgang: Was ist zu tun, was ist nachzufassen? Eine einzige Regel für Vorgangsliste, Filter und Startseite.
  *
- * Eingabe ist eine Zeile der Vorgangsliste (siehe ProcessList::rows). Gerechnet wird nur für laufende Vorgänge.
+ * Eingabe ist eine Zeile der Vorgangsliste (siehe ProcessList::rows). Gerechnet wird nur für laufende Vorgänge; bei einer
+ * abgesagten Reise zählt allein das Geld, das der Kunde zurückbekommt.
  *  - `todo`: Wir sind dran (Entwurf festschreiben, Fahrt einteilen, Rechnung erstellen …).
  *  - `follow_up`: Der Kunde ist dran und es dauert (Angebot ohne Antwort, Zahlung überfällig oder in 3 Tagen fällig).
  *    Ein Angebot ohne Antwort zählt sofort, wenn die Abfahrt höchstens 7 Tage entfernt ist: Sonst käme die Erinnerung nach der Fahrt.
@@ -31,6 +32,9 @@ class ProcessAttention
     public static function of(array $row, ?string $today = null): array
     {
         $none = ['todo' => [], 'follow_up' => []];
+        if (($row['state'] ?? null) === 'abgesagt') {
+            return ['todo' => array_map(self::refundText(...), self::refunds($row['documents'] ?? [], true)), 'follow_up' => []];
+        }
         if (($row['state'] ?? 'laufend') !== 'laufend') {
             return $none;
         }
@@ -83,6 +87,13 @@ class ProcessAttention
             // Vorbei und eingeteilt: Jetzt zählt nur noch die Rückerfassung, auch wenn der Auftrag nie ausgegeben wurde (wie TripAttention)
             $driven = fn ($o) => $o['status'] !== 'erledigt' && ($o['date_to'] ?? $o['date_from'] ?? '9999') < $today->toDateString()
                 && ($o['status'] === 'ausgegeben' || ! empty($o['external_company']) || (! empty($o['vehicle']) && ! empty($o['drivers'])));
+            // Dieselbe Regel wie bei den Fahrtaufträgen (TripAttention): Ein Auftrag kann auch nach dem Ausgeben wieder zu tun sein
+            if ($trips->contains(fn ($o) => ($o['step'] ?? null) === 'umplanen')) {
+                $todo[] = 'Fahrt umplanen';
+            }
+            if ($trips->contains(fn ($o) => ($o['step'] ?? null) === 'informieren')) {
+                $todo[] = 'Fahrer informieren';
+            }
             if ($trips->contains(fn ($o) => $o['status'] === 'entwurf' && ! $driven($o))) {
                 $todo[] = 'Fahrtauftrag fertig planen';
             }
@@ -99,6 +110,10 @@ class ProcessAttention
             }
         }
 
+        foreach (self::refunds($row['documents'] ?? []) as $d) {
+            $todo[] = self::refundText($d);
+        }
+
         // Zahlungen: überfällig oder bald fällig
         foreach ($docs->filter(fn ($d) => in_array($d['type'], ['anzahlung', 'rechnung'], true) && ! $d['cancelled'] && $final($d)) as $d) {
             $pay = $d['payment'] ?? null;
@@ -106,7 +121,7 @@ class ProcessAttention
                 continue;
             }
             if ($pay['state'] === 'guthaben') {
-                $todo[] = 'Guthaben zurückzahlen';
+                $todo[] = self::creditText($pay['credit']);
 
                 continue;
             }
@@ -135,6 +150,37 @@ class ProcessAttention
     public static function unsent(array $doc): bool
     {
         return empty($doc['sent_at']) && in_array($doc['payment']['state'] ?? null, ['offen', 'teilweise'], true);
+    }
+
+    /**
+     * Stornierte Rechnungen und Anzahlungen, auf denen noch Geld des Kunden liegt. Ist die Reise abgesagt, gehört dazu auch jede
+     * bezahlte Anzahlung, die keine Rechnung (etwa über Stornokosten) abgezogen hat. Dieselbe Auswahl trifft Journey::scopeRefundable.
+     *
+     * @param  iterable<array<string, mixed>>  $documents
+     * @return list<array<string, mixed>>
+     */
+    public static function refunds(iterable $documents, bool $journeyCancelled = false): array
+    {
+        return collect($documents)->filter(fn (array $d) => (float) ($d['payment']['paid'] ?? 0) > 0
+            && ($d['payment']['state'] === 'storniert' || ($journeyCancelled && $d['type'] === 'anzahlung' && empty($d['payment']['settled_by']))))->values()->all();
+    }
+
+    /** @param array<string, mixed> $doc */
+    public static function refundText(array $doc): string
+    {
+        $what = $doc['payment']['state'] === 'storniert' ? self::label($doc['type']).' storniert' : 'Reise abgesagt';
+
+        return $what.': '.self::money($doc['payment']['paid']).' zurückzahlen';
+    }
+
+    public static function creditText(string $credit): string
+    {
+        return 'Guthaben: '.self::money($credit).' zurückzahlen';
+    }
+
+    private static function money(string $amount): string
+    {
+        return number_format((float) $amount, 2, ',', '.').' €';
     }
 
     private static function departureText(Carbon $departure, Carbon $today): string

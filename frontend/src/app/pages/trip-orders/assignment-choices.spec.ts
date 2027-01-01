@@ -17,6 +17,18 @@ describe('Auswahl mit Belegung', () => {
     ]);
   });
 
+  it('kennzeichnet abgelaufene Fristen schon vor der Wahl, auch neben einem anderen Grund', () => {
+    const due = 'Hauptuntersuchung (HU) ist seit 15.01.2027 abgelaufen.';
+    const found: Record<string, Availability> = { a: { state: 'deadline', text: '', deadline: due }, b: { state: 'absent', text: 'Urlaub', deadline: due } };
+    expect(choiceGroups(choices, found).map((g) => [g.label, g.items.map((i) => i.label)])).toEqual([
+      ['Frei', ['Conrad', 'Dorn']],
+      ['Frei, aber eine Frist ist abgelaufen oder läuft vorher ab', ['Adler (Frist prüfen)']],
+      ['Belegt, abwesend oder gesperrt', ['Bauer (abwesend, Frist prüfen)']],
+    ]);
+    expect(choiceNote('a', found)).toBe(due);
+    expect(choiceNote('b', found)).toBe(`Abwesend: Urlaub. ${due}`);
+  });
+
   it('behauptet ohne bekannten Zeitraum nicht, jemand sei frei', () => {
     expect(choiceGroups(choices, null)).toEqual([{ label: '', items: choices }]);
   });

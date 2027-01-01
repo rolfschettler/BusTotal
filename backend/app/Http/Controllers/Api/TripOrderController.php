@@ -171,6 +171,11 @@ class TripOrderController extends Controller
         ]);
         // Bleibt der Bus am Ziel, zählen alle Fahrten des Einsatzes
         $found = $availability->aroundStay($planned, $saved);
+        foreach ($this->orders->deadlineNotes($planned->date_to) as $kind => $notes) {
+            foreach ($notes as $id => $text) {
+                $found[$kind][$id] = ($found[$kind][$id] ?? ['state' => 'deadline', 'text' => '']) + ['deadline' => $text];
+            }
+        }
 
         // Leere Listen sollen im JSON Objekte bleiben
         return response()->json(['vehicles' => (object) $found['vehicles'], 'drivers' => (object) $found['drivers']]);
@@ -185,9 +190,13 @@ class TripOrderController extends Controller
      * Fahrer-Fassung als PDF (ohne Preise, mit Erfassungsblatt), bei jedem Abruf frisch aus dem aktuellen Stand. Auch vor dem Ausgeben
      * abrufbar, dann mit dem Hinweis „noch nicht ausgegeben“. Jeder Abruf steht im Änderungsprotokoll.
      */
-    public function pdf(TripOrder $tripOrder, TripOrderPdf $pdf): Response
+    public function pdf(Request $request, TripOrder $tripOrder, TripOrderPdf $pdf): Response
     {
         $binary = $pdf->render($tripOrder);
+        // Den Fahrer informiert die Disposition; ein Ausdruck der Buchhaltung ändert daran nichts
+        if ($request->user()->role !== Role::Buchhaltung) {
+            $this->orders->printed($tripOrder);
+        }
         AuditLog::record('pdf_created', $tripOrder, null, ['number' => $tripOrder->number, 'status' => $tripOrder->status->value]);
 
         return response($binary, 200, [

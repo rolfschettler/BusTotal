@@ -147,7 +147,10 @@ class TripBoard
             'driver_id' => $t->driver_id, 'driver' => $t->driver?->display_name,
             'driver2_id' => $t->driver2_id, 'driver2' => $t->driver2?->display_name,
             'external_company' => $t->external_company,
-            'warnings' => array_column($warnings, 'text'),
+            'warnings' => [
+                ...array_column($warnings, 'text'),
+                ...($withWarnings && $t->changed_at !== null && $t->status === TripOrderStatus::Ausgegeben ? [TripAttention::CHANGED.'.'] : []),
+            ],
             // Terminkonflikte einzeln, damit die Tafel sie von abgelaufenen Fristen und anderen Hinweisen unterscheidet
             'conflicts' => collect($warnings)->filter(fn (array $w) => isset($w['state']))
                 ->map(fn (array $w) => [

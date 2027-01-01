@@ -183,7 +183,7 @@ export function journeyStep(j: StepData, rights: StepRights): Step | null {
     const advance = last('anzahlung');
     if (advance && isUnsent(advance)) return sendStep(advance);
     const trips = j.trip_order_list.filter((t) => !t.cancelled_at);
-    const todo = trips.filter((t) => t.next_step?.label && ['umplanen', 'einteilen', 'ausgeben', 'erfassen'].includes(t.next_step.step));
+    const todo = trips.filter((t) => t.next_step?.label && ['umplanen', 'einteilen', 'ausgeben', 'informieren', 'erfassen'].includes(t.next_step.step));
     // Vor der Fahrt gehen Widersprüche zwischen Auftrag, Strecke und Uhrzeiten vor, danach zählt, was gefahren wurde
     if (rights.plan && trips.length && todo[0]?.next_step?.step !== 'erfassen') {
       const conflict = j.route_check?.find((c) => c.kind === 'zu_knapp');

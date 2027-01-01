@@ -37,6 +37,14 @@ describe('Zahlungen: nur buchen, was möglich ist', () => {
     expect((await p.answer('POST', '/api/documents/d1/payments', {})).kind).toBe('rueckzahlung');
   });
 
+  it('storniert mit Geld: nennt den Betrag und führt zur Rückzahlung', async () => {
+    const p = await open({ paid: '600.00', open: '0.00', state: 'storniert' });
+    expect(p.text()).toMatch(/Zurückzuzahlen 600,00/);
+    expect(p.root.querySelector('.btn-primary')!.textContent).toContain('Rückzahlung erfassen');
+    await p.click('Rückzahlung erfassen');
+    expect(p.field('#pay_amount').value).toBe('600');
+  });
+
   it('storniert: ohne Geld gibt es nichts zu buchen, sonst die Rückzahlung', async () => {
     const p = await open({ open: '0.00', state: 'storniert' });
     expect(p.text()).toContain('Storniert');

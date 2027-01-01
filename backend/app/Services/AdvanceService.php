@@ -68,10 +68,10 @@ class AdvanceService
     }
 
     /**
-     * Stornierte Anzahlungen des Auftrags, auf die noch Geld eingegangen und nicht zurückgezahlt ist. Sie zählen beim Abzug nie;
+     * Stornierte Anzahlungen und Rechnungen des Auftrags, auf die noch Geld eingegangen und nicht zurückgezahlt ist. Sie zählen beim Abzug nie;
      * der Hinweis erinnert nur daran, das Geld zurückzuzahlen (blockiert nichts).
      *
-     * @return list<array{document_id: string, number: ?string, amount: string}>
+     * @return list<array{document_id: string, type: string, number: ?string, amount: string}>
      */
     public function refundsOpen(Document $invoice): array
     {
@@ -79,12 +79,12 @@ class AdvanceService
             return [];
         }
 
-        $cancelled = Document::where('journey_id', $invoice->journey_id)->where('type', DocumentType::Anzahlung)
+        $cancelled = Document::where('journey_id', $invoice->journey_id)->whereIn('type', [DocumentType::Anzahlung, DocumentType::Rechnung])
             ->where('status', DocumentStatus::Festgeschrieben)->whereNotNull('cancelled_by_id')->orderBy('finalized_at')->get();
         $paid = $this->payments->paidTotals($cancelled->pluck('id')->all());
 
         return $cancelled->filter(fn (Document $a) => ($paid[$a->id] ?? 0) > 0)
-            ->map(fn (Document $a) => ['document_id' => $a->id, 'number' => $a->number, 'amount' => $this->money($paid[$a->id])])
+            ->map(fn (Document $a) => ['document_id' => $a->id, 'type' => $a->type->value, 'number' => $a->number, 'amount' => $this->money($paid[$a->id])])
             ->values()->all();
     }
 

@@ -472,13 +472,24 @@ class DocumentService
         return $invoice;
     }
 
+    /** Neue Monatsrechnung: was bei ihren Fahrten unterwegs dazukam. */
+    public function takeMonthValues(Document $invoice): Document
+    {
+        return $this->takeTripValues($invoice->fresh(['lines', 'customer']));
+    }
+
     /**
      * Eine Fahrt wurde rückerfasst: Gibt es schon einen Rechnungsentwurf, stehen ihre Angaben auch dort. Positionen dieser Fahrt, die
      * nach einer Korrektur der Rückerfassung nicht mehr gelten, entfallen.
      */
     public function takeReport(TripOrder $order): void
     {
-        $draft = $order->journey_id === null || $order->collective_only ? null : Document::where('journey_id', $order->journey_id)
+        $mine = match (true) {
+            $order->isRegular() => ['id' => $order->billing_document_id],
+            $order->journey_id === null || $order->collective_only => null,
+            default => ['journey_id' => $order->journey_id],
+        };
+        $draft = $mine === null ? null : Document::where($mine)
             ->where('type', DocumentType::Rechnung)->where('status', DocumentStatus::Entwurf)->lockForUpdate()->first();
         if ($draft === null) {
             return;

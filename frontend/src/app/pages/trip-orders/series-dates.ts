@@ -10,3 +10,11 @@ export function seriesDates(from: string, to: string, weekdays: readonly number[
   }
   return out;
 }
+
+/** Was nach „Fahrten anlegen“ entstanden ist. Übersprungen wird nur, was es mit gleicher Bezeichnung und Abfahrt schon gibt. */
+export function seriesMessage(created: number, skipped: number): string {
+  const made = created === 1 ? '1 Fahrt angelegt.' : `${created} Fahrten angelegt.`;
+  if (!skipped) return made;
+  if (!created) return skipped === 1 ? 'Keine neue Fahrt: Diesen Termin gab es schon.' : `Keine neue Fahrt: Alle ${skipped} Termine gab es schon.`;
+  return `${made} ${skipped === 1 ? 'Ein Termin' : `${skipped} Termine`} gab es schon.`;
+}

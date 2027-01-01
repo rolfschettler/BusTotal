@@ -40,7 +40,7 @@ describe('Fahrtaufträge: was ist zu tun', () => {
     req.flush(page([
       row('a', 'entwurf', { step: 'einteilen', label: 'Disponieren', text: 'Bus und Fahrer fehlen', soon: true }),
       row('b', 'ausgegeben', { step: 'erfassen', label: 'Rückerfassen', text: 'Die Fahrt ist vorbei', soon: true }),
-      row('c', 'disponiert', { step: 'abrechnen', label: 'Abrechnen', text: 'Die Fahrt ist vorbei', soon: true }),
+      { ...row('c', 'disponiert', { step: 'abrechnen', label: 'Abrechnen', text: 'Die Fahrt ist vorbei', soon: true }), customer: { id: 'k7', customer_number: 'K', display_name: 'Werk' } },
       row('d', 'ausgegeben', { step: 'abwarten', label: null, text: 'Beim Fahrer, nach der Fahrt rückerfassen', soon: false }),
       row('e', 'erledigt', { step: 'zahlung', label: 'Zahlung erfassen', text: 'RE-1 überfällig seit 01.05.2027', soon: true, document_id: 'r1' }),
     ]));
@@ -48,7 +48,7 @@ describe('Fahrtaufträge: was ist zu tun', () => {
     const el: HTMLElement = f.nativeElement;
     expect(el.textContent).toContain('Bus und Fahrer fehlen');
     expect(Array.from(el.querySelectorAll('tbody a.btn')).map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
-      ['Disponieren', '/fahrtauftraege/a'], ['Rückerfassen', '/fahrtauftraege/b/rueckerfassung'], ['Abrechnen', '/fahrtauftraege/monatsrechnung'], ['Zahlung erfassen', '/belege/r1#zahlungen'],
+      ['Disponieren', '/fahrtauftraege/a'], ['Rückerfassen', '/fahrtauftraege/b/rueckerfassung'], ['Abrechnen', '/fahrtauftraege/monatsrechnung?kunde=k7&monat=2027-05'], ['Zahlung erfassen', '/belege/r1#zahlungen'],
     ]);
 
     // Ausgegeben, aber noch nicht gefahren: bleibt sichtbar, nur ohne Taste
@@ -80,6 +80,29 @@ describe('Fahrtaufträge: was ist zu tun', () => {
     expect(list().request.params.get('page')).toBe('2');
   });
 
+  it('meldet nach „Regelmäßige Fahrten anlegen“, was entstanden ist', () => {
+    history.replaceState({ seriesMessage: '20 Fahrten angelegt. Ein Termin gab es schon.' }, '');
+    const f = create(TripOrderListComponent);
+    history.replaceState(null, '');
+    list().flush(page([]));
+    f.detectChanges();
+    expect(f.nativeElement.querySelector('.alert-success').textContent).toBe('20 Fahrten angelegt. Ein Termin gab es schon.');
+  });
+
+  it('öffnet von der Startseite aus gleich die Fahrten zum Umplanen', () => {
+    create(TripOrderListComponent, { step: 'umplanen' });
+    expect(list().request.params.get('step')).toBe('umplanen');
+  });
+
+  it('nach dem neuen Ausdruck verschwindet „Fahrer informieren“ von selbst', () => {
+    const f = create(TripOrderListComponent);
+    const changed = row('a', 'ausgegeben', { step: 'informieren', label: 'Fahrtauftrag öffnen', text: 'Nach dem Ausgeben geändert', soon: true });
+    list().flush(page([changed]));
+    f.componentInstance.openPdf(f.componentInstance.rows()[0]);
+    http.expectOne('/api/trip-orders/a/pdf').flush(new Blob());
+    list().flush(page([]));
+  });
+
   it('zeigt von einer Reise aus alle ihre Fahrten', () => {
     create(TripOrderListComponent, { journey_id: 'j1' });
     const req = list();
@@ -90,19 +113,22 @@ describe('Fahrtaufträge: was ist zu tun', () => {
   it('zeigt auf der Startseite eine einzige Liste mit Grund und Taste je Zeile', () => {
     const f = create(WorkListTileComponent);
     const item = (over: object) => ({ kind: 'trip', id: 't', title: 'T', number: null, customer: 'Schule', date_from: '2027-01-06', date_to: '2027-01-06', count: 1, step: 'einteilen', text: 'x', action: 'Disponieren', tone: null, ...over });
-    http.expectOne((r) => r.url === '/api/worklist').flush({ current_page: 1, last_page: 2, total: 18, later: 3, later_processes: 2, until: '2027-01-26', data: [
+    http.expectOne((r) => r.url === '/api/worklist').flush({ current_page: 1, last_page: 2, total: 18, later: 3, later_replan: 2, later_processes: 2, until: '2027-01-26', data: [
       item({ id: 't1', title: 'Ausflug 10 Klasse', number: 'FA-6', step: 'abwarten', text: 'Beim Fahrer', action: null }),
-      item({ id: 't2', step: 'erfassen', action: 'Rückerfassen' }),
-      item({ id: 't3', step: 'abrechnen', action: 'Abrechnen', count: 2 }),
+      item({ id: 't2', bus: 'Bus 2', step: 'erfassen', action: 'Rückerfassen' }),
+      item({ id: 't3', step: 'abrechnen', action: 'Abrechnen', count: 2, customer_id: 'k7' }),
       item({ kind: 'document', id: 'd1', step: 'zahlung', action: 'Zahlung erfassen', tone: 'danger' }),
       item({ kind: 'journey', id: 'j1', step: 'beleg', text: 'Reise geplant, noch kein Angebot', action: 'Angebot erstellen' }),
     ] });
     f.detectChanges();
     const el: HTMLElement = f.nativeElement;
     expect(el.querySelector('tbody tr')!.textContent).toMatch(/06\.01\.2027\s*Ausflug 10 Klasse\s*FA-6\s*Schule\s*Beim Fahrer/);
-    expect(Array.from(el.querySelectorAll('a.btn')).map((a) => a.getAttribute('href'))).toEqual(['/fahrtauftraege/t2/rueckerfassung', '/fahrtauftraege/monatsrechnung', '/belege/d1#zahlungen', '/reisen/j1']);
+    expect(Array.from(el.querySelectorAll('a.btn')).map((a) => a.getAttribute('href'))).toEqual(['/fahrtauftraege/t2/rueckerfassung', '/fahrtauftraege/monatsrechnung?kunde=k7&monat=2027-01', '/belege/d1#zahlungen', '/reisen/j1']);
     expect(el.textContent).toContain('2 spätere Reisen warten');
     expect(el.textContent).toContain('3 weitere Fahrten finden erst nach dem 26.01.2027 statt');
+    expect(Array.from(el.querySelectorAll('a')).find((a) => a.textContent === 'Fahrten zum Umplanen')!.getAttribute('href')).toBe('/fahrtauftraege?step=umplanen');
+    expect(el.textContent).toContain('2 davon sind umzuplanen');
+    expect(el.textContent).toContain('Bus 2');
     Array.from(el.querySelectorAll('button')).find((b) => b.textContent === 'Weiter')!.click();
     http.expectOne((r) => r.url === '/api/worklist' && r.params.get('page') === '2' && r.params.get('range') === 'woche');
 

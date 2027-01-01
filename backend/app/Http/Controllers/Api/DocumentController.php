@@ -88,7 +88,8 @@ class DocumentController extends Controller
         $document->setAttribute('sent_by_name', $document->sent_at ? $document->sentBy()->value('name') : null);
         $document->setAttribute('restarts', $document->restarts()->first(['id', 'number']));
 
-        return $document->setAttribute('warnings', $this->hints->forDocument($document));
+        // Nach dem Festschreiben lässt sich nichts mehr ändern: Dann gibt es auch nichts mehr zu prüfen
+        return $document->setAttribute('warnings', $document->isDraft() ? $this->hints->forDocument($document) : []);
     }
 
     /** Liste mit Filter nach Art, Status und Kunde, Suche nach Nummer und Kunde, Seiten à 20. */

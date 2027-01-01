@@ -51,6 +51,9 @@
 }
 
 <div class="list-body" [class.dimmed]="loading()" appRowNav #nav="appRowNav" (rowSelect)="select($event)" (rowOpen)="open($event)">
+  @if (message(); as m) {
+    <div class="alert alert-success py-2" role="status">{{ m }}</div>
+  }
   @if (error()) {
     <div class="alert alert-danger py-2" role="alert">{{ error() }}</div>
   }
@@ -88,7 +91,7 @@
           <tr [attr.data-row-id]="o.id" [class.row-current]="o.id === currentId()" [appRevealCurrent]="o.id === currentId()">
             <td>
               @if (o.group; as g) {
-                <a [routerLink]="stepLink(o)" class="fw-semibold text-decoration-none">{{ o.title }}</a>
+                <a [routerLink]="stepLink(o)" [queryParams]="stepQuery(o)" class="fw-semibold text-decoration-none">{{ o.title }}</a>
                 <div class="small text-body-secondary">{{ g.count }} regelmäßige Fahrten{{ o.next_step?.step === 'abrechnen' ? ', noch auf keiner Rechnung' : ' auf einer Rechnung' }}</div>
               } @else {
               <a [routerLink]="['/fahrtauftraege', o.id]" class="fw-semibold text-decoration-none"><app-highlight [text]="o.title" [query]="shownQuery()" mode="start" /></a>
@@ -138,7 +141,7 @@
               @if (o.next_step; as n) {
                 <div class="mb-1 text-wrap"><span [class.flag]="n.soon" [class.flag-danger]="n.soon && (n.step === 'umplanen' || n.step === 'zahlung')" [class.flag-warn]="n.soon && n.step !== 'umplanen' && n.step !== 'zahlung'"
                       [class.text-body-secondary]="!n.soon" [title]="n.text">{{ n.text }}</span></div>
-                @if (n.label) { <a class="btn btn-sm btn-outline-primary" [routerLink]="stepLink(o)" [fragment]="n.step === 'zahlung' ? 'zahlungen' : undefined" [attr.aria-label]="n.label + ': ' + o.title">{{ n.label }}</a> }
+                @if (n.label) { <a class="btn btn-sm btn-outline-primary" [routerLink]="stepLink(o)" [queryParams]="stepQuery(o)" [fragment]="n.step === 'zahlung' ? 'zahlungen' : undefined" [attr.aria-label]="n.label + ': ' + o.title">{{ n.label }}</a> }
               } @else {
                 <span class="text-body-secondary">–</span>
               }

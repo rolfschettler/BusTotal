@@ -4,7 +4,7 @@ import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { httpErrorText } from '../../../core/http-error';
-import { WORK_RANGES, WorkItem, WorkListService, WorkPage, WorkRange, workLink, workTarget } from '../../../core/work-list.service';
+import { WORK_RANGES, WorkItem, WorkListService, WorkPage, WorkRange, workLink, workQuery, workTarget } from '../../../core/work-list.service';
 
 /** Die eine Liste zum Abarbeiten: Reisen, Fahrten und Belege zusammen, seitenweise. Auswahl und Reihenfolge bestimmt der Server (WorkList). */
 @Component({
@@ -43,7 +43,7 @@ import { WORK_RANGES, WorkItem, WorkListService, WorkPage, WorkRange, workLink, 
                   <td [title]="w.text"><span [class.flag]="w.tone" [class.flag-danger]="w.tone === 'danger'" [class.flag-warn]="w.tone === 'warn'">{{ w.text }}</span></td>
                   <td class="text-end">
                     @if (w.action) {
-                      <a class="btn btn-sm btn-outline-primary" [routerLink]="link(w)" [fragment]="w.step === 'zahlung' ? 'zahlungen' : undefined" [attr.aria-label]="w.action + ': ' + w.title">{{ w.action }}</a>
+                      <a class="btn btn-sm btn-outline-primary" [routerLink]="link(w)" [queryParams]="query(w)" [fragment]="w.step === 'zahlung' ? 'zahlungen' : undefined" [attr.aria-label]="w.action + ': ' + w.title">{{ w.action }}</a>
                     }
                   </td>
                 </tr>
@@ -52,9 +52,12 @@ import { WORK_RANGES, WorkItem, WorkListService, WorkPage, WorkRange, workLink, 
               }
             </tbody>
           </table>
-          <div class="d-flex align-items-center gap-3 mt-2 small text-body-secondary">
+          <div class="d-flex flex-wrap align-items-center column-gap-4 row-gap-2 mt-2 small text-body-secondary">
             @if (d.later) {
               <span>{{ d.later === 1 ? 'Eine weitere Fahrt findet' : d.later + ' weitere Fahrten finden' }} erst nach dem {{ d.until | date: 'dd.MM.yyyy' }} statt. <a routerLink="/fahrtauftraege">Alle Fahrten</a></span>
+            }
+            @if (d.later_replan; as n) {
+              <span><span class="flag flag-danger">{{ n === 1 ? 'Eine davon ist' : n + ' davon sind' }} umzuplanen</span> <a routerLink="/fahrtauftraege" [queryParams]="{ step: 'umplanen' }">Fahrten zum Umplanen</a></span>
             }
             @if (d.later_processes) {
               <span>{{ d.later_processes === 1 ? 'Eine spätere Reise wartet' : d.later_processes + ' spätere Reisen warten' }} auf den Kunden oder den Termin. <a routerLink="/belege">Alle Vorgänge</a></span>
@@ -77,6 +80,7 @@ export class WorkListTileComponent implements OnInit {
   range = signal<WorkRange>('woche');
   readonly ranges = WORK_RANGES;
   readonly link = workLink;
+  readonly query = workQuery;
   readonly target = workTarget;
   private requestNo = 0;
 
@@ -103,6 +107,6 @@ export class WorkListTileComponent implements OnInit {
   }
 
   detail(w: WorkItem): string {
-    return [w.number, w.count > 1 ? `${w.count} regelmäßige Fahrten` : ''].filter(Boolean).join(' · ');
+    return [w.number, w.bus, w.count > 1 ? `${w.count} regelmäßige Fahrten` : ''].filter(Boolean).join(' · ');
   }
 }

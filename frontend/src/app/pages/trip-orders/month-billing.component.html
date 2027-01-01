@@ -49,11 +49,11 @@
             @for (t of g.trips; track t.id) {
               <tr>
                 <td><input class="form-check-input" type="checkbox" [id]="'mTrip' + t.id" [checked]="!skipped().has(t.id)" (change)="toggle(t.id)" [attr.aria-label]="t.title + ' abrechnen'" /></td>
-                <td><label [for]="'mTrip' + t.id">{{ t.date | date: 'EE dd.MM.yyyy' }}</label></td>
+                <td><label [for]="'mTrip' + t.id">{{ t.date | date: 'EE dd.MM.yyyy' }}</label>@if (t.shift) { <div class="small text-body-secondary">Schicht vom {{ t.shift | date: 'dd.MM.yyyy' }}</div> }</td>
                 <td>{{ t.time }}</td>
-                <td><a [routerLink]="['/fahrtauftraege', t.id]">{{ t.title }}</a></td>
+                <td><a [routerLink]="['/fahrtauftraege', t.id]">{{ t.title }}</a>@for (e of t.extras; track $index) { <div class="small text-body-secondary">{{ e.title }}</div> }</td>
                 <td>{{ t.vehicle }}</td>
-                <td class="text-end">{{ t.net | currency: 'EUR' }}</td>
+                <td class="text-end">{{ t.net | currency: 'EUR' }}@for (e of t.extras; track $index) { <div class="small text-body-secondary">{{ e.net === null ? 'Betrag fehlt' : (e.net | currency: 'EUR') }}</div> }</td>
               </tr>
             }
           </tbody>

@@ -89,6 +89,12 @@ class TripOrder extends Model
             ->whereHas('legs', fn ($q) => $q->where('from_depot', true)->where('to_depot', true))->first();
     }
 
+    /** Tag der Abfahrt beim Kunden. Bei einer Nachtschicht kann das der Tag nach der Abfahrt am Betriebshof sein. */
+    public function serviceDate(): ?Carbon
+    {
+        return $this->legs->first()?->departure_at?->copy()->timezone('Europe/Berlin') ?? $this->date_from;
+    }
+
     /** Die Ausflüge, die zu dieser Hin- und Rückfahrt gehören. @return Collection<int, self> */
     public function excursions(): Collection
     {

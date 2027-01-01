@@ -25,6 +25,10 @@ class Journey extends Model
 {
     use Auditable, HasUuids;
 
+    /** Bezahlt zum Beleg `d`, wie in PaymentService::paidTotals */
+    private const PAID = "ROUND(COALESCE((SELECT SUM(CASE WHEN p.kind = 'eingang' THEN p.amount ELSE -p.amount END)
+        FROM document_payments p WHERE p.document_id = d.id AND p.cancelled_at IS NULL), 0), 2)";
+
     protected $fillable = ['title', 'customer_id', 'manual', 'date_from', 'date_to'];
 
     protected function casts(): array
@@ -51,6 +55,19 @@ class Journey extends Model
         $query->whereNotNull('journeys.cancelled_on');
     }
 
+    /**
+     * Abgesagt, aber auf einer Anzahlung oder einem stornierten Beleg liegt noch Geld des Kunden. Eine Anzahlung, die eine gültige
+     * Rechnung abgezogen hat, sortiert erst ProcessAttention::refunds aus.
+     */
+    public function scopeRefundable(Builder $query): void
+    {
+        $query->whereNotNull('journeys.cancelled_on')
+            ->whereExists(fn ($q) => $q->selectRaw('1')->from('documents as d')->whereColumn('d.journey_id', 'journeys.id')
+                ->where(fn ($w) => $w->where('d.type', DocumentType::Anzahlung->value)
+                    ->orWhere(fn ($r) => $r->where('d.type', DocumentType::Rechnung->value)->whereNotNull('d.cancelled_by_id')))
+                ->whereRaw(self::PAID.' > 0'));
+    }
+
     /** Alles, was weder abgesagt noch abgeschlossen ist. */
     public function scopeRunning(Builder $query): void
     {
@@ -64,7 +81,7 @@ class Journey extends Model
 
     /**
      * Abgeschlossen: Der Kunde hat abgelehnt (rejectedRule), oder die Reise liegt vor heute (ohne Reisedatum nie), es gibt eine gültige festgeschriebene Rechnung, und keine
-     * Rechnung der Reise ist noch offen (Entwurf oder nicht voll bezahlt). Anzahlungen zählen nicht. Alle Bedingungen sind auch bei
+     * Rechnung der Reise ist noch offen (Entwurf oder nicht voll bezahlt). Anzahlungen zählen nicht, außer auf einem stornierten Beleg liegt noch Geld des Kunden. Alle Bedingungen sind auch bei
      * leeren Feldern eindeutig wahr oder falsch, damit die Umkehrung (scopeRunning) keine Reise verliert.
      */
     private static function completionRule(Builder $query): void
@@ -101,7 +118,10 @@ class Journey extends Model
             ->whereNotExists(fn ($q) => $invoices($q)->where(fn ($open) => $open
                 ->where('d.status', DocumentStatus::Entwurf->value)
                 ->orWhereRaw("ROUND(d.payable_total - COALESCE((SELECT SUM(CASE WHEN p.kind = 'eingang' THEN p.amount ELSE -p.amount END)
-                    FROM document_payments p WHERE p.document_id = d.id AND p.cancelled_at IS NULL), 0), 2) <> 0")));
+                    FROM document_payments p WHERE p.document_id = d.id AND p.cancelled_at IS NULL), 0), 2) <> 0")))
+            ->whereNotExists(fn ($q) => $q->selectRaw('1')->from('documents as d')->whereColumn('d.journey_id', 'journeys.id')
+                ->whereIn('d.type', [DocumentType::Rechnung->value, DocumentType::Anzahlung->value])->whereNotNull('d.cancelled_by_id')
+                ->whereRaw(self::PAID.' > 0'));
     }
 
     /** Reise aus einzelnen Fahrten (RideService), im Unterschied zu einer einzelnen Fahrt */

@@ -29,6 +29,7 @@ class TripReportService
     public function __construct(
         private readonly TripOrderPdf $sheet,
         private readonly NumberRangeService $numbers,
+        private readonly TripOrderService $orders,
     ) {}
 
     /**
@@ -308,6 +309,12 @@ class TripReportService
                     }
                 }
             }
+        }
+
+        $count = $this->orders->passengerCount($order->actual_passengers);
+        $seats = $order->vehicle?->seats;
+        if ($count !== null && $seats !== null && $count > $seats) {
+            $out[] = "Eingetragen sind {$count} Personen, {$order->vehicle->display_name} hat {$seats} Sitzplätze. Bitte die Zahl oder den Bus prüfen.";
         }
 
         $previous = null;

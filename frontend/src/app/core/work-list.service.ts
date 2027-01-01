@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { TripStep } from './trip-order.service';
+import { TripStep, billingQuery } from './trip-order.service';
 
 /** Eine Aufgabe der Startseite: zu einer Fahrt, zu einem Beleg oder zu einer Reise ohne Beleg. */
 export interface WorkItem {
@@ -10,8 +10,12 @@ export interface WorkItem {
   title: string;
   number: string | null;
   customer: string | null;
+  /** nur bei einer Fahrt */
+  customer_id?: string | null;
   date_from: string | null;
   date_to: string | null;
+  /** nur bei mehreren Bussen in der Reise, z. B. „Bus 2“ */
+  bus?: string | null;
   /** mehr als 1: gleichnamige regelmäßige Fahrten, die zusammen abgerechnet werden */
   count: number;
   /** „fahrt“: Reise ohne Fahrt, die Taste öffnet gleich „Fahrt hinzufügen“ */
@@ -29,6 +33,8 @@ export interface WorkPage {
   total: number;
   /** Fahrten, die erst nach dem gewählten Zeitraum stattfinden */
   later: number;
+  /** davon doppelt verplant, abwesend oder gesperrt */
+  later_replan?: number;
   /** Reisen und Angebote, die erst danach stattfinden und bei denen nichts zu tun ist */
   later_processes: number;
   /** letzter Tag des Zeitraums */
@@ -55,6 +61,10 @@ export class WorkListService {
 /** Die Fahrt, der Beleg oder die Reise selbst */
 export function workTarget(w: WorkItem): string[] {
   return [{ trip: '/fahrtauftraege', document: '/belege', journey: '/reisen' }[w.kind], w.id];
+}
+
+export function workQuery(w: WorkItem) {
+  return billingQuery(w.step, w.customer_id, w.date_from);
 }
 
 /** Wohin die Taste führt */

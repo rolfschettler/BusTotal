@@ -49,6 +49,7 @@ describe('Ablauf des Fahrtauftrags', () => {
     // Uhrzeiten widersprechen der Reise: nicht „Alles geplant“
     expect(at('ausgeben', 'An Fahrer ausgeben', { warnings: [{ code: 'trip_times' }] as TripOrder['warnings'] })?.text).toBe('Grund.');
     expect(at('abwarten', null, { status: 'ausgegeben' })?.label).toBeUndefined();
+    expect(at('informieren', 'Fahrtauftrag öffnen', { status: 'ausgegeben', changed_at: '2027-05-01' })?.text).toContain('Drucken Sie ihn oben rechts neu');
     expect(at('abwarten', null, { status: 'ausgegeben', changed_at: '2027-05-01' })?.text).toContain('Drucken Sie ihn oben rechts neu');
     expect(at('erfassen', 'Rückerfassen')?.kind).toBe('report');
     expect(at('berechnen', 'Rechnung erstellen')?.kind).toBe('open');

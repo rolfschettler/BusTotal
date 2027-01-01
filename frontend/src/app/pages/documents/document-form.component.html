@@ -232,11 +232,11 @@
 }
 
 @if (!readonly() && openRefunds().length) {
-  <!-- Storno der Anzahlung, Geld noch beim Unternehmen: nur ein Hinweis, die Rechnung lässt sich trotzdem festschreiben -->
+  <!-- Storno der Anzahlung oder der vorigen Rechnung, Geld noch beim Unternehmen: nur ein Hinweis, die Rechnung lässt sich trotzdem festschreiben -->
   <div class="alert alert-info py-2" role="status">
     @for (r of openRefunds(); track r.document_id) {
       <div>
-        Die stornierte Anzahlung {{ r.number }} ist mit {{ amount(r.amount) }} bezahlt, das Geld ist noch nicht zurückgezahlt. Die Rechnung zieht es nicht ab.
+        Die stornierte {{ r.type === 'rechnung' ? 'Rechnung' : 'Anzahlung' }} {{ r.number }} ist mit {{ amount(r.amount) }} bezahlt, das Geld ist noch nicht zurückgezahlt. Diese Rechnung zieht es nicht ab.
         @if (canBook()) {
           <button type="button" class="btn btn-sm btn-outline-secondary ms-2" (click)="openDocument(r.document_id, $event, 'zahlungen')">Rückzahlung erfassen</button>
         }

@@ -8,7 +8,7 @@ import { FormErrorsDirective } from '../../shared/form-errors.directive';
 import { EmptyDateDirective } from '../../shared/empty-date.directive';
 import { momentParts } from '../../shared/moment-field.component';
 import { NgbModal } from '@ng-bootstrap/ng-bootstrap';
-import { catchError, debounceTime, distinctUntilChanged, map, merge, of, Subject, switchMap } from 'rxjs';
+import { catchError, debounceTime, distinctUntilChanged, map, merge, of, Subject, switchMap, tap } from 'rxjs';
 import { BackNavigation } from '../../core/back-navigation.service';
 import { AuthService } from '../../core/auth.service';
 import { ConfirmService } from '../../core/confirm.service';
@@ -19,7 +19,7 @@ import { useFormPage } from '../../core/form-page';
 import { httpErrorText } from '../../core/http-error';
 import { ListMemory } from '../../core/list-memory.service';
 import { PrintPreviewService } from '../../core/print-preview.service';
-import { AvailabilityResult, CreatedTrip, TripOrder, TripOrderBoarding, TripOrderInput, TripOrderService, statusBadge, tripStepLink } from '../../core/trip-order.service';
+import { AvailabilityResult, CreatedTrip, TripOrder, TripOrderBoarding, TripOrderInput, TripOrderService, statusBadge, tripStepLink, tripStepQuery } from '../../core/trip-order.service';
 import { VehicleChoice, VehicleService } from '../../core/vehicle.service';
 import { HelpLinkComponent } from '../../help/help-link.component';
 
@@ -490,7 +490,8 @@ export class TripOrderFormComponent implements OnInit {
     this.printPreview.open({
       title: `Fahrtauftrag ${o.number ?? o.title}`,
       filename: `${o.number ?? 'Fahrtauftrag-Entwurf'}.pdf`,
-      load: () => this.api.pdf(this.id),
+      // Mit dem neuen Ausdruck gilt „geändert“ im Server als erledigt
+      load: () => this.api.pdf(this.id).pipe(tap(() => o.changed_at && !this.form.dirty && this.load())),
     });
   }
 
@@ -553,7 +554,7 @@ export class TripOrderFormComponent implements OnInit {
     // Auch während der Fahrt (Schritt „abwarten“) führt die Taste ins Erfassungsblatt
     else if (kind === 'report') void this.router.navigate(['/fahrtauftraege', o.id, 'rueckerfassung']);
     else if (kind === 'open' && o.next_step?.create_from) this.createInvoice(o.next_step.create_from);
-    else if (kind === 'open') void this.router.navigate(tripStepLink(o), { fragment: o.next_step?.step === 'zahlung' ? 'zahlungen' : undefined });
+    else if (kind === 'open') void this.router.navigate(tripStepLink(o), { queryParams: tripStepQuery(o), fragment: o.next_step?.step === 'zahlung' ? 'zahlungen' : undefined });
     else {
       const root = this.host.nativeElement;
       const m = this.missing();

@@ -21,13 +21,13 @@ Ein Vorgang ist eine [Reise](#reise) mit allen ihren Belegen und Fahrtaufträgen
 | Ansicht | Was wird gezeigt? | Wer ist dran? |
 | --- | --- | --- |
 | **Laufende** | Alle Vorgänge, die noch nicht abgeschlossen oder abgesagt sind. So öffnet sich die Liste. | Sie oder der Kunde |
-| **Zu tun** | Vorgänge, bei denen Arbeit auf Sie wartet: Entwurf festschreiben, nach einer Zusage den Auftrag bestätigen, Fahrt einteilen, Rechnung erstellen, Guthaben zurückzahlen. | Sie |
+| **Zu tun** | Vorgänge, bei denen Arbeit auf Sie wartet: Entwurf festschreiben, nach einer Zusage den Auftrag bestätigen, Fahrt einteilen oder umplanen, Fahrer über eine Änderung informieren, Rechnung erstellen, Geld zurückzahlen. | Sie |
 | **Nachfassen** | Vorgänge, bei denen eine Antwort oder Zahlung fehlt: ein Angebot ohne Antwort (nach 7 Tagen, bei naher Abfahrt sofort) oder eine Zahlung, die überfällig oder in höchstens 3 Tagen fällig ist. | Der Kunde, Sie fragen nach |
 | **Abgeschlossen** | Die Fahrt ist vorbei und die Rechnung bezahlt. Ist schon vorher alles bezahlt, steht in der Zeile „Alles erledigt“ und ab wann der Vorgang hierher wandert. Oder der Kunde hat das Angebot abgelehnt. Beides geschieht von selbst. | Niemand |
 | **Abgesagt** | [Reisen, die Sie abgesagt haben](#reise-absagen). | Niemand |
 | **Alle** | Der ganze Bestand. | |
 
-- *Zu tun* und *Nachfassen* sind Ausschnitte aus *Laufende*. Ein Vorgang kann in beiden stehen, zum Beispiel wenn die Anzahlung überfällig ist und der Bus noch fehlt.
+- *Zu tun* und *Nachfassen* sind Ausschnitte aus *Laufende*. Dazu kommen unter *Zu tun* abgesagte Reisen, solange eine bezahlte Anzahlung noch nicht zurückgezahlt ist. Ein Vorgang kann in beiden stehen, zum Beispiel wenn die Anzahlung überfällig ist und der Bus noch fehlt.
 - Steht ein Vorgang nur unter *Laufende*, ist gerade nichts zu tun: Sie warten zum Beispiel seit gestern auf die Antwort zu einem Angebot. Bei einer offenen Rechnung steht in der Zeile „Wartet auf Zahlung“ mit dem Fälligkeitstag (Administrator und Buchhaltung sehen dort die Taste **Zahlung erfassen**).
 - Liegen Suchtreffer in einer anderen Ansicht, sagt die Liste das.
 - Halten Sie die Maus auf eine der Tasten, erscheint eine kurze Erklärung.
@@ -161,7 +161,7 @@ Unter **Reisen** sehen Sie alle [Reisen](#reise) auf einen Blick. Mit **Neue Rei
 Findet eine Reise nicht statt, öffnen Sie sie und klicken in der rechten Spalte auf **Reise absagen** (Administrator und Disponent). Sind alle Fahrten rückerfasst, hat die Reise stattgefunden, und die Taste fehlt. Ein Fenster zeigt vorher, was geschieht:
 
 - Alle **Fahrtaufträge**, die noch nicht rückerfasst sind, werden mit abgesagt, auch schon ausgegebene. **Informieren Sie die Fahrer und Fremdunternehmer selbst**, die Software verschickt nichts. Das Fahrer-PDF trägt den Hinweis „ABGESAGT“.
-- Ist schon **Geld eingegangen** (Anzahlung oder Rechnung), stehen die Beträge im Fenster. Sie werden nicht automatisch zurückgezahlt oder verrechnet: Eine Rückzahlung erfassen Sie bei den [Zahlungen](#zahlungen) des Belegs. Eine Stornogebühr stellen Sie unter Belege mit **Rechnung ohne Fahrt**.
+- Ist schon **Geld eingegangen** (Anzahlung oder Rechnung), stehen die Beträge im Fenster. Sie werden nicht automatisch zurückgezahlt oder verrechnet: Eine Rückzahlung erfassen Sie bei den [Zahlungen](#zahlungen) des Belegs. Eine Stornogebühr stellen Sie unter Belege mit **Rechnung ohne Fahrt**. Liegt auf der Anzahlung noch Geld, erinnert **Was steht an?** mit dem Betrag daran. Behalten Sie einen Teil als Stornogebühr, tragen Sie ihn bei der Anzahlung als Rückzahlung und bei der Gebührenrechnung als Zahlung ein.
 - Sie geben an, **wann** abgesagt wurde, und den **Grund**.
 
 Die Reise und alle Belege bleiben erhalten. Die Reise steht danach unter **Abgesagt**. Strecken lassen sich nicht mehr ändern, und Angebot, Auftragsbestätigung und Anzahlungsrechnung lassen sich nicht mehr erstellen oder festschreiben. Rechnungen und Stornorechnungen bleiben möglich.
@@ -430,15 +430,19 @@ Nach dem Festschreiben zeigt jeder Fahrtauftrag, mit welcher Rechnung er abgerec
 
 **Wo:** in der Liste der Fahrtaufträge die Taste **Monatsrechnung**. Abgerechnet werden [regelmäßige Fahrten](/hilfe/fahrten#regelmaessige-fahrten).
 
-1. Unter **Abzurechnen** Kunde und Monat wählen. Angeboten wird alles bis heute, das noch in keiner Rechnung steht.
+1. Unter **Abzurechnen** Kunde und Monat wählen. Angeboten wird alles bis heute, das noch in keiner Rechnung steht. Kommen Sie über **Abrechnen** von einer Fahrt, sind ihr Kunde und ihr Monat schon gewählt.
 2. Alle Fahrten sind angehakt. Haken Sie nur ab, was später abgerechnet werden soll. Eine ausgefallene Fahrt öffnen Sie und wählen **Fahrt entfällt**.
 3. **Rechnung erstellen:** Es entsteht ein Entwurf mit je einer Position für gleiche Bezeichnung und gleichen Preis, zum Beispiel „Werksfahrt Frühschicht, 22 Fahrten × 180,00 €“, und dem ganzen Monat als Leistungszeitraum.
-4. Prüfen und **festschreiben** wie jede Rechnung. Zusätzliches ergänzen Sie im Entwurf als eigene Position.
+4. Prüfen und **festschreiben** wie jede Rechnung. Weiteres ergänzen Sie im Entwurf als eigene Position.
+
+**Zusatzleistungen und Kosten von unterwegs:** Was in der [Rückerfassung](/hilfe/fahrten#rueckerfassung) einer Fahrt als Zusatzleistung oder als Kosten für den Kunden steht, kommt von selbst als eigene Position in den Entwurf. Auf der Seite sehen Sie es unter der Fahrt. Wird eine Fahrt erst nach dem Entwurf rückerfasst, ergänzt die Software ihn. Eine Rückerfassung ist sonst nicht nötig.
+
+**Nachtschicht:** Liegt die Abfahrt beim Kunden nach Mitternacht, steht in der Fahrtenliste dieser Tag und darunter „Schicht vom …“. Abgerechnet wird in dem Monat, in dem die Schicht beginnt.
 
 **Anlage Fahrtenliste:** Das PDF bekommt eine eigene Seite mit Datum, Abfahrt, Fahrt, Fahrzeug und Preis jeder Fahrt; auf der Rechnung steht der Verweis darauf. Damit ist nachprüfbar, was hinter der Sammelposition steht (§ 31 Abs. 1 UStDV, A 14.5 UStAE). Die Software ersetzt keine steuerliche Beratung.
 
 - **Andere Auswahl:** den Entwurf löschen und die Monatsrechnung neu erstellen. Die Fahrten sind dann wieder offen. Ändern Sie Mengen im Entwurf von Hand, ändert sich die Fahrtenliste nicht mit.
-- **Nach dem Festschreiben** sind die Fahrten gesperrt. Ein **Storno** gibt sie wieder frei.
+- **Nach dem Festschreiben** sind die Fahrten gesperrt. Ein **Storno** gibt sie wieder frei. War die Rechnung schon bezahlt, erinnert **Was steht an?** mit dem Betrag, bis Sie bei den [Zahlungen](#zahlungen) die Rückzahlung erfasst haben.
 - Der Steuersatz folgt der [Fahrtart](#fahrtart).
 
 ## Rechnung mit Anzahlung {#schlussrechnung}

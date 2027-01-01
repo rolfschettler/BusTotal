@@ -41,13 +41,35 @@ class TripBillingService
         return $invoice->type === DocumentType::Rechnung && $invoice->journey_id !== null;
     }
 
+    /** Monatsrechnung über regelmäßige Fahrten: Zu ihr gehören genau die Fahrten, die beim Erstellen gewählt wurden. */
+    private function isMonthly(Document $invoice): bool
+    {
+        return $invoice->type === DocumentType::Rechnung && $invoice->journey_id === null && $invoice->id !== null;
+    }
+
     /**
-     * Die Fahrtaufträge dieser Rechnung: alle der Reise, nicht abgesagt, nicht „Nur Sammelrechnung“, noch mit keiner anderen Rechnung abgerechnet.
+     * Fahrten, auf deren Rückerfassung die Rechnung wartet. Regelmäßige Fahrten werden auch ohne sie abgerechnet.
+     *
+     * @param  Collection<int, TripOrder>  $orders
+     * @return Collection<int, TripOrder>
+     */
+    private function unreported(Collection $orders): Collection
+    {
+        return $orders->filter(fn (TripOrder $o) => $o->status !== TripOrderStatus::Erledigt && ! $o->isRegular());
+    }
+
+    /**
+     * Die Fahrtaufträge dieser Rechnung: bei einer Monatsrechnung die gewählten Fahrten, sonst alle der Reise, nicht abgesagt, nicht „Nur Sammelrechnung“, noch mit keiner anderen Rechnung abgerechnet.
      *
      * @return Collection<int, TripOrder>
      */
     public function orders(Document $invoice, bool $withCollective = false): Collection
     {
+        if ($this->isMonthly($invoice)) {
+            return TripOrder::with(['legs.times', 'borders', 'extras', 'costs'])
+                ->where('billing_document_id', $invoice->id)->whereNotNull('unit_price')
+                ->orderBy('date_from')->orderBy('starts_at')->orderBy('id')->get();
+        }
         if (! $this->applies($invoice)) {
             return collect();
         }
@@ -101,7 +123,7 @@ class TripBillingService
             // Ohne Rückerfassung lässt sich diese Rechnung nicht festschreiben (siehe required)
             'required' => $byRoute || $this->goesAbroad($invoice),
             'by_route' => $byRoute,
-            'open_orders' => $orders->where('status', '!=', TripOrderStatus::Erledigt)->map(fn (TripOrder $o) => [
+            'open_orders' => $this->unreported($orders)->map(fn (TripOrder $o) => [
                 'id' => $o->id, 'number' => $o->number, 'title' => $o->title, 'bus_no' => $o->bus_no,
                 'status' => $o->status->value, 'date_from' => $o->date_from?->toDateString(),
                 // Vor dem ersten Fahrttag geht die Rückerfassung nicht: Die Oberfläche nennt dann den Tag statt einer Taste
@@ -136,12 +158,12 @@ class TripBillingService
     /** Einzelne Fahrt nach Strecke: Abgerechnet wird immer nach gefahrenen Kilometern. */
     private function byRoute(Document $invoice): bool
     {
-        return JourneySection::where('journey_id', $invoice->journey_id)->where('pricing', 'strecke')->exists();
+        return $invoice->journey_id !== null && JourneySection::where('journey_id', $invoice->journey_id)->where('pricing', 'strecke')->exists();
     }
 
     private function goesAbroad(Document $invoice): bool
     {
-        return JourneySection::where('journey_id', $invoice->journey_id)->where('abroad', true)->exists();
+        return $invoice->journey_id !== null && JourneySection::where('journey_id', $invoice->journey_id)->where('abroad', true)->exists();
     }
 
     /**
@@ -183,7 +205,7 @@ class TripBillingService
      */
     public function problems(Document $invoice): array
     {
-        $open = $this->orders($invoice)->where('status', '!=', TripOrderStatus::Erledigt)->count();
+        $open = $this->unreported($this->orders($invoice))->count();
 
         $problems = $open === 0 ? [] : [($open === 1 ? 'Eine Fahrt ist' : "{$open} Fahrten sind").' noch nicht rückerfasst. Bitte zuerst die Rückerfassung abschließen oder ohne diese Angaben festschreiben.'];
         $missing = array_column($this->check($invoice)['suggestions'] ?? [], 'title');
@@ -347,13 +369,33 @@ class TripBillingService
             [$items, $hints] = $this->kilometres($invoice, $orders, $pricing);
         }
 
-        foreach ($orders->where('status', TripOrderStatus::Erledigt) as $order) {
+        foreach ($orders as $order) {
+            [$more, $moreHints] = $this->underway($order, $pricing);
+            array_push($items, ...$more);
+            array_push($hints, ...$moreHints);
+        }
+
+        [$abroad, $abroadHints] = $this->abroad($invoice, $orders, $items);
+
+        return [[...$items, ...$abroad], [...$hints, ...$abroadHints]];
+    }
+
+    /**
+     * Zusatzleistungen und weiterberechnete Kosten eines rückerfassten Fahrtauftrags, mit den Hinweisen dazu.
+     *
+     * @return array{0: list<array<string, mixed>>, 1: list<string>}
+     */
+    public function underway(TripOrder $order, PricingSetting $pricing): array
+    {
+        $items = [];
+        $hints = [];
+        if ($order->status === TripOrderStatus::Erledigt) {
             $base = [
                 'order_id' => $order->id, 'trip_kind' => $order->trip_kind?->value,
                 'journey_section_id' => $order->legs->first()?->journey_section_id, 'vehicle_type' => $order->vehicle_type?->value,
             ];
             $where = collect([
-                $order->date_from?->format('d.m.Y'), 'Fahrtauftrag '.($order->number ?? $order->title),
+                ($order->isRegular() ? $order->serviceDate() : $order->date_from)?->format('d.m.Y'), 'Fahrtauftrag '.($order->number ?? $order->title),
             ])->filter()->implode(' · ');
             $seen = [];
             // Stabil, auch wenn die Zeilen der Rückerfassung beim Speichern neu angelegt werden
@@ -397,9 +439,7 @@ class TripBillingService
             }
         }
 
-        [$abroad, $abroadHints] = $this->abroad($invoice, $orders, $items);
-
-        return [[...$items, ...$abroad], [...$hints, ...$abroadHints]];
+        return [$items, $hints];
     }
 
     /**
