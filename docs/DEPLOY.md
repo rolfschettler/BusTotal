@@ -37,6 +37,7 @@ Das Skript braucht eine vorhandene `.env` (es bricht sonst ab) und eine leere ze
 2. `.\deploy\deploy.ps1 -Target <name>`.
 3. Einmalig auf dem Server: `php artisan key:generate --force`, danach `php artisan superadmin:anlegen <e-mail>` (das Skript hat den Schlüssel noch nicht gesetzt; vor dem ersten Deploy erzeugen ist ebenfalls möglich).
 4. Domain, Zertifikat und Dokumentenverzeichnis im Kundencenter bzw. mStudio einstellen.
+5. **E-Mail-Versand:** Ohne Eintrag in der `.env` ist er auf einem Produktivserver gesperrt. Zum Ausprobieren `MAIL_TEST_TO=<eigene Adresse>` setzen, dann geht jede Mail dorthin. Erst wenn die Probe gelungen ist, `MAIL_LIVE=true` setzen; ab dann gehen Mails an echte Kunden. Danach `php artisan config:cache` ausführen, sonst gilt der alte Stand. Das Postfach trägt der Administrator der Firma im Programm ein (Einstellungen, Reiter „E-Mail“).
 
 ## Grenzen
 - Cronjob und Queue-Worker richtet das Skript nicht ein (Phase 8).

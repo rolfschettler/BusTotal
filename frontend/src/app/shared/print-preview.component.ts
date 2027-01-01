@@ -79,7 +79,9 @@ export class PrintPreviewComponent {
 
   /** Esc schließt die Vorschau. */
   onKey(e: KeyboardEvent) {
-    if (e.key === 'Escape' && this.preview.state() !== 'closed') this.preview.close();
+    if (e.key !== 'Escape' || this.preview.state() === 'closed') return;
+    e.preventDefault(); // Ein Fenster darunter (Anhang im Versandfenster) bleibt offen
+    this.preview.close();
   }
 
   private async render(blob: Blob, container: HTMLElement) {

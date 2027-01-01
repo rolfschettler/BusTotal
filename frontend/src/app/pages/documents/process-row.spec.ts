@@ -108,7 +108,7 @@ describe('Vorgangszeile', () => {
     const documents = [doc({ type: 'auftragsbestaetigung' })];
     const at = (step: ProcessTripOrder['step'], rights = all) => nextStep(process({ documents, trip_orders: [order({ status: 'ausgegeben', step }), order({ id: 't2', status: 'ausgegeben', step: 'abwarten' })] }), rights, today);
     expect(at('umplanen')).toEqual({ text: 'Umplanen: doppelt verplant, abwesend oder gesperrt', label: 'Fahrtauftrag öffnen', link: ['/fahrtauftraege', 't1'] });
-    expect(at('informieren')?.text).toBe('Nach dem Ausgeben geändert: neu drucken und Fahrer informieren');
+    expect(at('informieren')?.text).toBe('Nach dem Ausgeben geändert: Fahrer neu informieren');
     expect(at('umplanen', { plan: false, book: true })?.text).toContain('Beim Fahrer');
   });
 

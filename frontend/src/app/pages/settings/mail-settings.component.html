@@ -1,0 +1,122 @@
+<!-- Formular-Muster (docs/ClaudeCodePatterns/EditFormPattern.md) -->
+@if (message(); as m) {
+  <div class="alert py-2" [class.alert-success]="m.ok" [class.alert-danger]="!m.ok" role="status">{{ m.text }}</div>
+}
+@if (state(); as s) {
+  <div class="form-page form-page-record">
+    <form id="mailForm" class="form-area" [formGroup]="form" (ngSubmit)="save()" [(appFormErrors)]="errors" [(notice)]="message" [submitted]="submitted()" novalidate>
+      @if (s.mode === 'log' || s.mode === 'off') {
+        <div class="alert alert-info py-2">Auf diesem Server ist der Versand noch ausgeschaltet: Es geht keine Mail an Kunden oder Fahrer. Eintragen und prüfen können Sie das Postfach schon. Einschalten kann es der Betreiber.</div>
+      }
+      @if (s.mode === 'test') { <div class="alert alert-info py-2">Probebetrieb: Alle Mails gehen an die Testadresse {{ s.test_to }}, nicht an Kunden oder Fahrer.</div> }
+      <div class="form-columns">
+        <div class="form-col">
+          <section class="form-section">
+            <h2 class="section-title">Postfach <app-help-link topic="einstellungen" anchor="e-mail" label="Postfach einrichten" /></h2>
+            <div class="row g-2">
+              <div class="col-12 col-lg-6">
+                <label class="form-label" for="m_from">Absenderadresse <span class="text-danger">*</span></label>
+                <input type="email" class="form-control" id="m_from" formControlName="from_address" autocomplete="off" />
+                <div class="form-text">Diese Adresse sehen Ihre Kunden. Antworten kommen hierher.</div>
+              </div>
+              <div class="col-12 col-lg-6">
+                <label class="form-label" for="m_name">Absendername <span class="text-danger">*</span></label>
+                <input class="form-control" id="m_name" formControlName="from_name" autocomplete="off" />
+              </div>
+              <div class="col-12 col-lg-8">
+                <label class="form-label" for="m_host">Server für ausgehende Mails (SMTP) <span class="text-danger">*</span></label>
+                <input class="form-control" id="m_host" formControlName="host" autocomplete="off" spellcheck="false" />
+                <div class="form-text">Steht beim Anbieter Ihres Postfachs, z. B. smtp.ihr-anbieter.de.</div>
+              </div>
+              <div class="col-12 col-lg-4">
+                <label class="form-label" for="m_port">Port <span class="text-danger">*</span></label>
+                <select class="form-select" id="m_port" formControlName="port">
+                  <option [ngValue]="465">465 (SSL/TLS)</option>
+                  <option [ngValue]="587">587 (STARTTLS)</option>
+                </select>
+              </div>
+              <div class="col-12 col-lg-6">
+                <label class="form-label" for="m_user">Benutzername <span class="text-danger">*</span></label>
+                <input class="form-control" id="m_user" formControlName="username" autocomplete="off" spellcheck="false" />
+                <div class="form-text">Meist die E-Mail-Adresse.</div>
+              </div>
+              <div class="col-12 col-lg-6">
+                <label class="form-label" for="m_pass">Passwort @if (!s.configured) { <span class="text-danger">*</span> }</label>
+                <input type="password" class="form-control" id="m_pass" formControlName="password" autocomplete="new-password" />
+                <div class="form-text">{{ s.configured ? 'Ist gespeichert. Nur ausfüllen, wenn es sich geändert hat.' : 'Wird verschlüsselt gespeichert und nie wieder angezeigt.' }}</div>
+              </div>
+              <div class="col-12 col-lg-6">
+                <label class="form-label" for="m_copy">Kopie jeder Mail an</label>
+                <input type="email" class="form-control" id="m_copy" formControlName="copy_to" autocomplete="off" />
+                <div class="form-text">Ihr Archivpostfach zur Kontrolle. Der Empfänger sieht das nicht. Leer: keine Kopie.</div>
+              </div>
+              <div class="col-12 mt-3">
+              <button type="button" class="btn btn-outline-secondary" [disabled]="!s.configured || form.dirty || testing()"
+                      [attr.title]="!s.configured || form.dirty ? 'Bitte zuerst speichern' : null" (click)="test()">
+                @if (testing()) { <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>Wird geprüft … }
+                @else { <i class="bi bi-send-check me-1" aria-hidden="true"></i>Testmail an mich senden }
+              </button>
+              @if (testResult(); as t) { <div class="alert py-2 mt-3 mb-0" [class.alert-success]="t.ok" [class.alert-danger]="!t.ok" role="status">{{ t.text }}</div> }
+              </div>
+            </div>
+          </section>
+        </div>
+        <div class="form-col">
+          <section class="form-section">
+            <h2 class="section-title">Texte <app-help-link topic="einstellungen" anchor="e-mail-texte" label="Texte der Mails" /></h2>
+            <div class="row g-2">
+              <div class="col-12 col-lg-6">
+                <label class="form-label" for="mt_kind">Text für</label>
+                <select class="form-select" id="mt_kind" [ngModel]="kind()" [ngModelOptions]="{ standalone: true }" (ngModelChange)="kind.set($event)">
+                  @for (k of s.kinds; track k.value) { <option [value]="k.value">{{ k.label }}</option> }
+                </select>
+              </div>
+            <!-- Je Art eigene Felder: Ein Fehler bleibt so bei seiner Mail -->
+            @for (k of [kind()]; track k) {
+              <ng-container formGroupName="templates">
+                <ng-container [formGroupName]="k">
+                  <div class="col-12">
+                    <label class="form-label" for="mt_subject">Betreff <span class="text-danger">*</span></label>
+                    <input class="form-control" id="mt_subject" formControlName="subject" maxlength="200" autocomplete="off" (focus)="focused('subject')" />
+                  </div>
+                  <div class="col-12">
+                    <label class="form-label" for="mt_body">Text <span class="text-danger">*</span></label>
+                    <textarea class="form-control" id="mt_body" formControlName="body" rows="10" maxlength="5000" (focus)="focused('body')"></textarea>
+                  </div>
+                </ng-container>
+              </ng-container>
+            }
+            <div class="col-12">
+            <div class="d-flex flex-wrap align-items-center gap-2">
+              <span class="small">Einfügen:</span>
+              @for (p of current()!.placeholders; track p.value) {
+                <button type="button" class="btn btn-sm btn-outline-secondary" (click)="insert(p.value)">{{ p.label }}</button>
+              }
+            </div>
+            <div class="form-text">Das Programm setzt beim Senden den richtigen Wert ein. Fehlt er, entfällt die Zeile.</div>
+            @if (!isDefault()) {
+              <button type="button" class="btn btn-sm btn-outline-secondary mt-2" (click)="useDefault()">Wieder den vorgegebenen Text nehmen</button>
+            }
+            </div>
+            <div class="col-12 mt-3">
+              <label class="form-label" for="m_sign">Signatur</label>
+              <textarea class="form-control" id="m_sign" formControlName="signature" rows="6" maxlength="2000"></textarea>
+              <div class="form-text">Steht unter jeder Mail. Leer: Gruß und Adresse aus den Firmendaten.</div>
+            </div>
+            </div>
+          </section>
+        </div>
+      </div>
+    </form>
+    <div class="form-bar" [class.d-none]="!form.dirty">
+      <button type="submit" form="mailForm" class="btn btn-primary" [disabled]="saving()">
+        @if (saving()) { <span class="spinner-border spinner-border-sm me-2"></span> }
+        {{ saving() ? 'Speichert …' : 'Speichern' }}<kbd>Strg+S</kbd>
+      </button>
+      <span class="form-bar-hint">Ungespeicherte Änderungen</span>
+      <div class="form-bar-right"><button type="button" class="btn btn-outline-secondary" (click)="discard()">Verwerfen</button></div>
+    </div>
+  </div>
+} @else if (!message()) {
+  <div class="d-flex justify-content-center py-5"><div class="spinner-border text-primary"></div></div>
+}

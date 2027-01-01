@@ -54,6 +54,11 @@ Zusagen (die Software ersetzt keine Beratung). Der Produktname steht hier bewuss
   Zahlungen 3 Tage vor Fälligkeit. Kontakte mit dem Kunden (Telefon, E-Mail, persönlich) werden am Angebot festgehalten, mit Wiedervorlage.
 - **Nutzen:** Der Chef sieht morgens in einer Minute, wo er dran ist und wo der Kunde. Absagen schließen den Vorgang mit Begründung ab.
 
+### Mit zwei Klicks beim Kunden (festgehalten 2027-01-01)
+- **Problem:** PDF speichern, Mailprogramm öffnen, Adresse suchen, Datei anhängen, abhaken. Dabei geht die falsche Datei hinaus, oder die Rechnung bleibt liegen.
+- **Lösung:** Belege und Fahrtaufträge gehen direkt aus dem Programm, über das Postfach des Unternehmens, mit dem richtigen Anhang samt E-Rechnung. Eine Kopie landet im Archivpostfach.
+- **Nutzen:** Am Beleg steht, wann er an wen ging. Das Angebot meldet sich von selbst zum Nachfassen, und der Fahrer hat nach einer Änderung sofort den neuen Stand.
+
 ## Plantafel (festgehalten 2026-12-24)
 
 ### Doppelbelegungen sehen, bevor sie entstehen

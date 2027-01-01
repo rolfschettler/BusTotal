@@ -1,12 +1,12 @@
 import { TripOrder } from '../../core/trip-order.service';
 
 /** Hinweis beim Ändern eines ausgegebenen Auftrags, im Formular und auf der Plantafel */
-export const ISSUED_CHANGE_HINT = 'Bitte drucken Sie den Auftrag nach dem Speichern neu und informieren Sie den Fahrer über die Änderung.';
+export const ISSUED_CHANGE_HINT = 'Bitte senden oder drucken Sie den Auftrag nach dem Speichern neu, damit der Fahrer die Änderung kennt.';
 
 /** Fenster vor dem Speichern, wenn der Fahrer einen betroffenen Auftrag schon hat. Bleibt der Bus am Ziel, kann es auch der einer anderen Fahrt sein. */
 export function issuedChange(issued: string[]): { title: string; message: string } {
   return issued.length > 1
-    ? { title: `Der Fahrer hat ${issued.length} dieser Aufträge schon`, message: `Bitte drucken Sie nach dem Speichern neu und informieren Sie den Fahrer: ${issued.map((t) => `„${t}“`).join(', ')}.` }
+    ? { title: `Der Fahrer hat ${issued.length} dieser Aufträge schon`, message: `Bitte senden oder drucken Sie sie nach dem Speichern neu, damit der Fahrer die Änderung kennt: ${issued.map((t) => `„${t}“`).join(', ')}.` }
     : { title: issued[0] ? 'Der Fahrer hat einen Auftrag schon' : 'Der Fahrer hat diesen Auftrag schon', message: issued[0] ? `„${issued[0]}“: ${ISSUED_CHANGE_HINT}` : ISSUED_CHANGE_HINT };
 }
 
@@ -19,7 +19,7 @@ export const TRIP_ORDER_STEPS = [
 ] as const;
 
 type StepOrder = Pick<TripOrder, 'status' | 'number' | 'cancelled_at' | 'voided'>;
-type ActionOrder = StepOrder & Pick<TripOrder, 'id' | 'date_from' | 'next_step'> & Partial<Pick<TripOrder, 'missing_text' | 'changed_at' | 'date_to' | 'invoice' | 'invoice_from' | 'invoice_buses' | 'main_order'>> & Partial<Pick<TripOrder, 'warnings'>>;
+type ActionOrder = StepOrder & Pick<TripOrder, 'id' | 'date_from' | 'next_step'> & Partial<Pick<TripOrder, 'missing_text' | 'changed_at' | 'date_to' | 'invoice' | 'invoice_from' | 'invoice_buses' | 'main_order' | 'external_company'>> & Partial<Pick<TripOrder, 'warnings'>>;
 
 /** Was als Nächstes zu tun ist, in einem Satz. `missing`: auf der Rückerfassung das, was zum Abschließen noch fehlt. */
 export function nextStepText(o: StepOrder, missing: string[] | null = null): string {
@@ -64,8 +64,8 @@ export function issueSummary(o: TripOrder): string {
     ...(drivers ? [`Fahrer: ${drivers}`] : []),
     '',
     o.number ? `• Der Auftrag behält seine Nummer ${o.number}.` : '• Der Auftrag bekommt eine Nummer.',
-    '• Ändern Sie danach etwas, braucht der Fahrer einen neuen Ausdruck.',
-    '• Es wird nichts verschickt: Bitte drucken und dem Fahrer geben.',
+    '• Ändern Sie danach etwas, braucht der Fahrer den Auftrag neu.',
+    '• Verschickt wird noch nichts: Danach senden Sie ihn per E-Mail oder drucken ihn.',
   ];
   return lines.join('\n');
 }
@@ -78,8 +78,8 @@ export function missingAssignment(v: { vehicle_id: string; external_company: str
 
 /** Der Satz im Kasten „Nächster Schritt“ und die eine Taste dazu. „Drucken“ steht nie hier, sondern immer oben rechts. */
 export interface NextAction {
-  /** plan: zum ersten fehlenden Feld; report und open: Rückerfassung oder Rechnung öffnen; wait: im Kasten ist nichts zu klicken */
-  kind: 'plan' | 'save' | 'issue' | 'wait' | 'report' | 'open' | 'fill' | 'complete';
+  /** plan: zum ersten fehlenden Feld; report und open: Rückerfassung oder Rechnung öffnen; send: dem Fahrer per E-Mail senden; wait: im Kasten ist nichts zu klicken */
+  kind: 'plan' | 'save' | 'issue' | 'wait' | 'report' | 'open' | 'fill' | 'complete' | 'send';
   /** Beschriftung der Taste; ohne sie steht nur der Satz da */
   label?: string;
   icon?: string;
@@ -92,6 +92,8 @@ export interface NextAction {
   /** Zweiter Weg (Taste oben rechts): diese Fahrt an ihrem Tag auf der Plantafel öffnen */
   board?: { fahrt: string; tag: string | null };
 }
+
+export const sendLabel = (o: { external_company?: string | null }): string => (o.external_company ? 'An Fremdunternehmer senden …' : 'An Fahrer senden …');
 
 /** Die Taste folgt derselben Regel des Servers wie Liste, Reise und Startseite (`next_step`); nur ungespeicherte Änderungen gehen vor. */
 export function nextStepAction(o: ActionOrder, state: { dirty: boolean; readOnly: boolean }): NextAction | null {
@@ -108,15 +110,18 @@ export function nextStepAction(o: ActionOrder, state: { dirty: boolean; readOnly
       : null;
   }
   if (n.step === 'abwarten' || n.step === 'informieren') {
-    const changed = 'Der Auftrag wurde nach dem Ausgeben geändert. Drucken Sie ihn oben rechts neu und informieren Sie den Fahrer.';
-    if (n.report_open && !o.changed_at) {
+    const later = n.report_from && !n.report_open ? { later: `Danach: Rückerfassung ab ${day(n.report_from)}` } : {};
+    if (o.changed_at) {
+      const text = 'Der Auftrag wurde nach dem Ausgeben geändert. Senden Sie ihn neu, oder drucken Sie ihn oben rechts und geben Sie ihn dem Fahrer.';
+      return state.readOnly ? { kind: 'wait', text, ...later } : { kind: 'send', label: sendLabel(o), icon: 'bi-send', text, ...later };
+    }
+    if (n.report_open) {
       return { kind: 'report', label: 'Rückerfassen', icon: 'bi-clipboard-check', hint: 'Öffnet das Erfassungsblatt zum Eintragen',
         text: 'Die Fahrt hat begonnen. Sie können die Rückerfassung schon eintragen und zwischendurch speichern. Abgeschlossen wird sie nach der Fahrt.' };
     }
     const waiting = n.report_from ? `Der Auftrag ist beim Fahrer. Ab dem ${day(n.report_from)} tragen Sie hier die Rückerfassung ein, danach kommt die Rechnung.` : n.text.replace(/\.?$/, '.');
-    if (o.main_order && !o.changed_at) return { kind: 'wait', text: 'Der Auftrag ist beim Fahrer, hier ist nichts mehr zu tun. Erfasst wird der Ausflug zusammen mit der Hin- und Rückfahrt.' };
-    return { kind: 'wait', text: o.changed_at ? changed : waiting,
-      ...(n.report_from && !n.report_open ? { later: `Danach: Rückerfassung ab ${day(n.report_from)}` } : {}) };
+    if (o.main_order) return { kind: 'wait', text: 'Der Auftrag ist beim Fahrer, hier ist nichts mehr zu tun. Erfasst wird der Ausflug zusammen mit der Hin- und Rückfahrt.' };
+    return { kind: 'wait', text: waiting, ...later };
   }
   if (!n.label) return null;
   const board = { fahrt: o.id, tag: o.date_from };

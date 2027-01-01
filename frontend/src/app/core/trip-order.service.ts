@@ -1,5 +1,6 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
+import { SentMail } from './mail.service';
 import { busy } from './busy.service';
 import { Page } from './customer.service';
 
@@ -160,6 +161,8 @@ export interface TripOrder {
   /** Ausflug mit dem Bus einer Hin- und Rückfahrt: der Auftrag, in dem erfasst und abgerechnet wird */
   main_order?: { id: string; number: string | null; title: string } | null;
   document_number?: string | null;
+  /** nur im Einzelabruf: Versandverlauf, neueste Mail zuerst */
+  mails?: SentMail[];
   /** nur im Einzelabruf: Rechnung zur Fahrt (ohne Nummer: Entwurf) oder der Auftrag, aus dem sie jetzt entstehen kann */
   invoice?: { id: string; number: string | null } | null;
   invoice_from?: string | null;
@@ -442,7 +445,7 @@ export const TRIP_STEPS: { value: TripStep; label: string; planning: boolean; wa
   { value: 'umplanen', label: 'Umplanen: doppelt verplant, abwesend oder gesperrt', planning: true },
   { value: 'einteilen', label: 'Disponieren: Ziel, Termine, Bus oder Fahrer offen', planning: true },
   { value: 'ausgeben', label: 'An Fahrer ausgeben', planning: true },
-  { value: 'informieren', label: 'Geändert: neu drucken und Fahrer informieren', planning: true },
+  { value: 'informieren', label: 'Geändert: Fahrer neu informieren', planning: true },
   { value: 'erfassen', label: 'Rückerfassen: Fahrt ist vorbei', planning: false },
   { value: 'abrechnen', label: 'Abrechnen: regelmäßige Fahrt ist vorbei', planning: false },
   { value: 'berechnen', label: 'Rechnung erstellen, festschreiben oder verschicken', planning: false },

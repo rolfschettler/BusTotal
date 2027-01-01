@@ -224,7 +224,7 @@ Eine Reise ist eine **Sammlung einzelner Fahrten**: zum Beispiel die Hin- und R�
 **Wo:** in der festgeschriebenen Auftragsbestätigung.
 
 1. Oben rechts **Anzahlungsrechnung erstellen** (eine je Reise). Vorgeschlagen sind 30 % des Auftrags, je Steuersatz eine Position. Den Prozentsatz ändern Sie im Entwurf.
-2. **Festschreiben** und an den Kunden schicken (Drucken).
+2. **Festschreiben** und mit [Per E-Mail senden](/hilfe/belege#per-e-mail) an den Kunden schicken.
 3. Wenn die Anzahlung eingeht: Sind die Fahrtaufträge ausgegeben, führt der **Nächste Schritt** mit **Zahlung erfassen** dorthin. Sonst: In der Anzahlungsrechnung im Abschnitt **Zahlungen** **Zahlung erfassen** (siehe [Schritt 8](#zahlung)).
 
 ## Schritt 5: Fahrt durchführen {#fahrt}
@@ -243,7 +243,7 @@ Die Liste **Fahrtaufträge** beginnt mit der Ansicht **Laufende**. Dort steht **
 | **Datum, Ziel** oder **Uhrzeiten eintragen** | Genau das fehlt der Fahrt noch. Daneben steht, welche Uhrzeit offen ist, zum Beispiel „Abfahrt Betriebshof“. |
 | **Disponieren** | Die Eckdaten stehen fest, die Dispo teilt Bus und Fahrer 1 ein (Fahrer 2 ist freiwillig) |
 | **An Fahrer ausgeben** | Alles ist geplant, der Fahrer hat den Auftrag noch nicht. Ist die Fahrt vorbei, heißt der Schritt **Rückerfassen** |
-| **Fahrtauftrag öffnen** (nach dem Ausgeben geändert) | Der Fahrer hat noch den alten Stand. Drucken Sie den Auftrag neu und informieren Sie den Fahrer. Mit dem neuen Ausdruck verschwindet der Hinweis |
+| **Fahrtauftrag öffnen** (nach dem Ausgeben geändert) | Der Fahrer hat noch den alten Stand. Senden Sie ihm den Auftrag neu oder drucken Sie ihn und geben ihn weiter. Damit verschwindet der Hinweis |
 | **Rückerfassen** | Die Reise ist vorbei, Zeiten und Kilometer fehlen noch |
 | **Abrechnen** | Eine regelmäßige Fahrt ist vorbei und steht noch auf keiner Rechnung |
 | *ohne Taste* | Der Auftrag ist beim Fahrer, die Fahrt steht bevor oder läuft. Nach der Fahrt erscheint dort **Rückerfassen** oder **Abrechnen** |
@@ -256,7 +256,7 @@ Die Liste **Fahrtaufträge** beginnt mit der Ansicht **Laufende**. Dort steht **
 
 **Regelmäßige Fahrten in einer Zeile:** Warten mehrere regelmäßige Fahrten mit gleicher Bezeichnung auf dieselbe Rechnung, stehen sie als eine Zeile da: oben die Bezeichnung, darunter zum Beispiel „25 regelmäßige Fahrten“. So verdecken sie die einzelnen Fahrten nicht. Ein Klick öffnet die Rechnung mit allen Fahrten. Wenn Sie suchen oder einen Schritt auswählen, erscheint jede Fahrt einzeln.
 
-Farbig hinterlegt ist, was in den nächsten 7 Tagen beginnt oder schon vorbei ist. Eine Fahrt verlässt „Laufende“ erst, wenn ihre Rechnung **vollständig bezahlt** oder die Fahrt abgesagt ist. Ob Sie die Rechnung schon verschickt haben, hält {{app}} nicht fest; bis zum Zahlungseingang bleibt sie sichtbar. **Zu tun** lässt die Fahrten weg, bei denen Sie nur auf den Fahrttag oder die Zahlung warten; oben steht, wie viele das sind. **Alle** zeigt den ganzen Bestand. Die Buchhaltung sieht unter „Zu tun“ nur, was nach der Fahrt kommt.
+Farbig hinterlegt ist, was in den nächsten 7 Tagen beginnt oder schon vorbei ist. Eine Fahrt verlässt „Laufende“ erst, wenn ihre Rechnung **vollständig bezahlt** oder die Fahrt abgesagt ist. Auch eine verschickte Rechnung bleibt bis zum Zahlungseingang sichtbar. **Zu tun** lässt die Fahrten weg, bei denen Sie nur auf den Fahrttag oder die Zahlung warten; oben steht, wie viele das sind. **Alle** zeigt den ganzen Bestand. Die Buchhaltung sieht unter „Zu tun“ nur, was nach der Fahrt kommt.
 
 ### Der Fahrtauftrag {#fahrtauftrag}
 
@@ -289,8 +289,9 @@ Felder mit **Stern** sind Pflicht. **Gelb** heißt: Ein Eintrag ist wahrscheinli
 3. **Weitere Angaben und Hinweise:** Die **Bezeichnung** kommt aus der Reise, Sie können sie überschreiben. Der **Ansprechpartner beim Kunden** mit **Telefon** kommt aus dem Kundenstamm, Sie können ihn für diese Fahrt ändern. Unter „Für den Fahrer“ stehen Treffpunkt und Besonderheiten, sie kommen ins Fahrer-PDF. Die interne Notiz steht **nicht** im PDF.
 4. **Zu- und Ausstiege** (freiwillig): Steigen unterwegs an weiteren Orten Gäste zu oder aus, tragen Sie mit **Zu- oder Ausstieg hinzufügen** Strecke, Art, Ort, Uhrzeit und Personenzahl ein. Sie stehen im Fahrer-PDF bei ihrer Strecke.
 5. **Speichern.** Das geht erst, wenn alle Felder mit Stern ausgefüllt sind. Fehlt eines, wird es rot. Sind auch Bus und Fahrer eingetragen, steht der Auftrag auf **Geplant**.
-6. **An Fahrer ausgeben:** Nehmen Sie diese Taste erst, wenn der Fahrer den Auftrag bekommen soll. Eine Rückfrage zeigt Termin, Zeiten, Bus und Fahrer zur Kontrolle. Mit **Jetzt ausgeben** bekommt der Auftrag seine **Nummer** (FA-Jahr-Nummer, fortlaufend). Es wird nichts verschickt: Drucken Sie ihn und geben Sie ihn dem Fahrer.
-7. **Drucken** (immer oben rechts, sobald alles geplant ist): Die Druckvorschau zeigt die **Fahrer-Fassung ohne Preise**: ganz oben **Fahrzeug und Fahrer**, dann **Ziel**, Abfahrt und Rückkehr, direkt darunter je Strecke Zu- und Ausstiege und Halte, dann die Hinweise und zuletzt Auftraggeber und Personen. Am Ende steht ein **Erfassungsblatt** zum Ausfüllen unterwegs: je Strecke Zeiten und Kilometerstände, dazu **Grenzübertritte**, **Zusatzleistungen**, **unvorhergesehene Kosten** (Maut, Parken), Notizen und Unterschrift.
+6. **An Fahrer ausgeben:** Nehmen Sie diese Taste erst, wenn der Fahrer den Auftrag bekommen soll. Eine Rückfrage zeigt Termin, Zeiten, Bus und Fahrer zur Kontrolle. Mit **Jetzt ausgeben** bekommt der Auftrag seine **Nummer** (FA-Jahr-Nummer, fortlaufend). Verschickt wird dabei noch nichts.
+7. **An Fahrer senden:** Die Taste steht nach dem Ausgeben oben rechts und schickt dem Fahrer das PDF ohne Preise per E-Mail. Sind zwei Fahrer eingeteilt, geht die Mail an beide. Fehlt die Adresse, tragen Sie sie im Fenster ein. Fährt ein anderes Unternehmen, heißt die Taste **An Fremdunternehmer senden**; {{app}} schlägt dann die Adresse vom letzten Mal vor. Rechts unter **E-Mails** steht, wann der Auftrag an wen ging.
+8. **Drucken** (immer oben rechts, sobald alles geplant ist): Die Druckvorschau zeigt die **Fahrer-Fassung ohne Preise**: ganz oben **Fahrzeug und Fahrer**, dann **Ziel**, Abfahrt und Rückkehr, direkt darunter je Strecke Zu- und Ausstiege und Halte, dann die Hinweise und zuletzt Auftraggeber und Personen. Am Ende steht ein **Erfassungsblatt** zum Ausfüllen unterwegs: je Strecke Zeiten und Kilometerstände, dazu **Grenzübertritte**, **Zusatzleistungen**, **unvorhergesehene Kosten** (Maut, Parken), Notizen und Unterschrift.
 
 **Gelber Kasten „Bitte prüfen“:** {{app}} weist darauf hin, wenn etwas nicht zusammenpasst. Das sind **nur Hinweise**, Sie können trotzdem so einteilen. Geprüft wird:
 - Das Fahrzeug ist **schon eingesetzt**, ebenso ein **Fahrer**, auch als Fahrer 2. Es zählt die Zeit vom ersten Beginn bis zum letzten Ende: Zwei Fahrten **nacheinander** am selben Tag sind in Ordnung. Liegen weniger als **30 Minuten** dazwischen, sagt der Hinweis, dass es knapp ist. Fehlen bei einer Fahrt die Uhrzeiten, zählt der ganze Tag.
@@ -310,13 +311,13 @@ Bleibt der Bus am Reiseziel, gehören Hinfahrt, Ausflüge und Rückfahrt zusamme
 
 - **Die Tage dazwischen zählen mit:** Bus und Fahrer sind von der Hinfahrt bis zur Rückfahrt **durchgehend belegt**. Die Plantafel zeigt diese Zeit gestreift mit „unterwegs“. Planen Sie dort trotzdem eine andere Fahrt oder eine Werkstatt ein, steht eine Überschneidung da.
 - **Frei** ist ein Bus oder Fahrer nur, wenn er in der **ganzen** Zeit frei ist.
-- **Hat der Fahrer einen der Aufträge schon**, nennt ein Fenster vor dem Speichern, welche Sie neu drucken müssen.
+- **Hat der Fahrer einen der Aufträge schon**, nennt ein Fenster vor dem Speichern, welche Sie neu senden oder drucken müssen.
 - **Uhrzeiten, Personen und Hinweise** gehören nur zur einzelnen Fahrt. **Rückerfasste** Fahrten bleiben unverändert.
 - **Kommt der Bus zwischendurch heim**, teilen Sie jede Fahrt für sich ein.
 
 Soll den Ausflug oder die Rückfahrt ein **anderer Bus** fahren, legen Sie das schon in der Reise fest: bei **Anzahl weiterer Busse**, siehe [Welcher Bus fährt?](#reise-sammeln).
 
-**Nach dem Ausgeben** können Sie weiter alles ändern. Betrifft es Fahrzeug, Fahrer, Orte oder Termine, erinnert ein Fenster beim **Speichern** daran, dass der Fahrer den Auftrag schon hat: neu drucken und den Fahrer informieren. Bis Sie neu gedruckt haben, steht das auch unter **Was steht an?**, in den Listen und als Hinweis auf der Plantafel. Druckt die Buchhaltung den Auftrag, bleibt der Hinweis stehen.
+**Nach dem Ausgeben** können Sie weiter alles ändern. Betrifft es Fahrzeug, Fahrer, Orte oder Termine, erinnert ein Fenster beim **Speichern** daran, dass der Fahrer den Auftrag schon hat: neu senden oder drucken, damit er die Änderung kennt. Bis dahin steht das auch unter **Was steht an?**, in den Listen und als Hinweis auf der Plantafel. Druckt die Buchhaltung den Auftrag, bleibt der Hinweis stehen.
 
 **Zu früh ausgegeben?** Mit **Ausgabe zurücknehmen** (Administrator und Disponent, bis zum letzten Fahrttag) ist der Auftrag wieder frei änderbar und steht erneut auf **Geplant**. Er **behält seine Nummer** und bekommt sie beim nächsten Ausgeben wieder, so entsteht keine Lücke. Hat der Fahrer den Auftrag schon, informieren Sie ihn: Ein jetzt gedrucktes PDF trägt „AUSGABE ZURÜCKGENOMMEN“. Ein Fahrtauftrag mit Nummer wird nie gelöscht. Das **PDF** wird bei jedem Druck neu aus dem aktuellen Stand erzeugt.
 
@@ -421,8 +422,8 @@ Die **Rechnung** enthält diese Angaben von selbst, auch den [Auslandsanteil](/h
 1. Prüfen Sie die übernommenen Positionen und ergänzen Sie die tatsächlichen Werte und Zusatzleistungen.
 2. Die **Abreise** ist Pflicht (bei mehrtägigen Fahrten mit **Rückkehr**). Auf der Rechnung steht sie als **Leistung**.
 3. **Festschreiben:** Die Software prüft die Pflichtangaben und nennt, was fehlt. Danach bekommt die Rechnung ihre Nummer. Fehlt etwas, wird keine Nummer verbraucht.
-4. **An den Kunden schicken:** Das PDF ist mit dem Festschreiben schon entstanden, Sie öffnen es mit **Drucken**. {{app}} verschickt nichts, das machen Sie selbst. Setzen Sie danach rechts das Häkchen [An den Kunden verschickt](/hilfe/belege#verschickt). Siehe [Was danach von selbst fertig ist](/hilfe/belege#fertige-dateien).
-5. **Hat der Kunde E-Rechnung statt PDF**, ist mit dem Festschreiben auch die E-Rechnung fertig. Rechts steht **XML herunterladen**: Das ist die Datei, die Sie dem Kunden schicken (E-Mail oder Rechnungsportal). Was dafür beim Kunden und in den Firmendaten stehen muss, steht unter [E-Rechnung](/hilfe/belege#e-rechnung). Fehlt etwas, wird nicht festgeschrieben und die Meldung nennt es.
+4. **An den Kunden schicken:** Klicken Sie auf [Per E-Mail senden](/hilfe/belege#per-e-mail). Das PDF ist mit dem Festschreiben schon entstanden und hängt an. Geht die Rechnung mit der Post, öffnen Sie sie mit **Drucken** und setzen danach rechts das Häkchen [An den Kunden verschickt](/hilfe/belege#verschickt). Siehe [Was danach von selbst fertig ist](/hilfe/belege#fertige-dateien).
+5. **Hat der Kunde E-Rechnung statt PDF**, ist mit dem Festschreiben auch die E-Rechnung fertig. Beim Senden per E-Mail geht sie von selbst mit. Für ein Rechnungsportal holen Sie die Datei rechts mit **XML herunterladen**. Was dafür beim Kunden und in den Firmendaten stehen muss, steht unter [E-Rechnung](/hilfe/belege#e-rechnung). Fehlt etwas, wird nicht festgeschrieben und die Meldung nennt es.
 
 **Regelmäßige Fahrten** rechnen Sie gesammelt mit der [Monatsrechnung](/hilfe/belege#monatsrechnung) ab.
 

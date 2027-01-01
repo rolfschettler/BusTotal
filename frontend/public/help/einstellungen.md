@@ -94,6 +94,27 @@ Unter **Dienste** (nur Administratoren) tragen Sie den Zugangsschlüssel für de
 - Der Schlüssel wird verschlüsselt gespeichert und nie wieder angezeigt, nur seine letzten vier Zeichen. Er steht auch nicht im Änderungsprotokoll.
 - Einen Schlüssel erhalten Sie kostenlos bei openrouteservice.org (Konto, Dashboard, Token).
 
+## E-Mail {#e-mail}
+
+Im Reiter **E-Mail** richtet der Administrator das Postfach ein, über das {{app}} Belege und Fahrtaufträge verschickt. Die Angaben finden Sie beim Anbieter Ihres Postfachs, meist unter „SMTP“ oder „Postausgang“.
+
+- **Absenderadresse und Absendername** sieht der Empfänger. Antworten kommen an diese Adresse.
+- **Server und Port:** Port 465 oder 587. {{app}} sendet nur verschlüsselt.
+- **Benutzername und Passwort** des Postfachs. Das Passwort wird verschlüsselt gespeichert und nie wieder angezeigt. Ändern Sie Server oder Benutzername, geben Sie es neu ein.
+- **Kopie jeder Mail an:** Ihr Archivpostfach. Dort finden Sie jede verschickte Mail mit Anhang wieder. Der Empfänger sieht diese Adresse nicht. Bleibt das Feld leer, gibt es keine Kopie.
+
+Nach dem Speichern klicken Sie auf **Testmail an mich senden**. Die Mail geht an Ihre Absenderadresse und an das Archivpostfach. Sehen Sie in beiden nach, auch im Spam-Ordner.
+
+> **Microsoft 365 und Google:** Das normale Passwort genügt dort oft nicht. Fragen Sie den Betreuer Ihres Postfachs, ob die Anmeldung mit Benutzername und Passwort für den Versand (SMTP) eingeschaltet ist oder ob Sie ein App-Passwort brauchen.
+
+> **Versand ausgeschaltet?** Steht oben, dass der Versand auf diesem Server noch ausgeschaltet ist, kann ihn nur der Betreiber einschalten. Nach dem Zurückspielen einer Sicherung in eine andere Firma fehlt das Passwort mit Absicht, damit von dort nichts an echte Kunden geht.
+
+### Texte der Mails {#e-mail-texte}
+
+Unter **Texte** wählen Sie, zu welcher Mail der Text gehört, zum Beispiel Angebot oder Rechnung, und ändern **Betreff** und **Text**. Angaben wie Nummer oder Anrede fügen Sie mit den Tasten darunter ein. Beim Senden steht dort der richtige Wert. Fehlt er, entfällt die ganze Zeile: Eine bezahlte Rechnung nennt zum Beispiel keine Fälligkeit mehr.
+
+Die **Signatur** steht unter jeder Mail. Lassen Sie sie leer, nimmt {{app}} Gruß, Name und Adresse aus den [Firmendaten](#firmendaten).
+
 ## Dieser PC {#dieser-pc}
 
 Hier legen Sie fest, in welchem Ordner **E-Rechnungen** (XML und ZUGFeRD) auf diesem PC landen. Jeder Benutzer kann das für seinen Arbeitsplatz einstellen.

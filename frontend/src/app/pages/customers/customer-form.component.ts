@@ -85,6 +85,7 @@ export class CustomerFormComponent implements OnInit {
     first_name: [''],
     last_name: [''],
     email: ['', Validators.email],
+    invoice_email: ['', Validators.email],
     phone: [''],
     mobile: [''],
     website: [''],

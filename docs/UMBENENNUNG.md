@@ -15,7 +15,7 @@ Der Produktname erscheint nur als Rückfall (solange noch keine Firma angelegt i
 | Wo | Was ändern |
 |---|---|
 | `frontend/src/app/core/app-info.ts` | `APP_NAME` (steuert Rückfall-Name, Tabtitel, Hilfetext) |
-| `backend/.env` und `backend/.env.example` | `APP_NAME=…` (später auch E-Mail-Absender, PDF-Kopf, sobald es sie gibt) |
+| `backend/.env` und `backend/.env.example` | `APP_NAME=…` (steht auch im Betreff der Testmail; Mails an Kunden nennen den Produktnamen nicht) |
 | `frontend/src/index.html` | `<title>` (nur der Titel vor dem Laden, danach setzt der BrandService ihn) |
 | `frontend/public/favicon.ico` | Symbol, falls es zum Namen gehört |
 | Dokumentation `docs/*.md`, `CLAUDE.md` | Name in Überschriften und Texten |

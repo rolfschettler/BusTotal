@@ -18,12 +18,13 @@ Verlangt ein Kunde die Löschung, benutzen Sie **Anonymisieren (Löschung)** in 
 
 Dabei werden entfernt:
 
-- Name, Anrede, E-Mail, Telefon, Mobil, Webseite, USt-IdNr., Adresse und Notizen des Kunden,
+- Name, Anrede, E-Mail (auch die für Rechnungen), Telefon, Mobil, Webseite, USt-IdNr., Adresse und Notizen des Kunden,
 - alle Ansprechpartner und zusätzlichen Adressen.
 
 Es bleiben bestehen:
 
 - die **Kundennummer** und die **Debitorennummer**, denn Rechnungen müssen sie aufbewahren,
+- an den Belegen der **Versandverlauf** der E-Mails mit Adresse, Betreff und Text,
 - der Datensatz selbst, als archivierter Kunde mit dem Namen „Anonymisiert“.
 
 Im Änderungsprotokoll wird nur festgehalten, **dass** anonymisiert wurde, nicht welche Werte vorher darin standen.

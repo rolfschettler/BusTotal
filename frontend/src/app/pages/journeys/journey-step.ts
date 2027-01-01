@@ -11,9 +11,9 @@ export function isOver(j: { date_from: string | null; date_to: string | null }):
 export interface StepAction {
   /**
    * `quote`: Angebot oder Auftrag aus den Strecken erstellen, aktualisieren oder neu fassen; `order` und `invoice`: Folgebeleg aus
-   * `documentId`; `link`: dorthin wechseln; `copy`: die geplante Strecke auf die übrigen Busse kopieren; `take`: Angaben aus der Rückerfassung in die Rechnung übernehmen; die übrigen gibt es nur im Entwurf eines Belegs.
+   * `documentId`; `link`: dorthin wechseln; `copy`: die geplante Strecke auf die übrigen Busse kopieren; `take`: Angaben aus der Rückerfassung in die Rechnung übernehmen; `send`: den offenen Beleg per E-Mail senden; die übrigen gibt es nur im Entwurf eines Belegs.
    */
-  kind: 'customer' | 'price' | 'save' | 'copy' | 'finalize' | 'quote' | 'order' | 'invoice' | 'link' | 'take';
+  kind: 'customer' | 'price' | 'save' | 'copy' | 'finalize' | 'quote' | 'order' | 'invoice' | 'link' | 'take' | 'send';
   label: string;
   icon: string;
   documentId?: string;
@@ -68,11 +68,12 @@ export function replacedBy(draft: JourneyDocument, documents: JourneyDocument[])
 /** Zu bezahlen, aber noch nicht beim Kunden */
 const isUnsent = (d: JourneyDocument) => isOpen(d) && !d.sent_at;
 
-/** Erst verschicken, dann auf das Geld warten. `here`: Der Beleg ist gerade offen, das Häkchen steht rechts. */
+/** Erst verschicken, dann auf das Geld warten. `here`: Der Beleg ist gerade offen; für Post und Übergabe von Hand steht rechts das Häkchen. */
 export function sendStep(d: Pick<JourneyDocument, 'id' | 'type' | 'number'>, here = false): Step {
   return here
-    ? { text: `Schicken Sie die ${NOUNS[d.type]} dem Kunden und setzen Sie danach rechts das Häkchen „An den Kunden verschickt“.` }
-    : { text: `${NAMES[d.type]} ${d.number} ist noch nicht verschickt. Schicken Sie sie dem Kunden und setzen Sie dort das Häkchen.`,
+    ? { text: `Schicken Sie die ${NOUNS[d.type]} dem Kunden. Geht sie mit der Post, setzen Sie rechts das Häkchen „An den Kunden verschickt“.`,
+        action: { kind: 'send', label: 'Per E-Mail senden …', icon: 'bi-send' } }
+    : { text: `${NAMES[d.type]} ${d.number} ist noch nicht verschickt. Öffnen Sie sie und schicken Sie sie dem Kunden.`,
         action: { kind: 'link', label: `${NOUNS[d.type]} öffnen`, icon: 'bi-arrow-right-circle', link: ['/belege', d.id] } };
 }
 
@@ -219,6 +220,6 @@ export function journeyStep(j: StepData, rights: StepRights): Step | null {
 
   const offer = last('angebot');
   if (!offer) return { text: 'Alle Belege sind storniert. Erstellen Sie bei Bedarf einen neuen.' };
-  return { text: 'Hat der Kunde zugesagt? Dann erstellen Sie die Auftragsbestätigung. Mit dem Festschreiben entstehen die Fahrtaufträge.',
+  return { text: `${offer.sent_at ? '' : 'Ist das Angebot schon beim Kunden? Sonst senden Sie es ihm aus dem Angebot. '}Hat der Kunde zugesagt? Dann erstellen Sie die Auftragsbestätigung. Mit dem Festschreiben entstehen die Fahrtaufträge.`,
     action: { kind: 'order', label: 'Auftragsbestätigung erstellen', icon: 'bi-arrow-right-circle', documentId: offer.id } };
 }

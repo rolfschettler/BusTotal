@@ -136,7 +136,15 @@ Die Pflicht zur E-Rechnung an inländische Unternehmer beginnt für Aussteller m
 
 **In Planung**
 - **§ 25-Rechnungen** als E-Rechnung.
-- **Versand per E-Mail** aus der Software.
+
+## E-Mail-Versand {#e-mail-versand}
+
+- **Belege per E-Mail:** Angebot, Auftragsbestätigung und Rechnungen gehen mit zwei Klicks an den Kunden, mit dem gespeicherten PDF und der E-Rechnung. Siehe [Per E-Mail senden](/hilfe/belege#per-e-mail).
+- **Fahrtaufträge per E-Mail** an Fahrer und Fremdunternehmer, ohne Preise.
+- **Ihr eigenes Postfach:** Der Kunde sieht Ihre Adresse, Antworten kommen zu Ihnen.
+- **Archivpostfach:** Auf Wunsch geht eine unsichtbare Kopie jeder Mail an eine Adresse Ihrer Wahl.
+- **Verlauf:** Am Beleg und am Fahrtauftrag steht, wann die Mail an wen ging und wer sie gesendet hat.
+- **Eigene Texte** je Art von Mail, mit Platzhaltern zum Anklicken und Signatur.
 
 ## Buchhaltung und Finanzamt {#buchhaltung}
 

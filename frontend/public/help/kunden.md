@@ -55,7 +55,7 @@ Auf dem Reiter **Stammdaten** pflegen Sie:
 - **Kunde:** Art, Name, Anrede.
 - **Kontakt:** E-Mail, Telefon, Mobil, Webseite.
 - **Rechnungsadresse:** Straße, PLZ, Ort, Land (zweistelliger Code, zum Beispiel `DE`).
-- **Rechnung:** USt-IdNr. (Format `DE123456789`) und das **Zahlungsziel in Tagen**. Lassen Sie das Zahlungsziel leer, gilt der Standard Ihrer Firma aus den [Einstellungen](/hilfe/einstellungen#firmendaten).
+- **Rechnung:** USt-IdNr. (Format `DE123456789`) und das **Zahlungsziel in Tagen**. Lassen Sie das Zahlungsziel leer, gilt der Standard Ihrer Firma aus den [Einstellungen](/hilfe/einstellungen#firmendaten). Will der Kunde Rechnungen an eine eigene Adresse, tragen Sie sie unter **E-Mail für Rechnungen** ein. Sonst gehen sie an seine E-Mail-Adresse.
 - **Notizen:** interne Hinweise, die nur Ihre Mitarbeiter sehen.
 
 Rechts neben dem Formular stehen die [Nummern](#nummern), eine mögliche [Dublette](#dubletten), **Belege anzeigen** (die Belegliste nur mit diesem Kunden) und der Datenschutz. Oben rechts stehen **Archivieren** und **Neue Fahrt** (der Kunde ist dann schon gewählt).

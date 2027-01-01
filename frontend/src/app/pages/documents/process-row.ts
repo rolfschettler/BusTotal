@@ -224,7 +224,7 @@ export function nextStep(p: Process, rights: Rights, today: string): NextStep | 
     const planned = orders.filter((o) => o.status === 'disponiert' && !driven(o, today));
     if (planned.length) return { text: 'Fertig geplant, noch nicht an den Fahrer ausgegeben', label: label(planned), ...target(planned) };
     const changed = orders.filter((o) => o.step === 'informieren');
-    if (changed.length) return { text: 'Nach dem Ausgeben geändert: neu drucken und Fahrer informieren', label: label(changed), ...target(changed) };
+    if (changed.length) return { text: 'Nach dem Ausgeben geändert: Fahrer neu informieren', label: label(changed), ...target(changed) };
   }
   // Rückerfassen darf auch die Buchhaltung
   const away = confirmed && (rights.plan || rights.book)

@@ -7,7 +7,7 @@ Stand: 2026-11-22. **XRechnung gebaut (Backend und Frontend) und im Browser gete
 - **Empfänger:** Firmenkunden (B2B) **und** öffentliche Auftraggeber (Schulträger, Kommunen, Behörden). Öffentliche Auftraggeber brauchen die **Leitweg-ID** als Käuferreferenz.
 - **Privatkunden** bleiben bei der PDF-Rechnung (keine Pflicht, § 14 Abs. 2 UStG).
 - **Belegarten:** Rechnung, Anzahlungsrechnung, Stornorechnung. Angebot und Auftragsbestätigung sind keine Rechnungen.
-- **Auslieferung:** Download der XML-Datei am Beleg. Den Versand (E-Mail, Portal) macht der Nutzer. E-Mail-Versand aus der Software ist ein eigener späterer Baustein.
+- **Auslieferung:** Download der XML-Datei am Beleg. Seit 2027-01-01 auch per E-Mail aus dem Programm (`PLAN-EMAIL.md`): ZUGFeRD-PDF, bei Leitweg-ID PDF und XML. Portale bedient der Nutzer.
 - **Empfang** von E-Rechnungen (Pflicht seit 2025) ist **nicht** Teil dieser Etappe: Dafür genügt ein E-Mail-Postfach, das XML-Anhänge annimmt.
 
 ## 2. Ablauf

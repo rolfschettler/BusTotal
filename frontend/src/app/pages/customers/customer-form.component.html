@@ -148,6 +148,12 @@
           <div class="form-text">Leer = Standard der Firma.</div>
         </div>
         <div class="col-12 col-lg-6">
+          <label class="form-label" for="invoice_email">E-Mail für Rechnungen</label>
+          <input type="email" class="form-control" id="invoice_email" formControlName="invoice_email" [class.is-invalid]="invalid('invoice_email')" />
+          <div class="invalid-feedback">{{ fieldErrors()['invoice_email'] || 'Ungültige E-Mail-Adresse.' }}</div>
+          <div class="form-text">Leer = E-Mail-Adresse des Kunden.</div>
+        </div>
+        <div class="col-12 col-lg-6">
           <label class="form-label" for="buyer_reference">Leitweg-ID / Käuferreferenz</label>
           <input class="form-control" id="buyer_reference" maxlength="46" formControlName="buyer_reference" [class.is-invalid]="invalid('buyer_reference')" />
           <div class="invalid-feedback">{{ fieldErrors()['buyer_reference'] || 'Ungültige Zeichen.' }}</div>

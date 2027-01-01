@@ -109,7 +109,7 @@ Vor dem ersten echten Kunden wird die Rückspielung einmal auf dem Server geprob
 4. Betreiber-Konto anlegen: `php artisan superadmin:anlegen <e-mail>`.
 5. Überwachung: ein Dienst ruft regelmäßig `/api/branding` einer Firma auf und meldet Ausfälle.
 
-Ein dauerhaft laufender Queue-Worker ist derzeit nicht nötig, das Programm stellt noch nichts in die Warteschlange. Mit dem E-Mail-Versand neu prüfen.
+Ein dauerhaft laufender Queue-Worker ist derzeit nicht nötig, das Programm stellt nichts in die Warteschlange. Auch E-Mails gehen sofort hinaus. Echte Empfänger erst mit `MAIL_LIVE=true` in der `.env`, siehe `PLAN-EMAIL.md`.
 
 **Neue Firma:** Datenbank im Kundencenter bzw. mStudio anlegen, dann in der Betreiber-Oberfläche eintragen. Auf dem Testserver zusätzlich Subdomain und Zertifikat.
 

@@ -10,6 +10,8 @@ export interface PrintPreviewRequest {
   filename: string;
   /** Holt das PDF vom Server (Blob). Wird erst aufgerufen, wenn die Vorschau schon offen ist. */
   load: () => Observable<Blob>;
+  /** Nur ansehen (Anhang im Versandfenster): immer die Vorschau in der App, nie gleich der Druckdialog */
+  viewOnly?: boolean;
 }
 
 /**
@@ -54,7 +56,7 @@ export class PrintPreviewService {
     this.filename.set(req.filename);
     this.blob.set(null);
     this.error.set(null);
-    this.direct.set(DIRECT_PRINT_ON_DESKTOP && isDesktopDevice());
+    this.direct.set(!req.viewOnly && DIRECT_PRINT_ON_DESKTOP && isDesktopDevice());
     this.state.set('loading');
 
     this.sub = req.load().subscribe({

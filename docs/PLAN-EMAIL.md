@@ -1,6 +1,6 @@
 # Plan: E-Mail-Versand
 
-Stand 2027-01-01, **Entwurf, noch nichts gebaut.** Kommt auf Wunsch des Nutzers vor Etappe 5 (Reiseleistungen, § 25 UStG).
+Stand 2027-01-01, **freigegeben und gebaut**, Schritte 2 bis 7. **Offen: Schritt 1**, die Probe mit einem echten Postfach auf dem Testserver. Kommt auf Wunsch des Nutzers vor Etappe 5 (Reiseleistungen, § 25 UStG).
 
 ## Ziel
 Belege und Fahrtaufträge gehen mit zwei Klicks direkt aus dem Programm an Kunde oder Fahrer. Danach steht von selbst fest, was wann an wen
@@ -17,7 +17,7 @@ ging. Das Häkchen „An den Kunden verschickt“ von Hand bleibt für Post und 
 | E-Mail-Adresse bei Kunde, Ansprechpartnern, Fahrern und Firma | Empfänger zur Auswahl |
 | `service_credentials` mit verschlüsseltem Schlüssel je Firma, nie im Protokoll | Vorbild für das Postfach-Passwort |
 
-Es fehlt: Postfach je Firma, Texte, Versandfenster, Versandprotokoll. Im Programm gibt es noch keine einzige E-Mail.
+Es fehlt: Postfach je Firma, Texte, Versandfenster, Versandprotokoll. Vor diesem Schritt gab es im Programm keine einzige E-Mail.
 
 ## Grundentscheidungen (Empfehlung)
 **1. Versand über das eigene Postfach der Firma (SMTP).** Der Kunde sieht die bekannte Adresse, Antworten und Fehlermeldungen („Adresse
@@ -89,7 +89,7 @@ Cronjob und Mandantenwechsel, und ein Fehler käme erst, wenn niemand mehr hinsi
 
 ## Schutz vor versehentlichem Versand
 Ein eigenes Postfach je Firma umgeht die Einstellung `MAIL_MAILER=log`. Deshalb:
-- Echter Versand nur mit dem Serverschalter `MAIL_LIVE=true`, Vorgabe **aus**. Ohne ihn geht jede Mail ins Log oder an die Testadresse `MAIL_TEST_TO`, das Fenster sagt es deutlich.
+- Echter Versand nur mit dem Serverschalter `MAIL_LIVE=true`, Vorgabe **aus**. Ohne ihn geht jede Mail an die Testadresse `MAIL_TEST_TO`, das Fenster sagt es deutlich. Fehlt auch diese, wird der Versand lokal nur vorgetäuscht; auf einem Produktivserver (`APP_ENV=production`) ist er gesperrt, sonst gälte eine Rechnung als verschickt, die nie hinausging.
 - **Rückspielung:** Wird eine Sicherung in eine **andere** Firma zurückgespielt (Testfirma), kämen Postfach und echte Kundenadressen mit. Das Postfach-Passwort wird dann gelöscht.
   `RestoreService` löscht heute nur unlesbare Schlüssel; auf demselben Server bliebe das Passwort lesbar.
 - Demokunden haben Adressen auf `.example`. Dorthin sendet das Programm nie.
@@ -124,6 +124,6 @@ Nach jedem Schritt: Tests, Prüfung im Browser, Commit.
 - Monatsrechnungen gesammelt in einem Rutsch: erst einzeln, bei Bedarf später.
 - „Passwort vergessen“ und Einladung neuer Benutzer: Diese Mails kommen vom Betreiber, nicht von der Firma, und brauchen ein eigenes Postfach auf dem Server. Guter nächster Schritt danach.
 
-## Offene Fragen an den Nutzer
+## Fragen an den Nutzer (nach den Empfehlungen gebaut, 2027-01-01)
 1. **Nutzen die ersten Kunden Microsoft 365?** Wenn ja, kommt die Microsoft-Anmeldung als eigener Schritt nach Schritt 3 dazu. Empfehlung: erst mit normalem Postfach bauen.
 2. **Eigene Adresse für Rechnungen beim Kunden** (zum Beispiel `rechnung@firma.de`)? Empfehlung: ja, ein freiwilliges Feld. Sonst müsste das Büro sie jedes Mal auswählen.

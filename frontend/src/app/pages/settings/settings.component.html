@@ -14,6 +14,7 @@
   <button type="button" class="app-tab" role="tab" [class.active]="tab() === 'betriebshoefe'" [attr.aria-selected]="tab() === 'betriebshoefe'" (click)="show('betriebshoefe')">Betriebshöfe</button>
   @if (canEdit()) {
     <button type="button" class="app-tab" role="tab" [class.active]="tab() === 'dienste'" [attr.aria-selected]="tab() === 'dienste'" (click)="show('dienste')">Dienste</button>
+    <button type="button" class="app-tab" role="tab" [class.active]="tab() === 'email'" [attr.aria-selected]="tab() === 'email'" (click)="show('email')">E-Mail</button>
   }
   <button type="button" class="app-tab" role="tab" [class.active]="tab() === 'pc'" [attr.aria-selected]="tab() === 'pc'" (click)="show('pc')">Dieser PC</button>
 </div>
@@ -21,6 +22,8 @@
 @if (message(); as m) {
   <div class="alert py-2" [class.alert-success]="m.ok" [class.alert-danger]="!m.ok" role="status">{{ m.text }}</div>
 }
+
+@if (mailOpened() && canEdit()) { <app-mail-settings [hidden]="tab() !== 'email'" /> }
 
 @switch (tab()) {
   @case ('firma') {

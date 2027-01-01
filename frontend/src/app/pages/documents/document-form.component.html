@@ -44,6 +44,11 @@
       @for (t of followUpTypes(); track t) {
         <button type="button" class="btn btn-outline-secondary" [disabled]="working()" (click)="convertTo(t)">{{ typeLabel(t) }} erstellen</button>
       }
+      @if (mailInHead()) {
+        <button type="button" class="btn btn-outline-secondary" [disabled]="working()" (click)="sendMail()">
+          <i class="bi bi-send me-1" aria-hidden="true"></i>Per E-Mail senden …
+        </button>
+      }
       <button type="button" class="btn btn-outline-secondary"
               [attr.title]="form.dirty ? 'Zeigt den gespeicherten Stand. Ungespeicherte Änderungen bitte zuerst speichern.' : 'Druckvorschau öffnen'" (click)="openPdf()">
         <i class="bi bi-printer me-1" aria-hidden="true"></i>Drucken
@@ -255,7 +260,7 @@
   @if (d.type === 'angebot' && readonly() && !cancelled()) {
     <!-- Hat der Kunde reagiert? Das Angebot selbst bleibt unverändert, die Kontakte stehen daneben. -->
     <div id="kontakte">
-      <app-document-contacts [documentId]="d.id" [closed]="contactsClosed()" (changed)="refreshPayment()" />
+      @for (v of [contactsVersion()]; track v) { <app-document-contacts [documentId]="d.id" [closed]="contactsClosed()" (changed)="refreshPayment()" /> }
     </div>
   }
 }
@@ -598,7 +603,7 @@
     <div class="side-panel">
       <div class="side-stack">
         @if (showSent()) {
-          <!-- Bestätigung von Hand: Das Programm verschickt nichts. Datum und Name trägt der Server ein, sie sind nur Anzeige. -->
+          <!-- Setzt der Versand per E-Mail von selbst, von Hand für Post und Übergabe. Datum und Name trägt der Server ein, sie sind nur Anzeige. -->
           <div class="form-check mb-2">
             <input class="form-check-input" type="checkbox" id="sent" [checked]="!!doc()!.sent_at" [disabled]="working()" (change)="setSent($event)" />
             <label class="form-check-label" for="sent"><strong>An den Kunden verschickt</strong></label>
@@ -607,12 +612,13 @@
             }
           </div>
         }
+        <app-sent-mails [mails]="doc()?.mails ?? []" />
         @if (readonly() && typeInfo()?.invoice) {
           <!-- PDF und E-Rechnung entstehen beim Festschreiben: Die Tasten holen sie nur ab -->
           <h2>Fertige Dateien <app-help-link topic="belege" anchor="fertige-dateien" label="Fertige Dateien" /></h2>
           <p class="small mb-0"><i class="bi bi-check-lg text-success me-1" aria-hidden="true"></i>Das <strong>PDF</strong> ist mit dem Festschreiben entstanden und gespeichert. Sie öffnen es oben rechts mit „Drucken“.</p>
           @if (doc()?.einvoice_format) {
-            <p class="small mb-0"><i class="bi bi-check-lg text-success me-1" aria-hidden="true"></i>Die <strong>E-Rechnung</strong> ist erstellt und gespeichert. Laden Sie sie herunter, um sie dem Kunden zu schicken:</p>
+            <p class="small mb-0"><i class="bi bi-check-lg text-success me-1" aria-hidden="true"></i>Die <strong>E-Rechnung</strong> ist erstellt und gespeichert. „Per E-Mail senden“ hängt sie von selbst an. Zum Herunterladen, z. B. für das Portal einer Behörde:</p>
             <button type="button" class="btn btn-outline-secondary" [disabled]="working()" (click)="downloadEInvoice()" title="XRechnung: die reine Datendatei, zum Beispiel für das Rechnungsportal einer Behörde">
               @if (preparing() === 'xml') { <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Wird geholt … }
               @else { <i class="bi bi-download me-1" aria-hidden="true"></i>XML herunterladen }
@@ -628,7 +634,6 @@
               @else { <i class="bi bi-file-earmark-code me-1" aria-hidden="true"></i>E-Rechnung erstellen }
             </button>
           }
-          <p class="small mb-0">Das Programm verschickt nichts, das machen Sie selbst.</p>
         }
         <!-- Direkt unter den Tasten: was gerade geschieht und wann es fertig ist -->
         <div role="status" class="small">

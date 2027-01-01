@@ -64,6 +64,10 @@ SESSION_DRIVER=database
 CACHE_STORE=database
 QUEUE_CONNECTION=database
 
+# Mails der Firmen: erst mit true an echte Empfänger, sonst alles an MAIL_TEST_TO (beides leer: Versand gesperrt)
+MAIL_LIVE=false
+MAIL_TEST_TO=
+
 TENANT_BASE_DOMAIN=bt-test.konzeptdata.de
 SUPERADMIN_SUBDOMAIN=admin
 ORS_API_KEY=<Schlüssel>

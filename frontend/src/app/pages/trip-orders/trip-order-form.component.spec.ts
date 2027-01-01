@@ -22,6 +22,23 @@ const empty = () => order({ legs: [leg({ destination: null, date_from: null, dat
 const open = (o = order()) => Page.open(TripOrderFormComponent, { id: 'o1', answers: { [URL]: o } });
 
 describe('Fahrtauftrag bedienen', () => {
+  const step = (s: string) => ({ step: s, label: null, text: 'x', soon: false }) as unknown as TripOrder['next_step'];
+
+  it('ausgegeben: senden steht oben rechts, der Verlauf daneben', async () => {
+    const mails = [{ id: 'm1', at: '2027-05-01T08:00:00Z', to: ['anna@fahrer.de'], subject: '', state: 'gesendet' as const, mode: 'live' as const, error: null, by: 'Rolf' }];
+    const p = await open(order({ status: 'ausgegeben', number: 'FA-1', next_step: step('abwarten'), mails }));
+    expect(p.buttons('.head-actions')).toContain('An Fahrer senden …');
+    expect(p.text()).toContain('an anna@fahrer.de');
+  });
+
+  it('nach dem Ausgeben geändert: senden ist der nächste Schritt', async () => {
+    const p = await open(order({ status: 'ausgegeben', number: 'FA-1', changed_at: '2027-05-01', next_step: step('informieren') }));
+    expect(p.buttons('.next-step')).toEqual(['An Fahrer senden …']);
+    expect(p.buttons('.head-actions')).not.toContain('An Fahrer senden …');
+    await p.click('An Fahrer senden');
+    p.http.expectOne((r) => r.url === URL + '/mail');
+  });
+
   it('Bus bleibt am Ziel: neuer Bus gilt für alle Fahrten, das Fenster nennt ausgegebene Aufträge', async () => {
     const o = order({ stay: { count: 3, issued: ['Ausflug'] } });
     const p = await open(o);
@@ -216,11 +233,11 @@ describe('Fahrtauftrag bedienen', () => {
   }
 
   for (const changed_at of [null, '2027-05-01']) {
-    it(`Tasten ausgegeben${changed_at ? ' und danach geändert' : ''}: Drucken bleibt oben rechts, der Kasten sagt nur, was kommt`, async () => {
+    it(`Tasten ausgegeben${changed_at ? ' und danach geändert' : ''}: Drucken bleibt oben rechts, der Kasten sagt, was kommt`, async () => {
       const p = await open(order({ status: 'ausgegeben', number: 'FA-1', changed_at,
         next_step: { step: 'abwarten', label: null, text: 'Beim Fahrer', soon: false, report_from: '2027-05-10', report_open: false } as TripOrder['next_step'] }));
-      expect(p.buttons('.next-step')).toEqual([]);
-      expect(p.buttons('.head-actions')).toEqual(['Ausgabe zurücknehmen …', 'Drucken']);
+      expect(p.buttons('.next-step')).toEqual(changed_at ? ['An Fahrer senden …'] : []);
+      expect(p.buttons('.head-actions')).toEqual(['Ausgabe zurücknehmen …', ...(changed_at ? [] : ['An Fahrer senden …']), 'Drucken']);
       expect(p.text()).toContain('Danach: Rückerfassung ab 10.05.2027');
     });
   }

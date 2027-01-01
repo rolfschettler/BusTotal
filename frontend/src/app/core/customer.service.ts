@@ -45,6 +45,8 @@ export interface Customer {
   city: string | null;
   country: string;
   payment_term_days: number | null;
+  /** Dorthin gehen Rechnungen per E-Mail; leer: an die E-Mail-Adresse des Kunden */
+  invoice_email: string | null;
   /** E-Rechnung: Rechnungen dieses Kunden entstehen zusätzlich als XRechnung (XML) */
   einvoice: boolean;
   /** Käuferreferenz der Rechnung (BT-10), bei öffentlichen Auftraggebern die Leitweg-ID */

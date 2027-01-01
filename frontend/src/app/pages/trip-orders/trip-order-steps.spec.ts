@@ -49,8 +49,8 @@ describe('Ablauf des Fahrtauftrags', () => {
     // Uhrzeiten widersprechen der Reise: nicht „Alles geplant“
     expect(at('ausgeben', 'An Fahrer ausgeben', { warnings: [{ code: 'trip_times' }] as TripOrder['warnings'] })?.text).toBe('Grund.');
     expect(at('abwarten', null, { status: 'ausgegeben' })?.label).toBeUndefined();
-    expect(at('informieren', 'Fahrtauftrag öffnen', { status: 'ausgegeben', changed_at: '2027-05-01' })?.text).toContain('Drucken Sie ihn oben rechts neu');
-    expect(at('abwarten', null, { status: 'ausgegeben', changed_at: '2027-05-01' })?.text).toContain('Drucken Sie ihn oben rechts neu');
+    expect(at('informieren', 'Fahrtauftrag öffnen', { status: 'ausgegeben', changed_at: '2027-05-01' })).toEqual(jasmine.objectContaining({ kind: 'send', label: 'An Fahrer senden …' }));
+    expect(at('abwarten', null, { status: 'ausgegeben', changed_at: '2027-05-01', external_company: 'Meier' })?.label).toBe('An Fremdunternehmer senden …');
     expect(at('erfassen', 'Rückerfassen')?.kind).toBe('report');
     expect(at('berechnen', 'Rechnung erstellen')?.kind).toBe('open');
     expect(at('einteilen', null)).toBeNull();
@@ -68,7 +68,7 @@ describe('Ablauf des Fahrtauftrags', () => {
     expect(wait(false).text).toContain('Ab dem 01.01.2027');
     expect(wait(false).later).toBe('Danach: Rückerfassung ab 01.01.2027');
     expect(wait(true).kind).toBe('report');
-    expect(wait(true, { changed_at: '2027-01-01' }).kind).toBe('wait');
+    expect(wait(true, { changed_at: '2027-01-01' }).kind).toBe('send');
   });
 
   it('weiß schon beim Tippen, was fehlt', () => {

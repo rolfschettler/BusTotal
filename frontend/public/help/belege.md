@@ -115,17 +115,34 @@ Mit dem Festschreiben entstehen die Dateien des Belegs **von selbst**. Sie müss
 | **PDF** | bei jedem Beleg | oben rechts mit **Drucken** |
 | **E-Rechnung** | bei Rechnung, Anzahlungsrechnung und Stornorechnung, wenn beim Kunden **E-Rechnung statt PDF** angehakt ist | rechts unter **Fertige Dateien** mit **XML herunterladen** oder **PDF herunterladen (ZUGFeRD)** |
 
-- **{{app}} verschickt nichts.** Drucken Sie die Rechnung oder laden Sie die Datei herunter und schicken Sie sie selbst an den Kunden, per Post, E-Mail oder Rechnungsportal. Danach setzen Sie das Häkchen **An den Kunden verschickt**, siehe [unten](#verschickt). Das Zahlungsziel läuft ab dem Belegdatum, auch wenn die Rechnung noch bei Ihnen liegt.
+- **Festschreiben verschickt noch nichts.** Danach senden Sie die Rechnung mit [Per E-Mail senden](#per-e-mail) direkt aus {{app}}. Geht sie mit der Post oder über ein Rechnungsportal, setzen Sie selbst das Häkchen **An den Kunden verschickt**, siehe [unten](#verschickt). Das Zahlungsziel läuft ab dem Belegdatum, auch wenn die Rechnung noch bei Ihnen liegt.
 - **Häkchen beim Kunden vergessen?** Dann steht rechts **E-Rechnung erstellen**. Damit entsteht sie nachträglich, ein Storno ist nicht nötig. Mehr unter [E-Rechnung](#e-rechnung).
+
+### Per E-Mail senden {#per-e-mail}
+
+Jeden festgeschriebenen Beleg schicken Sie mit **Per E-Mail senden …** an den Kunden. Bei einer neuen Rechnung ist das der nächste Schritt, sonst steht die Taste oben rechts. Ein Entwurf, ein stornierter und ein ersetzter Beleg lassen sich nicht senden.
+
+1. Das Fenster ist schon ausgefüllt. **An:** bei Rechnungen die **E-Mail für Rechnungen** des Kunden, sonst seine E-Mail-Adresse. Seine Ansprechpartner stehen darunter zur Wahl. Mehrere Adressen trennen Sie mit Komma.
+2. **Betreff und Text** können Sie für diese eine Mail ändern. Die Vorgaben stehen in den [Einstellungen](/hilfe/einstellungen#e-mail-texte).
+3. **Anhang:** das gespeicherte PDF des Belegs. Gibt es eine E-Rechnung, steckt sie im PDF. Hat der Kunde eine Leitweg-ID, hängen PDF und XML einzeln an. Mit **Ansehen** prüfen Sie das PDF vorher.
+4. **Senden.**
+
+Danach steht rechts unter **E-Mails**, wann die Mail an wen ging und wer sie gesendet hat. Das Häkchen **An den Kunden verschickt** ist gesetzt. Bei einem **Angebot** trägt {{app}} außerdem den Kontakt ein und erinnert nach 7 Tagen ans Nachfassen.
+
+- **Der Kunde hat noch keine Adresse?** Tragen Sie sie im Fenster ein. Mit dem Häkchen **Beim Kunden speichern** steht sie beim nächsten Mal schon da.
+- **Verschickt heißt: Ihr Mailserver hat die Mail angenommen.** Ob sie ankam, weiß {{app}} nicht. Gibt es die Adresse nicht, bekommen Sie eine Meldung in Ihr Postfach.
+- **Es hat nicht geklappt?** Das Fenster bleibt offen und nennt den Grund. Steht dort **unklar**, sehen Sie erst im Postfach nach, bevor Sie noch einmal senden.
+- **Noch einmal senden** geht jederzeit. Das Fenster sagt vorher, wann und an wen der Beleg schon ging.
+- **Postfach fehlt?** Das richtet der Administrator einmal ein, siehe [E-Mail](/hilfe/einstellungen#e-mail).
 
 ### Häkchen „An den Kunden verschickt“ {#verschickt}
 
-An jeder festgeschriebenen Rechnung, Anzahlungsrechnung und Stornorechnung steht rechts im Kasten das Häkchen **An den Kunden verschickt**. Setzen Sie es, sobald die Rechnung unterwegs ist. Datum, Uhrzeit und Ihr Name erscheinen von selbst daneben.
+An jedem festgeschriebenen Beleg steht rechts im Kasten das Häkchen **An den Kunden verschickt**. Beim Senden per E-Mail setzt es sich von selbst. Bei Post oder persönlicher Übergabe setzen Sie es, sobald der Beleg unterwegs ist. Datum, Uhrzeit und Ihr Name erscheinen von selbst daneben.
 
 - **Solange es bei einer offenen Rechnung fehlt**, steht überall **noch nicht verschickt**: als nächster Schritt, in der Liste der Belege, bei den Fahrtaufträgen und unter **Was steht an?**. Erst danach heißt der nächste Schritt **Zahlung erfassen**.
 - **Aus Versehen gesetzt?** Klicken Sie es wieder weg.
 - **Schon bezahlt?** Dann erinnert {{app}} nicht mehr daran. Zahlungen können Sie auch ohne das Häkchen buchen.
-- Bei einer **Stornorechnung** steht das Häkchen nur zur Bestätigung da, erinnert wird nicht.
+- Bei **Angebot, Auftragsbestätigung und Stornorechnung** steht das Häkchen nur zur Bestätigung da, erinnert wird nicht.
 
 Ein festgeschriebener Beleg lässt sich nicht mehr ändern oder löschen, weder in der Oberfläche noch im Hintergrund. Das verlangen die Grundsätze ordnungsmäßiger Buchführung (GoBD). Eine falsche Rechnung [stornieren](#stornieren) Sie und erstellen eine neue. Für ein Angebot gibt es **Angebot bearbeiten**, für einen Auftrag **Stornieren und neu**, siehe [Wenn sich etwas ändert](#aendern).
 
@@ -160,7 +177,7 @@ Unter **Reisen** sehen Sie alle [Reisen](#reise) auf einen Blick. Mit **Neue Rei
 
 Findet eine Reise nicht statt, öffnen Sie sie und klicken in der rechten Spalte auf **Reise absagen** (Administrator und Disponent). Sind alle Fahrten rückerfasst, hat die Reise stattgefunden, und die Taste fehlt. Ein Fenster zeigt vorher, was geschieht:
 
-- Alle **Fahrtaufträge**, die noch nicht rückerfasst sind, werden mit abgesagt, auch schon ausgegebene. **Informieren Sie die Fahrer und Fremdunternehmer selbst**, die Software verschickt nichts. Das Fahrer-PDF trägt den Hinweis „ABGESAGT“.
+- Alle **Fahrtaufträge**, die noch nicht rückerfasst sind, werden mit abgesagt, auch schon ausgegebene. **Informieren Sie die Fahrer und Fremdunternehmer selbst**, die Software verschickt dabei nichts. Das Fahrer-PDF trägt den Hinweis „ABGESAGT“.
 - Ist schon **Geld eingegangen** (Anzahlung oder Rechnung), stehen die Beträge im Fenster. Sie werden nicht automatisch zurückgezahlt oder verrechnet: Eine Rückzahlung erfassen Sie bei den [Zahlungen](#zahlungen) des Belegs. Eine Stornogebühr stellen Sie unter Belege mit **Rechnung ohne Fahrt**. Liegt auf der Anzahlung noch Geld, erinnert **Was steht an?** mit dem Betrag daran. Behalten Sie einen Teil als Stornogebühr, tragen Sie ihn bei der Anzahlung als Rückzahlung und bei der Gebührenrechnung als Zahlung ein.
 - Sie geben an, **wann** abgesagt wurde, und den **Grund**.
 
@@ -316,7 +333,7 @@ Zu jeder **festgeschriebenen Rechnung** und **Anzahlungsrechnung** gehört der Z
 
 Für Kunden mit dem Kennzeichen **E-Rechnung statt PDF** ([Kunde](/hilfe/kunden#e-rechnung)) entsteht beim **Festschreiben** einer Rechnung, Anzahlungsrechnung oder Stornorechnung zusätzlich die **XRechnung**: eine XML-Datei nach der europäischen Norm EN 16931 (Format XRechnung 3.0).
 
-- **Download:** PDF und E-Rechnung entstehen beim Festschreiben **von selbst**, Sie müssen dafür nichts anklicken. In der festgeschriebenen Rechnung stehen sie rechts unter **Fertige Dateien**. Mit **XML herunterladen** holen Sie die E-Rechnung auf Ihren PC, danach steht darunter, wo die Datei liegt. Einen festen Ordner wählen Sie einmal in den [Einstellungen](/hilfe/einstellungen#dieser-pc). Neben dem Status zeigt die Marke **E-Rechnung**, dass es eine Datei gibt. Sie schicken die XML selbst an den Kunden (E-Mail oder Rechnungsportal). Das PDF bleibt daneben als Archiv-PDF und Ansicht bestehen.
+- **Download:** PDF und E-Rechnung entstehen beim Festschreiben **von selbst**, Sie müssen dafür nichts anklicken. In der festgeschriebenen Rechnung stehen sie rechts unter **Fertige Dateien**. Mit **XML herunterladen** holen Sie die E-Rechnung auf Ihren PC, danach steht darunter, wo die Datei liegt. Einen festen Ordner wählen Sie einmal in den [Einstellungen](/hilfe/einstellungen#dieser-pc). Neben dem Status zeigt die Marke **E-Rechnung**, dass es eine Datei gibt. Mit [Per E-Mail senden](#per-e-mail) geht die E-Rechnung von selbst mit. Die heruntergeladene Datei brauchen Sie zum Beispiel für ein Rechnungsportal. Das PDF bleibt daneben als Archiv-PDF und Ansicht bestehen.
 - **Einmal erzeugt, nie geändert:** Die XML wird beim Festschreiben erzeugt, mit einer Prüfsumme abgelegt und nie neu erzeugt. Spätere Änderungen an Kunde oder Firmendaten ändern sie nicht. Stimmt die Prüfsumme nicht mehr, meldet das Programm es, statt still eine neue zu erzeugen.
 - **Prüfung vor dem Festschreiben:** Fehlt etwas, das die XRechnung verlangt, wird **nicht festgeschrieben** und keine Nummer verbraucht. Die Meldung nennt jede fehlende Angabe, zum Beispiel „Beim Kunden fehlt die E-Mail-Adresse oder eine Leitweg-ID“ oder „In den Firmendaten fehlt die IBAN“. Tragen Sie sie nach und schreiben Sie erneut fest.
 - **Ältere Rechnungen:** War der Kunde beim Festschreiben noch nicht auf E-Rechnung gestellt, steht rechts **E-Rechnung erstellen**. Damit entsteht sie jetzt einmal aus den Daten, die beim Festschreiben gespeichert wurden. Eine Leitweg-ID, die erst später beim Kunden eingetragen wurde, wird dafür übernommen.
@@ -332,7 +349,7 @@ Für Kunden mit dem Kennzeichen **E-Rechnung statt PDF** ([Kunde](/hilfe/kunden#
 
 - **Anlage:** Bei der [Monatsrechnung](#monatsrechnung) steckt die Fahrtenliste als PDF mit in der XML.
 
-> **Noch nicht:** der Versand per E-Mail aus der Software. Ob das ZUGFeRD-PDF die strenge PDF/A-3-Prüfung besteht, ist noch nicht mit einem Prüfdienst bestätigt.
+> Ob das ZUGFeRD-PDF die strenge PDF/A-3-Prüfung besteht, ist noch nicht mit einem Prüfdienst bestätigt.
 
 ## Folgebelege {#folgebelege}
 
@@ -482,4 +499,4 @@ Die abgezogene Anzahlung ist **gesperrt**: keine Zahlung buchen oder stornieren 
 
 > Die Steuer auf eine Anzahlung entsteht steuerlich mit dem Zahlungseingang. Den Zahlungseingang erfassen Sie an der Anzahlungsrechnung. Klären Sie mit Ihrem Steuerberater, wie Sie Anzahlungen verbuchen.
 
-Noch nicht möglich sind Teilgutschriften, der Versand per E-Mail aus {{app}} und der DATEV-Export.
+Noch nicht möglich sind Teilgutschriften und der DATEV-Export.

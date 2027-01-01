@@ -199,6 +199,7 @@ class DemoDataGenerator
             'first_name' => $identity['first_name'],
             'last_name' => $identity['last_name'],
             'email' => $isOrg ? $this->pick($r, ['info', 'kontakt', 'buero', 'verwaltung']).'@'.$domain : $slug.'@'.$domain,
+            'invoice_email' => $isOrg && $this->chance($r, 20) ? 'rechnung@'.$domain : null,
             'phone' => $this->phone($r, $areaCode),
             'mobile' => $type === 'privat' && $this->chance($r, 55) ? $this->mobile($r) : null,
             'website' => $isOrg && $this->chance($r, 40) ? 'www.'.$domain : null,

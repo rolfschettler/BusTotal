@@ -1,5 +1,6 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
+import { SentMail } from './mail.service';
 import { busy } from './busy.service';
 import { Page } from './customer.service';
 import type { JourneyState, JourneyTripOrderRow, QuoteStatus, RouteCheck } from './journey.service';
@@ -215,6 +216,8 @@ export interface BusDocument {
   /** Häkchen „an den Kunden verschickt“ (Rechnungen, Anzahlungs- und Stornorechnungen): wann und von wem gesetzt */
   sent_at?: string | null;
   sent_by_name?: string | null;
+  /** Versandverlauf, neueste Mail zuerst */
+  mails?: SentMail[];
   lines?: DocumentLine[];
   /** Prüfhinweise zum Steuersatz (nur Warnungen, vom Server bei Anzeige und Speichern berechnet) */
   warnings?: string[];

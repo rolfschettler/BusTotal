@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { ConfirmService } from '../../core/confirm.service';
 import { BusDocument } from '../../core/document.service';
+import { MailModalComponent } from '../../shared/mail-modal.component';
 import { Page } from '../../testing/page';
 import { DocumentFormComponent } from './document-form.component';
 
@@ -248,6 +249,7 @@ describe('Beleg bedienen', () => {
     const base = { type: 'rechnung' as const, status: 'festgeschrieben' as const, number: 'RE-1', payment: { payable: '119.00', paid: '0.00', open: '119.00', state: 'offen' as const, overdue: false } };
     const p = await open(doc(base as never));
     expect(p.text()).toContain('Schicken Sie die Rechnung dem Kunden');
+    expect(p.buttons('.next-step')).toEqual(['Per E-Mail senden …']);
     const box = () => p.field('#sent') as unknown as HTMLInputElement;
     expect(box().checked).toBeFalse();
     box().click();
@@ -260,6 +262,25 @@ describe('Beleg bedienen', () => {
     await p.answer('PUT', '/api/documents/d1/sent', { message: 'x' }, 500);
     expect(box().checked).toBeTrue();
   });
+
+  it('Angebot: senden oben rechts, danach stehen Verlauf und Datum da', async () => {
+    const base = { status: 'festgeschrieben' as const, number: 'AN-1' };
+    const p = await open(doc(base));
+    expect(p.buttons('.head-actions')).toContain('Per E-Mail senden …');
+    const ask = spyOn(MailModalComponent, 'ask').and.resolveTo({ mails: [], text: 'E-Mail verschickt an a@b.de.' });
+    await p.click('Per E-Mail senden');
+    expect(ask.calls.mostRecent().args.slice(1)).toEqual([{ kind: 'documents', id: 'd1' }, 'Angebot AN-1']);
+    await p.answer('GET', '/api/documents/d1', doc({ ...base, sent_at: '2027-01-05T10:00:00Z', mails: [{ id: 'm', at: '2027-01-05T10:00:00Z', to: ['a@b.de'], subject: '', state: 'gesendet', mode: 'live', error: null, by: 'Rolf' }] }));
+    expect(p.text()).toContain('E-Mail verschickt an a@b.de.');
+    expect(p.text()).toContain('05.01.2027');
+  });
+
+  for (const [name, over] of Object.entries({ Entwurf: {}, 'ersetztes Angebot': { status: 'festgeschrieben', number: 'AN-1', replaced_by: { id: 'x', number: null } } })) {
+    it(`${name}: lässt sich nicht verschicken`, async () => {
+      const p = await open(doc(over));
+      expect(p.buttons('.head-actions')).not.toContain('Per E-Mail senden …');
+    });
+  }
 
   it('E-Rechnung geht nicht: Die Anzeige verschwindet, der Grund steht da', async () => {
     const p = await open(doc({ type: 'rechnung', status: 'festgeschrieben', einvoice_format: 'xrechnung', number: 'RE-1', net_total: '100.00', tax_total: '19.00', gross_total: '119.00' }));
@@ -291,13 +312,13 @@ describe('Beleg bedienen', () => {
   it('Auftrag vor der Fahrt: Anzahlung möglich, Drucken oben rechts', async () => {
     const p = await openOrder([trip({ status: 'entwurf', next_step: { step: 'einteilen', label: 'Disponieren', text: 'Bus fehlt' } })]);
     expect(p.buttons('.next-step')).toEqual(['Fahrtauftrag öffnen']);
-    expect(p.buttons('.head-actions')).toEqual(['Stornieren und neu', 'Anzahlungsrechnung erstellen', 'Rechnung erstellen', 'Drucken']);
+    expect(p.buttons('.head-actions')).toEqual(['Stornieren und neu', 'Anzahlungsrechnung erstellen', 'Rechnung erstellen', 'Per E-Mail senden …', 'Drucken']);
   });
 
   it('Auftrag nach der Rückerfassung: Rechnung im Kasten, keine Anzahlung mehr', async () => {
     const p = await openOrder([trip()]);
     expect(p.buttons('.next-step')).toEqual(['Rechnung erstellen']);
-    expect(p.buttons('.head-actions')).toEqual(['Drucken']);
+    expect(p.buttons('.head-actions')).toEqual(['Per E-Mail senden …', 'Drucken']);
     expect(p.root.querySelectorAll('.form-head app-help-link').length).toBe(1);
   });
 

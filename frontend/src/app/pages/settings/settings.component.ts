@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, ElementRef, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, ElementRef, OnInit, computed, inject, signal, viewChild } from '@angular/core';
 import { AbstractControl, FormBuilder, FormControl, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { AuthService } from '../../core/auth.service';
 import { BrandService, textOn } from '../../core/brand.service';
 import { Depot, DepotService } from '../../core/depot.service';
@@ -15,10 +15,11 @@ import { fieldErrors, httpErrorText } from '../../core/http-error';
 import { HelpLinkComponent } from '../../help/help-link.component';
 import { HelpService } from '../../help/help.service';
 import { PricingService, PricingSettings, VehicleRateField } from '../../core/pricing.service';
+import { MailSettingsComponent } from './mail-settings.component';
 import { ThisPcComponent } from './this-pc.component';
 import { NumberRange, ServiceState, SettingsService, TaxRate } from '../../core/settings.service';
 
-type Tab = 'firma' | 'steuern' | 'nummern' | 'preise' | 'betriebshoefe' | 'dienste' | 'pc';
+type Tab = 'firma' | 'steuern' | 'nummern' | 'preise' | 'betriebshoefe' | 'dienste' | 'email' | 'pc';
 
 /** Eine Zeile der Betriebshof-Tabelle: die Eingaben, dazu der zuletzt gespeicherte Stand und der gefundene Ort. */
 interface DepotRow extends Depot {
@@ -47,7 +48,7 @@ const LOGO_MAX_BYTES = 1024 * 1024;
 
 @Component({
   selector: 'app-settings',
-  imports: [FormErrorsDirective, ReactiveFormsModule, FormsModule, HelpLinkComponent, PlaceHitsComponent, ThisPcComponent],
+  imports: [FormErrorsDirective, ReactiveFormsModule, FormsModule, HelpLinkComponent, PlaceHitsComponent, MailSettingsComponent, ThisPcComponent],
   templateUrl: './settings.component.html',
   styleUrl: './settings.component.scss',
 })
@@ -61,10 +62,14 @@ export class SettingsComponent implements OnInit {
   private help = inject(HelpService);
   private host = inject<ElementRef<HTMLElement>>(ElementRef);
   private router = inject(Router);
+  private route = inject(ActivatedRoute);
   private confirm = inject(ConfirmService);
 
   canEdit = computed(() => this.auth.user()?.role === 'admin');
   tab = signal<Tab>('firma');
+  /** Der Reiter „E-Mail“ bleibt nach dem ersten Öffnen bestehen, damit beim Wechseln keine Eingabe verloren geht */
+  mailOpened = signal(false);
+  private mail = viewChild(MailSettingsComponent);
   message = signal<{ ok: boolean; text: string } | null>(null);
   fieldErrors = signal<Record<string, string>>({});
   saving = signal(false);
@@ -147,6 +152,8 @@ export class SettingsComponent implements OnInit {
   ranges = signal<NumberRange[]>([]);
 
   ngOnInit() {
+    // Aus dem Versandfenster: „E-Mail einrichten“
+    if (this.route.snapshot.queryParamMap.get('reiter') === 'email' && this.canEdit()) this.show('email');
     // Eine Server-Fehlermeldung gilt nur für den abgelehnten Wert: wird das Feld geändert, verschwindet sie.
     for (const [name, control] of Object.entries<AbstractControl>(this.company.controls)) {
       control.valueChanges.subscribe(() => {
@@ -220,6 +227,7 @@ export class SettingsComponent implements OnInit {
   /** Ist im aktuellen Reiter etwas ungespeichert? (Nur Firmendaten und Preise sind Formulare.) */
   get dirty(): boolean {
     if (this.tab() === 'dienste') return this.serviceKey.trim() !== '';
+    if (this.tab() === 'email') return !!this.mail()?.form.dirty;
     return this.tab() === 'preise' ? this.pricing.dirty : this.company.dirty;
   }
 
@@ -346,20 +354,22 @@ export class SettingsComponent implements OnInit {
 
   show(tab: Tab) {
     this.tab.set(tab);
+    if (tab === 'email') this.mailOpened.set(true);
     // Das Hilfefenster folgt dem Reiter.
-    this.help.setAnchor({ firma: 'firmendaten', steuern: 'steuersaetze', nummern: 'nummernkreise', preise: 'preise', betriebshoefe: 'betriebshoefe', dienste: 'dienste', pc: 'dieser-pc' }[tab]);
+    this.help.setAnchor({ firma: 'firmendaten', steuern: 'steuersaetze', nummern: 'nummernkreise', preise: 'preise', betriebshoefe: 'betriebshoefe', dienste: 'dienste', email: 'e-mail', pc: 'dieser-pc' }[tab]);
     this.message.set(null);
     this.fieldErrors.set({});
   }
 
   /** Strg+S speichert den sichtbaren Reiter; beim Verlassen zählt jeder Reiter mit offenen Eingaben. */
   canLeave = useFormPage({
-    unsaved: () => this.canEdit() && (this.company.dirty || this.pricing.dirty || this.serviceKey.trim() !== ''),
+    unsaved: () => this.canEdit() && (this.company.dirty || this.pricing.dirty || this.serviceKey.trim() !== '' || !!this.mail()?.form.dirty),
     save: () => {
       if (!this.canEdit() || this.saving() || this.serviceBusy()) return;
       if (this.tab() === 'firma' && this.company.dirty) this.saveCompany();
       else if (this.tab() === 'preise' && this.pricing.dirty) this.savePricing();
       else if (this.tab() === 'dienste') this.saveServiceKey();
+      else if (this.tab() === 'email' && this.mail()?.form.dirty) this.mail()!.save();
     },
   });
 

@@ -18,6 +18,8 @@ import { fieldErrors, httpErrorText } from '../../core/http-error';
 import { JourneyService } from '../../core/journey.service';
 import { PricingService, PricingSettings } from '../../core/pricing.service';
 import { SettingsService, TaxRate } from '../../core/settings.service';
+import { MailModalComponent } from '../../shared/mail-modal.component';
+import { SentMailsComponent } from '../../shared/sent-mails.component';
 import { PrintPreviewService } from '../../core/print-preview.service';
 import { CustomerNameComponent } from '../../shared/customer-name.component';
 import { HelpLinkComponent } from '../../help/help-link.component';
@@ -58,7 +60,7 @@ const needsServiceDate = (type: unknown): boolean => ['angebot', 'auftragsbestae
  */
 @Component({
   selector: 'app-document-form',
-  imports: [FormErrorsDirective, DatePipe, ReactiveFormsModule, RouterLink, CustomerNameComponent, HelpLinkComponent, DocumentPaymentsComponent, DocumentContactsComponent, RouteLineComponent, EmptyDateDirective, DocumentSheetComponent],
+  imports: [FormErrorsDirective, DatePipe, ReactiveFormsModule, RouterLink, CustomerNameComponent, HelpLinkComponent, DocumentPaymentsComponent, DocumentContactsComponent, RouteLineComponent, EmptyDateDirective, DocumentSheetComponent, SentMailsComponent],
   templateUrl: './document-form.component.html',
   host: { class: 'form-page form-page-record' },
 })
@@ -228,7 +230,7 @@ export class DocumentFormComponent implements OnInit {
     return !!d && this.readonly() && !this.cancelled() && !!this.typeInfo()?.invoice && d.type !== 'gutschrift' && !d.payment?.settled_by && this.canBook();
   });
   /** Aktionen der rechten Spalte an einem festgeschriebenen Beleg: E-Rechnung und Stornieren */
-  sideActions = computed(() => this.readonly() && (!!this.typeInfo()?.invoice || this.canCancel()));
+  sideActions = computed(() => this.readonly() && (!!this.typeInfo()?.invoice || this.canCancel() || this.showSent() || !!this.doc()?.mails?.length));
   journeyCancelled = computed(() => this.doc()?.journey?.state === 'abgesagt');
   /** Belege der Planung (nicht Rechnung und Storno): Bei einer abgesagten Reise gesperrt, der Server prüft es ebenfalls. */
   blockedByCancellation = computed(() => this.journeyCancelled() && ['angebot', 'auftragsbestaetigung', 'anzahlung'].includes(this.doc()?.type ?? ''));
@@ -317,6 +319,7 @@ export class DocumentFormComponent implements OnInit {
       case 'save': return this.save();
       case 'finalize': return void this.finalize();
       case 'take': return this.takeAll();
+      case 'send': return void this.sendMail();
       case 'quote': return void this.revise();
       case 'order': return this.convertTo('auftragsbestaetigung', a.documentId);
       case 'invoice': return this.convertTo('rechnung', a.documentId);
@@ -599,8 +602,29 @@ export class DocumentFormComponent implements OnInit {
     this.tick.update((n) => n + 1);
   }
 
-  /** Häkchen „An den Kunden verschickt“: an jeder festgeschriebenen Rechnung, nach einem Storno nur noch, wenn es gesetzt ist */
-  showSent = computed(() => this.readonly() && !!this.typeInfo()?.invoice && (!this.cancelled() || !!this.doc()?.sent_at));
+  /** Häkchen „An den Kunden verschickt“: an jedem festgeschriebenen Beleg; gilt er nicht mehr, nur noch, wenn es gesetzt ist */
+  showSent = computed(() => this.readonly() && (!(this.cancelled() || this.replaced()) || !!this.doc()?.sent_at));
+
+  /** „Per E-Mail senden …“ oben rechts, außer es ist gerade der nächste Schritt */
+  mailInHead(): boolean {
+    return this.readonly() && !this.cancelled() && !this.replaced() && this.step()?.action?.kind !== 'send';
+  }
+
+  async sendMail() {
+    const d = this.doc()!;
+    const r = await MailModalComponent.ask(this.modals, { kind: 'documents', id: d.id }, `${this.typeLabel(d.type)} ${d.number}`);
+    if (!r || this.id !== d.id) return;
+    this.notify(true, r.text);
+    this.contactsVersion.update((n) => n + 1); // Ein Angebot trägt den Kontakt von selbst ein
+    this.refreshSent();
+  }
+
+  contactsVersion = signal(0);
+
+  private refreshSent() {
+    const id = this.id!;
+    this.api.get(id).subscribe((d) => this.doc.update((cur) => (cur?.id === id ? { ...cur, sent_at: d.sent_at, sent_by_name: d.sent_by_name, mails: d.mails, journey: d.journey } : cur)));
+  }
 
   setSent(e: Event) {
     const box = e.target as HTMLInputElement;
@@ -894,7 +918,7 @@ export class DocumentFormComponent implements OnInit {
       title: `${this.typeInfo()?.label ?? 'Beleg'} festschreiben`,
       message:
         'Der Beleg erhält jetzt seine Nummer und kann danach nicht mehr geändert oder gelöscht werden.\n' +
-        `${this.doc()?.customer?.einvoice && this.typeInfo()?.invoice ? 'PDF und E-Rechnung werden' : 'Das PDF wird'} dabei von selbst erstellt und gespeichert. Verschickt wird nichts, das machen Sie danach selbst.\n` +
+        `${this.doc()?.customer?.einvoice && this.typeInfo()?.invoice ? 'PDF und E-Rechnung werden' : 'Das PDF wird'} dabei von selbst erstellt und gespeichert. Verschickt wird noch nichts, das machen Sie danach mit „Per E-Mail senden“.\n` +
         (type === 'auftragsbestaetigung'
           ? `Die Fahrtaufträge entstehen, je ${this.doc()?.collection ? 'Fahrt und Bus' : 'Bus'} einer. Der Auftrag ist damit fest; ändert sich später etwas, gibt es „Stornieren und neu“.`
           : type === 'angebot' ? 'Ändert sich später etwas, gibt es „Angebot bearbeiten“.' : 'Korrekturen sind nur noch über eine Stornierung möglich.'),

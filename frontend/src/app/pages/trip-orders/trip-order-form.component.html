@@ -46,6 +46,11 @@
           <i class="bi bi-receipt me-1" aria-hidden="true"></i>Rechnung erstellen
         </button>
       }
+      @if (canEdit() && o.status === 'ausgegeben' && !o.cancelled_at && nextAction()?.kind !== 'send') {
+        <button type="button" class="btn btn-outline-secondary" [disabled]="form.dirty" [attr.title]="form.dirty ? 'Bitte zuerst speichern' : null" (click)="sendMail()">
+          <i class="bi bi-send me-1" aria-hidden="true"></i>{{ sendLabel(o) }}
+        </button>
+      }
       <!-- Immer hier, nie im Kasten. Erst ab „Geplant“: Ein Blatt ohne Ziel, Zeiten oder Bus nützt dem Fahrer nichts -->
       @if (o.status !== 'entwurf') {
         <button type="button" class="btn btn-outline-secondary" (click)="print()" title="Fahrer-Fassung ohne Preise, mit Erfassungsblatt">
@@ -396,6 +401,7 @@
         @if (o.invoice; as r) { <a class="btn btn-outline-secondary" [routerLink]="['/belege', r.id]"><i class="bi bi-receipt me-1" aria-hidden="true"></i>Rechnung{{ invoiceFor(o) }}{{ r.number ? '' : ' (Entwurf)' }}</a> }
       </div>
     </div>
+    @if (o.mails?.length) { <div class="side-panel"><app-sent-mails [mails]="o.mails!" /></div> }
     @if (o.siblings?.length) {
       <div class="side-panel">
         <h2>Derselbe Bus in dieser Reise</h2>

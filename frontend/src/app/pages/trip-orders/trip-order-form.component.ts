@@ -18,6 +18,8 @@ import { DriverChoice, DriverService } from '../../core/driver.service';
 import { useFormPage } from '../../core/form-page';
 import { httpErrorText } from '../../core/http-error';
 import { ListMemory } from '../../core/list-memory.service';
+import { MailModalComponent } from '../../shared/mail-modal.component';
+import { SentMailsComponent } from '../../shared/sent-mails.component';
 import { PrintPreviewService } from '../../core/print-preview.service';
 import { AvailabilityResult, CreatedTrip, TripOrder, TripOrderBoarding, TripOrderInput, TripOrderService, statusBadge, tripStepLink, tripStepQuery } from '../../core/trip-order.service';
 import { VehicleChoice, VehicleService } from '../../core/vehicle.service';
@@ -27,7 +29,7 @@ import { isOver } from '../journeys/journey-step';
 import { Choice } from './assignment-choices';
 import { AssignmentSelectComponent } from './assignment-select.component';
 import { TripOrderStepsComponent } from './trip-order-steps.component';
-import { NextAction, issueSummary, issuedChange, missingAssignment, nextStepAction } from './trip-order-steps';
+import { NextAction, issueSummary, issuedChange, missingAssignment, nextStepAction, sendLabel } from './trip-order-steps';
 import { LegForm, LegMoments, endError, legForm, legInput, legMoments, otherDay } from './leg-times';
 import { fromLocalInput, toLocalInput } from './trip-order-time';
 
@@ -43,7 +45,7 @@ type BoardingForm = { leg_id: string; kind: string; place: string; time: string;
  */
 @Component({
   selector: 'app-trip-order-form',
-  imports: [FormErrorsDirective, CurrencyPipe, DatePipe, ReactiveFormsModule, RouterLink, HelpLinkComponent, TripOrderStepsComponent, EmptyDateDirective, AssignmentSelectComponent],
+  imports: [FormErrorsDirective, CurrencyPipe, DatePipe, ReactiveFormsModule, RouterLink, HelpLinkComponent, TripOrderStepsComponent, EmptyDateDirective, AssignmentSelectComponent, SentMailsComponent],
   templateUrl: './trip-order-form.component.html',
   host: { class: 'form-page form-page-record' },
 })
@@ -433,7 +435,7 @@ export class TripOrderFormComponent implements OnInit {
       next: (o) => {
         this.issuing.set(false);
         this.apply(o);
-        this.notify(true, `Ausgegeben als ${o.number}. Jetzt kann die Fahrer-Fassung gedruckt werden.`);
+        this.notify(true, `Ausgegeben als ${o.number}. Senden Sie den Auftrag jetzt oben rechts per E-Mail oder drucken Sie ihn.`);
       },
       error: (e: HttpErrorResponse) => this.fail(e, 'Das Ausgeben hat nicht geklappt.', () => this.issuing.set(false)),
     });
@@ -495,6 +497,22 @@ export class TripOrderFormComponent implements OnInit {
     });
   }
 
+  readonly sendLabel = sendLabel;
+
+  /** Per E-Mail an Fahrer oder Fremdunternehmer. Danach gilt „Fahrer informieren“ im Server als erledigt. */
+  async sendMail() {
+    const o = this.order();
+    if (!o) return;
+    if (this.form.dirty) {
+      this.notify(false, 'Bitte zuerst speichern: Verschickt wird der gespeicherte Stand.');
+      return;
+    }
+    const r = await MailModalComponent.ask(this.modals, { kind: 'trip-orders', id: o.id }, `Fahrtauftrag ${o.number}`);
+    if (!r || this.id !== o.id) return;
+    this.load();
+    this.notify(true, r.text);
+  }
+
   /** „Zurück“ oben. Nach ungespeicherten Änderungen fragt `canLeave`. */
   back() {
     void this.backNav.back('/fahrtauftraege');
@@ -551,6 +569,7 @@ export class TripOrderFormComponent implements OnInit {
     const o = this.order()!;
     if (kind === 'save') this.save();
     else if (kind === 'issue') void this.issue();
+    else if (kind === 'send') void this.sendMail();
     // Auch während der Fahrt (Schritt „abwarten“) führt die Taste ins Erfassungsblatt
     else if (kind === 'report') void this.router.navigate(['/fahrtauftraege', o.id, 'rueckerfassung']);
     else if (kind === 'open' && o.next_step?.create_from) this.createInvoice(o.next_step.create_from);
