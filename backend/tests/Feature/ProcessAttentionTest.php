@@ -172,13 +172,13 @@ class ProcessAttentionTest extends TestCase
         $this->as(Role::Fahrer)->postJson("/api/documents/{$id}/contacts", [])->assertForbidden();
     }
 
-    public function test_haekchen_verschickt_nur_an_festgeschriebenen_rechnungen(): void
+    public function test_haekchen_verschickt_nur_an_festgeschriebenen_belegen(): void
     {
         $offer = $this->offer();
-        $this->as(Role::Admin)->putJson("/api/documents/{$offer}/sent", ['sent' => true])->assertUnprocessable();
         $ab = $this->as(Role::Buchhaltung)->postJson("/api/documents/{$offer}/convert", ['type' => 'auftragsbestaetigung'])->json('id');
         $this->as(Role::Buchhaltung)->postJson("/api/documents/{$ab}/finalize")->assertOk();
         $id = $this->as(Role::Buchhaltung)->postJson("/api/documents/{$ab}/convert", ['type' => 'anzahlung'])->json('id');
+        $this->as(Role::Admin)->putJson("/api/documents/{$id}/sent", ['sent' => true])->assertUnprocessable();
         $put = fn (bool $sent) => $this->putJson("/api/documents/{$id}/sent", ['sent' => $sent]);
         $put(true)->assertUnprocessable();   // Entwurf
         $this->postJson("/api/documents/{$id}/finalize")->assertOk()->assertJsonPath('sent_at', null);

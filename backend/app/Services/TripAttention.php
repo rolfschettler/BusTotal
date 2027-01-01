@@ -27,7 +27,7 @@ use Illuminate\Support\Facades\DB;
  *    Rückerfassung festgeschrieben), ist die Rückerfassung freiwillig (Entscheidung des Nutzers, 2026-12-29)
  *  - `umplanen`: Bus oder Fahrer doppelt verplant, Fahrer abwesend oder Bus gesperrt
  *  - `ausgeben`: alles geplant, der Fahrer hat den Auftrag noch nicht
- *  - `informieren`: nach dem Ausgeben geändert, der Fahrer hat noch den alten Stand. Erledigt ist das mit dem neuen Ausdruck (TripOrderPdf-Abruf)
+ *  - `informieren`: nach dem Ausgeben geändert, der Fahrer hat noch den alten Stand. Erledigt ist das mit dem neuen Ausdruck (TripOrderPdf-Abruf) oder der E-Mail an ihn
  *  - `abwarten`: Der Auftrag ist beim Fahrer, die Fahrt steht bevor oder läuft
  *  - `berechnen`: rückerfasst, aber die Rechnung fehlt, ist noch Entwurf oder noch nicht verschickt
  *  - `zahlung`: Rechnung festgeschrieben, aber noch nicht vollständig bezahlt
@@ -45,7 +45,7 @@ class TripAttention
     private const PLANNING = ['umplanen', 'einteilen', 'ausgeben', 'informieren'];
 
     /** Der Fahrer hat noch den alten Stand */
-    public const CHANGED = 'Nach dem Ausgeben geändert: neu drucken und Fahrer informieren';
+    public const CHANGED = 'Nach dem Ausgeben geändert: Fahrer neu informieren';
 
     /** Fahrten, die so bald beginnen, sind dringend */
     public const SOON_DAYS = 7;

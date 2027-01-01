@@ -28,6 +28,7 @@ class CustomerRequest extends FormRequest
             'first_name' => ['nullable', 'string', 'max:255'],
             'last_name' => [$isOrg ? 'nullable' : 'required', 'string', 'max:255'],
             'email' => ['nullable', 'email', 'max:255'],
+            'invoice_email' => ['nullable', 'email', 'max:255'],
             'phone' => ['nullable', 'string', 'max:50'],
             'mobile' => ['nullable', 'string', 'max:50'],
             'website' => ['nullable', 'string', 'max:255'],

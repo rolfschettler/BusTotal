@@ -62,7 +62,7 @@ class CustomerAnonymizer
             'salutation' => null,
             'first_name' => null,
             'last_name' => $customer->company_name ? null : 'Anonymisiert',
-            'email' => null, 'phone' => null, 'mobile' => null, 'website' => null, 'vat_id' => null,
+            'email' => null, 'invoice_email' => null, 'phone' => null, 'mobile' => null, 'website' => null, 'vat_id' => null,
             'street' => null, 'postal_code' => null, 'city' => null,
             'einvoice' => false, 'buyer_reference' => null,
             'notes' => null,

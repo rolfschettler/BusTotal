@@ -10,6 +10,7 @@ use App\Http\Requests\DocumentRequest;
 use App\Models\AuditLog;
 use App\Models\Document;
 use App\Models\Journey;
+use App\Models\SentMail;
 use App\Services\AdvanceService;
 use App\Services\DocumentArchive;
 use App\Services\DocumentPdf;
@@ -86,6 +87,7 @@ class DocumentController extends Controller
         $document->setAttribute('replaced_by', $document->replaced_by_id ? $document->replacedBy()->first(['id', 'number']) : null);
 
         $document->setAttribute('sent_by_name', $document->sent_at ? $document->sentBy()->value('name') : null);
+        $document->setAttribute('mails', SentMail::history($document));
         $document->setAttribute('restarts', $document->restarts()->first(['id', 'number']));
 
         // Nach dem Festschreiben lässt sich nichts mehr ändern: Dann gibt es auch nichts mehr zu prüfen
@@ -239,12 +241,12 @@ class DocumentController extends Controller
         return response()->json($this->withHints($document->load(['lines', 'customer'])));
     }
 
-    /** Häkchen „an den Kunden verschickt“ setzen oder wegnehmen. Datum und Benutzer trägt der Server ein. */
+    /** Häkchen „an den Kunden verschickt“ setzen oder wegnehmen (Post, persönlich; der Versand per E-Mail setzt es selbst). Datum und Benutzer trägt der Server ein. */
     public function sent(Request $request, Document $document): JsonResponse
     {
         $sent = (bool) $request->validate(['sent' => ['required', 'boolean']])['sent'];
-        if ($document->isDraft() || ! $document->type->isInvoice()) {
-            throw ValidationException::withMessages(['sent' => 'Verschickt werden kann nur eine festgeschriebene Rechnung.']);
+        if ($document->isDraft()) {
+            throw ValidationException::withMessages(['sent' => 'Verschickt werden kann nur ein festgeschriebener Beleg.']);
         }
         // Schon so eingetragen (zweiter Klick, zweiter Arbeitsplatz): Das erste Datum bleibt
         if ($sent !== ($document->sent_at !== null)) {

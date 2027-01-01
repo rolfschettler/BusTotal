@@ -192,7 +192,7 @@ class WorkWeekTest extends TestCase
 
         // Ersatzfahrer: Der Auftrag ist wieder in Ordnung, aber der Fahrer hat den alten Zettel. Das steht überall, bis neu gedruckt ist
         $this->putJson("/api/trip-orders/$second->id", ['driver_id' => $this->drivers[2]->id])->assertOk();
-        $changed = 'Nach dem Ausgeben geändert: neu drucken und Fahrer informieren';
+        $changed = 'Nach dem Ausgeben geändert: Fahrer neu informieren';
         $this->assertContains(['Bus 2', $changed, 'Fahrtauftrag öffnen'], $this->work('Hamburg'));
         $this->assertSame(['Fahrer informieren'], $this->todo($hamburg));
         $this->getJson('/api/trip-orders?step=zu_tun')->assertJsonFragment(['text' => $changed]);

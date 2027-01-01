@@ -92,6 +92,8 @@ class RestoreService
                 $reapplied = $this->anonymizer->reapply();
                 if ($anyOrigin) {
                     $this->dropUnreadableSecrets();
+                    // Mit den Daten einer anderen Firma kommen auch echte Kunden: Ihr Postfach darf von hier aus nie senden
+                    DB::table('mail_settings')->update(['password' => null]);
                 }
             }
 

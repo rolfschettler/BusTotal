@@ -16,6 +16,11 @@ return [
 
     'default' => env('MAIL_MAILER', 'log'),
 
+    // Mails der Firmen (Belege, Fahrtaufträge) gehen über das Postfach der Firma, nicht über die Mailer hier unten.
+    // Echt verschickt wird nur mit MAIL_LIVE=true, sonst alles an MAIL_TEST_TO (App\Services\Mail\MailSender).
+    'live' => (bool) env('MAIL_LIVE', false),
+    'test_to' => env('MAIL_TEST_TO'),
+
     /*
     |--------------------------------------------------------------------------
     | Mailer Configurations

@@ -395,6 +395,12 @@ class EInvoiceService
         return (string) $pdf->output();
     }
 
+    /** Rechnung an einen öffentlichen Auftraggeber: Er verlangt die reine Datendatei (XRechnung). */
+    public function isForAuthority(Document $document): bool
+    {
+        return $this->isLeitweg($document->recipient['buyer_reference'] ?? null) || $this->isLeitweg($document->customer?->buyer_reference);
+    }
+
     private function isLeitweg(?string $value): bool
     {
         return $value !== null && preg_match(self::LEITWEG, trim($value)) === 1;

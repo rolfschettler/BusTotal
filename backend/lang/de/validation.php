@@ -208,6 +208,7 @@ return [
         'type' => 'Art',
         'company_name' => 'Firmenname',
         'salutation' => 'Anrede',
+        'invoice_email' => 'E-Mail für Rechnungen',
         'first_name' => 'Vorname',
         'last_name' => 'Nachname',
         'place_choice' => 'gewählter Ort',
@@ -240,6 +241,23 @@ return [
         'footer_text' => 'Fußzeile',
         'brand_color' => 'Markenfarbe',
         'logo' => 'Logo',
+
+        // E-Mail-Versand
+        'from_address' => 'Absenderadresse',
+        'from_name' => 'Absendername',
+        'host' => 'Server',
+        'port' => 'Port',
+        'username' => 'Benutzername',
+        'copy_to' => 'Kopie jeder Mail an',
+        'signature' => 'Signatur',
+        'templates' => 'Texte',
+        'templates.*.subject' => 'Betreff',
+        'templates.*.body' => 'Text',
+        'to' => 'Empfänger',
+        'subject' => 'Betreff',
+        'body' => 'Text',
+        'save_address' => 'Adresse speichern',
+        'request_id' => 'Kennung',
 
         // Steuersätze und Nummernkreise
         'rate' => 'Steuersatz',

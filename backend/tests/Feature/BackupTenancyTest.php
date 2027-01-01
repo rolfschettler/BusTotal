@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Customer;
+use App\Models\MailSetting;
 use App\Models\ServiceCredential;
 use App\Models\SuperadminAuditLog;
 use App\Models\Tenant;
@@ -163,6 +164,7 @@ class BackupTenancyTest extends TestCase
     public function test_umzug_mit_anderer_herkunft_nur_auf_der_konsole(): void
     {
         $this->inTenant($this->a, fn () => ServiceCredential::create(['service' => 'openrouteservice', 'api_key' => 'nur-ein-testwert']));
+        $this->inTenant($this->a, fn () => MailSetting::create(['from_address' => 'a@a.de', 'from_name' => 'A', 'host' => 'smtp.a.de', 'port' => 465, 'username' => 'a', 'password' => 'nur-ein-testwert']));
         $this->artisan('backup:create', ['--tenant' => 'a'])->assertSuccessful();
         $name = basename(File::glob($this->file($this->a, '*.zip'))[0]);
         $file = $this->file($this->a, $name);
@@ -175,6 +177,7 @@ class BackupTenancyTest extends TestCase
         $this->artisan('backup:restore', ['file' => $name, '--tenant' => 'a', '--force' => true])->assertFailed();
         $this->artisan('backup:restore', ['file' => $name, '--tenant' => 'a', '--force' => true, '--andere-herkunft' => true])->assertSuccessful();
         $this->assertSame(1, $this->inTenant($this->a, fn () => ServiceCredential::count()), 'lesbare Schlüssel bleiben');
+        $this->assertFalse($this->inTenant($this->a, fn () => MailSetting::sole()->isComplete()), 'das Postfach einer anderen Firma sendet nie');
 
         $this->artisan('backup:create', ['--tenant' => 'b'])->assertSuccessful();
         $nameB = basename(File::glob($this->file($this->b, '*.zip'))[0]);

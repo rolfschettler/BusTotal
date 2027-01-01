@@ -6,6 +6,7 @@ use App\Enums\Role;
 use App\Enums\TripOrderStatus;
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
+use App\Models\SentMail;
 use App\Models\TripOrder;
 use App\Models\TripOrderLeg;
 use App\Services\RouteComparison;
@@ -193,8 +194,8 @@ class TripOrderController extends Controller
     public function pdf(Request $request, TripOrder $tripOrder, TripOrderPdf $pdf): Response
     {
         $binary = $pdf->render($tripOrder);
-        // Den Fahrer informiert die Disposition; ein Ausdruck der Buchhaltung ändert daran nichts
-        if ($request->user()->role !== Role::Buchhaltung) {
+        // Den Fahrer informiert die Disposition; ein Ausdruck der Buchhaltung ändert daran nichts, der Blick auf den Anhang im Versandfenster auch nicht
+        if ($request->user()->role !== Role::Buchhaltung && ! $request->boolean('ansehen')) {
             $this->orders->printed($tripOrder);
         }
         AuditLog::record('pdf_created', $tripOrder, null, ['number' => $tripOrder->number, 'status' => $tripOrder->status->value]);
@@ -326,6 +327,7 @@ class TripOrderController extends Controller
             $out['siblings'] = $this->builder->siblings($order)->map(fn (TripOrder $o) => $o->only(['id', 'number', 'title']) + [
                 'date_from' => $o->date_from?->toDateString(), 'status_label' => $o->status->label(), 'issued' => $o->isIssued(),
             ])->values()->all();
+            $out['mails'] = SentMail::history($order);
             $out['document_number'] = $order->document?->number;
             $out['billing_document'] = $order->billingDocument?->only(['id', 'number']);
             $out += $this->attention->invoiceLink($order);

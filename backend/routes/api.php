@@ -15,6 +15,8 @@ use App\Http\Controllers\Api\DocumentPaymentController;
 use App\Http\Controllers\Api\DriverAbsenceController;
 use App\Http\Controllers\Api\DriverController;
 use App\Http\Controllers\Api\JourneyController;
+use App\Http\Controllers\Api\MailController;
+use App\Http\Controllers\Api\MailSettingsController;
 use App\Http\Controllers\Api\NewTripController;
 use App\Http\Controllers\Api\PricingController;
 use App\Http\Controllers\Api\ProcessController;
@@ -235,6 +237,8 @@ Route::middleware(['no-maintenance', 'auth:sanctum', 'account.ok'])->group(funct
     Route::middleware('role:admin,disponent')->group(function () {
         Route::put('/trip-orders/{tripOrder}', [TripOrderController::class, 'update']);
         // Strecken zu einem eigenen Fahrtauftrag machen und wieder zusammenlegen
+        Route::get('/trip-orders/{tripOrder}/mail', [MailController::class, 'tripOrder']);
+        Route::post('/trip-orders/{tripOrder}/mail', [MailController::class, 'sendTripOrder'])->middleware('throttle:30,1');
         Route::post('/trip-orders/{tripOrder}/issue', [TripOrderController::class, 'issue']);
         Route::post('/trip-orders/{tripOrder}/revoke', [TripOrderController::class, 'revoke']);
     });
@@ -276,6 +280,9 @@ Route::middleware(['no-maintenance', 'auth:sanctum', 'account.ok'])->group(funct
         Route::post('/{document}/finalize', [DocumentController::class, 'finalize']);
         // Häkchen „an den Kunden verschickt“: Das Verschicken ist Büroarbeit, jede Rolle hier darf es bestätigen
         Route::put('/{document}/sent', [DocumentController::class, 'sent']);
+        // Versandfenster: Vorschlag und Senden
+        Route::get('/{document}/mail', [MailController::class, 'document']);
+        Route::post('/{document}/mail', [MailController::class, 'sendDocument'])->middleware('throttle:30,1');
         Route::post('/{document}/restart', [DocumentController::class, 'restart'])->middleware('role:admin,disponent');
         Route::post('/{document}/convert', [DocumentController::class, 'convert']);
         Route::post('/{document}/trip-lines', [DocumentController::class, 'takeTripLine']);
@@ -317,6 +324,9 @@ Route::middleware(['no-maintenance', 'auth:sanctum', 'account.ok'])->group(funct
         Route::put('/settings/number-ranges/{numberRange}', [SettingsController::class, 'updateNumberRange']);
 
         // Zugangsschlüssel der Firma zu externen Diensten (Rückfall: allgemeiner Schlüssel des Servers)
+        Route::get('/settings/mail', [MailSettingsController::class, 'show']);
+        Route::put('/settings/mail', [MailSettingsController::class, 'update']);
+        Route::post('/settings/mail/test', [MailSettingsController::class, 'test'])->middleware('throttle:10,1');
         Route::get('/settings/services', [ServiceSettingsController::class, 'index']);
         Route::put('/settings/services/{service}', [ServiceSettingsController::class, 'update']);
         Route::delete('/settings/services/{service}', [ServiceSettingsController::class, 'destroy']);
