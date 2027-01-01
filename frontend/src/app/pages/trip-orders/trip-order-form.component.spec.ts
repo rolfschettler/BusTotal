@@ -22,6 +22,27 @@ const empty = () => order({ legs: [leg({ destination: null, date_from: null, dat
 const open = (o = order()) => Page.open(TripOrderFormComponent, { id: 'o1', answers: { [URL]: o } });
 
 describe('Fahrtauftrag bedienen', () => {
+  it('Bus bleibt am Ziel: neuer Bus gilt für alle Fahrten, das Fenster nennt ausgegebene Aufträge', async () => {
+    const o = order({ stay: { count: 3, issued: ['Ausflug'] } });
+    const p = await open(o);
+    expect(p.text()).toContain('Bus und Fahrer gelten für alle 3 Fahrten.');
+    await p.type('#external_company', 'Huber');
+    await p.saveKey();
+    expect(p.ask.calls.mostRecent().args[0].message).toContain('„Ausflug“');
+    await p.answer('PUT', URL, o);
+    expect(p.text()).toContain('Bus und Fahrer gelten jetzt für alle 3 Fahrten.');
+  });
+
+  it('Bus bleibt am Ziel: andere Angaben betreffen nur diese Fahrt', async () => {
+    const o = order({ stay: { count: 2, issued: ['Ausflug'] } });
+    const p = await open(o);
+    await p.type('#passengers', '40');
+    await p.saveKey();
+    expect(p.ask).not.toHaveBeenCalled();
+    await p.answer('PUT', URL, o);
+    expect(p.text()).not.toContain('gelten jetzt für');
+  });
+
   it('Festpreis: Ort und Ziel sind vereinbart und gesperrt, die Uhrzeiten frei', async () => {
     const p = await open(order({ legs: [leg({ agreed: true })] }));
     expect(p.field('#pickup_0').disabled).toBeTrue();

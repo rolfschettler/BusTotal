@@ -18,7 +18,7 @@ use Illuminate\Validation\ValidationException;
  */
 class TripOrderService
 {
-    public function __construct(private readonly NumberRangeService $numbers, private readonly TripAvailability $availability, private readonly TripOrderBuilder $builder) {}
+    public function __construct(private readonly NumberRangeService $numbers, private readonly TripAvailability $availability, private readonly TripOrderBuilder $builder, private readonly SameBusTrips $sameBus) {}
 
     /** Fahrzeuge bis zu so vielen Sitzplätzen dürfen mit Klasse D1 gefahren werden (höchstens 16 Fahrgäste, Klasse D1 nach FeV). */
     private const D1_MAX_SEATS = 17;
@@ -39,13 +39,20 @@ class TripOrderService
      *                                      oder `boardings`; fehlende Schlüssel bleiben unverändert
      * @param  array<string, ?string>|null  $base  Einteilung, die der Benutzer beim Ändern vor sich hatte (Schlüssel aus self::BASE). Hat
      *                                             inzwischen jemand anders eingeteilt, wird nichts überschrieben.
+     *
+     * Bleibt der Bus am Ziel, gilt ein Wechsel von Bus oder Fahrer für alle Fahrten des Einsatzes (SameBusTrips).
      */
     public function assign(TripOrder $order, array $data, ?array $base = null): TripOrder
+    {
+        return $this->store($order, $data, $base, true);
+    }
+
+    private function store(TripOrder $order, array $data, ?array $base, bool $wholeStay): TripOrder
     {
         $legs = (array) ($data['legs'] ?? []);
         unset($data['legs']);
 
-        return DB::transaction(function () use ($order, $data, $legs, $base) {
+        return DB::transaction(function () use ($order, $data, $legs, $base, $wholeStay) {
             $order = TripOrder::lockForUpdate()->findOrFail($order->id);
 
             $this->assertNotCancelled($order);
@@ -55,7 +62,10 @@ class TripOrderService
 
             $this->assertUnchangedSince($order, $base ?? []);
 
+            $before = $order->only(TripOrder::CREW);
             $order->fill($this->onlyManual($order, $data));
+            $others = $wholeStay && $order->only(TripOrder::CREW) !== $before ? $this->sameBus->others($order) : collect();
+            $order->fill($crew = $this->sameBus->crew($before, $order->only(TripOrder::CREW), $others));
             $this->validateAssignment($order);
             $legsChanged = $this->saveLegs($order, $legs);
 
@@ -72,6 +82,10 @@ class TripOrderService
 
             if ($issued && $changes !== []) {
                 AuditLog::record('reassigned', $order, null, ['fields' => array_keys($changes)]);
+            }
+
+            foreach ($others->filter(fn (TripOrder $o) => $o->only(TripOrder::CREW) !== $crew) as $other) {
+                $this->store($other, $crew, null, false);
             }
 
             return $order->fresh(['vehicle', 'driver', 'driver2', 'legs.boardings']);
@@ -432,6 +446,10 @@ class TripOrderService
             }
         }
 
+        if ($order->journey_id !== null && ($order->vehicle_id ?? $order->external_company ?? $order->driver_id) !== null) {
+            $this->addOtherCrew($add, $order, $pool['journeys'][$order->journey_id] ?? $this->journeyTrips([$order->journey_id])->first() ?? collect());
+        }
+
         // Nur bei Fahrten nach Strecke: Im Festpreis ist die Besatzung enthalten, beim Ausflug zählt die Hin- und Rückfahrt
         $section = $order->instruction_only || $order->driver_id === null ? null : $order->loadMissing('legs.section')->legs->first()?->section;
         if ($section?->isByRoute() && $order->driver2_id !== null && $section->drivers < 2) {
@@ -460,6 +478,35 @@ class TripOrderService
         }
 
         return $out;
+    }
+
+    /** Alle Fahrten dieser Reisen, die stattfinden. @param iterable<?string> $journeyIds @return Collection<string, Collection<int, TripOrder>> */
+    public function journeyTrips(iterable $journeyIds): Collection
+    {
+        return TripOrder::whereIn('journey_id', collect($journeyIds)->filter()->unique()->values())->whereNull('cancelled_at')->with(['legs', 'vehicle', 'driver', 'driver2'])->get()->toBase()->groupBy('journey_id');
+    }
+
+    /**
+     * Bleibt der Bus am Ziel, haben alle Fahrten denselben Bus und dieselben Fahrer. Verschieden eingeteilt sein können nur ältere Fahrten
+     * oder solche, von denen eine schon rückerfasst war. Der Hinweis nennt die erste, die abweicht.
+     *
+     * @param  Collection<int, TripOrder>  $trips  alle Fahrten der Reise
+     */
+    private function addOtherCrew(callable $add, TripOrder $order, Collection $trips): void
+    {
+        $others = $this->sameBus->stay($order, $trips)->where('id', '!=', $order->id);
+        $bus = fn (TripOrder $t) => $t->vehicle_id ?? $t->external_company;
+        $drivers = fn (TripOrder $t) => collect([$t->driver_id, $t->driver2_id])->filter()->sort()->values()->all();
+        $names = fn (TripOrder $t) => collect([$t->driver, $t->driver2])->filter()->map(fn (Driver $d) => $d->display_name)->implode(' und ');
+
+        $other = $bus($order) === null ? null : $others->first(fn (TripOrder $t) => $bus($t) !== null && $bus($t) !== $bus($order));
+        if ($other !== null) {
+            $add('other_bus', 'vehicle', "„{$other->title}“ ist mit einem anderen Bus eingeteilt: ".($other->vehicle?->display_name ?? $other->external_company).'. Der Bus bleibt am Reiseziel, deshalb muss es für alle Fahrten derselbe sein.');
+        }
+        $other = $drivers($order) === [] ? null : $others->first(fn (TripOrder $t) => $drivers($t) !== [] && $drivers($t) !== $drivers($order));
+        if ($other !== null) {
+            $add('other_driver', 'driver', "„{$other->title}“ ist mit anderen Fahrern eingeteilt: {$names($other)}. Der Bus bleibt am Reiseziel, deshalb müssen es für alle Fahrten dieselben sein.");
+        }
     }
 
     /** @param array{state: string, trip: TripOrder, minutes: ?int}|null $hit */

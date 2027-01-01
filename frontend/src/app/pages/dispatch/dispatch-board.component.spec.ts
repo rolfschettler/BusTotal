@@ -112,6 +112,23 @@ describe('DispatchBoardComponent', () => {
     answerAvailability();
   });
 
+  it('Bus bleibt am Ziel: Ziehen ändert alle Fahrten ohne Rückfrage', async () => {
+    const stay = { count: 3, issued: [] };
+    start(board([trip({ stay })]));
+    drag('dragstart', el.querySelector('.board-open')!);
+    answerAvailability();
+    drag('drop', row(1));
+    await settle();
+    answerAvailability();
+    expect(el.textContent).toContain('Bus und Fahrer gelten für alle 3 Fahrten.');
+    const put = http.expectOne((r) => r.method === 'PUT');
+    expect(put.request.body.vehicle_id).toBe('v2');
+    put.flush({});
+    answerBoard(board([trip({ stay, vehicle_id: 'v2', vehicle: 'B-02' })]));
+    answerAvailability();
+    expect(el.textContent).toContain('Bus und Fahrer gelten jetzt für alle 3 Fahrten.');
+  });
+
   it('teilt über „Fahrer 2“ oben einen zweiten Fahrer aus der Liste links ein', async () => {
     const b = board([trip({ vehicle_id: 'v1', vehicle: 'B-01', driver_id: 'd1', driver: 'Bauer, Stefan', status: 'disponiert' })]);
     b.drivers!.push({ id: 'd2', name: 'Huber, Josef', detail: 'D', archived: false });

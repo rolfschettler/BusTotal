@@ -76,9 +76,13 @@ Vorläufige Fahrtaufträge (vor der Zusage) erscheinen weder in der Liste der Fa
 Jeder Teil wird einzeln gebaut, vom Nutzer getestet und erst dann festgeschrieben. Die Darstellung der Plantafel bleibt, wie sie ist; einzige Ausnahme ist der schraffierte Balken für gesperrte Busse (nach Skizze freigegeben 2026-12-31).
 - **Teil 2: Bus sperren** für einen Zeitraum, zum Beispiel für die Werkstatt, nach dem Muster der Abwesenheit eines Fahrers. Hinweis in Auswahl, Fahrtauftrag und Plantafel, keine Sperre beim Ausgeben. (Nr. 17) Fertig 2026-12-31.
 - **Teil 4: Ausflug prüfen:** nach der Ankunft am Ziel, vor der Abfahrt zur Rückfahrt, keine zwei Ausflüge zugleich. (Nr. 15)
-- **Teil 6: Alle Fahrtaufträge eines Busses in der Reise gemeinsam einteilen**, dazu ein Hinweis, wenn der Ausflug mit einem anderen Bus eingeteilt ist als seine Hin- und Rückfahrt.
+- **Teil 6: Der Bus bleibt am Ziel** (neu gefasst mit dem Nutzer, 2027-01-01), in kleinen Schritten, nach jedem testet der Nutzer:
+  1. **Alles oder nichts:** Alle Fahrten eines Einsatzes haben immer denselben Bus und dieselben Fahrer, ein Wechsel gilt für alle (`SameBusTrips`). Kein Häkchen, kein Fenster mit Auswahl. Frei ist nur, wer bei allen Fahrten frei ist. Gebaut 2027-01-01, Abnahme offen.
+  2. **Tage dazwischen:** Bus und Fahrer gelten auch an den Tagen zwischen den Fahrten als belegt, die Plantafel zeigt sie gestreift („am Ziel“, Skizze gezeigt). Ersetzt den gestrichenen Teil 3.
+  3. Teil 4 (Uhrzeiten des Ausflugs).
+  - Bewusst weggelassen: Ausfall des Busses unterwegs, Fahrerwechsel am Ziel. Ein gewollt anderer Bus wird in der Reise als weiterer Bus geplant.
 - **Teil 7 „gemeinsam drucken“ entfällt** (Entscheidung des Nutzers, 2026-12-31). Reihenfolge: Teil 6, dann Teil 4.
-- **Nicht umsetzen (Entscheidung des Nutzers, 2026-12-31):** Teil 1 „Ausgeben sperren“ (Nr. 14), Teil 3 „Bus bleibt am Ziel“ (Nr. 13), Teil 5 „Ruhezeit“ (Nr. 16).
+- **Nicht umsetzen (Entscheidung des Nutzers, 2026-12-31):** Teil 1 „Ausgeben sperren“ (Nr. 14), Teil 3 „Bus bleibt am Ziel“ (Nr. 13, siehe aber Teil 6, Schritt 2), Teil 5 „Ruhezeit“ (Nr. 16).
 - **Fertig, wenn:** Plantafel, Auswahlliste und Fahrtauftrag bei jedem Fall aus Schritt 1 bis 4 dasselbe sagen.
 
 ### Schritt 6: Aufräumen und Abnahme

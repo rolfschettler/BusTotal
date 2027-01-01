@@ -3,6 +3,13 @@ import { TripOrder } from '../../core/trip-order.service';
 /** Hinweis beim Ändern eines ausgegebenen Auftrags, im Formular und auf der Plantafel */
 export const ISSUED_CHANGE_HINT = 'Bitte drucken Sie den Auftrag nach dem Speichern neu und informieren Sie den Fahrer über die Änderung.';
 
+/** Fenster vor dem Speichern, wenn der Fahrer einen betroffenen Auftrag schon hat. Bleibt der Bus am Ziel, kann es auch der einer anderen Fahrt sein. */
+export function issuedChange(issued: string[]): { title: string; message: string } {
+  return issued.length > 1
+    ? { title: `Der Fahrer hat ${issued.length} dieser Aufträge schon`, message: `Bitte drucken Sie nach dem Speichern neu und informieren Sie den Fahrer: ${issued.map((t) => `„${t}“`).join(', ')}.` }
+    : { title: issued[0] ? 'Der Fahrer hat einen Auftrag schon' : 'Der Fahrer hat diesen Auftrag schon', message: issued[0] ? `„${issued[0]}“: ${ISSUED_CHANGE_HINT}` : ISSUED_CHANGE_HINT };
+}
+
 /** Der Ablauf eines Fahrtauftrags, wie ihn die Leiste zeigt. */
 export const TRIP_ORDER_STEPS = [
   { value: 'entwurf', label: 'Zu planen' },

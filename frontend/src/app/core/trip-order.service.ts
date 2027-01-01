@@ -155,6 +155,7 @@ export interface TripOrder {
   /** Der Auftrag hat sich geändert, seit der Fahrer ihn hat */
   changed_at?: string | null;
   /** weitere Aufträge desselben Busses in dieser Reise */
+  stay?: Stay | null;
   siblings?: { id: string; number: string | null; title: string; date_from: string | null; status_label: string; issued: boolean }[];
   /** Ausflug mit dem Bus einer Hin- und Rückfahrt: der Auftrag, in dem erfasst und abgerechnet wird */
   main_order?: { id: string; number: string | null; title: string } | null;
@@ -192,8 +193,15 @@ export interface BoardLeg extends Pick<TripLeg, 'id' | 'title' | 'date_from' | '
   time_to: string | null;
 }
 
+/** Der Bus bleibt am Ziel: Bus und Fahrer gelten für alle diese Fahrten. `issued`: Titel der Aufträge, die der Fahrer schon hat */
+export interface Stay {
+  count: number;
+  issued: string[];
+}
+
 /** Ein Fahrtauftrag auf der Plantafel, vom Beginn der ersten bis zum Ende der letzten Strecke */
 export interface BoardTrip {
+  stay?: Stay | null;
   id: string;
   number: string | null;
   title: string;

@@ -10,7 +10,7 @@ import { fieldErrors, httpErrorText } from '../../core/http-error';
 import { ListMemory } from '../../core/list-memory.service';
 import { AvailabilityResult, Board, BoardResource, BoardTrip, TripOrderService } from '../../core/trip-order.service';
 import { HelpLinkComponent } from '../../help/help-link.component';
-import { ISSUED_CHANGE_HINT } from '../trip-orders/trip-order-steps';
+import { issuedChange } from '../trip-orders/trip-order-steps';
 import { Choice } from '../trip-orders/assignment-choices';
 import { FormErrorsDirective } from '../../shared/form-errors.directive';
 import { MomentFieldComponent, isCompleteMoment, momentParts } from '../../shared/moment-field.component';
@@ -97,6 +97,8 @@ export class DispatchBoardComponent implements OnInit {
   form = this.fb.nonNullable.group({ vehicle_id: [''], driver_id: [''], driver2_id: [''], starts_at: [''], ends_at: [''] });
   saving = signal(false);
   saved = signal(false);
+  /** Für so viele Fahrten galt die letzte Änderung (der Bus bleibt am Ziel) */
+  savedTrips = signal(1);
   panelError = signal<string | null>(null);
   editable = computed(() => this.canEdit() && !!this.selected() && !this.selected()!.locked);
 
@@ -359,10 +361,13 @@ export class DispatchBoardComponent implements OnInit {
     this.saved.set(false);
     this.panelError.set(null);
     this.fieldErrors.set({});
-    if (t.status === 'ausgegeben') {
-      const ok = await this.confirm.ask({ title: 'Der Fahrer hat diesen Auftrag schon', message: ISSUED_CHANGE_HINT, confirmLabel: 'Speichern', enterConfirms: true });
+    const { legs: _, ...crew } = change;
+    const stay = (Object.keys(crew) as (keyof typeof crew)[]).some((k) => crew[k] !== t[k]) ? t.stay : null;
+    if (stay?.issued.length || t.status === 'ausgegeben') {
+      const ok = await this.confirm.ask({ ...issuedChange(stay?.issued ?? []), confirmLabel: 'Speichern', enterConfirms: true });
       if (!ok) return;
     }
+    this.savedTrips.set(stay?.count ?? 1);
     this.saving.set(true);
     this.api.update(t.id, { ...change, base }).subscribe({
       next: () => {

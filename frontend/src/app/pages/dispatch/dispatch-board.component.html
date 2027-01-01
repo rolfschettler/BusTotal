@@ -210,7 +210,7 @@
         </p>
 
         @if (panelError()) { <div class="alert alert-danger py-2" role="alert">{{ panelError() }}</div> }
-        @if (saved()) { <div class="alert alert-success py-2" role="status">Gespeichert.@if (!t.external_company && !(t.vehicle_id && t.driver_id) && missing(t); as m) { {{ ' ' + m }} noch: Ziehen Sie die Fahrt auf eine Zeile oder wählen Sie hier. }</div> }
+        @if (saved()) { <div class="alert alert-success py-2" role="status">Gespeichert.@if (savedTrips() > 1) { Bus und Fahrer gelten jetzt für {{ savedTrips() === 2 ? 'beide' : 'alle ' + savedTrips() }} Fahrten.}@if (!t.external_company && !(t.vehicle_id && t.driver_id) && missing(t); as m) { {{ ' ' + m }} noch: Ziehen Sie die Fahrt auf eine Zeile oder wählen Sie hier. }</div> }
         @if (t.warnings.length && !form.dirty) {
           <div class="alert alert-warning py-2" role="status">
             <strong>Bitte prüfen</strong>
@@ -236,6 +236,7 @@
         } @else if (board()!.drivers) {
           <form [formGroup]="form" (ngSubmit)="save()" [(appFormErrors)]="fieldErrors" novalidate>
             @if (t.legs.length > 1) { <p>Bus und Fahrer gelten für alle {{ t.legs.length }} Strecken.</p> }
+            @if (t.stay; as s) { <p>Der Bus bleibt am Ziel. Bus und Fahrer gelten für {{ s.count === 2 ? 'beide' : 'alle ' + s.count }} Fahrten.</p> }
             @if (t.external_company) {
               <p>Fremdunternehmer: {{ t.external_company }}</p>
             } @else {

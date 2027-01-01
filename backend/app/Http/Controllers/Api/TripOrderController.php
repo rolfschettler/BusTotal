@@ -9,8 +9,8 @@ use App\Models\AuditLog;
 use App\Models\TripOrder;
 use App\Models\TripOrderLeg;
 use App\Services\RouteComparison;
+use App\Services\SameBusTrips;
 use App\Services\TripAttention;
-use App\Services\TripAvailability;
 use App\Services\TripBoard;
 use App\Services\TripOrderBuilder;
 use App\Services\TripOrderPdf;
@@ -151,7 +151,7 @@ class TripOrderController extends Controller
     }
 
     /** Wer ist im Zeitraum einer Fahrt belegt oder abwesend? Für die Auswahl vor dem Speichern; nicht genannte sind frei. */
-    public function availability(Request $request, TripAvailability $availability): JsonResponse
+    public function availability(Request $request, SameBusTrips $sameBus): JsonResponse
     {
         $data = $request->validate([
             'from' => ['required', 'date_format:Y-m-d'],
@@ -168,7 +168,8 @@ class TripOrderController extends Controller
             'starts_at' => $moment('starts_at'), 'ends_at' => $moment('ends_at'),
             'journey_id' => $saved?->journey_id, 'vehicle_type' => $saved?->vehicle_type, 'bus_no' => $saved?->bus_no,
         ]);
-        $found = $availability->around($planned);
+        // Bleibt der Bus am Ziel, zählen alle Fahrten des Einsatzes
+        $found = $sameBus->around($planned, $saved);
 
         // Leere Listen sollen im JSON Objekte bleiben
         return response()->json(['vehicles' => (object) $found['vehicles'], 'drivers' => (object) $found['drivers']]);
@@ -311,6 +312,7 @@ class TripOrderController extends Controller
             $out['report_open'] = app(TripReportService::class)->editable($order);
             // Ausflug mit dem Bus der Hin- und Rückfahrt: dort wird erfasst und abgerechnet
             $out['main_order'] = $order->mainOrder()?->only(['id', 'number', 'title']);
+            $out['stay'] = app(SameBusTrips::class)->summary($order);
             $out['siblings'] = $this->builder->siblings($order)->map(fn (TripOrder $o) => $o->only(['id', 'number', 'title']) + [
                 'date_from' => $o->date_from?->toDateString(), 'status_label' => $o->status->label(), 'issued' => $o->isIssued(),
             ])->values()->all();

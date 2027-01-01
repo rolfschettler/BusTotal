@@ -31,6 +31,9 @@ class TripOrder extends Model
         'passengers', 'depot_place', 'contact_name', 'contact_phone', 'driver_note', 'notes', 'collective_only',
     ];
 
+    /** Bus und Besatzung: was die anderen Fahrten desselben Busses übernehmen können (SameBusTrips) */
+    public const CREW = ['vehicle_id', 'external_company', 'external_plate', 'driver_id', 'driver2_id'];
+
     protected function casts(): array
     {
         return [
@@ -276,6 +279,12 @@ class TripOrder extends Model
     public function isIssued(): bool
     {
         return in_array($this->status, [TripOrderStatus::Ausgegeben, TripOrderStatus::Erledigt], true);
+    }
+
+    /** Lässt sich noch einteilen: nicht abgesagt, nicht rückerfasst, nicht abgerechnet */
+    public function isOpen(): bool
+    {
+        return ! $this->isCancelled() && $this->status !== TripOrderStatus::Erledigt && $this->billing_status !== 'abgerechnet';
     }
 
     public function isRevoked(): bool

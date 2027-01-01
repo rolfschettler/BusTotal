@@ -1,0 +1,154 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Enums\Role;
+use App\Models\Customer;
+use App\Models\Document;
+use App\Models\Driver;
+use App\Models\TripOrder;
+use App\Models\User;
+use App\Models\Vehicle;
+use Database\Seeders\SettingsSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
+use Tests\Concerns\MakesTripOrders;
+use Tests\TestCase;
+
+/** Der Bus bleibt am Ziel: Bus und Fahrer gelten für alle Fahrten des Einsatzes, „alles oder nichts“. */
+class WholeBusTest extends TestCase
+{
+    use MakesTripOrders, RefreshDatabase;
+
+    private Vehicle $bus;
+
+    private Driver $driver;
+
+    private TripOrder $home;
+
+    private TripOrder $excursion;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Storage::fake('local');
+        Http::preventStrayRequests();
+        $this->seed(SettingsSeeder::class);
+        $this->travelTo(Carbon::parse('2027-02-01 10:00', 'Europe/Berlin'));
+        $this->actingAs(User::factory()->create(['role' => Role::Admin]), 'sanctum');
+        [$this->bus, $this->driver] = [Vehicle::factory()->create(['seats' => 50]), Driver::factory()->create(['license_classes' => ['D']])];
+
+        // Hin- und Rückfahrt vom 10. bis 13., Ausflug mit demselben Bus am 11.
+        $id = $this->postJson('/api/journeys', ['title' => 'Skilager', 'customer_id' => Customer::factory()->create()->id])->assertCreated()->json('id');
+        $ride = ['abroad' => false, 'pricing' => 'fest', 'price' => 500];
+        $this->postJson("/api/journeys/$id/rides", $ride + ['way' => 'hin_rueck', 'pickup_place' => 'Ulm', 'destination' => 'Oberstdorf', 'date_from' => '2027-02-10', 'date_to' => '2027-02-13',
+            'bus_numbers' => [], 'new_buses' => 1, 'vehicle_type' => 'reisebus'])->assertSuccessful();
+        $this->postJson("/api/journeys/$id/rides", $ride + ['way' => 'vor_ort', 'pickup_place' => 'Oberstdorf', 'destination' => 'Kempten', 'date_from' => '2027-02-11', 'date_to' => '2027-02-11',
+            'bus_numbers' => [1], 'new_buses' => 0, 'vehicle_type' => null])->assertSuccessful();
+        $this->postJson("/api/journeys/$id/quote", ['type' => 'auftragsbestaetigung'])->assertSuccessful();
+        $this->postJson('/api/documents/'.Document::where('journey_id', $id)->sole()->id.'/finalize')->assertOk();
+        [$this->home, $this->excursion] = TripOrder::where('journey_id', $id)->get()->sortBy('date_from')->values()->all();
+        $this->assertTrue($this->excursion->instruction_only);
+    }
+
+    private function crew(): array
+    {
+        return ['vehicle_id' => $this->bus->id, 'driver_id' => $this->driver->id];
+    }
+
+    /** @return list<?string> */
+    private function buses(TripOrder ...$orders): array
+    {
+        return array_map(fn (TripOrder $o) => $o->fresh()->vehicle_id, $orders);
+    }
+
+    private function codes(TripOrder $order): array
+    {
+        return array_values(array_intersect(array_column($this->getJson("/api/trip-orders/{$order->id}")->json('warnings'), 'code'), ['other_bus', 'other_driver']));
+    }
+
+    public function test_ein_wechsel_gilt_immer_fuer_alle_fahrten(): void
+    {
+        // Schon das erste Einteilen, egal an welcher Fahrt
+        $this->putJson("/api/trip-orders/{$this->excursion->id}", $this->crew())->assertOk()->assertJsonPath('stay', ['count' => 2, 'issued' => []]);
+        $this->assertSame([$this->bus->id, $this->bus->id], $this->buses($this->home, $this->excursion));
+        $this->assertSame($this->driver->id, $this->home->fresh()->driver_id);
+
+        // Ein ausgegebener Auftrag merkt sich die Änderung, die Oberfläche kennt ihn vorher
+        $this->excursion->fresh()->forceFill(['status' => 'ausgegeben', 'number' => 'FA-2027-0001'])->save();
+        $this->getJson("/api/trip-orders/{$this->home->id}")->assertJsonPath('stay.issued', [$this->excursion->title]);
+        [$bus, $second] = [Vehicle::factory()->create(['seats' => 50]), Driver::factory()->create(['license_classes' => ['D']])];
+        $this->putJson("/api/trip-orders/{$this->home->id}", ['vehicle_id' => $bus->id, 'driver2_id' => $second->id])->assertOk();
+        $now = $this->excursion->fresh();
+        $this->assertSame([$bus->id, $this->driver->id, $second->id, true], [$now->vehicle_id, $now->driver_id, $now->driver2_id, $now->changed_at !== null]);
+
+        // Andere Angaben bleiben bei ihrer Fahrt, Austragen gilt für alle
+        $this->putJson("/api/trip-orders/{$this->home->id}", ['passengers' => '44'])->assertOk();
+        $this->assertNull($this->excursion->fresh()->passengers);
+        $this->putJson("/api/trip-orders/{$this->home->id}", ['vehicle_id' => null, 'external_company' => 'Huber'])->assertOk();
+        $this->assertSame([null, 'Huber'], array_values($this->excursion->fresh()->only(['vehicle_id', 'external_company'])));
+        $this->putJson("/api/trip-orders/{$this->home->id}", ['driver_id' => null, 'driver2_id' => null])->assertOk();
+        $this->assertNull($this->excursion->fresh()->driver_id);
+
+        // Rückerfasst: bleibt, wie er ist, der Hinweis steht dann an beiden
+        $this->excursion->fresh()->forceFill(['status' => 'erledigt'])->save();
+        $this->putJson("/api/trip-orders/{$this->home->id}", $this->crew() + ['external_company' => null])->assertOk()->assertJsonPath('stay', null);
+        $this->assertSame('Huber', $this->excursion->fresh()->external_company);
+        $this->assertSame(['other_bus'], $this->codes($this->home));
+    }
+
+    public function test_getrennte_hin_und_rueckfahrt(): void
+    {
+        // Hinfahrt am 10., Ausflug am 11., Rückfahrt am 20.: Der Bus bleibt die ganze Zeit am Ziel
+        $this->excursion->forceFill(['instruction_only' => false])->save();
+        $this->home->forceFill(['date_to' => '2027-02-10'])->save();
+        $this->home->legs()->update(['date_to' => '2027-02-10', 'to_depot' => false]);
+        $back = $this->home->replicate()->forceFill(['title' => 'Rückfahrt', 'date_from' => '2027-02-20', 'date_to' => '2027-02-20']);
+        $back->save();
+        $back->legs()->save($this->home->legs()->first()->replicate()->forceFill(['date_from' => '2027-02-20', 'date_to' => '2027-02-20', 'from_depot' => false, 'to_depot' => true]));
+        $this->putJson("/api/trip-orders/{$back->id}", $this->crew())->assertOk()->assertJsonPath('stay.count', 3);
+        $this->assertSame(array_fill(0, 3, $this->bus->id), $this->buses($this->home, $this->excursion, $back));
+
+        // Kommt der Bus zwischendurch heim, ist die Rückfahrt ein eigener Einsatz
+        $this->home->legs()->update(['to_depot' => true]);
+        $back->legs()->update(['from_depot' => true]);
+        $other = Vehicle::factory()->create(['seats' => 50]);
+        $this->putJson("/api/trip-orders/{$back->id}", ['vehicle_id' => $other->id])->assertOk()->assertJsonPath('stay', null);
+        $this->assertSame([$this->bus->id, $other->id], $this->buses($this->home, $back));
+        $this->assertSame([], $this->codes($back));
+    }
+
+    public function test_frei_ist_nur_wer_bei_allen_fahrten_frei_ist(): void
+    {
+        // Werkstatt am letzten Tag der Hin- und Rückfahrt: Auch für den Ausflug am 11. ist der Bus nicht frei
+        $this->bus->blocks()->create(['type' => 'werkstatt', 'start_date' => '2027-02-13', 'end_date' => '2027-02-13']);
+        $url = '/api/trip-orders/availability?from=2027-02-11&to=2027-02-11';
+        $this->assertSame('blocked', $this->getJson("$url&except={$this->excursion->id}")->assertOk()->json("vehicles.{$this->bus->id}.state"));
+        $this->assertNull($this->getJson($url)->json("vehicles.{$this->bus->id}"));
+    }
+
+    public function test_frueher_verschieden_eingeteilt_faellt_auf_und_die_naechste_auswahl_gleicht_an(): void
+    {
+        [$bus, $second] = [Vehicle::factory()->create(['seats' => 50]), Driver::factory()->create(['license_classes' => ['D']])];
+        $this->home->forceFill($this->crew())->save();
+        $this->excursion->forceFill(['vehicle_id' => $bus->id, 'driver_id' => $second->id])->save();
+        $this->assertSame([['other_bus', 'other_driver'], ['other_bus', 'other_driver']], [$this->codes($this->home), $this->codes($this->excursion)]);
+        $board = $this->getJson('/api/trip-orders/board?from=2027-02-08&days=7')->assertOk()->json('trips');
+        $this->assertSame([2, 2], array_column(array_column($board, 'stay'), 'count'));
+        $this->assertStringContainsString('mit einem anderen Bus eingeteilt', implode(' ', $board[0]['warnings']));
+        // Andere Angaben gleichen nichts von selbst an
+        $this->putJson("/api/trip-orders/{$this->home->id}", ['notes' => 'x'])->assertOk();
+        $this->assertSame([$this->bus->id, $bus->id], $this->buses($this->home, $this->excursion));
+
+        $third = Vehicle::factory()->create(['seats' => 50]);
+        $this->putJson("/api/trip-orders/{$this->home->id}", ['vehicle_id' => $third->id])->assertOk();
+        $this->assertSame([[], []], [$this->codes($this->home), $this->codes($this->excursion)]);
+
+        // War hier noch kein Fahrer eingetragen, geht der der anderen Fahrt beim Buswechsel nicht verloren
+        $this->home->fresh()->forceFill(['driver_id' => null])->save();
+        $this->putJson("/api/trip-orders/{$this->home->id}", ['vehicle_id' => $bus->id])->assertOk();
+        $this->assertSame([$this->driver->id, $this->driver->id], [$this->home->fresh()->driver_id, $this->excursion->fresh()->driver_id]);
+    }
+}

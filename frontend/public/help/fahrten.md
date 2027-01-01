@@ -285,7 +285,7 @@ Felder mit **Stern** sind Pflicht. **Gelb** heißt: Ein Eintrag ist wahrscheinli
    | Rückfahrt | Abfahrt am Ziel | Rückkehr Betriebshof |
 
    Pflicht sind **Ziel**, Beginn und Ende. **Bereitstellung** und **Abfahrt beim Kunden** sind freiwillig, ebenso die **Ankunft am Ziel** (meist geschätzt, sie steht deshalb mit „ca.“ auf dem Blatt für den Fahrer) und die Rückfahrt der Gäste: **Abfahrt zur Rückfahrt**, die geschätzte **Ankunft nach der Rückfahrt** und **Ausstieg nach der Rückfahrt** (leer: wieder am Bereitstellungsort). Sie tragen **Von** und **Bis** einmal ein, darunter nur noch Uhrzeiten. Eine Uhrzeit, die früher liegt als die Abfahrt, gilt für den **nächsten Tag**; der Tag steht dann darunter. Die Tage kommen aus der Reise. Haben Sie bei einer Strecke eine Abfahrtszeit geplant, stehen Uhrzeiten als **Vorschlag** schon da, soweit sie sich aus der Planung ergeben. Bitte prüfen Sie sie. Weichen Ihre Uhrzeiten von der geplanten Strecke ab, steht die berechnete Zeit unter dem Feld. **Rot** heißt: zu knapp, siehe [Abgleich](/hilfe/belege#abgleich).
-2. **Einteilung durch die Dispo:** Bus und Fahrer dürfen offen bleiben, bis sie feststehen. Eingeteilt wird **hier im Auftrag** oder auf der [Plantafel](/hilfe/fahrten#plantafel): Oben rechts öffnet **Auf der Plantafel disponieren** die Tafel beim Tag dieser Fahrt. **Eigenes Fahrzeug**, **Fahrer 1** und **Personen** gelten für die ganze Reise. Die Auswahl zeigt schon **vor dem Speichern**, wer frei, belegt, abwesend oder gesperrt ist. **Frei** heißt: in der ganzen Zeit frei, auch an den Tagen, an denen der Bus am Ziel steht. Stellt ein anderes Unternehmen den Bus, tragen Sie es unter **Weitere Angaben** bei **Fremdunternehmer** ein, dort steht auch **Fahrer 2**. Die Personenzahl ist ein freier Text: „20“ oder „ca. 20 Pers.“ gehen beide.
+2. **Einteilung durch die Dispo:** Bus und Fahrer dürfen offen bleiben, bis sie feststehen. Eingeteilt wird **hier im Auftrag** oder auf der [Plantafel](/hilfe/fahrten#plantafel): Oben rechts öffnet **Auf der Plantafel disponieren** die Tafel beim Tag dieser Fahrt. **Eigenes Fahrzeug**, **Fahrer 1** und **Personen** stehen in jedem Fahrtauftrag. Bleibt der Bus am Ziel, gelten Bus und Fahrer für **alle** seine Fahrten, siehe [Umdisponieren](#umdisponieren). Die Auswahl zeigt schon **vor dem Speichern**, wer frei, belegt, abwesend oder gesperrt ist. **Frei** heißt: in der ganzen Zeit frei, auch an den Tagen, an denen der Bus am Ziel steht. Stellt ein anderes Unternehmen den Bus, tragen Sie es unter **Weitere Angaben** bei **Fremdunternehmer** ein, dort steht auch **Fahrer 2**. Die Personenzahl ist ein freier Text: „20“ oder „ca. 20 Pers.“ gehen beide.
 3. **Weitere Angaben und Hinweise:** Die **Bezeichnung** kommt aus der Reise, Sie können sie überschreiben. Der **Ansprechpartner beim Kunden** mit **Telefon** kommt aus dem Kundenstamm, Sie können ihn für diese Fahrt ändern. Unter „Für den Fahrer“ stehen Treffpunkt und Besonderheiten, sie kommen ins Fahrer-PDF. Die interne Notiz steht **nicht** im PDF.
 4. **Zu- und Ausstiege** (freiwillig): Steigen unterwegs an weiteren Orten Gäste zu oder aus, tragen Sie mit **Zu- oder Ausstieg hinzufügen** Strecke, Art, Ort, Uhrzeit und Personenzahl ein. Sie stehen im Fahrer-PDF bei ihrer Strecke.
 5. **Speichern.** Das geht erst, wenn alle Felder mit Stern ausgefüllt sind. Fehlt eines, wird es rot. Sind auch Bus und Fahrer eingetragen, steht der Auftrag auf **Geplant**.
@@ -298,9 +298,21 @@ Felder mit **Stern** sind Pflicht. **Gelb** heißt: Ein Eintrag ist wahrscheinli
 - Ein Fahrer ist in dieser Zeit **abwesend** (Urlaub, krank, Schulung), oder der Bus ist [gesperrt](/hilfe/fuhrpark#sperren), zum Beispiel wegen der Werkstatt.
 - Die **Führerscheinklasse** passt nicht zum Fahrzeug. Für Busse bis 17 Sitzplätze genügt D1, sonst braucht der Fahrer D oder DE.
 - Bei einer Fahrt nach Strecke passt die **Zahl der Fahrer** nicht zum Auftrag: Es ist nur einer berechnet, aber zwei sind eingeteilt, oder umgekehrt. Der Preis ändert sich durch das Einteilen nicht. Soll der Kunde den zweiten Fahrer bezahlen, fügen Sie ihn in der Rechnung als eigene Position hinzu.
+- Der Bus **bleibt am Ziel**, aber seine Fahrten sind mit **verschiedenen Bussen oder Fahrern** eingeteilt. Das gibt es nur bei älteren Einteilungen oder wenn eine der Fahrten schon rückerfasst ist. Wählen Sie bei einer der Fahrten Bus oder Fahrer neu, dann sind alle offenen Fahrten wieder gleich.
 - Das Fahrzeug hat **weniger Sitzplätze** als Fahrgäste vorgesehen sind, oder es ist ein anderer **Typ** als gebucht.
 
 Die **Lenk- und Ruhezeiten** der Fahrer über mehrere Fahrten prüft {{app}} hier noch nicht.
+
+#### Umdisponieren: Der Bus bleibt am Ziel {#umdisponieren}
+
+Bleibt der Bus am Reiseziel, gehören Hinfahrt, Ausflüge und Rückfahrt zusammen. **Bus und Fahrer sind bei allen diesen Fahrten immer gleich.** Ändern Sie eine davon, im Fahrtauftrag oder auf der Plantafel, ändern sich alle. Über der Auswahl steht dann „Bus und Fahrer gelten für alle 3 Fahrten“.
+
+- **Frei** ist ein Bus oder Fahrer nur, wenn er bei **allen** diesen Fahrten frei ist.
+- **Hat der Fahrer einen der Aufträge schon**, nennt ein Fenster vor dem Speichern, welche Sie neu drucken müssen.
+- **Uhrzeiten, Personen und Hinweise** gehören nur zur einzelnen Fahrt. **Rückerfasste** Fahrten bleiben unverändert.
+- **Kommt der Bus zwischendurch heim**, teilen Sie jede Fahrt für sich ein.
+
+Soll den Ausflug oder die Rückfahrt ein **anderer Bus** fahren, legen Sie das schon in der Reise fest: bei **Anzahl weiterer Busse**, siehe [Welcher Bus fährt?](#reise-sammeln).
 
 **Nach dem Ausgeben** können Sie weiter alles ändern. Betrifft es Fahrzeug, Fahrer, Orte oder Termine, erinnert ein Fenster beim **Speichern** daran, dass der Fahrer den Auftrag schon hat: neu drucken und den Fahrer informieren.
 
@@ -326,7 +338,7 @@ Die Plantafel zeigt **einen Kalendermonat**: je Bus eine Zeile, je Tag eine Spal
 
 3. **Uhrzeiten:** Fehlen sie noch, öffnen Sie den Fahrtauftrag und tragen sie dort ein. Erst dann ist die Fahrt **Geplant**.
 
-**Eine Hin- und Rückfahrt mit Tagen dazwischen** ist **ein Balken** vom ersten bis zum letzten Tag. An den **gestreiften** Tagen steht der Bus am Ziel. Ein **Ausflug vor Ort** ist ein eigener Fahrtauftrag und ein eigener Balken. Wählen Sie für ihn denselben Bus wie für die Hin- und Rückfahrt.
+**Eine Hin- und Rückfahrt mit Tagen dazwischen** ist **ein Balken** vom ersten bis zum letzten Tag. An den **gestreiften** Tagen steht der Bus am Ziel. Ein **Ausflug vor Ort** ist ein eigener Fahrtauftrag und ein eigener Balken. Setzen Sie einen davon um, wandern die anderen mit, siehe [Umdisponieren](#umdisponieren).
 
 **Zweiter Fahrer:** Fahrer 2 ist freiwillig, ohne ihn gilt die Fahrt als eingeteilt. Schalten Sie oben auf **Fahrer 2**. Links stehen dann alle Fahrten, die nur einen Fahrer haben. Ziehen Sie eine davon auf einen Fahrer, dann wird er **Fahrer 2**. Oder zeigen Sie in der Tafel mit der Maus auf eine Fahrt, klicken Sie auf **+ Fahrer 2** und wählen Sie ihn rechts aus.
 

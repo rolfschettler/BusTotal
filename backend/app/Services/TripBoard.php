@@ -18,7 +18,7 @@ class TripBoard
 {
     private const WITH = ['customer', 'vehicle', 'driver', 'driver2', 'legs.section'];
 
-    public function __construct(private readonly TripOrderService $orders, private readonly TripAvailability $availability) {}
+    public function __construct(private readonly TripOrderService $orders, private readonly TripAvailability $availability, private readonly SameBusTrips $sameBus) {}
 
     /**
      * @param  bool  $withDrivers  Fahrer, Abwesenheiten und Hinweise sind Personendaten: nur für Administrator und Disponent
@@ -33,11 +33,12 @@ class TripBoard
         $absences = $withDrivers ? $this->availability->absences($from, $to) : collect();
 
         // Hinweise einmal für alle rechnen: Fahrten ragen über den Rand der Tafel hinaus, deshalb reicht der Vorrat bis zu ihren Enden
+        $journeys = $withDrivers ? $this->orders->journeyTrips($trips->concat($undated)->pluck('journey_id')) : collect();
         $pool = null;
         if ($withDrivers && $trips->isNotEmpty()) {
             $first = $trips->min('date_from');
             $last = $trips->map(fn (TripOrder $t) => $t->date_to ?? $t->date_from)->max();
-            $pool = $this->availability->pool($first, $last);
+            $pool = $this->availability->pool($first, $last) + ['journeys' => $journeys];
         }
 
         $later = $this->open()->where('date_from', '>', $to->toDateString());
@@ -57,7 +58,10 @@ class TripBoard
                 'vehicle_id' => $b->vehicle_id, 'label' => $b->type->label(),
                 'start_date' => $b->start_date->toDateString(), 'end_date' => $b->end_date->toDateString(),
             ])->values(),
-            'trips' => $trips->concat($undated)->map(fn (TripOrder $t) => $this->trip($t, $withDrivers, $pool))->values(),
+            'trips' => $trips->concat($undated)->map(fn (TripOrder $t) => $this->trip($t, $withDrivers, $pool) + [
+                // Bleibt der Bus am Ziel, gelten Bus und Fahrer für alle Fahrten des Einsatzes
+                'stay' => $withDrivers ? $this->sameBus->summary($t, $journeys[$t->journey_id ?? ''] ?? collect()) : null,
+            ])->values(),
             // Offene Fahrten vor und nach dem Zeitraum gehen nicht vergessen: Anzahl und der nächstgelegene Tag
             'earlier' => ['count' => $earlier->count(), 'date' => $this->day($earlier->max('date_from'))],
             'later' => ['count' => $later->count(), 'date' => $this->day($later->min('date_from'))],
@@ -106,7 +110,7 @@ class TripBoard
             ])->values();
     }
 
-    /** @param array{trips: Collection, absences: Collection, blocks: Collection}|null $pool @return array<string, mixed> */
+    /** @param array{trips: Collection, absences: Collection, blocks: Collection, journeys: Collection}|null $pool @return array<string, mixed> */
     private function trip(TripOrder $t, bool $withWarnings, ?array $pool): array
     {
         $warnings = $withWarnings ? $this->orders->warnings($t, $pool) : [];

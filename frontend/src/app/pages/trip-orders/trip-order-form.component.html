@@ -230,6 +230,7 @@
       <section class="form-section form-core">
         <h2 class="section-title">Einteilung durch die Dispo</h2>
         <div class="row g-3">
+          @if (order()?.stay; as s) { <p class="col-12 mb-0">Der Bus bleibt am Ziel. Bus und Fahrer gelten für {{ s.count === 2 ? 'beide' : 'alle ' + s.count }} Fahrten.</p> }
           <div class="col-12 col-lg-4">
             <label class="form-label" for="vehicle_id">Eigenes Fahrzeug</label>
             <app-assignment-select [unchanged]="!form.dirty" fieldId="vehicle_id" formControlName="vehicle_id" emptyLabel="– keins –" [choices]="vehicleOptions()" [current]="current('vehicle')"

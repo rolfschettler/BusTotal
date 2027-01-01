@@ -27,7 +27,7 @@ import { isOver } from '../journeys/journey-step';
 import { Choice } from './assignment-choices';
 import { AssignmentSelectComponent } from './assignment-select.component';
 import { TripOrderStepsComponent } from './trip-order-steps.component';
-import { ISSUED_CHANGE_HINT, NextAction, issueSummary, missingAssignment, nextStepAction } from './trip-order-steps';
+import { NextAction, issueSummary, issuedChange, missingAssignment, nextStepAction } from './trip-order-steps';
 import { LegForm, LegMoments, endError, legForm, legInput, legMoments, otherDay } from './leg-times';
 import { fromLocalInput, toLocalInput } from './trip-order-time';
 
@@ -332,33 +332,43 @@ export class TripOrderFormComponent implements OnInit {
     // Alles stimmt: Die Meldung vom vorigen Versuch verschwindet
     this.message.set(null);
     this.fieldErrors.set({});
-    if (this.issued() && this.changesTrip()) void this.saveIssued();
-    else this.store();
+    void this.storeAsked();
   }
 
-  /** Der Fahrer hat den Auftrag schon: Das Fenster weist nur darauf hin, es fragt nichts ab. */
-  private async saveIssued() {
+  /** Hat der Fahrer einen betroffenen Auftrag schon, weist ein Fenster darauf hin. Es fragt nichts ab. */
+  private async storeAsked() {
     // Strg+S bei offenem Fenster öffnet kein zweites
     if (this.modals.hasOpenModals()) return;
-    const ok = await this.confirm.ask({ title: 'Der Fahrer hat diesen Auftrag schon', message: ISSUED_CHANGE_HINT, confirmLabel: 'Speichern', enterConfirms: true });
-    if (ok) this.store();
+    const stay = this.changesCrew() ? this.order()?.stay : null;
+    if (stay?.issued.length || (this.issued() && this.changesTrip())) {
+      const ok = await this.confirm.ask({ ...issuedChange(stay?.issued ?? []), confirmLabel: 'Speichern', enterConfirms: true });
+      if (!ok) return;
+    }
+    this.store(stay?.count ?? 1);
   }
 
-  private store() {
+  private changesCrew(): boolean {
+    const o = this.order();
+    if (!o) return false;
+    const [was, now] = [this.toFormValue(o), this.form.getRawValue()];
+    return (['vehicle_id', 'external_company', 'external_plate', 'driver_id', 'driver2_id'] as const).some((k) => was[k] !== now[k].trim());
+  }
+
+  private store(trips: number) {
     this.saving.set(true);
     this.api.update(this.id, this.toInput()).subscribe({
-      next: (o) => this.stored(o),
+      next: (o) => this.stored(o, trips),
       error: (e: HttpErrorResponse) => this.fail(e, 'Speichern fehlgeschlagen.', () => this.saving.set(false)),
     });
   }
 
-  private stored(o: TripOrder) {
+  private stored(o: TripOrder, trips: number) {
     this.saving.set(false);
     this.formSubmitted.set(false);
     this.fieldErrors.set({});
     this.apply(o);
     // Was als Nächstes fehlt, steht schon im Kasten „Nächster Schritt“
-    this.notify(true, 'Gespeichert.');
+    this.notify(true, trips > 1 ? `Gespeichert. Bus und Fahrer gelten jetzt für ${trips === 2 ? 'beide' : `alle ${trips}`} Fahrten.` : 'Gespeichert.');
   }
 
   /** Pflicht sind nur die Eckdaten (Felder mit Stern): Ziel, Tage, Abfahrt und Ende. Bus und Fahrer dürfen offen bleiben, das ist Aufgabe der Dispo. */
