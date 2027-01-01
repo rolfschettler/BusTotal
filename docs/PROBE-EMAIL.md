@@ -4,6 +4,8 @@ Stand 2027-01-01. Der Programmstand mit dem E-Mail-Versand (`1866195`) ist auf `
 
 **Schon geprüft (ohne Anmeldung an einem Postfach):** Vom Server aus sind Port 465 und 587 nach außen offen (`mail.agenturserver.de`, `smtp.gmail.com`, `smtp.ionos.de`).
 
+**Lokal erprobt (2027-01-01, vom Nutzer):** Mit einem echten Postfach bei `mail.agenturserver.de`, Port 465, kamen Testmail, Rechnung und Fahrtauftrag an der Testadresse an. Noch offen: Port 587, falsches Passwort, Kopie ins Archivpostfach, Versand vom Testserver.
+
 ## Teil 1: Alles geht an Ihre Testadresse
 
 1. **Testadresse setzen.** Im Befehl die Adresse ersetzen und in PowerShell ausführen:
