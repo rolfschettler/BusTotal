@@ -24,7 +24,7 @@ Geprüft am 2026-12-25 auf dem Testserver und im Code.
 Die Aufteilung ist nötig, weil der Agentur-Server nur `html/` als Webordner bedient.
 
 **Drei Folgen:**
-- Der Testserver hat seit dem 2026-12-25 den heutigen Stand (erster echter Lauf des Deploy-Skripts, vorher Stand vom 20. November).
+- Der Testserver hat seit dem 2027-01-01 den Stand nach dem Umbau der Fahrten (`87d5e49`). Die Datenbanken von Firma1 und Firma2 sind dabei neu aufgebaut worden, weil ältere Migrationen zusammengefasst waren. **Sicherungen von vor diesem Tag passen nicht mehr zum Programm.**
 - Die Sicherungen liegen auf demselben Server wie die Daten und enthalten **keine Dokumente**. Fällt der Server aus, hilft nur die PC-Sicherung der Firma oder das Backup von Mittwald.
 - Ohne `APP_KEY` sind die Datenbank-Passwörter aller Firmen unlesbar.
 
