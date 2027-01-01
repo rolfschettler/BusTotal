@@ -58,9 +58,8 @@ export class JourneyListComponent implements OnInit {
   /** Reisen planen dürfen Admin und Disponent (der Server prüft es ebenfalls). */
   canPlan = computed(() => ['admin', 'disponent'].includes(this.auth.user()?.role ?? ''));
 
-  /** Nach der Fahrt gibt es nichts mehr zu planen. Nach Rechnung oder Rückerfassung käme eine neue Strecke weder in den Auftrag noch in den Fahrtauftrag (JourneyPlanner::lock) */
-
-  canAddSection(j: JourneyRow): boolean {
+  /** Nach der Fahrt gibt es nichts mehr zu planen. Nach Rechnung oder Rückerfassung käme eine neue Fahrt weder in den Auftrag noch in den Fahrtauftrag (JourneyPlanner::lock) */
+  canAddRide(j: JourneyRow): boolean {
     return !j.process.single_trip && j.state === 'laufend' && j.sections_count > 0 && !isOver(j)
       && !j.process.documents.some((d) => !d.cancelled && (d.type === 'rechnung' || (d.type === 'auftragsbestaetigung' && d.status === 'festgeschrieben')))
       && !j.process.trip_orders.some((o) => o.status === 'erledigt' && !o.cancelled);

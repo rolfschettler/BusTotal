@@ -6,8 +6,8 @@ import { FormsModule } from '@angular/forms';
 import { NgbModal, NgbDropdown, NgbDropdownItem, NgbDropdownMenu, NgbDropdownToggle } from '@ng-bootstrap/ng-bootstrap';
 import { ActivatedRoute, Router } from '@angular/router';
 import { ConfirmService } from '../../core/confirm.service';
-import { SectionKindValue, TripKindValue } from '../../core/document.service';
-import { JourneyService, SectionBody, SectionEditData, SectionUpdate } from '../../core/journey.service';
+import { TripKindValue } from '../../core/document.service';
+import { JourneyService, SectionEditData, SectionUpdate } from '../../core/journey.service';
 import { PricingService, TourPayload } from '../../core/pricing.service';
 import { GeoHit, LocateResult, RouteResult, RouteService, locateKey } from '../../core/route.service';
 import { httpErrorText } from '../../core/http-error';
@@ -315,106 +315,8 @@ export class RoutePlanningComponent implements OnInit {
   savingSection = signal(false);
   /** Die Reise ist abgerechnet, rückerfasst oder abgesagt: statt der Planung steht der Grund da, damit niemand umsonst plant. */
   sectionLocked = signal<string | null>(null);
-  /** Der Betriebshof wurde von Hand gewählt: Ein Wechsel der Art ändert ihn dann nicht mehr. */
-  depotTouched = false;
-  /** Anfahrt oder Rückfahrt wurden von Hand gewählt: Ein Wechsel der Art ändert sie dann nicht mehr. */
-  depotLegsTouched = false;
   /** Felder für Von und Nach werden als fehlend markiert (nach einem Speichern-Versuch ohne vollständige Route). */
   routeMissing = signal(false);
-
-  /**
-   * Vorgaben für eine neue Strecke. Hinfahrt: Betriebshof → Von → Nach. Rückfahrt: Von → Nach → Betriebshof (nie mit Anfahrt).
-   * Fahrt vor Ort: ohne Betriebshof, der Bus ist schon dort.
-   */
-  private applyKindDefaults(kind: SectionKindValue) {
-    if (!this.depotLegsTouched) {
-      this.fromDepot.set(kind !== 'rueckfahrt');
-      this.returnToDepot.set(kind === 'rueckfahrt');
-    }
-    if (this.depotTouched) return;
-    const choice = kind === 'vor_ort' ? '' : (this.depots().find((d) => d.is_default)?.id ?? '');
-    if (choice !== this.depotChoice()) this.chooseDepot(choice);
-  }
-
-  /** Eine neue Strecke: Art vorschlagen, Fahrzeuge der ersten Strecke übernehmen, bei der Rückfahrt Von und Nach vertauscht belegen. */
-  private openNewSection(journeyId: string, another = false) {
-    this.loadingTrip.set(true);
-    this.journeyApi.get(journeyId).subscribe({
-      next: (j) => {
-        this.loadingTrip.set(false);
-        if (j.quote.locked) {
-          this.sectionLocked.set(j.quote.locked);
-          return;
-        }
-        // Eine Fahrt von Hand ist nur noch nicht geplant: Sie noch einmal anzulegen, stünde doppelt im Auftrag
-        const unplanned = j.sections.find((s) => !s.trip && !s.own);
-        if (unplanned && !another) {
-          void this.planExisting(journeyId, unplanned, j.quote.sections.find((s) => s.id === unplanned.id)?.state === 'von_hand');
-          return;
-        }
-        const asked = this.sectionKinds.find((k) => k.value === this.route.snapshot.queryParamMap.get('kind'))?.value;
-        const have = new Set(j.sections.map((s) => s.kind));
-        // Führt die Hinfahrt schon wieder zurück (geplant oder von Hand), gibt es keine eigene Rückfahrt mehr
-        const back = have.has('rueckfahrt') || j.sections.some((s) => s.kind === 'hinfahrt' && (s.trip ? s.trip.round_trip : !s.own));
-        const kind: SectionKindValue = asked ?? (!have.has('hinfahrt') ? 'hinfahrt' : !back ? 'rueckfahrt' : 'vor_ort');
-        const first = j.sections.find((s) => s.kind === 'hinfahrt') ?? j.sections[0];
-        // Ohne Fahrzeugtyp („Neue Fahrt“) ist nur die Zahl der Busse bekannt
-        const vehicles = (first?.vehicles ?? []).map((v) => ({ type: v.type, count: v.count }));
-        this.applyKindDefaults(kind);
-        if (vehicles[0] && !this.vehicleType()) {
-          this.vehicleType.set(vehicles[0].type ?? '');
-          this.vehicleCount.set(vehicles[0].count);
-        }
-        // Rückfahrt: die vertauschten Orte der Hinfahrt, nur als Text; gesucht wird beim Berechnen.
-        const [from, to] = first?.trip ? [first.trip.from, first.trip.to] : [first?.pickup_place, first?.destination];
-        if (kind === 'rueckfahrt' && from && to && !Object.keys(this.texts()).length) {
-          this.texts.set({ [this.start().key]: to, [this.end().key]: from });
-        }
-        this.tripDirty.set(false);
-        this.section.set(
-          new SectionEdit({
-            journey: { id: j.id, title: j.title }, id: '', kind, kind_label: this.kindLabel(kind), title: '',
-            // Eine Reise an einem Tag: Die Strecke kann nur an diesem Tag sein
-            start_on: j.date_from && j.date_from === (j.date_to ?? j.date_from) ? j.date_from : null, surcharge_percent: 0,
-            vehicles, figures: { loaded_km: 0, empty_km: 0, drive_s: 0, days: 1 }, tour: null, plan: null, frozen_by: null,
-          }),
-        );
-      },
-      error: (err: HttpErrorResponse) => {
-        this.loadingTrip.set(false);
-        this.tripError.set(httpErrorText(err, 'Die Reise konnte nicht geladen werden.'));
-      },
-    });
-  }
-
-  /** Zur Reise gehört schon eine Strecke ohne Planung: Meist ist genau sie gemeint. */
-  private async planExisting(journeyId: string, s: { id: string; title: string }, priceStays: boolean) {
-    const choice = await this.confirm.choose({
-      title: 'Diese Strecke planen?',
-      message: `„${s.title}“ steht schon in der Reise und ist noch nicht geplant.${priceStays ? ' Planen Sie diese Strecke, bleibt der Preis im Beleg.' : ''}\n\nEine weitere Strecke brauchen Sie nur für eine zusätzliche Fahrt, zum Beispiel einen Ausflug. Sie kommt mit eigenem Preis dazu.`,
-      confirmLabel: 'Diese Strecke planen',
-      altLabel: 'Weitere Strecke',
-      enterConfirms: true,
-    });
-    if (choice === 'main') {
-      this.sectionId.set(s.id);
-      // Adresse mitführen, damit Neuladen dieselbe Strecke öffnet
-      void this.router.navigate([], { relativeTo: this.route, queryParams: { journey: journeyId, section: s.id }, replaceUrl: true });
-      this.openSection(journeyId, s.id);
-    } else if (choice === 'alt') this.openNewSection(journeyId, true);
-    else void this.router.navigate(['/reisen', journeyId]);
-  }
-
-  kindLabel(kind: SectionKindValue): string {
-    return this.sectionKinds.find((k) => k.value === kind)!.label;
-  }
-
-  /** Art einer neuen Strecke gewählt: Die Vorgaben zum Betriebshof wechseln mit, eigene Wahlen bleiben. */
-  setSectionKind(kind: SectionKindValue) {
-    this.section()?.kind.set(kind);
-    this.applyKindDefaults(kind);
-    this.changed();
-  }
 
   private openSection(journeyId: string, sectionId: string) {
     this.loadingTrip.set(true);
@@ -481,9 +383,7 @@ export class RoutePlanningComponent implements OnInit {
     }
 
     this.tripKind.set(tour?.trip_kind ?? 'gelegenheit');
-    const bus = data.vehicles.find((v) => !!v.type);
-    this.vehicleType.set(bus?.type ?? '');
-    this.vehicleCount.set((bus ?? data.vehicles[0])?.count ?? 1);
+    this.vehicleType.set(data.vehicle_type ?? '');
     this.vehicleId.set('');
 
     const edit = new SectionEdit(data);
@@ -492,8 +392,14 @@ export class RoutePlanningComponent implements OnInit {
     this.tripTitle.set(data.title);
     this.rememberTitleBasis();
     this.tripDirty.set(false);
-    if (!tour) this.applyKindDefaults(data.kind);
-    if (!tour && data.by_route && data.kind !== 'vor_ort') {
+    if (!tour && data.kind === 'vor_ort') {
+      // Ausflug vor Ort: ohne Betriebshof, der Bus ist schon dort
+      this.chooseDepot('');
+      this.fromDepot.set(true);
+      this.returnToDepot.set(false);
+    } else if (!tour) {
+      const standard = this.depots().find((d) => d.is_default)?.id ?? '';
+      if (standard !== this.depotChoice()) this.chooseDepot(standard);
       // „Nur hin“ und „Nur zurück“: Der Bus fährt leer heim oder kommt leer. Bliebe er am Ziel, wäre es eine Fahrt „Hin und zurück“.
       this.fromDepot.set(true);
       this.returnToDepot.set(true);
@@ -503,25 +409,17 @@ export class RoutePlanningComponent implements OnInit {
       this.showReturn(this.directions()[1]?.depart);
       this.returnWanted.set(!!this.returnTime() && this.end().dwell_minutes > 0);
     }
-    // Hin und zurück: beim ersten Planen vorgewählt, bei einer geplanten Hinfahrt auf Wunsch („Rückfahrt ergänzen“ auf der Reise)
-    const addReturn = this.route.snapshot.queryParamMap.get('return') === '1' && !this.roundTrip();
-    if (data.order?.return_expected && ((!tour && !data.one_way) || addReturn)) {
-      this.setRoundTrip(true);
-      if (addReturn) {
-        if (!edit.time()) edit.time.set((this.fromDepot() ? data.order.depot_time : data.order.customer_time) ?? '');
-        this.changed();
-        // Alles ist eingetragen, berechnet wird erst auf Klick: Der Benutzer soll sehen und auslösen, was geschieht
-        this.returnAdded.set(true);
-      }
-    }
+    // Hin und zurück ist beim ersten Planen vorgewählt
+    if (!tour && !data.one_way) this.setRoundTrip(true);
   }
 
-  /** Was Angebot, Auftrag oder Fahrtauftrag zu dieser Strecke schon sagen */
-  orderHints = computed(() => this.section()?.data.order ?? null);
-  /** Über „Rückfahrt ergänzen“ geöffnet */
-  returnAdded = signal(false);
+  /** Die vereinbarten Tage, wenn die Fahrt hin und zurück geht; sonst null */
+  agreedReturn = computed(() => {
+    const d = this.section()?.data;
+    return d && !d.one_way ? { from: d.start_on, to: d.date_to ?? d.start_on } : null;
+  });
   /** Die Reise geht hin und zurück: Ein Tausch von Von und Nach drehte die ganze Reise um. */
-  returnIncluded = computed(() => this.roundTrip() && !!this.orderHints()?.return_expected);
+  returnIncluded = computed(() => this.roundTrip() && !!this.agreedReturn());
 
   /** Hin- und Rückfahrt als zwei Zeilen; leer, solange es nur in eine Richtung geht oder ein Ort fehlt */
   directions = computed(() => {
@@ -533,20 +431,18 @@ export class RoutePlanningComponent implements OnInit {
   // ---- Rückfahrt: Tag und Uhrzeit statt Minuten Aufenthalt ----
   returnDate = signal('');
   returnTime = signal('');
-  /** Tag und Uhrzeit sind eingetragen (von Hand oder im Fahrtauftrag): Der Aufenthalt am Ziel richtet sich danach. Sonst zeigen sie das Ergebnis. */
+  /** Tag und Uhrzeit sind eingetragen: Der Aufenthalt am Ziel richtet sich danach. Sonst zeigen sie das Ergebnis. */
   private returnWanted = signal(false);
   /** Die eingetragene Rückfahrt liegt vor der Ankunft am Ziel (Meldung aus der Berechnung) */
   private returnTooEarly = signal('');
   private returnChecked = signal(false);
-  /** Einsteigen von Hand eingetragen: Es bleibt, auch wenn der Fahrtauftrag eine andere Abfahrt nennt */
-  private boardingOwn = false;
 
   outwardAt = computed(() => this.section()?.startAt() ?? this.startAt());
 
-  /** Die Reise dauert laut Beleg mehrere Tage: Ohne Tag und Uhrzeit wüsste niemand, wann die Gäste zurückfahren */
+  /** Die Reise dauert mehrere Tage: Ohne Tag und Uhrzeit wüsste niemand, wann die Gäste zurückfahren */
   returnRequired = computed(() => {
-    const o = this.orderHints();
-    return this.returnIncluded() && !!o?.date_to && o.date_to !== o.date_from;
+    const o = this.agreedReturn();
+    return this.returnIncluded() && !!o?.to && o.to !== o.from;
   });
 
   /** Was an der Rückfahrt fehlt, damit sie sich berechnen lässt */
@@ -570,16 +466,15 @@ export class RoutePlanningComponent implements OnInit {
     this.changed();
   }
 
-  /** Hin und zurück an- oder abwählen. Tag und Uhrzeit der Rückfahrt kommen aus dem Fahrtauftrag, sonst der letzte Reisetag aus dem Beleg. */
+  /** Hin und zurück an- oder abwählen. Der Tag der Rückfahrt ist der letzte vereinbarte Tag. */
   setRoundTrip(on: boolean) {
     // Der Aufenthalt am Ziel gehört zur Rückfahrt und verschwindet mit ihr
     if (!on && this.returnWanted()) this.patch(this.end().key, { dwell_minutes: 0, driver_free: false });
     this.roundTrip.set(on);
     this.clearReturn();
-    const hints = this.orderHints();
-    if (!on || !hints || this.end().dwell_minutes) return;
-    if (hints.return_at) this.showReturn(new Date(hints.return_at));
-    else if (hints.date_to && hints.date_to !== hints.date_from) this.returnDate.set(hints.date_to);
+    const agreed = this.agreedReturn();
+    if (!on || !agreed || this.end().dwell_minutes) return;
+    if (agreed.to && agreed.to !== agreed.from) this.returnDate.set(agreed.to);
     this.returnWanted.set(!!this.returnDate());
   }
 
@@ -600,8 +495,7 @@ export class RoutePlanningComponent implements OnInit {
 
   /**
    * Wann der Bus am Ziel ankommt, weiß erst die Berechnung. Danach wird der Aufenthalt so gesetzt, dass die Rückfahrt zur eingetragenen Zeit
-   * beginnt, und das Einsteigen so, dass die Gäste zur Zeit aus dem Fahrtauftrag losfahren. Liefert, ob noch einmal zu rechnen ist (die
-   * Route selbst liegt dann im Zwischenspeicher des Servers, es kostet keine Anfrage beim Routing-Dienst).
+   * beginnt. Liefert, ob noch einmal zu rechnen ist (die Route selbst liegt dann im Zwischenspeicher des Servers, es kostet keine Anfrage beim Routing-Dienst).
    */
   private alignReturn(r: RouteResult): boolean {
     this.returnTooEarly.set('');
@@ -610,17 +504,7 @@ export class RoutePlanningComponent implements OnInit {
     if (!out.depart || !out.arrive) return false;
     const minutes = (from: Date, to: Date) => Math.round((to.getTime() - from.getTime()) / 60000);
 
-    let shift = 0;
-    const hints = this.orderHints();
-    if (hints?.departure_at && !this.boardingOwn && r.legs[0]?.empty && this.section()?.time() === hints.depot_time) {
-      const wait = minutes(out.depart, new Date(hints.departure_at));
-      const boarding = this.start().dwell_minutes + wait;
-      if (wait && boarding >= 0 && boarding <= MAX_STAY) {
-        shift = wait;
-        this.patch(this.start().key, { dwell_minutes: boarding });
-      }
-    }
-    const arrival = new Date(out.arrive.getTime() + shift * 60000);
+    const arrival = out.arrive;
     const before = this.end().dwell_minutes;
     let stay = minutes(arrival, new Date(`${this.returnDate()}T${this.returnTime()}`));
     if (stay < 0) {
@@ -629,7 +513,7 @@ export class RoutePlanningComponent implements OnInit {
       stay = 0;
     }
     stay = Math.min(stay, MAX_STAY);
-    if (stay === before) return shift !== 0;
+    if (stay === before) return false;
     // Ab elf Stunden übernachtet der Fahrer: Das ist seine Ruhezeit. Darunter gilt, was bei „Fahrer frei“ gewählt ist.
     this.patch(this.end().key, { dwell_minutes: stay, driver_free: stay >= 660 || (before < 660 && this.end().driver_free) });
     return true;
@@ -684,9 +568,7 @@ export class RoutePlanningComponent implements OnInit {
       }
       const ok = await this.confirm.ask({
         title: 'Strecke neu berechnen?',
-        message: edit.isNew
-          ? 'Die Strecke ist noch nicht berechnet. Jetzt berechnen und danach speichern?'
-          : 'Sie haben die Route geändert. Vor dem Speichern muss sie neu berechnet werden. Jetzt berechnen und danach speichern?',
+        message: 'Sie haben die Route geändert. Vor dem Speichern muss sie neu berechnet werden. Jetzt berechnen und danach speichern?',
         confirmLabel: 'Berechnen und speichern',
       });
       if (ok) this.calculate(() => void this.saveSection());
@@ -702,13 +584,11 @@ export class RoutePlanningComponent implements OnInit {
     if (edit.newRoute() && r) body.tour = { ...this.buildTourPayload(r), title: body.title };
     if (edit.hasRoute()) body.trip_kind = this.tripKind();
     else Object.assign(body, { pickup_place: this.textOf(this.start()).trim().slice(0, 255) || null, destination: this.textOf(this.end()).trim().slice(0, 255) || null });
-    // Ohne Haken bei der Rückfahrt ist die Hinfahrt allein gewollt: Die Reise fragt dann nicht mehr danach
-    if (edit.data.by_route) body.one_way = edit.hasRoute() ? !this.roundTrip() : !!edit.data.one_way;
-    else if (!edit.isNew && edit.data.order?.return_expected && (edit.newRoute() || edit.data.one_way)) body.one_way = !this.roundTrip();
+    // Ohne Haken bei der Rückfahrt ist die Hinfahrt allein gewollt
+    body.one_way = edit.hasRoute() ? !this.roundTrip() : !!edit.data.one_way;
     this.savingSection.set(true);
     const journey = edit.data.journey.id;
-    const call = edit.isNew ? this.journeyApi.addSection(journey, this.newSectionBody(edit, body)) : this.journeyApi.updateSection(journey, edit.data.id, body);
-    call.subscribe({
+    this.journeyApi.updateSection(journey, edit.data.id, body).subscribe({
       next: () => {
         this.savingSection.set(false);
         this.leaving = true;
@@ -720,14 +600,6 @@ export class RoutePlanningComponent implements OnInit {
         this.scrollToMessages();
       },
     });
-  }
-
-  /** Die Angaben für eine neue Strecke: mit Route, oder ohne Route mit den selbst eingetragenen Werten. */
-  private newSectionBody(edit: SectionEdit, b: SectionUpdate): SectionBody {
-    const common = { kind: edit.kind(), start_on: b.start_on, surcharge_percent: b.surcharge_percent, vehicles: b.vehicles };
-    return b.tour
-      ? { ...common, tour: { ...b.tour, trip_kind: this.tripKind() }, figures: b.figures }
-      : { ...common, pickup_place: b.pickup_place, destination: b.destination, own: { title: b.title, loaded_km: b.figures.loaded_km, drive_minutes: Math.max(1, Math.round(b.figures.drive_s / 60)), days: b.figures.days } };
   }
 
   /** Fehlerhafte Felder der Strecke rot markieren und zum ersten springen; die Meldung steht zusätzlich bei den Tasten. */
@@ -748,13 +620,6 @@ export class RoutePlanningComponent implements OnInit {
     const id = this.route.snapshot.queryParamMap.get('journey');
     this.router.navigate(['/reisen', id]);
   }
-
-  // ---- Strecke einer Reise ----
-  readonly sectionKinds: { value: SectionKindValue; label: string }[] = [
-    { value: 'hinfahrt', label: 'Hinfahrt' },
-    { value: 'vor_ort', label: 'Fahrt vor Ort' },
-    { value: 'rueckfahrt', label: 'Rückfahrt' },
-  ];
 
   // ---- Tour-Archiv ----
   /** Name der Tour im Archiv; vorgeschlagen wird "Von – Nach" der berechneten Strecke */
@@ -907,7 +772,7 @@ export class RoutePlanningComponent implements OnInit {
     if (!edit.title().trim()) edit.title.set(trip.title);
     this.tripTitle.set(edit.title());
     this.rememberTitleBasis();
-    if (trip.vehicle_type && edit.vehicles().every((v) => !v.type)) edit.vehicles.set([{ type: trip.vehicle_type, count: Math.max(trip.vehicle_count, edit.vehicles()[0]?.count ?? 1) }]);
+    if (trip.vehicle_type && !edit.vehicleType()) edit.vehicleType.set(trip.vehicle_type);
     edit.routeChanged.set(true);
     this.stale.set(false);
     this.tripLoadedMessage.set(`Die Vorlage „${trip.title}“ ist übernommen. Mit „Speichern“ gilt sie für diese Strecke.`);
@@ -1120,23 +985,25 @@ export class RoutePlanningComponent implements OnInit {
   line = computed(() => this.result()?.geometry ?? []);
 
   ngOnInit() {
-    // Der Standard-Betriebshof ist vorgewählt, nur nicht bei einer „Fahrt vor Ort“ einer Reise: Der Bus ist dann schon dort.
-    // Der Ort eines Betriebshofs steht schon fest, beim Berechnen wird nichts gesucht.
+    // Der Standard-Betriebshof ist vorgewählt. Der Ort eines Betriebshofs steht schon fest, beim Berechnen wird nichts gesucht.
     const query = this.route.snapshot.queryParamMap;
-    const onSite = !!query.get('journey') && query.get('kind') === 'vor_ort';
     const journey = query.get('journey');
     const section = journey ? query.get('section') : null;
-    this.sectionId.set(journey ? (section ?? 'new') : null);
+    if (journey && !section) {
+      // Neue Fahrten entstehen auf der Reise, hier wird nur ihre Strecke geplant
+      void this.router.navigate(['/reisen', journey], { replaceUrl: true });
+      return;
+    }
+    this.sectionId.set(section);
     const open = () => {
       if (section) this.openSection(journey!, section);
-      else if (journey) this.openNewSection(journey);
       else this.openLinkedTrip();
     };
     this.depotApi.list().subscribe({
       next: (list) => {
         this.depots.set(list.filter((d) => d.place));
         const standard = this.depots().find((d) => d.is_default);
-        if (standard && !onSite && !section && this.depotChoice() === '') this.chooseDepot(standard.id);
+        if (standard && !section && this.depotChoice() === '') this.chooseDepot(standard.id);
         open();
       },
       error: (err) => {
@@ -1307,7 +1174,6 @@ export class RoutePlanningComponent implements OnInit {
   setDwell(w: Waypoint, value: unknown) {
     // Der Aufenthalt am Ziel ist von Hand gesetzt: Die Abfahrt der Rückfahrt ergibt sich daraus
     if (w.key === this.end().key && this.roundTrip()) this.clearReturn();
-    if (w.key === this.start().key) this.boardingOwn = true;
     this.patch(w.key, { dwell_minutes: cleanMinutes(value) });
     this.changed();
   }
@@ -1350,8 +1216,6 @@ export class RoutePlanningComponent implements OnInit {
     this.returnToDepot.set(false);
     this.routeMissing.set(false);
     this.clearReturn();
-    this.boardingOwn = false;
-    this.returnAdded.set(false);
     this.startAt.set('');
     this.abroad.set(false);
     this.drivers.set(1);

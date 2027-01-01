@@ -72,7 +72,6 @@
           <strong>{{ t.title }}</strong>
           @if (t.destination) { <span>Ziel: {{ t.destination }}</span> }
           <span>{{ period(t) }}</span>
-          @if (t.legs.length > 1) { <span>Reise mit {{ t.legs.length }} Strecken</span> }
           @if (t.customer) { <span>{{ t.customer }}</span> }
           <span class="step-todo">{{ missing(t) }}</span>
         </div>
@@ -210,7 +209,7 @@
         <p>
           @if (t.destination) { <strong>Ziel: {{ t.destination }}</strong><br /> }
           {{ period(t, true) }}
-          @if (t.date_from && t.times_missing) { <br /><span class="step-todo">{{ t.legs.length > 1 ? 'Bei mindestens einer Strecke fehlen' : 'Es fehlen' }} noch Uhrzeiten, sie stehen im Fahrtauftrag. Bis dahin lässt sich nicht genau sagen, wer frei ist.</span> }
+          @if (t.date_from && t.times_missing) { <br /><span class="step-todo">Es fehlen noch Uhrzeiten, sie stehen im Fahrtauftrag. Bis dahin lässt sich nicht genau sagen, wer frei ist.</span> }
           @if (t.customer) { <br />{{ t.customer }} }
           @if (t.passengers) { <br />Personen: {{ t.passengers }} }
           @if (t.vehicle_type_label) { <br />Gebucht: {{ t.vehicle_type_label }} }
@@ -227,10 +226,7 @@
           </div>
         }
 
-        @if (!t.date_from && t.legs.length > 1) {
-          <p>Die Tage fehlen noch. Tragen Sie die Uhrzeiten aller Strecken im Fahrtauftrag ein, danach erscheint die Reise auf der Tafel.</p>
-          <a class="btn btn-outline-secondary" [routerLink]="['/fahrtauftraege', t.id]">Fahrtauftrag öffnen</a>
-        } @else if (!t.date_from && editable()) {
+        @if (!t.date_from && editable()) {
           @let labels = t.legs[0].labels;
           <form [formGroup]="form" (ngSubmit)="save()" [(appFormErrors)]="fieldErrors" novalidate>
             <p>Wann findet die Fahrt statt? Danach erscheint sie auf der Tafel, und Sie sehen, wer frei ist.</p>
@@ -243,7 +239,6 @@
           </form>
         } @else if (board()!.drivers) {
           <form [formGroup]="form" (ngSubmit)="save()" [(appFormErrors)]="fieldErrors" novalidate>
-            @if (t.legs.length > 1) { <p>Bus und Fahrer gelten für alle {{ t.legs.length }} Strecken.</p> }
             @if (t.stay; as s) { <p>Der Bus bleibt am Ziel. Bus und Fahrer gelten für {{ s.count === 2 ? 'beide' : 'alle ' + s.count }} Fahrten.</p> }
             @if (t.external_company) {
               <p>Fremdunternehmer: {{ t.external_company }}</p>
@@ -271,12 +266,6 @@
             Bus: {{ t.vehicle ?? t.external_company ?? 'noch offen' }}<br />Fahrer: {{ t.driver ?? 'noch offen' }}@if (t.driver2) {<br />Fahrer 2: {{ t.driver2 }}}
           </p>
           <a class="btn btn-outline-secondary" [routerLink]="['/fahrtauftraege', t.id]">Fahrtauftrag öffnen</a>
-        }
-        @if (t.legs.length > 1) {
-          <h2 class="mt-4">Strecken der Reise</h2>
-          <ul class="list-unstyled mb-0">
-            @for (l of t.legs; track l.id) { <li class="mb-2">{{ l.title }}<br /><span class="text-body-secondary">{{ period(l) }}</span></li> }
-          </ul>
         }
       </aside>
     }

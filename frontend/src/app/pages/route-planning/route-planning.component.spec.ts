@@ -8,7 +8,7 @@ import { ConfirmService } from '../../core/confirm.service';
 import { Depot, DepotService } from '../../core/depot.service';
 import { GeoHit, LocateResult, RouteResult, RouteService } from '../../core/route.service';
 import { Trip } from '../../core/trip.service';
-import { JourneyDetail, JourneyService, SectionEditData } from '../../core/journey.service';
+import { SectionEditData } from '../../core/journey.service';
 import { RoutePlanningComponent } from './route-planning.component';
 
 const trip = {
@@ -43,14 +43,12 @@ describe('Streckenplanung: vorgewählter Betriebshof', () => {
   }
 
   it('neue Planung: der Standard', () => expect(choiceFor({})).toBe('d1'));
-  it('Hinfahrt einer Reise: der Standard', () => expect(choiceFor({ journey: 'j1', kind: 'hinfahrt' })).toBe('d1'));
-  it('Fahrt vor Ort einer Reise: kein Betriebshof', () => expect(choiceFor({ journey: 'j1', kind: 'vor_ort' })).toBe(''));
 });
 
 describe('Streckenplanung: Strecke einer Reise ändern', () => {
   const data = {
     journey: { id: 'j1', title: 'Villach' }, id: 's1', kind: 'vor_ort', kind_label: 'Fahrt vor Ort', title: 'Ausflug', start_on: null, surcharge_percent: 0,
-    vehicles: [{ type: 'reisebus', count: 1 }], figures: { loaded_km: 78.6, empty_km: 0, drive_s: 5640, days: 1 }, frozen_by: null,
+    vehicle_type: 'reisebus', date_to: null, by_route: { bus_no: 1, abroad: false }, figures: { loaded_km: 78.6, empty_km: 0, drive_s: 5640, days: 1 }, frozen_by: null,
     tour: { title: 'Ausflug', trip_kind: 'gelegenheit', loaded_km: 78.6, empty_km: 0, drive_s: 5640, elapsed_s: 5640, days: 1, round_trip: false, stops: [], legs: [] },
     plan: {
       depot_id: null, depot_other: null, return_to_depot: false, start_at: null, route: { legs: [], schedule: [] }, geometry: [],
@@ -127,15 +125,11 @@ describe('Streckenplanung: Strecke einer Reise ändern', () => {
   });
 });
 
-describe('Streckenplanung: Strecke nach einem Auftrag von Hand', () => {
-  const order = {
-    number: 'AB-1', type: 'auftragsbestaetigung', date_from: '2026-12-25', date_to: '2026-12-27', by_hand: true, date_fixed: true, locked: false, return_expected: true,
-    depot_time: '06:00', customer_time: '08:00', departure_at: '2026-12-25T07:00:00Z', return_at: '2026-12-27T09:00:00Z',
-  };
+describe('Streckenplanung: Strecke zum ersten Mal planen', () => {
   const unplanned = {
-    journey: { id: 'j1', title: 'Villach' }, id: 's1', kind: 'hinfahrt', kind_label: 'Hinfahrt', title: 'Villach', start_on: '2026-12-25', surcharge_percent: 0,
-    vehicles: [{ type: 'reisebus', count: 1 }], figures: { loaded_km: 0, empty_km: 0, drive_s: 0, days: 1 }, tour: null, plan: null, frozen_by: 'AB-1',
-    one_way: false, order, pickup_place: 'Ehingen', destination: 'Villach',
+    journey: { id: 'j1', title: 'Villach' }, id: 's1', kind: 'hinfahrt', kind_label: 'Hinfahrt', title: 'Villach', start_on: '2026-12-25', date_to: '2026-12-27', surcharge_percent: 0,
+    vehicle_type: 'reisebus', by_route: { bus_no: 1, abroad: false }, figures: { loaded_km: 0, empty_km: 0, drive_s: 0, days: 1 }, tour: null, plan: null, frozen_by: 'AB-1',
+    one_way: false, pickup_place: 'Ehingen', destination: 'Villach',
   } as unknown as SectionEditData;
 
   function open(d: SectionEditData): RoutePlanningComponent {
@@ -146,66 +140,49 @@ describe('Streckenplanung: Strecke nach einem Auftrag von Hand', () => {
     return c;
   }
 
-  it('Hin- und Rückfahrt sind mit Tag und Uhrzeit aus dem Fahrtauftrag vorbelegt, noch nichts ist geändert', () => {
+  it('Hin- und Rückfahrt sind mit den vereinbarten Tagen vorbelegt, noch nichts ist geändert', () => {
     const c = open(unplanned);
 
     expect(c.roundTrip()).toBe(true);
-    expect([c.returnDate(), c.returnTime()]).toEqual(['2026-12-27', '10:00']);
+    expect([c.returnDate(), c.returnTime()]).toEqual(['2026-12-27', '']);
     expect(c.directions().map((d) => `${d.from} – ${d.to}`)).toEqual(['Ehingen – Villach', 'Villach – Ehingen']);
-    expect(c.section()!.time()).toBe('06:00');
     expect(c.section()!.dirty()).toBe(false);
 
     c.setRoundTrip(false);
-    expect(c.returnTime()).toBe('');
+    expect(c.returnDate()).toBe('');
   });
 
-  it('„Rückfahrt ergänzen“ trägt alles ein, rechnet erst auf Klick und trifft die Abfahrten aus dem Fahrtauftrag, ohne Von und Nach zu drehen', () => {
+  it('trifft die eingetragene Abfahrt der Rückfahrt: Der Aufenthalt am Ziel ergibt sich, die Orte bleiben stehen', () => {
     const place = (label: string, lat: number) => ({ label, lat, lon: 10, dwell_minutes: 0, driver_free: false });
-    TestBed.configureTestingModule({
-      providers: [
-        provideHttpClient(), provideHttpClientTesting(), provideRouter([]),
-        { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: convertToParamMap({ journey: 'j1', section: 's1', return: '1' }) } } },
-      ],
-    });
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])] });
     const c = TestBed.createComponent(RoutePlanningComponent).componentInstance;
     c.depots.set([{ id: 'd1', name: 'Hof', is_default: true, place: { lat: 48.2, lon: 9.9 } } as Depot]);
     c.sectionId.set('s1');
-    const planned = {
-      ...unplanned,
-      tour: { title: 'Villach', trip_kind: 'gelegenheit', loaded_km: 500, empty_km: 1, drive_s: 14700, elapsed_s: 14700, days: 1, round_trip: false, stops: [], legs: [] },
+    const planned = { ...unplanned,
       plan: { depot_id: 'd1', depot_other: null, from_depot: true, return_to_depot: false, start_at: null, route: null, geometry: [], stops: [place('Ehingen', 48), place('Villach', 46)], calculated: { loaded_km: 500, empty_km: 1, drive_s: 14700, days: 1 } },
     } as unknown as SectionEditData;
     (c as unknown as { applySection(d: SectionEditData): void }).applySection(planned);
+    c.section()!.time.set('06:00');
+    c.setReturn('time', '10:00');
 
-    // Abfahrt 06:00, Anfahrt 5 Minuten, 4 Stunden nach Villach: beim ersten Mal noch ohne Einsteigen und Aufenthalt
-    const answer = (boarding: number) => ({
+    // Abfahrt 06:00, Anfahrt 5 Minuten, 4 Stunden nach Villach
+    const answer = {
       start_at: '2026-12-25T05:00:00Z', geometry: [], warnings: [], order: [], optimized: false, loaded_distance_m: 1000000, empty_distance_m: 2000, drive_s: 29400, elapsed_s: 1, days: 2,
       legs: [{ from: { label: 'Hof' }, to: { label: 'Ehingen' }, empty: true }, { from: { label: 'Ehingen' }, to: { label: 'Villach' }, empty: false }, { from: { label: 'Villach' }, to: { label: 'Ehingen' }, empty: false }, { from: { label: 'Ehingen' }, to: { label: 'Hof' }, empty: true }],
-      schedule: [{ type: 'drive', leg: 0, start_s: 0, duration_s: 300, day: 1 }, { type: 'drive', leg: 1, start_s: 300 + boarding * 60, duration_s: 14400, day: 1 },
-        { type: 'drive', leg: 2, start_s: 300 + boarding * 60 + 14400 + 46 * 3600, duration_s: 14400, day: 2 }],
-    });
+      schedule: [{ type: 'drive', leg: 0, start_s: 0, duration_s: 300, day: 1 }, { type: 'drive', leg: 1, start_s: 300, duration_s: 14400, day: 1 }, { type: 'drive', leg: 2, start_s: 183600, duration_s: 14400, day: 3 }],
+    };
     const http = TestBed.inject(HttpTestingController);
     const calc = () => http.expectOne((r) => r.url.includes('/routes/calculate'));
-    http.expectNone((r) => r.url.includes('/routes/calculate'));
-    expect([c.returnTime(), c.needsCalc()]).toEqual(['10:00', true]);
     c.calculate();
-    calc().flush(answer(0));
-    // 08:00 Abfahrt beim Kunden (115 Minuten nach der Ankunft dort), 12:00 am Ziel, 27.12. 10:00 zurück: 46 Stunden
-    expect([c.start().dwell_minutes, c.end().dwell_minutes]).toEqual([115, 46 * 60]);
+    calc().flush(answer);
+    // 10:05 am Ziel, 27.12. 10:00 zurück: 47 Stunden 55 Minuten
+    expect(c.end().dwell_minutes).toBe(47 * 60 + 55);
     const second = calc();
-    expect(second.request.body.stops.map((s: { dwell_minutes: number }) => s.dwell_minutes)).toEqual([115, 2760, 0]);
-    second.flush(answer(115));
-
+    expect(second.request.body.stops.map((s: { dwell_minutes: number }) => s.dwell_minutes)).toEqual([0, 2875, 0]);
+    second.flush(answer);
     expect(c.stops().map((s) => s.label)).toEqual(['Ehingen', 'Villach', 'Ehingen']);
     expect(c.needsCalc()).toBe(false);
-    // Beide Richtungen stehen einzeln da
-    expect(c.directions().map((d) => [d.label, d.from, d.to])).toEqual([['Hinfahrt', 'Ehingen', 'Villach'], ['Rückfahrt', 'Villach', 'Ehingen']]);
-    expect(c.directions().map((d) => d.depart?.toISOString())).toEqual(['2026-12-25T07:00:00.000Z', '2026-12-27T09:00:00.000Z']);
-    expect(c.directions().map((d) => d.arrive?.toISOString())).toEqual(['2026-12-25T11:00:00.000Z', '2026-12-27T13:00:00.000Z']);
-    // Gespeichert und wieder geöffnet: dieselben Zeiten, nichts ist geändert
-    const plan = (c as unknown as { buildPlan(r: unknown): object }).buildPlan(c.result());
-    (c as unknown as { applySection(d: SectionEditData): void }).applySection({ ...planned, tour: { ...planned.tour!, round_trip: true }, plan: { ...plan, calculated: planned.plan!.calculated } } as unknown as SectionEditData);
-    expect([c.section()!.time(), c.returnDate(), c.returnTime(), c.section()!.dirty()]).toEqual(['06:00', '2026-12-27', '10:00', false]);
+    expect(c.directions().map((d) => d.depart?.toISOString())).toEqual(['2026-12-25T05:05:00.000Z', '2026-12-27T08:00:00.000Z']);
 
     // Beides geleert: Bei einer Reise über mehrere Tage wird nicht gerechnet, sondern gefragt
     c.setReturn('date', '');
@@ -218,7 +195,7 @@ describe('Streckenplanung: Strecke nach einem Auftrag von Hand', () => {
   });
 
   it('Rückfahrt vor der Ankunft: rot am Feld, das Ergebnis gilt nicht; ohne Uhrzeit wird nichts berechnet', () => {
-    const c = open({ ...unplanned, order: { ...order, return_at: null }, plan: { stops: [{ label: 'A', lat: 1, lon: 1, dwell_minutes: 0, driver_free: false }, { label: 'B', lat: 2, lon: 2, dwell_minutes: 0, driver_free: false }] } } as unknown as SectionEditData);
+    const c = open({ ...unplanned, plan: { stops: [{ label: 'A', lat: 1, lon: 1, dwell_minutes: 0, driver_free: false }, { label: 'B', lat: 2, lon: 2, dwell_minutes: 0, driver_free: false }] } } as unknown as SectionEditData);
     const http = TestBed.inject(HttpTestingController);
     c.section()!.time.set('08:00');
     c.setRoundTrip(true);
@@ -242,7 +219,7 @@ describe('Streckenplanung: Strecke nach einem Auftrag von Hand', () => {
   });
 
   it('ein von Hand geänderter Aufenthalt gilt bei der nächsten Berechnung', () => {
-    const c = open({ ...unplanned, order: null, plan: { stops: [{ label: 'A', lat: 1, lon: 1, dwell_minutes: 0, driver_free: false }, { label: 'B', lat: 2, lon: 2, dwell_minutes: 0, driver_free: false }] } } as unknown as SectionEditData);
+    const c = open({ ...unplanned, date_to: null, plan: { stops: [{ label: 'A', lat: 1, lon: 1, dwell_minutes: 0, driver_free: false }, { label: 'B', lat: 2, lon: 2, dwell_minutes: 0, driver_free: false }] } } as unknown as SectionEditData);
     expect(c.stops()[1].dwell_minutes).toBe(0);
     c.setStay(c.end(), '1', 30);
     expect(c.stops()[1].dwell_minutes).toBe(90);
@@ -258,103 +235,21 @@ describe('Streckenplanung: Strecke nach einem Auftrag von Hand', () => {
     expect(open({ ...unplanned, one_way: true }).roundTrip()).toBe(false);
   });
 
-  for (const kind of ['hinfahrt', 'rueckfahrt'] as const) {
-    it(`nur ${kind}: Die leere Fahrt vom und zum Betriebshof ist vorgewählt`, () => {
-      const c = open({ ...unplanned, kind, one_way: true, by_route: { bus_no: 1, abroad: false } } as SectionEditData);
-      expect([c.roundTrip(), c.fromDepot(), c.returnToDepot()]).toEqual([false, true, true]);
-    });
-  }
-});
-
-describe('Streckenplanung: neue Strecke einer Reise', () => {
-  function adder(kind: string, sections: unknown[] = []): RoutePlanningComponent {
-    TestBed.configureTestingModule({
-      providers: [
-        provideHttpClient(), provideHttpClientTesting(), provideRouter([]),
-        { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: convertToParamMap(kind ? { journey: 'j1', kind } : { journey: 'j1' }) } } },
-      ],
-    });
-    spyOn(TestBed.inject(DepotService), 'list').and.returnValue(of([{ id: 'd1', name: 'Hof', is_default: true, place: { lat: 48.2, lon: 9.9 } } as Depot]));
-    spyOn(TestBed.inject(JourneyService), 'get').and.returnValue(of({ id: 'j1', title: 'Villach', sections, quote: { locked: null } } as unknown as JourneyDetail));
-    const c = TestBed.createComponent(RoutePlanningComponent).componentInstance;
-    c.ngOnInit();
-    return c;
-  }
-  const outward = { kind: 'hinfahrt', vehicles: [{ type: 'reisebus', count: 2 }], trip: { from: 'Laupheim', to: 'Villach' } };
-
-  it('Rückfahrt: Art vorgeschlagen, Orte vertauscht, Fahrzeuge der Hinfahrt, noch nichts zu speichern', () => {
-    const c = adder('', [outward]);
-
-    expect(c.section()!.kind()).toBe('rueckfahrt');
-    expect(c.textOf(c.start())).toBe('Villach');
-    expect(c.textOf(c.end())).toBe('Laupheim');
-    expect(c.section()!.vehicles()).toEqual([{ type: 'reisebus', count: 2 }]);
-    expect(c.section()!.dirty()).toBe(false);
+  it('nur hin: Die leere Fahrt vom und zum Betriebshof ist vorgewählt', () => {
+    const c = open({ ...unplanned, one_way: true });
+    expect([c.roundTrip(), c.fromDepot(), c.returnToDepot()]).toEqual([false, true, true]);
   });
 
-  it('Fahrt hin und zurück: Ausflug statt zweiter Rückfahrt, mit Zahl der Busse', () => {
-    const back = adder('', [{ ...outward, trip: { ...outward.trip, round_trip: true } }]);
-    expect(back.section()!.kind()).toBe('vor_ort');
-    expect(back.section()!.vehicles()).toEqual([{ type: 'reisebus', count: 2 }]);
-  });
-
-  it('Art wechseln ändert den Betriebshof, aber nie eine eigene Wahl', () => {
-    const c = adder('hinfahrt');
-    expect(c.depotChoice()).toBe('d1');
-
-    c.setSectionKind('vor_ort');
-    expect(c.depotChoice()).toBe('');
-
-    c.depotTouched = true;
-    c.setSectionKind('hinfahrt');
-    expect(c.depotChoice()).toBe('');
-  });
-
-  it('Rückfahrt: nie Anfahrt vom Betriebshof, am Ende dorthin zurück', () => {
-    const c = adder('rueckfahrt', [outward]);
-
-    expect(c.fromDepot()).toBe(false);
-    expect(c.returnToDepot()).toBe(true);
-    expect(c.depotPath()).toBe('Von → Nach → Betriebshof');
-
-    c.setSectionKind('hinfahrt');
-    expect(c.depotPath()).toBe('Betriebshof → Von → Nach');
-    expect(c.depotSentence()).toBe('Der Bus startet am Betriebshof Hof und bleibt am Ziel.');
-    c.setRoundTrip(true);
-    expect(c.depotSentence()).toBe('Der Bus startet und endet am Betriebshof Hof.');
-    // Ein anderer Ort ohne Angabe bleibt offen, sonst genügt der Satz
-    expect(c.depotExpanded()).toBe(false);
-    c.chooseDepot('other');
-    expect(c.depotExpanded()).toBe(true);
+  it('Ausflug vor Ort: kein Betriebshof, der Bus ist schon dort', () => {
+    expect(open({ ...unplanned, kind: 'vor_ort', one_way: true }).depotChoice()).toBe('');
   });
 
   it('Speichern ohne Fahrzeugtyp: Das Feld wird markiert, nichts geht hinaus', async () => {
-    const c = adder('vor_ort');
-    expect(c.section()!.errorOf('vehicle0')).toBe('');   // vor dem ersten Versuch keine Markierung
-
+    const c = open({ ...unplanned, vehicle_type: null });
+    expect(c.section()!.errorOf('vehicle')).toBe('');   // vor dem ersten Versuch keine Markierung
     await c.saveSection();
-
-    expect(c.section()!.errorOf('vehicle0')).toContain('Fahrzeugtyp');
-    TestBed.inject(HttpTestingController).expectNone((r) => r.method === 'POST');
-  });
-
-  it('ohne Route: Die eingetragenen Werte werden als neue Strecke gespeichert', async () => {
-    const c = adder('vor_ort', [outward]);
-    const edit = c.section()!;
-    edit.title.set('Ausflug');
-    edit.setValue('loaded_km', 60);
-    edit.setValue('drive_s', 9000);
-    c.setText(c.start().key, 'Hotel Post');
-    c.setText(c.end().key, 'Ossiacher See');
-
-    await c.saveSection();
-
-    const req = TestBed.inject(HttpTestingController).expectOne((r) => r.method === 'POST' && r.url === '/api/journeys/j1/sections');
-    expect(req.request.body.own).toEqual({ title: 'Ausflug', loaded_km: 60, drive_minutes: 150, days: 1 });
-    expect(req.request.body.kind).toBe('vor_ort');
-    // Die Orte brauchen keine Berechnung, sie kommen als Text in den Fahrtauftrag
-    expect(req.request.body.pickup_place).toBe('Hotel Post');
-    expect(req.request.body.destination).toBe('Ossiacher See');
+    expect(c.section()!.errorOf('vehicle')).toContain('Fahrzeugtyp');
+    TestBed.inject(HttpTestingController).expectNone((r) => r.method === 'PUT');
   });
 });
 

@@ -19,8 +19,8 @@ use Tests\TestCase;
  */
 class TripKindTest extends TestCase
 {
-    use RefreshDatabase;
     use CreatesInvoiceDrafts;
+    use RefreshDatabase;
 
     private Customer $customer;
 
@@ -55,7 +55,7 @@ class TripKindTest extends TestCase
     private function draft(array $lines, string $type = 'rechnung'): string
     {
         return $this->as(Role::Buchhaltung)->postJson('/api/documents', [
-            'type' => $type, 'customer_id' => $this->customer->id, 'service_date_from' => '2027-05-10', 'service_date_to' => '2027-05-10', 'lines' => $lines,
+            'type' => $type, 'customer_id' => $this->customer->id, 'pickup_place' => 'Schulhof', 'destination' => 'Ulm', 'service_date_from' => '2027-05-10', 'service_date_to' => '2027-05-10', 'lines' => $lines,
         ])->assertCreated()->json('id');
     }
 

@@ -86,9 +86,12 @@ Jeder Teil wird einzeln gebaut, vom Nutzer getestet und erst dann festgeschriebe
 - **Fertig, wenn:** Plantafel, Auswahlliste und Fahrtauftrag bei jedem Fall aus Schritt 1 bis 4 dasselbe sagen. Abgenommen mit komplettem Testlauf 2027-01-01, Vergleich: `WholeBusTest::test_plantafel_auswahl_liste_und_fahrtauftrag_sagen_dasselbe`.
 
 ### Schritt 6: Aufräumen und Abnahme
+- **Fertig 2027-01-01:** Alle Fälle durchgespielt bis zur bezahlten Rechnung, Ausdrucke angesehen, alle Tests bestanden (952 Backend, 449 Oberfläche).
 - Reste des alten Ablaufs entfernen, darunter die alten Tabellen und die Zuordnung der Busse vom 2026-12-30.
 - Hilfe, `fahrtauftrag.md`, `workflow-reisevorhaben.md`, Demodaten und Verkaufsargumente anpassen.
 - Alle Fälle aus `fachlich/ablauf-fahrten.md` Abschnitt 9 im Browser durchspielen, alle Ausdrucke ansehen, alle Tests ausführen.
+- **Entfernt (2027-01-01):** `journey_section_vehicles` (die Busse stehen nur noch in `journey_sections.buses`), „Weitere Strecke“ und `POST /journeys/{id}/sections`, mehrere Fahrzeugtypen je Strecke, der Abgleich „Rückfahrt fehlt“, das nachträgliche Mitziehen der Zeiten, die Wahl der Preisart im Beleg.
+- **Bleibt bewusst:** `trip_order_legs` trägt Zeiten, Orte und km-Stände des Fahrtauftrags, immer genau eine Zeile je Auftrag. Zusammenlegen brächte niemandem sichtbaren Nutzen und beträfe über 60 Dateien. `documents.price_mode` ist nur noch der am Beleg festgehaltene Stand, abgeleitet aus den Fahrten, nicht einstellbar. `TripOrderBuilder` bleibt als die eine Stelle, die aus der Zusage die Fahrtaufträge macht.
 
 ## 4. Vor dem Start zu entscheiden
 1. **Vorhandene Testfahrten löschen:** Schritt 4 ersetzt die Tabellen. (Freigegeben am 2026-12-30.) Betroffen sind die Fahrten in der Testfirma, in `dev` und `firma2` gibt es keine. Kunden, Fahrzeuge, Fahrer und Einstellungen bleiben.

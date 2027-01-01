@@ -346,7 +346,7 @@ class TripAttentionTest extends TestCase
             'geplant bald' => ['Reise geplant, noch kein Angebot', 'Angebot erstellen'],
             'geplant in 12 Monaten' => ['Reise geplant, noch kein Angebot', 'Angebot erstellen'],
             'geplant ohne Datum' => ['Reise geplant, noch kein Angebot', 'Angebot erstellen'],
-            'ohne Strecke' => ['Reise angelegt, noch keine Strecke geplant', 'Strecke hinzufügen'],
+            'ohne Fahrt' => ['Reise angelegt, noch keine Fahrt eingetragen', 'Fahrt hinzufügen'],
             'wartet bald' => ['Abfahrt in 6 Tagen, noch keine Antwort', 'Nachfassen'],
             'vorbei' => ['Noch keine Rechnung', 'Rechnung erstellen'],
             'nicht verschickt' => ['Rechnung noch nicht verschickt', 'Rechnung öffnen'],
@@ -356,7 +356,7 @@ class TripAttentionTest extends TestCase
         $journey('geplant bald', '2027-05-15');
         $journey('geplant in 12 Monaten', '2028-05-15');
         $journey('geplant ohne Datum', null);
-        $journey('ohne Strecke', '2027-08-01', false);
+        $journey('ohne Fahrt', '2027-08-01', false);
         $doc($journey('wartet bald', '2027-05-16'), 'angebot');
         $doc($journey('vorbei', '2027-05-01'), 'auftragsbestaetigung');
         $doc($journey('gestellt', '2027-05-02'), 'rechnung');
@@ -372,7 +372,7 @@ class TripAttentionTest extends TestCase
         foreach ($expected as $title => $e) {
             $this->assertSame($e, [$rows[$title]['text'], $rows[$title]['action']], $title);
         }
-        $this->assertSame('strecke', $rows['ohne Strecke']['step']);
+        $this->assertSame('fahrt', $rows['ohne Fahrt']['step']);
         $this->assertSame(1, $list['later_processes']);
         // Was bald stattfindet, steht oben, auch wenn es erst ein Angebot ist
         $this->assertSame(['Dresden', 'geplant bald', 'wartet bald'], array_slice(array_column($list['data'], 'title'), 0, 3));

@@ -13,7 +13,7 @@ enum SectionKind: string
     {
         return match ($this) {
             self::Hinfahrt => 'Hinfahrt',
-            self::VorOrt => 'Fahrt vor Ort',
+            self::VorOrt => 'Ausflug vor Ort',
             self::Rueckfahrt => 'Rückfahrt',
         };
     }

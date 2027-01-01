@@ -210,31 +210,6 @@ describe('Beleg bedienen', () => {
     expect(p.red()).toEqual(['note1']);
   });
 
-  it('Preis nach Kilometern ohne Kilometerposition: Hinweis am Feld, Taste stellt auf Festpreis um', async () => {
-    const p = await open();
-    expect(p.text()).not.toContain('Wirkt nicht');
-    await p.type('#price_mode', 'km');
-    expect(p.text()).toContain('Wirkt nicht: Es gibt keine Position mit der Einheit „km“.');
-    await p.click('Auf Festpreis umstellen');
-    expect(p.field('#price_mode').value).toBe('fest');
-    expect(p.text()).not.toContain('Wirkt nicht');
-  });
-
-  it('Preis nach Kilometern: Der Hinweis verschwindet mit einer Position in km, die Umstellung wird gespeichert', async () => {
-    const p = await open(doc({ price_mode: 'km' }));
-    await p.type('#unit0', 'km');
-    expect(p.text()).not.toContain('Wirkt nicht');
-    await p.type('#unit0', 'Fahrt');
-    await p.click('Auf Festpreis umstellen');
-    await p.saveKey();
-    expect((await p.answer('PUT', '/api/documents/d1', doc())).price_mode).toBe('fest');
-  });
-
-  it('Preis nach Kilometern, in Inland und Ausland aufgeteilt: kein Hinweis', async () => {
-    const p = await open(doc({ type: 'rechnung', price_mode: 'km', lines: [line('Busfahrt (Inland)', { source_ref: 'abroad:in' })] }));
-    expect(p.text()).not.toContain('Wirkt nicht');
-  });
-
   it('Verwerfen stellt den gespeicherten Stand her', async () => {
     const p = await open();
     await p.type('#subject', 'anders');

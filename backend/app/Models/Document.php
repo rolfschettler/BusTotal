@@ -24,7 +24,7 @@ class Document extends Model
     /** Nur diese Felder kommen aus Formularen. Alles andere setzt der DocumentService. */
     protected $fillable = [
         'customer_id', 'subject', 'intro_text', 'footer_text', 'notes',
-        'document_date', 'service_date_from', 'service_date_to', 'payment_term_days', 'price_mode',
+        'document_date', 'service_date_from', 'service_date_to', 'payment_term_days',
     ];
 
     /** Felder, die auch nach dem Festschreiben noch gesetzt werden dürfen. */

@@ -2,12 +2,14 @@
 
 namespace Tests\Feature;
 
+use App\Enums\DocumentType;
 use App\Enums\Role;
 use App\Models\CompanySetting;
 use App\Models\Customer;
 use App\Models\Document;
 use App\Models\DocumentPayment;
 use App\Models\User;
+use App\Services\DocumentService;
 use Database\Seeders\SettingsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -21,8 +23,8 @@ use Tests\TestCase;
  */
 class PaymentTest extends TestCase
 {
-    use RefreshDatabase;
     use CreatesInvoiceDrafts;
+    use RefreshDatabase;
 
     private Customer $customer;
 
@@ -50,11 +52,12 @@ class PaymentTest extends TestCase
     {
         $data = [
             'customer_id' => $this->customer->id, 'service_date_from' => '2027-05-10', 'service_date_to' => '2027-05-10',
+            ...($type === 'angebot' ? ['pickup_place' => 'Schulhof', 'destination' => 'Ulm'] : []),
             'lines' => [['title' => 'Busfahrt', 'quantity' => '1', 'unit' => 'Fahrt', 'unit_price' => '1000.00', 'tax_rate' => '19']],
         ];
         // Eine Anzahlungsrechnung gibt es nicht über „Neuer Beleg“; hier entsteht sie direkt im Dienst.
         $id = $type === 'anzahlung'
-            ? app(\App\Services\DocumentService::class)->createDraft(\App\Enums\DocumentType::Anzahlung, $data, $data['lines'])->id
+            ? app(DocumentService::class)->createDraft(DocumentType::Anzahlung, $data, $data['lines'])->id
             : $this->as(Role::Buchhaltung)->postJson('/api/documents', ['type' => $type] + $data)->assertCreated()->json('id');
         $this->as(Role::Buchhaltung)->postJson("/api/documents/{$id}/finalize")->assertOk();
 

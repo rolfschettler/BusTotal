@@ -160,9 +160,9 @@ Geprüft am Code, 2026-12-30. „Erledigt“ heißt: seitdem umgebaut, die Spalt
 | 10 (erledigt) | Abholort, Ziel und Reisetag sind im Fahrtauftrag frei änderbar | fest, nur Uhrzeiten änderbar |
 | 11 (erledigt, bis zur Zusage als `journey_sections.bus_no`) | Eine Strecke gehört zur Reise und gilt für alle ihre Busse; Fahrtaufträge werden erst mit der Zusage daraus abgeleitet (`journey_sections`, `TripOrderBuilder`) | Strecke gehört zum Fahrtauftrag, je Bus eine, kopierbar |
 | 12 (erledigt) | Ein Fahrtauftrag je Bus und Reise mit mehreren Strecken, dazu „Strecken abtrennen“ und „Wieder zusammenlegen“ | Hin- und Rückfahrt ein Auftrag, wenn so geplant; Fahrt vor Ort immer ein eigener. Beide Funktionen entfallen |
-| 13 | Gesperrt wird je Fahrtauftrag. Bei geplanter Leerfahrt nach Hause ist der Bus dazwischen frei, ein Bus für den Ausflug nur an diesem Tag gesperrt | bleibt so (entschieden 2026-12-31). Die durchgehende Sperre bei getrennt geplanter Hin- und Rückfahrt, wenn der Bus am Ziel bleibt, wird nicht umgesetzt: Das Programm zeigt ihn an den Tagen dazwischen als frei |
+| 13 (erledigt) | Gesperrt wird je Fahrtauftrag, ein Bus am Ziel gilt an den Tagen dazwischen als frei | Bleibt der Bus am Ziel, ist er von der Hinfahrt bis zur Rückfahrt durchgehend belegt, und alle seine Fahrten haben denselben Bus und dieselben Fahrer (entschieden 2027-01-01). Fährt er zwischendurch heim, ist er dazwischen frei |
 | 14 | Doppelt verplant oder Fahrer abwesend ist nur ein Hinweis, Ausgeben geht trotzdem | bleibt so (entschieden 2026-12-31) |
-| 15 | Zwei Teile derselben Reise und desselben Busses werden nie gegeneinander geprüft, auch wenn sich ihre Zeiten überschneiden (`TripAvailability::compare`) | prüfen |
+| 15 (erledigt) | Zwei Teile derselben Reise und desselben Busses werden nie gegeneinander geprüft, auch wenn sich ihre Zeiten überschneiden (`TripAvailability::compare`) | Hinweis „Bitte die Uhrzeiten berichtigen“ an beiden Fahrten, auf der Plantafel rot |
 | 16 | Die Ruhezeit des Fahrers zwischen zwei Einsätzen wird nicht geprüft | bleibt so (entschieden 2026-12-31) |
 | 17 (erledigt) | Ein Bus in der Werkstatt lässt sich nicht als gesperrt eintragen | Zeitraum sperren, wie der Urlaub eines Fahrers (Schritt 5) |
 | 18 (erledigt) | Ein Ausflug heißt im Fahrtauftrag „Abfahrt“ und „Ende der Fahrt“, als letzte Strecke „Rückkehr Betriebshof“ (`TripOrderLeg::labels`) | „Abfahrt vor Ort“ und „Rückkehr vor Ort“ |
@@ -181,7 +181,7 @@ Jeder Fall läuft als fester Test vom Anlegen bis zur bezahlten Rechnung. Geprü
 - Reise mit Hin- und Rückfahrt in einem Auftrag und einem Ausflug desselben Busses: eine Position, Ausflugskilometer enthalten
 - Reise mit getrennter Hinfahrt, Ausflug und getrennter Rückfahrt, Festpreis und Strecke gemischt
 - Reise mit zwei Bussen, einer nur für den Ausflug: der erste über die ganze Reise gesperrt, der zweite nur für den Ausflug
-- Reise mit getrennter Hin- und Rückfahrt: Bus und Fahrer sind an den Tagen dazwischen frei
+- Reise mit getrennter Hin- und Rückfahrt: Bleibt der Bus am Ziel, sind Bus und Fahrer dazwischen belegt; fährt er heim, sind sie frei
 - zwei Busse mit kopierter Strecke, danach eine davon geändert
 - „Stornieren und neu“, auch mit Anzahlung
 - Auslandsfahrt mit Festpreis

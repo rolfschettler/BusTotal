@@ -3,12 +3,12 @@
 namespace App\Models;
 
 use App\Enums\SectionKind;
+use App\Enums\VehicleType;
 use App\Support\JourneySearchTerms;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Carbon;
 
@@ -70,16 +70,16 @@ class JourneySection extends Model
         return $this->ride_id !== null;
     }
 
-    /** Busse dieser Fahrt, über die ganze Reise nummeriert. @return array<int, ?string> Nummer => Fahrzeugtyp */
+    /** Busse dieser Fahrt, über die ganze Reise nummeriert; nach Strecke genau einer. @return array<int, ?string> Nummer => Fahrzeugtyp */
     public function busTypes(): array
     {
-        return $this->isByRoute() ? [(int) $this->bus_no => $this->vehicles->first()?->vehicle_type?->value] : (array) $this->buses;
+        return (array) $this->buses;
     }
 
     /** @return list<int> */
     public function busNumbers(): array
     {
-        return $this->isByRoute() ? [(int) $this->bus_no] : array_map(intval(...), array_keys((array) $this->buses));
+        return array_map(intval(...), array_keys($this->busTypes()));
     }
 
     /** Hin- und Rückfahrt in einem: Der km-Stand läuft von Betriebshof bis Betriebshof durch. */
@@ -189,22 +189,23 @@ class JourneySection extends Model
         return $this->tour_data === null && $this->loaded_km === null;
     }
 
-    /**
-     * Art der Strecke für die Anzeige: Führt sie wieder zum Start, sind es Hin- und Rückfahrt in einem. Eine Fahrt von Hand hat immer
-     * eine Rückkehr; sie ist Hin- und Rückfahrt, solange die Reise keine eigene Rückfahrt hat.
-     */
+    /** Art der Fahrt für die Anzeige. Geplant gilt die Route, vorher, was eingetragen ist. */
     public function kindLabel(): string
     {
-        if ($this->isCollected() && $this->kind === SectionKind::VorOrt) {
+        if ($this->kind === SectionKind::VorOrt) {
             return 'Ausflug vor Ort';
         }
-        if (($this->isFixedPrice() || ($this->isByRoute() && $this->tour_data === null)) && $this->kind === SectionKind::Hinfahrt) {
+        if ($this->kind === SectionKind::Hinfahrt && $this->tour_data === null) {
             return $this->one_way ? 'Nur Hinfahrt' : 'Hin und zurück';
         }
-        $both = $this->kind === SectionKind::Hinfahrt && (! empty($this->tour_data['round_trip'])
-            || ($this->isByHand() && ! self::where('journey_id', $this->journey_id)->where('kind', SectionKind::Rueckfahrt)->exists()));
 
-        return $both ? 'Hin und zurück' : $this->kind->label();
+        return $this->kind === SectionKind::Hinfahrt && ! empty($this->tour_data['round_trip']) ? 'Hin und zurück' : $this->kind->label();
+    }
+
+    /** Art und Bezeichnung in einer Zeile. Nennt die Bezeichnung die Art schon („Rückfahrt nach Ulm“, „Ausflug nach Hall“), steht sie nicht doppelt da. */
+    public static function heading(string $kind, string $title): string
+    {
+        return preg_match('/^(Rückfahrt|Ausflug) nach /u', $title) ? $title : trim("$kind: $title");
     }
 
     public function journey(): BelongsTo
@@ -212,9 +213,11 @@ class JourneySection extends Model
         return $this->belongsTo(Journey::class);
     }
 
-    public function vehicles(): HasMany
+    /** Fahrzeugbedarf: dieselben Busse, zusammengefasst nach Typ. @return list<array{type: ?string, label: ?string, count: int}> */
+    public function vehicles(): array
     {
-        return $this->hasMany(JourneySectionVehicle::class);
+        return collect($this->busTypes())->countBy(fn (?string $type) => (string) $type)->sortKeys()
+            ->map(fn (int $count, string $type) => ['type' => $type ?: null, 'label' => VehicleType::tryFrom($type)?->label(), 'count' => $count])->values()->all();
     }
 
     public function trip(): BelongsTo

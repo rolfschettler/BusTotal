@@ -58,7 +58,7 @@ class DocumentService
             }
             $document = new Document($data);
             $document->forceFill(['type' => $type, 'status' => DocumentStatus::Entwurf, 'journey_id' => $journeyId]);
-            $document->price_mode = $this->agreedPriceMode($document) ?? $document->price_mode ?? 'fest';
+            $document->price_mode = $this->agreedPriceMode($document) ?? 'fest';
             $document->save();
 
             $this->replaceLines($document, $lines);
@@ -85,13 +85,13 @@ class DocumentService
     }
 
     /**
-     * Festpreis oder nach Strecke: Das steht bei einer einzelnen Fahrt von Anfang an fest und bleibt bis zur Rechnung so.
+     * Festpreis oder nach Strecke: Das steht an den Fahrten von Anfang an fest und bleibt bis zur Rechnung so.
      *
-     * @return 'fest'|'km'|null null: nicht festgelegt (Reise, Beleg ohne Fahrt)
+     * @return 'fest'|'km'|null null: Beleg ohne Fahrt
      */
     public function agreedPriceMode(Document $document): ?string
     {
-        $kinds = $document->journey_id === null ? collect() : JourneySection::withTrashed()->where('journey_id', $document->journey_id)->whereNotNull('pricing')->pluck('pricing');
+        $kinds = $document->journey_id === null ? collect() : JourneySection::withTrashed()->where('journey_id', $document->journey_id)->pluck('pricing');
 
         // Eine Reise kann beides enthalten: Nach Kilometern gehen dann nur ihre Fahrten nach Strecke (TripBillingService)
         return $kinds->isEmpty() ? null : ($kinds->contains('strecke') ? 'km' : 'fest');
@@ -106,9 +106,9 @@ class DocumentService
     /** Eckdaten einer Fahrt mit Festpreis übernehmen; Texte, die von selbst entstanden sind, ziehen mit. */
     private function updateTrip(JourneySection $section, array &$data, array &$lines): void
     {
-        $before = [$section->destination, (int) ($section->vehicles()->first()?->vehicle_count ?? 1)];
+        $before = [$section->destination, count($section->busTypes())];
         $this->journeys->updateFixedPrice($section, Arr::only($data, self::TRIP));
-        $after = [$section->destination, (int) ($section->vehicles()->first()?->vehicle_count ?? 1)];
+        $after = [$section->destination, count($section->busTypes())];
         $title = fn (array $t) => JourneyService::tripTitle((string) $t[0]);
         if (($data['subject'] ?? null) === $title($before) && filled($after[0])) {
             $data['subject'] = $title($after);
@@ -136,20 +136,16 @@ class DocumentService
             $section = $this->byHandSection($document);
             if ($section?->isFixedPrice()) {
                 $this->updateTrip($section, $data, $lines);
-            } else {
-                $section?->update(Arr::only($data, self::PLACES));
             }
             $document->fill(Arr::except($data, self::TRIP));
-            $document->price_mode = $this->agreedPriceMode($document) ?? $document->price_mode;
             $fromChanged = $document->isDirty('service_date_from');
-            $toChanged = $document->isDirty('service_date_to');
             $document->save();
             $this->replaceLines($document, $this->honestTexts($document, $lines));
             if ($collection) {
                 $this->takeFixedPrices($document);
             }
             // Kunde und Fahrtdatum des ersten Belegs gelten auch für die Reise und ihre Strecken.
-            $this->journeys->syncFromDraft($document, $fromChanged, $toChanged);
+            $this->journeys->syncFromDraft($document, $fromChanged);
 
             return $document->fresh(['lines', 'customer']);
         });
@@ -604,10 +600,9 @@ class DocumentService
             'footer_text' => $source->footer_text,
             'service_date_from' => $source->service_date_from,
             'service_date_to' => $source->service_date_to,
-            'price_mode' => $source->price_mode ?? 'fest',
         ]);
         $document->forceFill([
-            'type' => $target, 'status' => DocumentStatus::Entwurf, 'source_id' => $sourceId,
+            'type' => $target, 'status' => DocumentStatus::Entwurf, 'source_id' => $sourceId, 'price_mode' => $source->price_mode,
             'journey_id' => $source->journey_id,   // die Reise bleibt über die ganze Kette dieselbe
             'section_signatures' => $source->section_signatures,
         ])->save();

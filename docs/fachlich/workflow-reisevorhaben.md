@@ -2,10 +2,12 @@
 
 Stand: 2026-11-21 (Konzept, **noch nichts davon gebaut**), **ergänzt 2026-11-22 um die Auswirkungen der Recherche (Abschnitt 7) und die festgelegte Reihenfolge (Abschnitt 8)**. Festgehalten nach Absprache mit dem Auftraggeber. Verbindliche Grundlage für den Umsetzungsplan der Phasen 5, 6 und 7 in `docs/FAHRPLAN.md`. **Steuerliche Festlegungen stehen in `docs/fachlich/loesungskonzept-abrechnung.md`** (sie gehen bei Abweichungen vor), die Recherche in den `*-ergebnisse.md`. Wo dieser Text überholt ist, steht es in Abschnitt 7.
 
+**Ablauf der Fahrten: verbindlich ist seit 2026-12-30 `ablauf-fahrten.md`.** Es geht diesem Text vor bei: Fahrten einer Reise, Abrechnung (Festpreis oder nach Strecke), Zahl der Fahrtaufträge, Änderungen nach der Zusage und Sperrzeiten.
+
 ## 1. Leitgedanken
 1. **Strecke ist nicht Fahrzeug.** Eine Strecke wird mit einem **Fahrzeugtyp** (z. B. Doppeldecker, Kleinbus) und einer Anzahl geplant. Das konkrete Fahrzeug und die Fahrer wählt der Disponent kurz vor der Fahrt.
 2. **Ein Angebot kann mehrere Strecken und mehrere Fahrzeuge enthalten** (Beispiel Wien: Doppeldecker und Kleinbus).
-3. **Pro Fahrzeug und Reise ein Fahrtauftrag**, mit allen Strecken, die der Bus fährt (Stand 2026-12-27, siehe `../PLAN-FAHRTAUFTRAG.md`).
+3. **Je Fahrt und Bus ein Fahrtauftrag** (Stand 2026-12-30). Hin und zurück ist einer, ein Ausflug vor Ort ein eigener.
 4. **Der Fahrer ergänzt unterwegs** Zusatzleistungen (z. B. Sonderfahrten vor Ort) und unvorhergesehene Kosten (z. B. Maut) und notiert den **km-Stand bei Grenzein- und Grenzaustritt**.
 5. **Zwei Fahrer auf einem Fahrzeug** sind bei Langstrecken möglich.
 6. **Die Rechnung entsteht aus der Rückerfassung** der Fahrtaufträge, nicht direkt aus der Auftragsbestätigung. Die AB trägt einen **vorläufigen** Preis.
@@ -24,6 +26,7 @@ Jeder Abschnitt hat eine eigene Strecke und einen oder mehrere Busse (je Fahrzeu
 **Entscheidung: optionaler, schlanker Container.**
 - Das Reisevorhaben hat nur Kopfdaten (Kunde, Titel, Zeitraum), die Abschnitte und Verweise auf Belege und Fahrtaufträge.
 - **Summen, Marge und Status werden abgeleitet**, nie doppelt gespeichert. Keine eigene Preis- oder Steuerlogik.
+- **Überholt seit 2026-12-31 (siehe `ablauf-fahrten.md`, Abschnitt 4):** Gesammelt werden Fahrten, nicht Strecken, jeder Bus hat seine eigene Strecke. Der folgende Absatz beschreibt den alten Stand.
 - **Die Reise ist der Ort der Planung (Entscheidung 2026-11-25):** Man legt sie von Hand an („Neue Reise planen“: Name, Kunde) und fügt **Strecke für Strecke** hinzu (Hinfahrt, Fahrten vor Ort, Rückfahrt; Quelle: in der Streckenplanung berechnet, Tour aus dem Archiv oder eigene Angaben, je mit Fahrzeugtyp und Anzahl, Datum und Zuschlag). Das **Angebot entsteht aus der Reise** („Angebot erstellen“) und wird bei Änderungen an einer Strecke **je Strecke abgeglichen** („Angebot aktualisieren", solange es ein Entwurf ist; Positionen unveränderter Strecken bleiben unberührt, `journey_sections.priced_signature` erkennt geänderte Strecken). Der **Kurzweg** bleibt: In der Streckenplanung legt „Angebot erstellen“ für eine einzelne Fahrt Reise und Angebot in einem Schritt an (`manual = false`; diese Reise verschwindet mit ihrem einzigen Entwurf, eine von Hand geplante nicht). Strecken werden **nicht mehr im Beleg** hinzugefügt. Code: `JourneyPlanner`, `JourneyController`, `QuoteService::linesForSection`.
 - **Fahrtauftrag und Sammelrechnung funktionieren auch ohne Reisevorhaben** (Werksverkehr).
 - Abschnitte können einzeln geändert, abgerechnet oder storniert werden (Rückfahrt entfällt, Fahrten vor Ort kommen hinzu).

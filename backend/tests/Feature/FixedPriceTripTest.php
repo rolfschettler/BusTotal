@@ -241,9 +241,7 @@ class FixedPriceTripTest extends TestCase
     {
         $quote = $this->start(['confirmed' => false])['document_id'];
         $section = JourneySection::sole();
-        $this->postJson("/api/journeys/{$section->journey_id}/sections", [
-            'kind' => 'vor_ort', 'own' => ['title' => 'Ausflug', 'loaded_km' => 50, 'drive_minutes' => 60, 'days' => 1], 'vehicles' => [['type' => 'reisebus', 'count' => 1]],
-        ])->assertUnprocessable();
+        $this->putJson("/api/journeys/{$section->journey_id}/sections/{$section->id}", ['figures' => ['loaded_km' => 50, 'empty_km' => 0, 'drive_s' => 3600, 'days' => 1]])->assertUnprocessable();
         $this->assertSame(1, JourneySection::count());
         $this->assertSame([], $this->getJson("/api/journeys/{$section->journey_id}")->json('route_check'));
 

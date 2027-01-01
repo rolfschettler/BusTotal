@@ -2,7 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Services\DocumentService;
 use App\Enums\DocumentType;
 use App\Enums\Role;
 use App\Models\CompanySetting;
@@ -10,10 +9,11 @@ use App\Models\Customer;
 use App\Models\Document;
 use App\Models\DocumentLine;
 use App\Models\User;
+use App\Services\DocumentService;
 use Database\Seeders\SettingsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use LogicException;
 use Illuminate\Support\Facades\Storage;
+use LogicException;
 use Tests\TestCase;
 
 class DocumentTest extends TestCase
@@ -54,7 +54,7 @@ class DocumentTest extends TestCase
     private function payload(string $type, array $override = []): array
     {
         return array_merge([
-            'type' => $type, 'customer_id' => $this->customer->id,
+            'type' => $type, 'pickup_place' => 'Schulhof', 'destination' => 'Ulm', 'customer_id' => $this->customer->id,
             'service_date_from' => '2027-05-10', 'service_date_to' => '2027-05-10', 'lines' => [$this->line()],
         ], $override);
     }

@@ -45,7 +45,7 @@ class ProcessAttentionTest extends TestCase
     private function offer(string $from = '2027-06-10'): string
     {
         $id = $this->as(Role::Buchhaltung)->postJson('/api/documents', [
-            'type' => 'angebot', 'customer_id' => $this->customer->id, 'service_date_from' => $from, 'service_date_to' => $from, 'subject' => 'Ausflug',
+            'type' => 'angebot', 'customer_id' => $this->customer->id, 'pickup_place' => 'Schulhof', 'destination' => 'Ulm', 'service_date_from' => $from, 'service_date_to' => $from, 'subject' => 'Ausflug',
             'lines' => [['title' => 'Busfahrt', 'quantity' => 1, 'unit' => 'Fahrt', 'unit_price' => '1000', 'tax_rate' => 19]],
         ])->assertCreated()->json('id');
         $this->as(Role::Buchhaltung)->postJson("/api/documents/{$id}/finalize")->assertOk();
@@ -160,7 +160,7 @@ class ProcessAttentionTest extends TestCase
     public function test_kontakte_nur_zu_festgeschriebenem_angebot_und_mit_gueltigen_angaben(): void
     {
         $draft = $this->as(Role::Buchhaltung)->postJson('/api/documents', [
-            'type' => 'angebot', 'customer_id' => $this->customer->id, 'service_date_from' => '2027-06-10', 'service_date_to' => '2027-06-10',
+            'type' => 'angebot', 'customer_id' => $this->customer->id, 'pickup_place' => 'Schulhof', 'destination' => 'Ulm', 'service_date_from' => '2027-06-10', 'service_date_to' => '2027-06-10',
             'lines' => [['title' => 'Busfahrt', 'quantity' => 1, 'unit' => 'Fahrt', 'unit_price' => '100', 'tax_rate' => 19]],
         ])->json('id');
         $this->contact($draft)->assertUnprocessable()->assertJsonValidationErrors('document');
@@ -235,7 +235,7 @@ class ProcessAttentionTest extends TestCase
     public function test_entwurf_und_fahrt_sind_zu_tun(): void
     {
         $draft = $this->as(Role::Buchhaltung)->postJson('/api/documents', [
-            'type' => 'angebot', 'customer_id' => $this->customer->id, 'service_date_from' => '2027-06-10', 'service_date_to' => '2027-06-10',
+            'type' => 'angebot', 'customer_id' => $this->customer->id, 'pickup_place' => 'Schulhof', 'destination' => 'Ulm', 'service_date_from' => '2027-06-10', 'service_date_to' => '2027-06-10',
             'lines' => [['title' => 'Busfahrt', 'quantity' => 1, 'unit' => 'Fahrt', 'unit_price' => '100', 'tax_rate' => 19]],
         ])->json('id');
 

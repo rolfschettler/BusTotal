@@ -54,6 +54,8 @@ export interface JourneyRow {
   customer: JourneyCustomer | null;
   state: JourneyState;
   sections_count: number;
+  /** Fahrten; eine Fahrt mit zwei Bussen zählt einmal */
+  rides_count: number;
   document_count: number;
   /** weitestgehender festgeschriebener Beleg: Rechnung vor Auftragsbestätigung vor Angebot (nicht storniert), sonst der Entwurf; null ohne einen solchen */
   stage: DocumentTypeValue | null;
@@ -72,7 +74,7 @@ export type SectionState = 'neu' | 'geaendert' | 'aktuell' | 'von_hand' | 'ohne_
 
 /** Etwas, das zwischen Beleg, Strecke und Fahrtauftrag nicht zusammenpasst (RouteComparison auf dem Server). */
 export interface RouteCheck {
-  kind: 'nicht_geplant' | 'rueckfahrt_fehlt' | 'zu_knapp';
+  kind: 'nicht_geplant' | 'zu_knapp';
   section_id: string;
   order_id: string | null;
   label: string;
@@ -196,25 +198,6 @@ export interface JourneyDetail {
   cancel_reason: string | null;
 }
 
-/**
- * Eine Strecke für die Reise: Art, Quelle (Tour aus dem Archiv ODER in der Streckenplanung berechnete Tour ODER eigene Angaben mit
- * Bezeichnung, Kilometern, Fahrzeit in Minuten und Tagen), Fahrzeugbedarf, freiwillig Fahrtdatum und Zuschlag.
- */
-export interface SectionBody {
-  kind: SectionKindValue;
-  trip_id?: string;
-  tour?: TourPayload;
-  own?: { title: string; loaded_km: number; drive_minutes: number; days: number };
-  start_on?: string | null;
-  surcharge_percent?: number;
-  vehicles: { type: string; count: number }[];
-  /** Von und Nach, nur ohne Route */
-  pickup_place?: string | null;
-  destination?: string | null;
-  /** von Hand geänderte Werte einer berechneten Route */
-  figures?: SectionFigures;
-}
-
 /** Die Werte einer Strecke, aus denen der Preis entsteht. */
 export interface SectionFigures {
   loaded_km: number;
@@ -242,7 +225,7 @@ export interface SectionEditData {
   destination?: string | null;
   start_on: string | null;
   surcharge_percent: number;
-  vehicles: { type: string | null; count: number }[];
+  vehicle_type: string | null;
   /** die gültigen Werte (auch von Hand geänderte) */
   figures: SectionFigures;
   /** Kopie der Route (Halte als Text, Teilstrecken); null: Strecke ohne Route */
@@ -263,34 +246,12 @@ export interface SectionEditData {
   frozen_by: string | null;
   /** Bewusst ohne Rückfahrt geplant */
   one_way?: boolean;
-  /** Fahrt nach Strecke: welcher Bus, ob es ins Ausland geht, wie viele Fahrer. `included`: Ausflug, der mit der Hin- und Rückfahrt abgerechnet wird */
-  by_route?: { bus_no: number; abroad: boolean; drivers?: number; included?: boolean } | null;
+  /** Welcher Bus, ob es ins Ausland geht, wie viele Fahrer. `included`: Ausflug, der mit der Hin- und Rückfahrt abgerechnet wird */
+  by_route: { bus_no: number; abroad: boolean; drivers?: number; included?: boolean };
   /** Warum sich die Strecke nicht mehr ändern lässt; null: Sie lässt sich ändern */
   locked?: string | null;
-  /** Was Beleg und Fahrtauftrag schon wissen; null ohne Beleg */
-  order?: PlanningHints | null;
-}
-
-/** Angaben aus Beleg und Fahrtauftrag für die Streckenplanung (RouteComparison::planningHints). */
-export interface PlanningHints {
-  number: string | null;
-  /** null: Es gibt noch keinen Beleg, die Tage stammen aus „Neue Fahrt“ */
-  type: DocumentTypeValue | null;
-  date_from: string | null;
+  /** Letzter vereinbarter Tag der Fahrt */
   date_to: string | null;
-  /** Preis von Hand: Die Strecke ändert weder Preis noch Reisetage */
-  by_hand: boolean;
-  /** Den Reisetag legt der festgeschriebene Beleg fest */
-  date_fixed: boolean;
-  /** Fahrtauftrag rückerfasst oder abgerechnet: Er ändert sich nicht mehr */
-  locked: boolean;
-  return_expected: boolean;
-  /** Abfahrt am Betriebshof und beim Kunden, „06:00“ */
-  depot_time: string | null;
-  customer_time: string | null;
-  /** Abfahrt beim Kunden (nach der Anfahrt vom Betriebshof) und Abfahrt zur Rückfahrt laut Fahrtauftrag */
-  departure_at?: string | null;
-  return_at?: string | null;
 }
 
 /** Änderung einer Strecke; `tour` nur mit neuer Route. */
@@ -298,7 +259,7 @@ export interface SectionUpdate {
   title: string;
   start_on: string | null;
   surcharge_percent: number;
-  vehicles: { type: string; count: number }[];
+  vehicle_type: string;
   figures: SectionFigures;
   /** Von und Nach, nur ohne Route */
   pickup_place?: string | null;
@@ -374,10 +335,6 @@ export class JourneyService {
   /** Eine Fahrt mit Festpreis ändern. */
   updateRide(id: string, sectionId: string, body: RideBody) {
     return this.http.put<JourneyDetail & { ride?: { id: string; by_route: boolean } }>(`${this.base}/${id}/rides/${sectionId}`, body);
-  }
-
-  addSection(id: string, body: SectionBody) {
-    return this.http.post<JourneyDetail>(`${this.base}/${id}/sections`, body);
   }
 
   getSection(id: string, sectionId: string) {

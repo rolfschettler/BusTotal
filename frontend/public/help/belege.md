@@ -185,12 +185,12 @@ Eine geänderte Strecke muss noch in den Auftrag und zum Fahrer kommen können. 
 - **Es gibt eine Rechnung:** Stornieren Sie die Rechnung, einen Entwurf löschen Sie.
 - **Die Fahrt ist rückerfasst:** Nehmen Sie im Fahrtauftrag die Rückerfassung zurück.
 
-Danach sind die Tasten wieder da. Ausnahme: Eine Strecke mit **Preis von Hand** können Sie auch nach der Rechnung noch planen, solange die Fahrt nicht rückerfasst ist. Der Preis bleibt, der Fahrer bekommt die Strecke.
+Danach sind die Tasten wieder da.
 
 ### Das Angebot aus den Strecken
 
 - Oben auf der Reise ist unter **Nächster Schritt** immer eine Taste hervorgehoben, nach dem Auftrag zum Beispiel **Fahrtauftrag öffnen** oder **Zahlung erfassen**. Was dort zu tun ist, steht daneben.
-- **Angebot erstellen** (Karte „Nächster Schritt“ auf der Reise) legt einen Entwurf mit **allen Strecken** an: Für jeden Fahrzeugtyp entstehen Positionen aus Ihren [Preisen](/hilfe/einstellungen#preise), mit den **Preisen des Typs**, wo welche hinterlegt sind. Bei mehreren gleichen Bussen sind die Mengen entsprechend höher. Im Beleg stehen die Positionen **gruppiert** unter einer Überschrift mit Strecke und Fahrzeugen („Rückfahrt: Wien – München · 2 × Doppeldeckerbus“). Alle Positionen lassen sich danach ändern.
+- **Angebot erstellen** (Karte „Nächster Schritt“ auf der Reise) legt einen Entwurf mit **allen Strecken** an: Ein Festpreis ergibt eine Position. Nach Strecke entstehen für jeden Bus Positionen aus Ihren [Preisen](/hilfe/einstellungen#preise), mit den **Preisen seines Typs**, wo welche hinterlegt sind. Im Beleg stehen die Positionen **gruppiert** unter einer Überschrift mit Bus, Fahrt und Fahrzeugtyp. Alle Positionen lassen sich danach ändern.
 - In der Tabelle der Strecken zeigt die Spalte **Im Beleg**, wie jede Strecke zum geltenden Beleg steht (zum Entwurf, sonst zum Auftrag oder Angebot): **neu** (noch keine Positionen), **geändert** (Datum, Fahrzeuge, Zuschlag oder Strecke haben sich seit der Berechnung geändert) oder **aktuell**. **Preis von Hand** heißt: Der Preis im Beleg ist fest eingetragen und hängt nicht an der Strecke. **ohne Preis** heißt: Die Strecke ist nicht geplant und im Beleg steht kein Preis dazu. Planen Sie sie, dann wird der Preis gerechnet, oder tragen Sie ihn im Beleg ein. Ohne Kilometer rechnet {{app}} nie einen Preis.
 - **Angebot aktualisieren** rechnet nur die Positionen der **neuen und geänderten Strecken** neu. Positionen **unveränderter Strecken bleiben mit allen Ihren Änderungen** unberührt. Bei geänderten Strecken fragt {{app}} vorher nach, weil von Hand geänderte Preise oder Texte genau dieser Positionen verloren gehen. Ist das Angebot festgeschrieben, heißt die Taste **Angebot bearbeiten**. Hat der Kunde zugesagt, sind die Strecken fest, siehe [Wenn sich etwas ändert](#aendern).
 - Mit dem **Stift** [ändern Sie eine Strecke](#strecke-aendern). **Entfernen** (Papierkorb) nimmt die Strecke und ihre Positionen aus dem Entwurf. Ein festgeschriebenes Angebot nennt sie weiter, bis ein neues es ersetzt.
@@ -205,29 +205,24 @@ Klicken Sie auf der Reise bei der Strecke auf den **Stift** (oder auf **Datum ei
 
 - **Route:** Betriebshof, Von, Zwischenhalte und Nach ändern, dann **Strecke berechnen**. Mit **Vorlage laden** übernehmen Sie stattdessen eine Vorlage.
 - **Tag und Abfahrt** stehen bei der Route, mit **Hin und zurück** für beide Richtungen. Eine neue Uhrzeit braucht eine neue Berechnung.
-- **Angaben zur Strecke:** Bezeichnung, Zuschlag und Fahrzeuge (auch mehrere Typen). Dafür ist keine neue Berechnung nötig.
+- **Angaben zur Strecke:** Bezeichnung, Zuschlag und Fahrzeugtyp. Dafür ist keine neue Berechnung nötig. Der Typ gilt für diesen Bus in allen Fahrten der Reise.
 - **Werte für den Preis:** Kilometer mit Gästen, Leerkilometer, Fahrzeit und Tage können Sie **überschreiben**. Geänderte Felder sind markiert, darunter steht der berechnete Wert. **Berechnete Werte nehmen** stellt ihn wieder her. Berechnen Sie die Strecke später neu, fragt {{app}}, ob Ihre Werte bleiben sollen.
 - **Speichern** gilt für die Reise und führt dorthin zurück. **Abbrechen** verwirft die Änderungen. **Als Vorlage speichern** legt die Route zusätzlich im Tour-Archiv ab.
 
 Danach steht die Strecke als **geändert**, bis Sie **Angebot aktualisieren** klicken. Ein festgeschriebenes Angebot behält seinen Stand, bis ein neues es ersetzt. Nach der Zusage lässt sich die Strecke nicht mehr ändern, siehe [Wenn sich etwas ändert](#aendern).
 
-Bei Strecken, die Sie **vor dieser Funktion** angelegt haben, ist keine Karte gespeichert. Datum, Fahrzeuge und Werte ändern Sie ohne Berechnung. Wollen Sie die Route ändern, prüfen Sie Orte und Betriebshof und berechnen neu.
-
 Eine **Strecke ohne Route** (von Hand eingetragen) öffnet sich in derselben Maske, mit **Von** und **Nach**, wenn Sie beides eingetragen haben. Eine Route können Sie dort ergänzen, müssen es aber nicht.
 
-### Strecke nach dem Angebot planen {#abgleich}
+### Hinweise der Reise zur Strecke {#abgleich}
 
-Der Kunde will sofort einen Preis? Dann schreiben Sie das Angebot von Hand und planen die Strecke später. Auf der Reise steht dafür **Strecke planen**. Das geht, bis der Auftrag festgeschrieben ist. Danach schlägt der Fahrtauftrag Zeiten und Kilometer aus der Strecke vor.
+Nach Strecke gibt es den Preis erst, wenn der Weg geplant ist. Will der Kunde sofort einen Preis, legen Sie die Fahrt mit **Festpreis** an.
 
-- **Preis und Reisetage bleiben**, wie sie im Beleg stehen. Die Strecke steht dann im [Fahrtauftrag](/hilfe/fahrten#fahrtauftrag), sobald der Auftrag festgeschrieben ist.
-- **Hin und zurück** ist vorgewählt. Unter **Nach** stehen dann **Hinfahrt** und **Rückfahrt** einzeln, mit Start, Ziel, **Tag** und **Abfahrt**. Stehen die Zeiten schon im Fahrtauftrag, sind sie eingetragen, sonst tragen Sie die Abfahrt der Rückfahrt ein. Bei mehreren Reisetagen ist sie Pflicht, bei einer Tagesfahrt fährt der Bus ohne Angabe gleich wieder zurück. Wie lange der Bus am Ziel steht, rechnet {{app}} selbst aus. Fahren die Gäste nur hin, nehmen Sie den Haken heraus.
-
-Passt danach etwas nicht zusammen, zeigt die Reise den **Abgleich**. Er ändert nichts von selbst:
+Passt etwas nicht zusammen, steht es auf der Reise. Von selbst ändert sich nichts:
 
 | Was | Was Sie tun |
 |---|---|
-| Rückfahrt nicht geplant | **Rückfahrt ergänzen**: Tag und Abfahrt sind schon eingetragen, soweit bekannt. Klicken Sie auf **Strecke berechnen**, prüfen Sie den Zeitplan und speichern Sie. **Von** und **Nach** bleiben, wie sie sind. Oder **Nur Hinfahrt**, wenn es so gewollt ist |
-| Zeit zu knapp | **Fahrtauftrag öffnen** und dort die Zeiten anpassen. Dort steht am Feld, wann es frühestens geht. |
+| Strecke noch nicht geplant | **Strecke planen**, sonst fehlt dem Angebot der Preis und dem Fahrer der Weg |
+| Zeit zu knapp | **Fahrtauftrag öffnen** und dort die Zeiten anpassen. Am Feld steht, wann es frühestens geht. |
 
 Haben Sie **mehr Zeit** eingetragen als nötig, meldet die Reise nichts. Die berechnete Zeit steht im Fahrtauftrag unter dem Feld.
 
@@ -269,7 +264,7 @@ Der Kunde will einen Bus mehr, einen anderen Tag oder ein anderes Ziel? Was Sie 
 
 ## Fahrtbeschreibung {#fahrtbeschreibung}
 
-Beim **Festschreiben** hält {{app}} die Fahrtbeschreibung der Strecken im Beleg fest: je Strecke die **Halte** (mit Aufenthalt), die **Kilometer** mit Fahrgästen und als Leerfahrt, die **Lenkzeit**, die **Tage**, die einzelnen **Teilstrecken** und die **Fahrzeuge** (Typ und Anzahl). Bei einer Strecke mit eigenen Angaben (etwa einer [Fahrt vor Ort](#fahrt-vor-ort)) stehen dort Kilometer, Fahrzeit und Tage. Sie steht im Beleg unter den Positionen und im PDF nach der Summe.
+Beim **Festschreiben** hält {{app}} die Fahrtbeschreibung der Strecken im Beleg fest: je Strecke die **Halte** (mit Aufenthalt), die **Kilometer** mit Fahrgästen und als Leerfahrt, die **Lenkzeit**, die **Tage**, die einzelnen **Teilstrecken** und die **Fahrzeuge** (Typ und Anzahl). Bei einer Strecke ohne Route (etwa einem [Ausflug vor Ort](#fahrt-vor-ort)) stehen dort Kilometer, Fahrzeit und Tage. Sie steht im Beleg unter den Positionen und im PDF nach der Summe.
 
 - **Unveränderlich:** Der Stand gilt, wie er beim Festschreiben war. Ändern Sie später die Tour im Tour-Archiv, ändert sich der Beleg nicht, und das PDF zeigt weiter, was Sie dem Kunden angeboten haben.
 - **Folgebelege:** Die Auftragsbestätigung und die Rechnung übernehmen den Stand des Angebots. Nur eine Strecke, die erst im Folgebeleg dazukommt, wird zu diesem Zeitpunkt aus dem Archiv gelesen.
@@ -375,7 +370,7 @@ Bei einer Fahrt wählen Sie das **ganz am Anfang** unter [Neue Fahrt](/hilfe/fah
 
 **Beispiel:** Angeboten sind 400 km zu 1,50 €, gefahren wurden 430 km. Bei „Nach gefahrenen Kilometern“ stehen in der Rechnung 430 × 1,50 €. Tagespauschale, Fahrerzeit und Zuschläge bleiben wie im Auftrag. Gilt für die Fahrt ein Mindestpreis, wird der Ausgleich dazu neu berechnet.
 
-Nur in Belegen **ohne** solche Fahrt, zum Beispiel bei einer **Rechnung ohne Fahrt**, wählen Sie im Feld **Preis** selbst. „Nach gefahrenen Kilometern“ braucht dort eine Position mit der Einheit **km**. Fehlt sie (zum Beispiel bei einer Pauschale), steht unter dem Feld **Wirkt nicht**. Klicken Sie dann auf **Auf Festpreis umstellen** oder tragen Sie eine Position mit Kilometern und Kilometerpreis ein.
+In einer Reise kann beides vorkommen: Jede Fahrt behält ihre Abrechnung. Eine **Rechnung ohne Fahrt** rechnet immer genau das ab, was Sie eintragen.
 
 Zusatzleistungen und Kosten von unterwegs kommen in **beiden** Fällen dazu.
 
@@ -393,7 +388,7 @@ Alles, was Sie in der [Rückerfassung](/hilfe/fahrten#rueckerfassung) für den K
 
 - Diese Positionen können Sie im Entwurf ändern oder löschen. Haben Sie eine Leistung gelöscht, fragt {{app}} beim Festschreiben einmal nach, ob sie wirklich nicht berechnet werden soll.
 - **Rechnung schon vor der Fahrt angelegt:** Erfassen geht erst ab dem ersten Fahrttag. Soll der Kunde die Rechnung vorher bekommen, siehe [Fahrt noch nicht erfasst](#fahrt-fehlt).
-- Bei einer Fahrt **nach Strecke** rechnet jeder Bus für sich, seine Positionen stehen unter „Bus 1“, „Bus 2“. Bei einer Reise zählen die Kilometer je Strecke und Fahrzeugtyp zusammen. Leerfahrten zählen mit dem Prozentsatz aus den Preisen.
+- Bei einer Fahrt **nach Strecke** rechnet jeder Bus für sich, seine Positionen stehen unter „Bus 1“, „Bus 2“. Leerfahrten zählen mit dem Prozentsatz aus den Preisen.
 - Ist etwas unklar, steht oben im Entwurf ein gelber Hinweis **Bitte prüfen**.
 - Bar Bezahltes wird beim Festschreiben als Zahlung gebucht. Die Quittung für unterwegs erstellt die Software noch nicht.
 - **Fahrten ins Ausland:** siehe [Auslandsanteil](#auslandsanteil).

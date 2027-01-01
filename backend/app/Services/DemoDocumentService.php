@@ -99,6 +99,8 @@ class DemoDocumentService
             'subject' => ['Busfahrt Ulm – Salzburg', 'Klassenfahrt Berlin', 'Vereinsausflug Bodensee', 'Tagesfahrt Europa-Park', 'Busfahrt Hamburg – Sylt'][$n % 5],
             'pickup_place' => 'Busbahnhof',
             'destination' => ['Salzburg', 'Berlin', 'Bodensee', 'Europa-Park, Rust', 'Sylt'][$n % 5],
+            'vehicle_type' => 'reisebus',
+            'buses' => 1,
             'service_date_from' => $day = $start->copy()->addDays(in_array($kind, ['angebot_entwurf', 'angebot', 'bestaetigt'], true) ? 40 : 4)->toDateString(),
             'service_date_to' => $day,
             'document_date' => $start->toDateString(),

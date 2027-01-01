@@ -123,7 +123,7 @@ class WorkList
                 // Auch weit im Voraus: Der Kunde wartet auf das Angebot. Eine Belegkette nur aus Storniertem ist abgeschlossen.
                 $plans = $role !== Role::Buchhaltung;
                 $p['places'] === []
-                    ? $add($journey === null ? null : $journey + ($plans ? ['step' => 'strecke'] : []), 'Reise angelegt, noch keine Strecke geplant', $plans ? 'Strecke hinzufügen' : 'Reise öffnen', $today, 'warn')
+                    ? $add($journey === null ? null : $journey + ($plans ? ['step' => 'fahrt'] : []), 'Reise angelegt, noch keine Fahrt eingetragen', $plans ? 'Fahrt hinzufügen' : 'Reise öffnen', $today, 'warn')
                     : $add($journey, 'Reise geplant, noch kein Angebot', $plans ? 'Angebot erstellen' : 'Reise öffnen', $today, 'warn');
 
                 continue;

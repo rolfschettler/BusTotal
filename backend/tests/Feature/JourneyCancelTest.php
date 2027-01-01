@@ -155,8 +155,9 @@ class JourneyCancelTest extends TestCase
         $section = Journey::findOrFail($journeyId)->sections()->first();
         $this->cancelJourney($journeyId)->assertOk()->assertJsonPath('quote.action', null);
 
-        $this->as(Role::Disponent)->postJson("/api/journeys/$journeyId/sections", [
-            'kind' => 'rueckfahrt', 'own' => ['title' => 'Zurück', 'loaded_km' => 50, 'drive_minutes' => 60, 'days' => 1], 'vehicles' => [['type' => 'reisebus', 'count' => 1]],
+        $this->as(Role::Disponent)->postJson("/api/journeys/$journeyId/rides", [
+            'way' => 'rueck', 'pickup_place' => 'Wien', 'destination' => 'München', 'date_from' => '2027-05-12', 'date_to' => '2027-05-12', 'abroad' => false,
+            'bus_numbers' => [], 'new_buses' => 1, 'vehicle_type' => 'reisebus', 'pricing' => 'fest', 'price' => 500,
         ])->assertUnprocessable()->assertJsonValidationErrors(['journey']);
         $this->as(Role::Disponent)->putJson("/api/journeys/$journeyId/sections/{$section->id}", ['title' => 'Neu'])->assertUnprocessable()->assertJsonValidationErrors(['journey']);
         $this->as(Role::Disponent)->deleteJson("/api/journeys/$journeyId/sections/{$section->id}")->assertUnprocessable()->assertJsonValidationErrors(['journey']);

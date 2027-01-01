@@ -19,7 +19,6 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Tests\Concerns\CreatesInvoiceDrafts;
-use Tests\Concerns\StartsJourneys;
 use Tests\TestCase;
 
 /** Reisevorhaben: entsteht automatisch mit dem ersten Angebot aus der Tour und bleibt über die ganze Belegkette dieselbe. */
@@ -27,7 +26,6 @@ class JourneyTest extends TestCase
 {
     use CreatesInvoiceDrafts;
     use RefreshDatabase;
-    use StartsJourneys;
 
     protected function setUp(): void
     {
@@ -160,7 +158,8 @@ class JourneyTest extends TestCase
         $data = ['customer_id' => $customer->id, 'subject' => 'Ausflug Prag', 'service_date_from' => '2027-05-10', 'service_date_to' => '2027-05-11', 'lines' => $this->lines()];
         $offer = $this->as(Role::Admin)->postJson('/api/documents', ['type' => 'angebot', 'pickup_place' => 'Schulhof', 'destination' => 'Pragg'] + $data)
             ->assertCreated()->assertJsonPath('by_hand.destination', 'Pragg')->json();
-        $this->putJson("/api/documents/{$offer['id']}", ['destination' => 'Prag'] + $data)->assertOk()->assertJsonPath('by_hand', ['pickup_place' => 'Schulhof', 'destination' => 'Prag']);
+        $this->putJson("/api/documents/{$offer['id']}", ['destination' => 'Prag'] + $data)->assertOk()->assertJsonPath('by_hand', ['pickup_place' => 'Schulhof', 'destination' => 'Prag',
+            'one_way' => false, 'abroad' => false, 'vehicle_type' => null, 'vehicle_type_label' => null, 'buses' => 1]);
 
         // Ohne Rückkehr oder mit einer Rückkehr vor der Abreise geht es nicht
         $this->putJson("/api/documents/{$offer['id']}", ['service_date_to' => null] + $data)->assertUnprocessable()->assertJsonValidationErrors(['service_date_to']);
@@ -191,7 +190,8 @@ class JourneyTest extends TestCase
 
     public function test_folgebelege_und_storno_bleiben_in_derselben_reise(): void
     {
-        $quote = $this->asJourney($this->quote(['customer_id' => $this->customer()->id]));
+        $quote = $this->as(Role::Disponent)->postJson('/api/documents', ['type' => 'angebot', 'customer_id' => $this->customer()->id, 'pickup_place' => 'München', 'destination' => 'Wien', 'service_date_from' => '2027-05-10', 'service_date_to' => '2027-05-10',
+            'lines' => [['title' => 'Busfahrt', 'quantity' => 1, 'unit' => 'Fahrt', 'unit_price' => '200', 'tax_rate' => 19]]])->assertCreated()->json();
         $journeyId = $quote['journey_id'];
         $this->as(Role::Buchhaltung)->postJson("/api/documents/{$quote['id']}/finalize")->assertOk();
 

@@ -271,6 +271,11 @@ class CollectionTripTest extends TestCase
         $this->assertSame(3, Document::find($id)->lines()->where('source_ref', 'like', 'km:%')->count());
         $total = $this->getJson("/api/documents/$id")->json('net_total');
         $this->deleteJson("/api/documents/$id")->assertSuccessful();
+        // Die Bezeichnung nennt die Art schon, sie steht nicht doppelt auf dem Beleg
+        $html = app(DocumentPdf::class)->html(Document::findOrFail($confirmation));
+        $this->assertStringContainsString('Bus 1, Rückfahrt nach Ulm', $html);
+        $this->assertStringNotContainsString('Rückfahrt: Rückfahrt', $html);
+        $this->assertStringNotContainsString('Ausflug vor Ort: Ausflug', $html);
         $this->settle($confirmation, $total);
     }
 

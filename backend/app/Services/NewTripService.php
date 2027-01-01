@@ -42,7 +42,7 @@ class NewTripService
             ], [[
                 'title' => $title, 'description' => DocumentService::busText($buses), 'quantity' => '1', 'unit' => 'pauschal',
                 'trip_kind' => $kind->value, 'unit_price' => (string) ($data['price'] ?? 0), 'tax_rate' => PricingSetting::current()->taxRateFor($kind), 'tax_note' => null,
-            ]], trip: ['pricing' => 'fest', 'one_way' => $data['one_way'], 'abroad' => $data['abroad'], 'vehicle_type' => $data['vehicle_type'], 'buses' => $buses]);
+            ]], trip: ['one_way' => $data['one_way'], 'abroad' => $data['abroad'], 'vehicle_type' => $data['vehicle_type'], 'buses' => $buses]);
 
             return $data['confirmed'] ? $this->documents->finalize($document) : $document;
         });

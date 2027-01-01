@@ -5,7 +5,7 @@ import { HelpLinkComponent } from '../../help/help-link.component';
 import { formatDuration, formatKm } from '../route-planning/route-planning-view';
 import { daySpan } from './day-rate-suggestion';
 import { deductionNote, formatAmount, formatCents, summarize } from './document-calc';
-import { lineGroupTitle } from './line-group';
+import { lineGroupTitle, sectionHeading } from './line-group';
 
 /** „So., 15.11.2026“ */
 export function weekdayDate(iso: string): string {
@@ -32,6 +32,7 @@ export class DocumentSheetComponent {
   readonly formatCents = formatCents;
   readonly amount = formatAmount;
   readonly duration = formatDuration;
+  readonly sectionHeading = sectionHeading;
   readonly weekday = weekdayDate;
   km = (kilometers: number) => formatKm(kilometers * 1000);
   /** Betrag mit umgekehrtem Vorzeichen: Ein Abzug steht als „−357,00 €“, bei einem Storno als positiver Betrag. */

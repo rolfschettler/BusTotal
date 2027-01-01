@@ -9,6 +9,7 @@ use App\Models\User;
 use Database\Seeders\SettingsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 /** Belegliste: Rücksprung aus einem Beleg landet auf der Seite, auf der er steht (locate). */
@@ -31,7 +32,7 @@ class DocumentListLocateTest extends TestCase
     private function angebot(Customer $c): string
     {
         return $this->postJson('/api/documents', [
-            'type' => 'angebot', 'customer_id' => $c->id, 'service_date_from' => '2027-05-10', 'service_date_to' => '2027-05-10',
+            'type' => 'angebot', 'customer_id' => $c->id, 'pickup_place' => 'Schulhof', 'destination' => 'Ulm', 'service_date_from' => '2027-05-10', 'service_date_to' => '2027-05-10',
             'lines' => [['title' => 'Busfahrt', 'quantity' => 1, 'unit' => 'Fahrt', 'unit_price' => '1000', 'tax_rate' => 19]],
         ])->assertCreated()->json('id');
     }
@@ -53,7 +54,7 @@ class DocumentListLocateTest extends TestCase
         $this->assertContains($first, collect($res->json('data'))->pluck('id')->all());
 
         // Unbekannter Beleg: die angefragte Seite bleibt
-        $this->getJson('/api/documents?page=2&locate='.(string) \Illuminate\Support\Str::uuid())->assertOk()->assertJsonPath('current_page', 2);
+        $this->getJson('/api/documents?page=2&locate='.(string) Str::uuid())->assertOk()->assertJsonPath('current_page', 2);
         $this->getJson('/api/documents?locate=kein-uuid')->assertStatus(422);
     }
 }

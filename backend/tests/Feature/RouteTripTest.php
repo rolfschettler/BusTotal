@@ -159,6 +159,7 @@ class RouteTripTest extends TestCase
     public function test_zwei_busse_kopierte_und_danach_geaenderte_strecke(): void
     {
         $journey = $this->start(['buses' => 2]);
+        $this->getJson('/api/journeys')->assertJsonPath('data.0.sections_count', 2)->assertJsonPath('data.0.rides_count', 1);
         $this->copy($journey, 1, [2])->assertUnprocessable();
         $this->plan($journey, 1)->assertOk();
         // Bus 2 fehlt noch
@@ -222,13 +223,10 @@ class RouteTripTest extends TestCase
         $this->postJson("/api/documents/$invoice/finalize")->assertOk()->assertJsonPath('net_total', '720.00');
     }
 
-    public function test_die_abrechnungsart_laesst_sich_nicht_umstellen_und_es_gibt_keine_zweite_strecke(): void
+    public function test_die_abrechnungsart_laesst_sich_nicht_umstellen_und_die_letzte_strecke_nicht_entfernen(): void
     {
         $journey = $this->start();
         $this->plan($journey, 1)->assertOk();
-        $this->postJson("/api/journeys/$journey/sections", [
-            'kind' => 'vor_ort', 'own' => ['title' => 'Ausflug', 'loaded_km' => 50, 'drive_minutes' => 60, 'days' => 1], 'vehicles' => [['type' => 'reisebus', 'count' => 1]],
-        ])->assertUnprocessable();
         $this->deleteJson("/api/journeys/$journey/sections/{$this->section($journey, 1)->id}")->assertUnprocessable();
 
         $this->postJson("/api/journeys/$journey/quote")->assertSuccessful();

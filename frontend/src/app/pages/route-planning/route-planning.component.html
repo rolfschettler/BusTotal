@@ -61,22 +61,11 @@
 @if (section(); as se) {
   <div class="alert alert-info py-2" role="note">
     <i class="bi bi-signpost-split me-1" aria-hidden="true"></i>
-    @if (se.data.by_route; as bus) { Sie planen die Strecke für <strong>Bus {{ bus.bus_no }}</strong>: {{ se.data.title }}{{ se.data.title === se.data.journey.title ? '' : ', Reise ' + se.data.journey.title }}. }
-    @else if (se.isNew) { Neue Strecke für die Reise <strong>{{ se.data.journey.title }}</strong>. }
-    @else { Sie ändern die Strecke <strong>{{ se.data.kind_label }}</strong> der Reise <strong>{{ se.data.journey.title }}</strong>. }
+    Sie planen die Strecke für <strong>Bus {{ se.data.by_route.bus_no }}</strong>: {{ se.data.title }}{{ se.data.title === se.data.journey.title ? '' : ', Reise ' + se.data.journey.title }}.
     <strong>Speichern</strong> führt zurück zur Reise.
     <app-help-link topic="belege" anchor="strecke-aendern" label="Strecken der Reise" />
-    @if (returnAdded() && roundTrip()) {
-      <div class="mt-1">
-        @if (calculating()) { Die Strecke wird berechnet. }
-        @else if (stale() || !result()) { <strong>Die Rückfahrt {{ textOf(end()) }} → {{ textOf(start()) }} ist eingetragen.</strong> Prüfen Sie Tag und Abfahrt und klicken Sie auf „Strecke berechnen“. }
-        @else { <strong>Hin- und Rückfahrt sind berechnet.</strong> Stimmt alles, klicken Sie auf „Speichern“. }
-      </div>
-    }
-    @if (se.data.order?.locked && se.data.order?.by_hand) { <div class="small mt-1">Die Fahrt ist schon rückerfasst. Der Fahrtauftrag behält seinen Stand.</div> }
-    @else if (se.data.order?.by_hand) { <div class="small mt-1">Der Preis ist von Hand eingetragen und bleibt, wie er ist. Beim Speichern kommt die Strecke in den Fahrtauftrag; eingetragene Uhrzeiten bleiben.</div> }
-    @else if (se.data.frozen_by) { <div class="small mt-1">Der festgeschriebene Beleg {{ se.data.frozen_by }} behält seinen Stand, bis Sie auf der Reise eine neue Fassung erstellen.</div> }
-    @if (se.data.tour && !se.data.plan) { <div class="small mt-1">Zu dieser älteren Strecke ist keine Karte gespeichert. Datum, Fahrzeuge und Werte ändern Sie ohne Berechnung. Für eine neue Route prüfen Sie Orte und Betriebshof und berechnen neu.</div> }
+    @if (se.data.frozen_by) { <div class="small mt-1">Der festgeschriebene Beleg {{ se.data.frozen_by }} behält seinen Stand, bis Sie auf der Reise eine neue Fassung erstellen.</div> }
+    @if (se.data.tour && !se.data.plan) { <div class="small mt-1">Zu dieser älteren Strecke ist keine Karte gespeichert. Datum, Fahrzeugtyp und Werte ändern Sie ohne Berechnung. Für eine neue Route prüfen Sie Orte und Betriebshof und berechnen neu.</div> }
   </div>
 }
 
@@ -142,17 +131,6 @@
   <section class="plan-block">
     <h2 class="section-title">Route</h2>
 
-    @if (section(); as se) {
-      @if (se.isNew) {
-        <div class="mb-3">
-          <label class="form-label" for="sectionKind">Art der Strecke</label>
-          <select id="sectionKind" class="form-select" [ngModel]="se.kind()" (ngModelChange)="setSectionKind($event)">
-            @for (k of sectionKinds; track k.value) { <option [value]="k.value">{{ k.label }}</option> }
-          </select>
-        </div>
-      }
-    }
-
     <!-- Wo die Fahrt beginnt, steht sichtbar über „Von“: Ein vorgewählter Betriebshof darf nie unbemerkt mitrechnen. -->
     <div class="mb-3">
       <div class="d-flex flex-wrap align-items-center gap-2">
@@ -162,7 +140,7 @@
       @if (depotsError(); as de) { <div class="form-text text-danger">{{ de }}</div> }
       @if (depotExpanded()) {
       <label class="form-label mt-2" for="depotChoice">Betriebshof</label>
-      <select id="depotChoice" class="form-select" [ngModel]="depotChoice()" (ngModelChange)="depotTouched = true; chooseDepot($event)">
+      <select id="depotChoice" class="form-select" [ngModel]="depotChoice()" (ngModelChange)="chooseDepot($event)">
         <option value="">Kein Betriebshof</option>
         @for (d of depots(); track d.id) {
           <option [value]="d.id">{{ d.name }}{{ d.is_default ? ' (Standard)' : '' }}</option>
@@ -182,11 +160,11 @@
       }
       @if (depotChoice() !== '') {
         <div class="form-check mt-2">
-          <input id="fromDepot" type="checkbox" class="form-check-input" [ngModel]="fromDepot()" (ngModelChange)="depotLegsTouched = true; fromDepot.set($event); changed()" />
+          <input id="fromDepot" type="checkbox" class="form-check-input" [ngModel]="fromDepot()" (ngModelChange)="fromDepot.set($event); changed()" />
           <label class="form-check-label" for="fromDepot">Leerfahrt zum Abholort</label>
         </div>
         <div class="form-check">
-          <input id="returnToDepot" type="checkbox" class="form-check-input" [disabled]="roundTrip()" [ngModel]="returnsToDepot()" (ngModelChange)="depotLegsTouched = true; returnToDepot.set($event); changed()" />
+          <input id="returnToDepot" type="checkbox" class="form-check-input" [disabled]="roundTrip()" [ngModel]="returnsToDepot()" (ngModelChange)="returnToDepot.set($event); changed()" />
           <label class="form-check-label" for="returnToDepot">Leerfahrt nach Hause</label>
           @if (roundTrip()) {
             <div class="form-text">Bei „Hin und zurück“ fährt der Bus danach immer nach Hause.</div>
@@ -248,11 +226,7 @@
         <div class="row g-3">
           <div class="col-6">
             <label class="form-label" for="secDate">{{ roundTrip() ? 'Tag' : 'Datum der Fahrt' }}</label>
-            @if (se.data.order?.date_fixed) {
-              <input id="secDate" type="date" class="form-control" [value]="se.date()" disabled />
-            } @else {
-              <input id="secDate" type="date" class="form-control" [value]="se.date()" (input)="se.date.set($any($event.target).value); roundTrip() && changed()" />
-            }
+            <input id="secDate" type="date" class="form-control" [value]="se.date()" (input)="se.date.set($any($event.target).value); roundTrip() && changed()" />
           </div>
           <div class="col-6">
             <label class="form-label" for="secTime">{{ depotChoice() !== '' && fromDepot() ? 'Abfahrt am Betriebshof' : 'Abfahrt' }}</label>
@@ -262,11 +236,7 @@
         @if (roundTrip() && directions()[0]; as d) {
           @if (d.depart && d.arrive) { <div class="form-text">Mit den Gästen ab {{ d.depart | date: 'HH:mm' }} Uhr, Ankunft etwa {{ d.arrive | date: 'EEE, dd.MM., HH:mm' }} Uhr.</div> }
         }
-        @if (se.data.order?.date_fixed) {
-          <div class="form-text">Der Reisetag steht in {{ se.data.order!.number }}. Sie ändern ihn mit „Angebot bearbeiten“ auf der Reise.</div>
-        } @else {
-          <div class="form-text">Der Tag bestimmt die Zuschläge für Wochenende und Feiertage.</div>
-        }
+        <div class="form-text">Der Tag bestimmt die Zuschläge für Wochenende und Feiertage.</div>
       </div>
     }
 
@@ -274,10 +244,8 @@
       <div class="form-check">
         <input id="roundTrip" type="checkbox" class="form-check-input" [ngModel]="roundTrip()" (ngModelChange)="setRoundTrip($event); changed()" />
         <label class="form-check-label" for="roundTrip">Hin und zurück (mit Rückfahrt zum Start)</label>
-        @if (orderHints(); as o) {
-          @if (o.return_expected) {
-            <div class="form-text mt-0">{{ o.type ? 'Die Reise geht laut ' + (o.type === 'angebot' ? 'Angebot' : 'Auftrag') : 'Eingetragen ist die Fahrt' }} {{ o.date_to && o.date_to !== o.date_from ? 'vom' : 'am' }} {{ o.date_from | date: 'dd.MM.yyyy' }}@if (o.date_to && o.date_to !== o.date_from) {<ng-container> bis {{ o.date_to | date: 'dd.MM.yyyy' }}</ng-container>}. Fahren die Gäste nur hin, nehmen Sie den Haken heraus.</div>
-          }
+        @if (agreedReturn(); as o) {
+          <div class="form-text mt-0">Eingetragen ist die Fahrt {{ o.to !== o.from ? 'vom' : 'am' }} {{ o.from | date: 'dd.MM.yyyy' }}@if (o.to !== o.from) {<ng-container> bis {{ o.to | date: 'dd.MM.yyyy' }}</ng-container>}. Fahren die Gäste nur hin, nehmen Sie den Haken heraus.</div>
         }
       </div>
       @if (roundTrip()) {

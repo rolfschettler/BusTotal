@@ -11,7 +11,7 @@ import { AuthService } from '../../core/auth.service';
 import { ConfirmService } from '../../core/confirm.service';
 import { ListMemory } from '../../core/list-memory.service';
 import { CustomerService } from '../../core/customer.service';
-import { BusDocument, DocumentInput, DocumentService, DocumentTypeInfo, DocumentTypeValue, OpenOrder, PriceMode, TripSuggestion, TripKindValue, documentState } from '../../core/document.service';
+import { BusDocument, DocumentInput, DocumentService, DocumentTypeInfo, DocumentTypeValue, OpenOrder, TripSuggestion, TripKindValue, documentState } from '../../core/document.service';
 import { useFormPage } from '../../core/form-page';
 import { InvoiceFolderService } from '../../core/invoice-folder.service';
 import { fieldErrors, httpErrorText } from '../../core/http-error';
@@ -120,7 +120,6 @@ export class DocumentFormComponent implements OnInit {
     customer_id: ['' as string, Validators.required],
     subject: [''],
     document_date: [''],
-    price_mode: ['fest' as PriceMode],
     // Pflicht je nach Belegart (wie auf dem Server, DocumentType::requiresServiceDate)
     service_date_from: ['', (c: AbstractControl) => (needsServiceDate(c.parent?.get('type')?.value) && !c.value ? { required: true } : null)],
     service_date_to: ['', (c: AbstractControl) => {
@@ -581,7 +580,6 @@ export class DocumentFormComponent implements OnInit {
         vehicle_type: d.by_hand?.vehicle_type ?? '',
         buses: d.by_hand?.buses ?? 1,
         payment_term_days: d.payment_term_days,
-        price_mode: d.price_mode ?? 'fest',
         intro_text: d.intro_text ?? '',
         footer_text: d.footer_text ?? '',
         notes: d.notes ?? '',
@@ -726,23 +724,6 @@ export class DocumentFormComponent implements OnInit {
     return suggestDayRate(v.lines as DayRateLine[], v.service_date_from, v.service_date_to);
   }
 
-  // ---------- Hinweis am Feld „Preis“ ----------
-
-  /**
-   * „Nach gefahrenen Kilometern“ ohne Kilometerposition: Es gibt keine Menge, die sich ersetzen ließe, und keinen Kilometerpreis für den
-   * Kunden. Nach dem Aufteilen in Inland und Ausland fehlt die Position zu Recht (TripBillingService::split).
-   */
-  kmWithoutLine(): boolean {
-    if (this.readonly() || this.form.controls.price_mode.value !== 'km') return false;
-    const lines = this.lines.getRawValue() as { unit: string | null; source_ref: string | null }[];
-    return !lines.some((l) => l.unit?.trim() === 'km' || l.source_ref?.startsWith('abroad:'));
-  }
-
-  useFixedPrice() {
-    this.form.controls.price_mode.setValue('fest');
-    this.form.markAsDirty();
-  }
-
   dateRequired(): boolean {
     return needsServiceDate(this.doc()?.type ?? this.typeValue());
   }
@@ -786,7 +767,6 @@ export class DocumentFormComponent implements OnInit {
       service_date_to: empty(v.service_date_to),
       ...(this.byHand() ? { pickup_place: empty(v.pickup_place.trim()), destination: empty(v.destination.trim()) } : {}),
       ...(this.fixedTrip() ? { one_way: v.one_way, abroad: v.abroad, vehicle_type: v.vehicle_type, buses: Number(v.buses) } : {}),
-      price_mode: v.price_mode,
       payment_term_days: v.payment_term_days === null || (v.payment_term_days as unknown) === '' ? null : Number(v.payment_term_days),
       lines: (v.lines as Record<string, string | number | null>[]).map((l) => ({
         title: String(l['title']),

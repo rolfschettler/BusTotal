@@ -48,17 +48,6 @@ class JourneyPlanner
         return $this->latest($journey, DocumentStatus::Entwurf);
     }
 
-    /**
-     * Steht die Strecke mit einem Preis von Hand im geltenden Beleg? Dann sind ihre Positionen nicht aus der Strecke gerechnet: Eine später
-     * geplante Route ändert weder Preis noch Reisetage.
-     */
-    public function pricedByHand(JourneySection $section): bool
-    {
-        $journey = Journey::findOrFail($section->journey_id);
-
-        return (array_column($this->states($journey, $this->current($journey)), 'state', 'id')[$section->id] ?? null) === 'von_hand';
-    }
-
     /** Der Beleg, dessen Stand gerade gilt: ein Entwurf vor dem festgeschriebenen. */
     public function current(Journey $journey): ?Document
     {
@@ -137,17 +126,6 @@ class JourneyPlanner
         return null;
     }
 
-    /** Zu einer Fahrt nach Strecke kommt keine zweite: Jeder Bus hat genau eine. */
-    public function assertNoSingleTrip(Journey $journey): void
-    {
-        if ($journey->isCollection()) {
-            $this->fail('Zu dieser Reise kommt nichts über die Streckenplanung dazu. Nehmen Sie auf der Reise „Fahrt hinzufügen“.');
-        }
-        if (JourneySection::where('journey_id', $journey->id)->where('pricing', 'strecke')->exists()) {
-            $this->fail('Das ist eine einzelne Fahrt, dazu gibt es keine weitere Strecke. Fährt noch ein Bus mit, kopieren Sie die Strecke. Eine zusätzliche Fahrt legen Sie als neue Fahrt an.');
-        }
-    }
-
     /** @throws ValidationException wenn sich die Strecken der Reise nicht mehr ändern lassen */
     public function assertEditable(Journey $journey): void
     {
@@ -163,7 +141,7 @@ class JourneyPlanner
             ? DocumentLine::where('document_id', $offer->id)->whereNotNull('journey_section_id')->pluck('journey_section_id')->unique()->flip()
             : collect();
 
-        return JourneySection::where('journey_id', $journey->id)->with('vehicles')->orderBy('position')->get()
+        return JourneySection::where('journey_id', $journey->id)->orderBy('position')->get()
             ->map(function (JourneySection $s) use ($withLines, $offer) {
                 if ($s->isIncluded()) {
                     // Hat keine eigene Position: Im Entwurf zählt er zur Hin- und Rückfahrt, ein festgeschriebener Beleg nennt ihn oder nicht
@@ -176,7 +154,7 @@ class JourneyPlanner
                     // Ohne Kilometer käme nur ein sinnloser Mindestpreis heraus: Solche Strecken werden nie gerechnet
                     ! $withLines->has($s->id) => $s->isUnpriced() ? 'ohne_preis' : 'neu',
                     $priced === null => 'von_hand',
-                    $priced !== $this->quotes->signature($s) => $s->isByHand() && ! $s->isCollected() ? 'von_hand' : ($s->isUnpriced() ? 'ohne_preis' : 'geaendert'),
+                    $priced !== $this->quotes->signature($s) => $s->isUnpriced() ? 'ohne_preis' : 'geaendert',
                     default => 'aktuell',
                 };
 
@@ -211,9 +189,9 @@ class JourneyPlanner
     /** @return array{id: string, created: bool, updated: list<string>} */
     private function create(Journey $journey, DocumentType $type): array
     {
-        $sections = JourneySection::where('journey_id', $journey->id)->with('vehicles')->orderBy('position')->get();
+        $sections = JourneySection::where('journey_id', $journey->id)->orderBy('position')->get();
         if ($sections->isEmpty()) {
-            $this->fail('Die Reise hat noch keine Strecke. Bitte zuerst eine Strecke hinzufügen.');
+            $this->fail('Die Reise hat noch keine Fahrt. Bitte zuerst eine Fahrt hinzufügen.');
         }
 
         $this->assertExcursionDays($sections);
@@ -239,7 +217,7 @@ class JourneyPlanner
     private function sync(Journey $journey, Document $draft): array
     {
         $states = collect($this->states($journey, $draft))->keyBy('id');
-        $todo = JourneySection::where('journey_id', $journey->id)->with('vehicles')->orderBy('position')->get()
+        $todo = JourneySection::where('journey_id', $journey->id)->orderBy('position')->get()
             ->filter(fn (JourneySection $s) => in_array($states[$s->id]['state'], self::OPEN, true))->values();
 
         $this->assertExcursionDays(JourneySection::where('journey_id', $journey->id)->get());
@@ -299,7 +277,7 @@ class JourneyPlanner
         $document = $document->fresh();
         $signatures = $document->section_signatures ?? [];
         foreach ($sections as $s) {
-            $signatures[$s->id] = $this->quotes->signature($s->fresh('vehicles'));
+            $signatures[$s->id] = $this->quotes->signature($s->fresh());
         }
         $document->forceFill(['section_signatures' => $signatures])->save();
     }
@@ -336,7 +314,7 @@ class JourneyPlanner
             }
             // Die Busse bleiben fortlaufend nummeriert
             foreach (JourneySection::where('journey_id', $journey->id)->where('pricing', 'strecke')->orderBy('bus_no')->get() as $i => $s) {
-                $s->update(['bus_no' => $i + 1]);
+                $s->update(['bus_no' => $i + 1, 'buses' => [$i + 1 => array_values($s->busTypes())[0] ?? null]]);
             }
             $this->journeys->refreshDates($journey);
         });

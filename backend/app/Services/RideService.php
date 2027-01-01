@@ -64,8 +64,7 @@ class RideService
             $first = null;
             foreach ($pricing === 'strecke' ? array_keys($buses) : [null] as $bus) {
                 $section = $journey->sections()->create($common + ['position' => ++$position, 'pricing' => $pricing] + ($bus === null
-                    ? ['buses' => $buses, 'price' => $home === null ? $data['price'] : null] : ['bus_no' => $bus]));
-                $this->saveVehicles($section, $bus === null ? $buses : [$bus => $buses[$bus]]);
+                    ? ['buses' => $buses, 'price' => $home === null ? $data['price'] : null] : ['bus_no' => $bus, 'buses' => [$bus => $buses[$bus]]]));
                 $first ??= $section;
             }
             $this->settle($journey);
@@ -96,7 +95,6 @@ class RideService
             }
             $this->assertSamePricing($journey, $data['way'], array_keys($buses), 'fest', $section->id);
             $section->update($common + ['kind' => $kind, 'one_way' => $oneWay, 'buses' => $buses, 'price' => $home === null ? $data['price'] : null]);
-            $this->saveVehicles($section, $buses);
             $this->settle($journey);
         });
     }
@@ -108,7 +106,8 @@ class RideService
         $numbers = $sections->flatMap(fn (JourneySection $s) => $s->busNumbers())->unique()->sort()->values();
         $new = $numbers->mapWithKeys(fn (int $old, int $i) => [$old => $i + 1]);
         foreach ($sections as $s) {
-            $s->isByRoute() ? $s->bus_no = $new[$s->bus_no] : $s->buses = collect($s->buses)->mapWithKeys(fn ($type, $no) => [$new[$no] => $type])->all();
+            $s->buses = collect($s->buses)->mapWithKeys(fn ($type, $no) => [$new[$no] => $type])->all();
+            $s->bus_no = $s->isByRoute() ? $new[$s->bus_no] : null;
             $s->save();
         }
 
@@ -176,7 +175,7 @@ class RideService
     /** Vorhandene Busse und zusätzliche mit der nächsten freien Nummer. @return array<int, ?string> Nummer => Fahrzeugtyp */
     private function chosenBuses(Journey $journey, array $data): array
     {
-        $known = collect($this->buses($journey->sections()->with('vehicles')->get()))->pluck('type', 'no');
+        $known = collect($this->buses($journey->sections()->get()))->pluck('type', 'no');
         $chosen = array_map(intval(...), $data['bus_numbers'] ?? []);
         if (array_diff($chosen, $known->keys()->all()) !== []) {
             $this->fail('Die Busse der Reise haben sich geändert. Bitte die Seite neu laden.', 'bus_numbers');
@@ -246,15 +245,6 @@ class RideService
             && $s->kind === SectionKind::VorOrt && $s->pricing !== $pricing && array_intersect($s->busNumbers(), $numbers) !== []);
         if ($trip !== null) {
             $this->fail("„{$trip->title}“ mit demselben Bus wird anders abgerechnet. Bitte entfernen Sie den Ausflug und legen ihn danach neu an.", 'billing');
-        }
-    }
-
-    /** @param  array<int, ?string>  $buses */
-    private function saveVehicles(JourneySection $section, array $buses): void
-    {
-        $section->vehicles()->delete();
-        foreach (collect($buses)->groupBy(fn ($type) => (string) $type) as $type => $same) {
-            $section->vehicles()->create(['vehicle_type' => $type ?: null, 'vehicle_count' => $same->count()]);
         }
     }
 

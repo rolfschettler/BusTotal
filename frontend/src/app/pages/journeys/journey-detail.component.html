@@ -38,9 +38,6 @@
         @if (canAddRide()) {
           <a class="btn btn-outline-secondary" [routerLink]="['/reisen', j.id, 'fahrt']"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Fahrt hinzufügen</a>
         }
-        @if (canAddSection()) {
-          <a class="btn btn-outline-secondary" routerLink="/streckenplanung" [queryParams]="{ journey: j.id }"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>{{ j.sections.length ? 'Weitere Strecke' : 'Strecke hinzufügen' }}</a>
-        }
       }
     </div>
   </div>
@@ -119,14 +116,7 @@
               <td>
                 @if (canChange()) {
                   <div class="d-flex flex-wrap gap-2">
-                  @if (c.kind === 'rueckfahrt_fehlt') {
-                    @if (canEditSection()) {
-                      <a class="btn btn-sm btn-outline-secondary" routerLink="/streckenplanung" [queryParams]="{ journey: j.id, section: c.section_id, return: 1 }">Rückfahrt ergänzen</a>
-                    }
-                    <button type="button" class="btn btn-sm btn-outline-secondary" [disabled]="busy()" (click)="confirmOneWay(c.section_id)">Nur Hinfahrt</button>
-                  } @else {
-                    <a class="btn btn-sm btn-outline-secondary" [routerLink]="['/fahrtauftraege', c.order_id]">Fahrtauftrag öffnen</a>
-                  }
+                  <a class="btn btn-sm btn-outline-secondary" [routerLink]="['/fahrtauftraege', c.order_id]">Fahrtauftrag öffnen</a>
                   </div>
                 }
               </td>
@@ -236,7 +226,7 @@
               <td>
                 {{ s.title }}
                 @if (s.start_on) { <div class="small text-body-secondary">{{ s.start_on | date: 'dd.MM.yyyy' }}</div> }
-                @else if (canEditSection()) {
+                @else if (canEditSection() && s.by_route) {
                   <a class="d-block small" routerLink="/streckenplanung" [queryParams]="{ journey: j.id, section: s.id, focus: 'date' }">Datum eintragen</a>
                 } @else { <div class="small text-body-secondary">Kein Datum</div> }
                 @if (!s.trip && (s.pickup_place || s.destination)) {
@@ -261,7 +251,7 @@
               </td>
               @if (canChange()) {
                 <td class="text-end text-nowrap">
-                  @if (canEditSection()) {
+                  @if (canEditSection() && s.by_route) {
                     <a class="btn-action edit" [title]="s.trip || s.own ? 'Strecke ändern' : 'Strecke planen'" [attr.aria-label]="(s.by_route ? 'Bus ' + s.bus_no + ', ' : '') + s.title + ' ändern'"
                        routerLink="/streckenplanung" [queryParams]="{ journey: j.id, section: s.id }"><i class="bi bi-pencil"></i></a>
                   }
@@ -288,9 +278,9 @@
       } @else if (byRoute()) {
         Jeder Bus hat seine eigene Strecke und bekommt seinen eigenen Fahrtauftrag. Der Preis ist vorläufig: Berechnet werden die gefahrenen Kilometer.
       } @else {
-        Strecken planen Sie hier, nicht im Beleg. Angebot und Auftrag entstehen aus den Strecken; ändern Sie eine, wird nur sie neu gerechnet.
+        Für die Fahrt gilt ein Festpreis. Orte, Tage und Busse ändern Sie im Beleg.
       }
-      @if (!locked()) { Wiederverwendbare Vorlagen stehen im <a routerLink="/tour-archiv">Tour-Archiv</a>. }
+      @if (!locked() && byRoute()) { Wiederverwendbare Vorlagen stehen im <a routerLink="/tour-archiv">Tour-Archiv</a>. }
     </div>
   </div>
   }
@@ -417,7 +407,7 @@
     <div class="form-text">
       @if (canCancel()) { Findet die Reise nicht statt, sagen Sie sie ab: Reise und Belege bleiben erhalten. }
       @if (canDelete()) {
-        Löschen entfernt die Reise mit ihren {{ j.collection ? 'Fahrten' : 'Strecken' }}@if (j.documents.length) { und dem Angebot, solange es nicht festgeschrieben ist }.
+        Löschen entfernt die Reise mit ihren Fahrten@if (j.documents.length) { und dem Angebot, solange es nicht festgeschrieben ist }.
       } @else {
         Löschen ist nicht möglich, weil es festgeschriebene Belege gibt.
       }

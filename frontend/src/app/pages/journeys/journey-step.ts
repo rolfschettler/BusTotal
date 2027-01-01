@@ -1,7 +1,7 @@
 import { DocumentTypeValue, JourneyDocument } from '../../core/document.service';
 import { JourneyState, JourneyTripOrderRow, QuoteStatus, RouteCheck } from '../../core/journey.service';
 
-/** Ist der letzte Reisetag vorbei? Dann ergibt eine weitere Strecke keinen Sinn mehr. */
+/** Ist der letzte Reisetag vorbei? Dann ergibt eine weitere Fahrt keinen Sinn mehr. */
 export function isOver(j: { date_from: string | null; date_to: string | null }): boolean {
   const last = j.date_to ?? j.date_from;
   return !!last && last < new Date().toLocaleDateString('sv-SE');
@@ -94,12 +94,9 @@ export function paymentStep(d: Pick<JourneyDocument, 'id' | 'type' | 'number' | 
 }
 
 /** Etwas passt nicht zusammen: sagen, was, und zur Lösung führen. */
-export function conflictStep(journey: string, c: RouteCheck): Step {
-  return c.kind === 'rueckfahrt_fehlt'
-    ? { text: 'Im Auftrag geht die Reise hin und zurück, geplant ist nur die Hinfahrt.',
-        action: { kind: 'link', label: 'Rückfahrt ergänzen', icon: 'bi-arrow-left-right', link: ['/streckenplanung'], queryParams: { journey, section: c.section_id, return: '1' } } }
-    : { text: `${c.label}: Eingetragen ist ${c.entered} Uhr, nach der Strecke ist es frühestens ${c.planned} Uhr. Passen Sie die Zeiten im Fahrtauftrag an.`,
-        action: { kind: 'link', label: 'Fahrtauftrag öffnen', icon: 'bi-bus-front', link: ['/fahrtauftraege', c.order_id!] } };
+export function conflictStep(c: RouteCheck): Step {
+  return { text: `${c.label}: Eingetragen ist ${c.entered} Uhr, nach der Strecke ist es frühestens ${c.planned} Uhr. Passen Sie die Zeiten im Fahrtauftrag an.`,
+    action: { kind: 'link', label: 'Fahrtauftrag öffnen', icon: 'bi-bus-front', link: ['/fahrtauftraege', c.order_id!] } };
 }
 
 /** Reise aus einzelnen Fahrten: Was fehlt noch, bevor es einen Preis geben kann? */
@@ -141,9 +138,6 @@ export function journeyStep(j: StepData, rights: StepRights): Step | null {
     if (j.collection) {
       return { text: 'Erstellen Sie das Angebot. Fehlt noch eine Fahrt, zum Beispiel ein Ausflug, fügen Sie sie vorher hinzu. Hat der Kunde schon zugesagt, nehmen Sie oben „Ohne Angebot bestätigen“.', action: { kind: 'quote', label: 'Angebot erstellen', icon: 'bi-file-earmark-text' } };
     }
-    if (!j.sections.length) {
-      return { text: 'Fügen Sie die erste Strecke hinzu.', action: { kind: 'link', label: 'Strecke hinzufügen', icon: 'bi-plus-lg', link: ['/streckenplanung'], queryParams: { journey: j.id } } };
-    }
     const unplanned = q.sections.find((s) => s.state === 'ohne_preis');
     const bus = j.sections.find((s) => s.id === unplanned?.id && s.by_route);
     if (unplanned && bus && q.sections.some((s) => s.state !== 'ohne_preis')) {
@@ -152,10 +146,7 @@ export function journeyStep(j: StepData, rights: StepRights): Step | null {
     if (unplanned) {
       return { text: 'Planen Sie zuerst die Strecke, dann lässt sich der Preis rechnen.', action: { kind: 'link', label: 'Strecke planen', icon: 'bi-signpost-split', link: ['/streckenplanung'], queryParams: { journey: j.id, section: unplanned.id } } };
     }
-    if (j.sections.some((s) => s.by_route)) {
-      return { text: 'Die Strecke ist geplant. Erstellen Sie das Angebot. Hat der Kunde schon zugesagt, nehmen Sie oben „Ohne Angebot bestätigen“.', action: { kind: 'quote', label: 'Angebot erstellen', icon: 'bi-file-earmark-text' } };
-    }
-    return { text: 'Erstellen Sie das Angebot. Fehlt noch eine Strecke, zum Beispiel die Rückfahrt, fügen Sie sie vorher hinzu.', action: { kind: 'quote', label: 'Angebot erstellen', icon: 'bi-file-earmark-text' } };
+    return { text: 'Die Strecke ist geplant. Erstellen Sie das Angebot. Hat der Kunde schon zugesagt, nehmen Sie oben „Ohne Angebot bestätigen“.', action: { kind: 'quote', label: 'Angebot erstellen', icon: 'bi-file-earmark-text' } };
   }
 
   // Ein Entwurf wird leicht vergessen: Er geht allem anderen vor
@@ -195,8 +186,8 @@ export function journeyStep(j: StepData, rights: StepRights): Step | null {
     const todo = trips.filter((t) => t.next_step?.label && ['umplanen', 'einteilen', 'ausgeben', 'erfassen'].includes(t.next_step.step));
     // Vor der Fahrt gehen Widersprüche zwischen Auftrag, Strecke und Uhrzeiten vor, danach zählt, was gefahren wurde
     if (rights.plan && trips.length && todo[0]?.next_step?.step !== 'erfassen') {
-      const conflict = j.route_check?.find((c) => c.kind === 'rueckfahrt_fehlt' && !q.locked) ?? j.route_check?.find((c) => c.kind === 'zu_knapp');
-      if (conflict) return conflictStep(j.id, conflict);
+      const conflict = j.route_check?.find((c) => c.kind === 'zu_knapp');
+      if (conflict) return conflictStep(conflict);
     }
     if (todo.length) {
       const { step, text, label } = todo[0].next_step!;

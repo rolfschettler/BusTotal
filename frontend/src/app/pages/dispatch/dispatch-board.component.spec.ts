@@ -340,26 +340,6 @@ describe('DispatchBoardComponent', () => {
     expect(el.querySelector('.board-panel')).toBeTruthy();
   });
 
-  it('zeigt eine Reise mit mehreren Strecken als einen Eintrag und teilt sie einmal ein', async () => {
-    start(board([trip({ id: 'a', title: 'Klassenfahrt', date_to: '2027-05-14', legs: [leg('Hin', '2027-05-11'), leg('Rück', '2027-05-14')] })]));
-    expect(el.querySelectorAll('.board-open').length).toBe(1);
-    expect(el.querySelector('.board-open')!.textContent).toContain('Reise mit 2 Strecken');
-    el.querySelector<HTMLElement>('.board-open')!.click();
-    await settle();
-    answerAvailability();
-    const panel = el.querySelector('.board-panel')!;
-    expect(panel.textContent).toContain('gelten für alle 2 Strecken');
-    expect(panel.textContent).toContain('Strecke Rück');
-  });
-
-  it('schickt eine Reise ohne Tage zum Fahrtauftrag, weil jede Strecke eigene Zeiten hat', async () => {
-    start(board([trip({ date_from: null, date_to: null, time: null, legs: [leg('Hin', null), leg('Rück', null)] })]));
-    el.querySelector<HTMLElement>('.board-open')!.click();
-    await settle();
-    expect(el.querySelector('.board-panel form')).toBeNull();
-    expect(el.querySelector('.board-panel a')!.textContent).toContain('Fahrtauftrag öffnen');
-  });
-
   it('zeigt am heutigen Tag die aktuelle Uhrzeit', async () => {
     start(board([]));
     const p = (n: number) => String(n).padStart(2, '0');

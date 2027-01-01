@@ -82,9 +82,8 @@ Gebaut am 2026-12-28: Der Zeitplan wird nicht mitgespeichert, sondern aus den ge
 
 **Änderungen:** Uhrzeiten, Bus, Fahrer, Ansprechpartner, Zu- und Ausstiege und Hinweise direkt im Fahrtauftrag. Alles Vereinbarte (Orte, Reisetag, Busse, Preis, Strecke) nur mit „Stornieren und neu“: Es entstehen neue Fahrtaufträge, die alten bleiben als storniert stehen.
 
-**Preis von Hand, Strecke später geplant:** Jede Angabe gilt an genau einer Stelle: Preis und Reisetage im Beleg, Weg, Kilometer und Fahrzeit in der Strecke, Uhrzeiten, Bus und
-Fahrer im Fahrtauftrag. Die Strecke geht beim Speichern direkt in den Fahrtauftrag und überschreibt nichts. Abweichungen zeigt der Abgleich (`RouteComparison`): Rückfahrt nicht
-geplant, Zeit zu knapp. Mehr Zeit als nötig ist kein Widerspruch, die berechnete Zeit steht nur am Feld. Er steht auf der Reise, am Feld im Fahrtauftrag und im nächsten Schritt. Rückerfasste und abgerechnete Aufträge bleiben unverändert.
+**Jede Angabe gilt an genau einer Stelle:** Preis und Reisetage in der Fahrt, Weg, Kilometer und Fahrzeit in der Strecke, Uhrzeiten, Bus und Fahrer im Fahrtauftrag. Eine Fahrt mit Festpreis hat keine Strecke.
+Der Abgleich (`RouteComparison`) nennt nur noch zweierlei: Strecke nicht geplant, Zeit zu knapp. Mehr Zeit als nötig ist kein Widerspruch, die berechnete Zeit steht nur am Feld.
 
 **Fahrten ohne geplante Strecke** (Angebot von Hand, eigene Kilometerangaben, regelmäßige Fahrten): Dort gibt es nichts zu übernehmen, und das Programm fragt die Orte
 nirgends ab. So entstand „Schulexkursion“ ohne Ziel, und trotzdem stand da „Alles geplant“. Künftig:
@@ -93,9 +92,7 @@ nirgends ab. So entstand „Schulexkursion“ ohne Ziel, und trotzdem stand da �
 
 **„Neue Fahrt“ (2026-12-29):** Der eine Einstieg für eine einzelne Fahrt (`NewTripService`, `/fahrtauftraege/neu`). Fragt Kunde, Abholort, Ziel, Tage, Anzahl Busse und Preis ab.
 Nach einer Zusage entstehen festgeschriebene Auftragsbestätigung und je Bus ein Fahrtauftrag, sonst ein Angebot. Uhrzeiten, Bus und Fahrer gehören in den Fahrtauftrag.
-Kommt später eine
-weitere Strecke mit Fahrzeugtyp dazu, fährt sie derselbe Bus: Bus 1 ohne Typ wird zum ersten Bus mit Typ (`TripOrderBuilder::nameBuses()`), es entstehen keine doppelten Aufträge.
-Liegt die Heimfahrt der Gäste dann nach der letzten Strecke, nennt der Fahrtauftrag sie (`TripOrder::homewardText()`).
+Eine einzelne Fahrt bekommt nie eine weitere dazu; mehrere Fahrten sammelt eine Reise (`RideService`).
 Angebot und Auftrag ohne Preis lassen sich nicht festschreiben. „Neuer Beleg“ heißt „Rechnung ohne Fahrt“ und legt nur noch solche an.
 
 ## 5. Anordnung der Termine
@@ -123,11 +120,13 @@ Umsetzung im Fahrtauftrag (gebaut):
 - **Regelmäßige Fahrten:** Abfahrt und Rückkehr Betriebshof (heute schon Pflicht) und das Ziel.
 
 ## 7. Stand des Umbaus
+**Seit 2027-01-01 gilt `ablauf-fahrten.md` vollständig** (Umbauplan `../PLAN-ABLAUF.md` abgeschlossen): je Fahrt und Bus ein Fahrtauftrag mit genau einer Strecke. Der Verlauf darunter beschreibt den Weg dahin.
+
 **Schritt 1 gebaut (2026-12-27), im Browser noch nicht geprüft:** Ziel je Strecke (`trip_order_legs.destination`; leer: letzter Halt der geplanten Strecke, `TripOrderLeg::destinationText()`), Ziel und
 Termine oben auf Seite und Fahrerblatt (Anordnung nach Abschnitt 5, Umrechnung in `leg-times.ts`), „Noch einzutragen“ und „Noch zu disponieren“ getrennt, ohne Ziel kein „Geplant“, Ziel als Pflicht bei
 regelmäßigen Fahrten.
 **Dazu (2026-12-28):** Bereitstellungsort (`pickup_place`, freiwillig; leer: erster Halt der geplanten Strecke, `pickupText()`), Taste „Disponieren“ und daneben „Auf der Plantafel disponieren“.
 **Dazu (2026-12-28):** Betriebshof, Abfahrt zur Rückfahrt, Ausstieg nach der Rückfahrt, Ansprechpartner mit Telefon, alles freiwillig. Vorschläge werden nicht abgeschrieben, gespeichert wird nur, was von Hand geändert ist.
-**Dazu (2026-12-28):** Zeitplan als Vorschlag, bei neuer Planung ziehen unveränderte Zeiten mit (`TripFrame::follow()`). Bereitstellungsort und Ziel im Angebot von Hand (`journey_sections.pickup_place`, `destination`), Rückkehrdatum Pflicht in Angebot und Auftragsbestätigung, Rückfahrt bei regelmäßigen Fahrten, Ziel in Liste und Plantafel.
+**Dazu (2026-12-28):** Zeitplan als Vorschlag, (das Mitziehen bei neuer Planung ist entfallen: nach der Zusage ist die Strecke fest). Bereitstellungsort und Ziel im Angebot von Hand (`journey_sections.pickup_place`, `destination`), Rückkehrdatum Pflicht in Angebot und Auftragsbestätigung, Rückfahrt bei regelmäßigen Fahrten, Ziel in Liste und Plantafel.
 **Dazu (2026-12-28):** Ankunft am Ziel (`arrival_at`, freiwillig, meist geschätzt: „ca.“ auf dem Blatt; nur wenn der Einsatz danach weitergeht, `hasArrival()`, sonst ist sie `ends_at`). Strecken ohne Route tragen Von und Nach aus der Streckenplanung (`journey_sections.pickup_place`, `destination`) in den Fahrtauftrag.
 **Dazu (2026-12-28):** Abgleich zwischen Beleg, Strecke und Fahrtauftrag, Hin- und Rückfahrt als eine Strecke mit bis zu 30 Tagen Aufenthalt, `journey_sections.one_way` für bewusst nur hin.

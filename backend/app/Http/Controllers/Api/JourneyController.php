@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Api;
 
 use App\Enums\DocumentType;
-use App\Enums\SectionKind;
 use App\Enums\TripKind;
 use App\Enums\VehicleType;
 use App\Http\Controllers\Controller;
@@ -11,7 +10,6 @@ use App\Http\Requests\TourPayload;
 use App\Models\Document;
 use App\Models\Journey;
 use App\Models\JourneySection;
-use App\Models\Trip;
 use App\Services\DocumentService;
 use App\Services\JourneyCancellationService;
 use App\Services\JourneyPlanner;
@@ -53,7 +51,8 @@ class JourneyController extends Controller
         $query = Journey::query()
             ->select('journeys.*')
             ->with('customer:id,customer_number,company_name,first_name,last_name,postal_code,city')
-            ->withCount('sections')
+            // Eine Fahrt mit zwei Bussen hat zwei Abschnitte, zählt aber einmal
+            ->withCount(['sections', 'sections as rides_count' => fn ($s) => $s->select(DB::raw('count(distinct coalesce(ride_id, journey_id))'))])
             ->leftJoin('customers as c', 'c.id', '=', 'journeys.customer_id');
 
         $q = trim((string) $request->query('q'));
@@ -181,49 +180,6 @@ class JourneyController extends Controller
 
     // ---------- Strecken ----------
 
-    /**
-     * Strecke hinzufügen: aus einer Tour des Archivs (`trip_id`), aus einer in der Streckenplanung berechneten Tour (`tour`, ohne
-     * Archiv-Eintrag) oder aus eigenen Angaben (`own`, etwa für eine Fahrt vor Ort). Die Strecke trägt ihre eigene Kopie der Tour.
-     */
-    public function storeSection(Request $request, Journey $journey): JsonResponse
-    {
-        $data = $request->validate([
-            'kind' => ['required', Rule::enum(SectionKind::class)],
-            'trip_id' => ['required_without_all:own,tour', 'prohibits:own,tour', 'nullable', 'uuid', 'exists:trips,id'],
-            'own' => ['required_without_all:trip_id,tour', 'prohibits:tour', 'array'],
-            'own.title' => ['required_with:own', 'string', 'max:150'],
-            'own.loaded_km' => ['required_with:own', 'numeric', 'min:0.1', 'max:5000'],
-            'own.drive_minutes' => ['required_with:own', 'integer', 'min:1', 'max:6000'],
-            'own.days' => ['required_with:own', 'integer', 'min:1', 'max:60'],
-            ...TourPayload::rules('tour'),
-            // Von Hand geänderte Werte einer berechneten Route
-            ...$this->figureRules('min:0'),
-            ...$this->sectionRules(),
-        ], $this->sectionMessages());
-
-        $trip = ! empty($data['trip_id']) ? Trip::findOrFail($data['trip_id']) : null;
-        $tour = $data['tour'] ?? null;
-        $own = $trip || $tour ? null : [
-            'title' => $data['own']['title'], 'loaded_km' => round((float) $data['own']['loaded_km'], 1),
-            'drive_s' => (int) $data['own']['drive_minutes'] * 60, 'days' => (int) $data['own']['days'],
-        ];
-
-        DB::transaction(function () use ($journey, $data, $trip, $own, $tour) {
-            $section = $this->journeys->addSection(
-                $journey->id, SectionKind::from($data['kind']), $trip, $this->vehicles($data['vehicles']), $own, $trip ? null : $tour,
-                $data['start_on'] ?? null, (float) ($data['surcharge_percent'] ?? 0),
-            );
-            if ($own !== null) {
-                $section->update(array_intersect_key($data, array_flip(['pickup_place', 'destination'])));
-            }
-            if ($own === null && ($figures = $this->figures($data))) {
-                $this->journeys->updateSection($section, [], null, null, $figures);
-            }
-        });
-
-        return response()->json($this->payload($journey->fresh()), 201);
-    }
-
     /** Eine Strecke mit ihrem Plan, zum Bearbeiten in der Streckenplanung. */
     public function showSection(Journey $journey, JourneySection $section): JsonResponse
     {
@@ -232,7 +188,7 @@ class JourneyController extends Controller
         return response()->json($this->journeys->sectionForEdit($journey, $section));
     }
 
-    /** Titel, Datum, Zuschlag, Fahrzeuge, Route und Kennzahlen einer Strecke ändern. Das Angebot zieht mit „Angebot aktualisieren“ nach. */
+    /** Titel, Datum, Zuschlag, Fahrzeugtyp, Route und Kennzahlen einer Strecke ändern. Das Angebot zieht mit „Angebot aktualisieren“ nach. */
     public function updateSection(Request $request, Journey $journey, JourneySection $section): JsonResponse
     {
         $this->assertBelongs($journey, $section);
@@ -246,7 +202,18 @@ class JourneyController extends Controller
             'abroad' => ['sometimes', 'boolean'],
             'drivers' => ['sometimes', 'integer', 'min:1', 'max:2'],
             ...$this->figureRules($minKm),
-        ] + $this->sectionRules(vehiclesRequired: false), $this->sectionMessages());
+            // Von und Nach einer Strecke ohne Route, für den Fahrtauftrag
+            'pickup_place' => ['nullable', 'string', 'max:255'],
+            'destination' => ['nullable', 'string', 'max:255'],
+            'start_on' => ['nullable', 'date_format:Y-m-d'],
+            'surcharge_percent' => ['nullable', 'numeric', 'min:0', 'max:100'],
+            'vehicle_type' => ['sometimes', 'required', Rule::enum(VehicleType::class)],
+        ], [
+            'vehicle_type.required' => 'Bitte einen Fahrzeugtyp wählen.',
+            'figures.loaded_km.min' => 'Bitte die Kilometer angeben.',
+            'figures.drive_s.min' => 'Bitte die Fahrzeit angeben.',
+            'figures.days.min' => 'Bitte die Anzahl der Tage angeben (mindestens 1).',
+        ]);
 
         $changes = [];
         if (! empty($data['title'])) {
@@ -264,7 +231,7 @@ class JourneyController extends Controller
             $changes['trip_kind'] = TripKind::from($data['trip_kind']);
         }
 
-        $this->journeys->updateSection($section, $changes, isset($data['vehicles']) ? $this->vehicles($data['vehicles']) : null, $data['tour'] ?? null, $this->figures($data));
+        $this->journeys->updateSection($section, $changes, isset($data['vehicle_type']) ? VehicleType::from($data['vehicle_type']) : null, $data['tour'] ?? null, $this->figures($data));
 
         return response()->json($this->payload($journey->fresh()));
     }
@@ -344,39 +311,6 @@ class JourneyController extends Controller
         ] : null;
     }
 
-    /** @return array<string, list<mixed>> */
-    private function sectionRules(bool $vehiclesRequired = true): array
-    {
-        return [
-            // Von und Nach einer Strecke ohne Route, für den Fahrtauftrag
-            'pickup_place' => ['nullable', 'string', 'max:255'],
-            'destination' => ['nullable', 'string', 'max:255'],
-            'start_on' => ['nullable', 'date_format:Y-m-d'],
-            'surcharge_percent' => ['nullable', 'numeric', 'min:0', 'max:100'],
-            'vehicles' => [$vehiclesRequired ? 'required' : 'sometimes', 'array', 'min:1', 'max:6'],
-            'vehicles.*.type' => ['required', 'distinct', Rule::enum(VehicleType::class)],
-            'vehicles.*.count' => ['required', 'integer', 'min:1', 'max:99'],
-        ];
-    }
-
-    /** @return array<string, string> */
-    private function sectionMessages(): array
-    {
-        return [
-            'vehicles.required' => 'Bitte mindestens einen Fahrzeugtyp wählen.',
-            'vehicles.*.type.distinct' => 'Jeder Fahrzeugtyp darf nur einmal vorkommen. Erhöhen Sie stattdessen die Anzahl.',
-            'trip_id.required_without_all' => 'Bitte eine Tour aus dem Archiv wählen oder eigene Angaben machen.',
-            'own.title.required_with' => 'Bitte eine Bezeichnung angeben, zum Beispiel „Ausflug zum Ossiacher See“.',
-            'own.loaded_km.required_with' => 'Bitte die Kilometer angeben.',
-            'own.loaded_km.min' => 'Bitte die Kilometer angeben.',
-            'own.drive_minutes.required_with' => 'Bitte die Fahrzeit angeben.',
-            'own.drive_minutes.min' => 'Bitte die Fahrzeit angeben.',
-            'figures.loaded_km.min' => 'Bitte die Kilometer angeben.',
-            'figures.drive_s.min' => 'Bitte die Fahrzeit angeben.',
-            'figures.days.min' => 'Bitte die Anzahl der Tage angeben (mindestens 1).',
-        ];
-    }
-
     /** @return array<string, string> */
     private function titleMessages(): array
     {
@@ -384,14 +318,5 @@ class JourneyController extends Controller
             'title.required' => 'Bitte einen Namen für die Reise eingeben.',
             'title.max' => 'Der Name darf höchstens 150 Zeichen lang sein.',
         ];
-    }
-
-    /**
-     * @param  list<array{type: string, count: int|string}>  $rows
-     * @return list<array{type: VehicleType, count: int}>
-     */
-    private function vehicles(array $rows): array
-    {
-        return array_map(fn (array $v) => ['type' => VehicleType::from($v['type']), 'count' => (int) $v['count']], $rows);
     }
 }

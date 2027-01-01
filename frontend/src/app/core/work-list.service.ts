@@ -14,8 +14,8 @@ export interface WorkItem {
   date_to: string | null;
   /** mehr als 1: gleichnamige regelmäßige Fahrten, die zusammen abgerechnet werden */
   count: number;
-  /** „strecke“: Reise ohne Strecke, die Taste öffnet gleich die Streckenplanung */
-  step: TripStep | 'beleg' | 'strecke';
+  /** „fahrt“: Reise ohne Fahrt, die Taste öffnet gleich „Fahrt hinzufügen“ */
+  step: TripStep | 'beleg' | 'fahrt';
   text: string;
   /** Beschriftung der Taste; null: gerade nichts zu tun, die Fahrt steht bevor */
   action: string | null;
@@ -59,7 +59,7 @@ export function workTarget(w: WorkItem): string[] {
 
 /** Wohin die Taste führt */
 export function workLink(w: WorkItem): string[] {
-  if (w.step === 'strecke') return ['/streckenplanung'];
+  if (w.step === 'fahrt') return ['/reisen', w.id, 'fahrt'];
   if (w.step === 'abrechnen') return ['/fahrtauftraege/monatsrechnung'];
   return w.step === 'erfassen' ? ['/fahrtauftraege', w.id, 'rueckerfassung'] : workTarget(w);
 }

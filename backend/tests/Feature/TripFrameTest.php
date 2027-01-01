@@ -7,7 +7,7 @@ use App\Enums\TripOrderStatus;
 use App\Models\TripOrder;
 use App\Models\User;
 use App\Services\TripOrderPdf;
-use App\Support\TripFrame;
+use App\Services\TripReportService;
 use Database\Seeders\SettingsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Concerns\MakesTripOrders;
@@ -38,33 +38,6 @@ class TripFrameTest extends TestCase
         ]);
     }
 
-    public function test_der_bus_bleibt_am_ziel_bis_er_heimfaehrt(): void
-    {
-        $empty = fn (string $kind, array $legs) => ['kind' => $kind, 'trip' => ['legs' => array_map(fn ($e) => ['empty' => $e], $legs)]];
-        $kinds = fn (string ...$k) => TripFrame::stays(array_map(fn ($x) => ['kind' => $x], $k));
-
-        $this->assertSame([true, true], $kinds('hinfahrt', 'vor_ort', 'rueckfahrt'));
-        $this->assertSame([true, false], $kinds('hinfahrt', 'rueckfahrt', 'hinfahrt'));
-        $this->assertSame([false], $kinds('vor_ort', 'vor_ort'));
-        $this->assertSame([], $kinds('hinfahrt'));
-        // Geplante Leerfahrt nach Hause oder vom Betriebshof zum Abholen, Hinfahrt mit Rückweg
-        $this->assertSame([false], TripFrame::stays([$empty('hinfahrt', [false, true]), $empty('rueckfahrt', [false])]));
-        $this->assertSame([false], TripFrame::stays([$empty('hinfahrt', [false]), $empty('rueckfahrt', [true, false])]));
-        $this->assertSame([false], TripFrame::stays([['kind' => 'hinfahrt', 'trip' => ['round_trip' => true]], ['kind' => 'vor_ort']]));
-    }
-
-    public function test_jede_strecke_hat_ihre_eigenen_tage(): void
-    {
-        $days = fn (string $kind, int $count, ?string $start, array $route = []) => array_values(TripFrame::days($kind, $count, $route, $start, '2027-05-10', '2027-05-14'));
-
-        $this->assertSame(['2027-05-10', '2027-05-10'], $days('hinfahrt', 3, '2027-05-10'));
-        $this->assertSame(['2027-05-12', '2027-05-13'], $days('vor_ort', 3, '2027-05-12', ['own' => ['days' => 2]]));
-        $this->assertSame([null, null], $days('vor_ort', 3, null));
-        $this->assertSame(['2027-05-13', '2027-05-14'], $days('rueckfahrt', 3, null, ['trip' => ['days' => 2]]));
-        // Die einzige Strecke ist die ganze Reise
-        $this->assertSame(['2027-05-10', '2027-05-14'], $days('hinfahrt', 1, '2027-05-10'));
-    }
-
     public function test_jede_strecke_fragt_nach_den_passenden_zeiten(): void
     {
         $order = $this->order();
@@ -86,7 +59,7 @@ class TripFrameTest extends TestCase
     public function test_fahrerblatt_und_rueckerfassung_nennen_den_betriebshof_nur_am_anfang_und_am_ende(): void
     {
         $order = $this->order(['date_from' => null]);
-        $legs = array_map(fn ($leg) => app(\App\Services\TripReportService::class)->report($order)['legs'][$leg], [0, 1, 2]);
+        $legs = array_map(fn ($leg) => app(TripReportService::class)->report($order)['legs'][$leg], [0, 1, 2]);
 
         $this->assertSame([
             ['Abfahrt Betriebshof', 'Abfahrt erster Halt', 'Ankunft Ziel'],
@@ -109,7 +82,7 @@ class TripFrameTest extends TestCase
         $order = $this->order([], ['round_trip' => true]);
 
         $this->assertSame('Messering 6, Dresden', $this->getJson("/api/trip-orders/{$order->id}")->json('legs.1.labels.end_place'));
-        $times = app(\App\Services\TripReportService::class)->report($order)['legs'][1]['times'];
+        $times = app(TripReportService::class)->report($order)['legs'][1]['times'];
         $this->assertSame(['Abfahrt erster Halt', 'Ankunft Ziel', 'Abfahrt Rückreise', 'Ende der Fahrt'], array_column($times, 'event'));
         $this->assertSame(['Messering 6, Dresden', 'Am Schloßpark 19, Königsbrück', 'Am Schloßpark 19, Königsbrück', 'Messering 6, Dresden'], array_column($times, 'place'));
     }

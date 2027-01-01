@@ -10,14 +10,14 @@ use App\Models\User;
 use Database\Seeders\SettingsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
-use Tests\Concerns\StartsJourneys;
+use Tests\Concerns\PlansRides;
 use Tests\TestCase;
 
 /** Abreise und Rückkehr im Angebot und das Datum der Strecken bleiben gleich, egal wo man es einträgt. */
 class SectionDateTest extends TestCase
 {
+    use PlansRides;
     use RefreshDatabase;
-    use StartsJourneys;
 
     protected function setUp(): void
     {
@@ -41,24 +41,15 @@ class SectionDateTest extends TestCase
             'stops' => [['label' => 'München', 'lat' => 48.1, 'lon' => 11.5], ['label' => 'Wien', 'lat' => 48.2, 'lon' => 16.3]],
         ])->assertCreated()->json('id');
 
-        return $this->asJourney($this->as()->postJson('/api/quotes/from-tour', [
+        return $this->as()->postJson('/api/quotes/from-tour', [
             'trip_id' => $trip, 'loaded_km' => 400, 'empty_km' => 0, 'drive_s' => 18000, 'days' => 1, 'label' => 'München – Wien', 'vehicle_type' => 'reisebus',
-        ])->assertCreated()->json());
+        ])->assertCreated()->json();
     }
 
     private function save(string $documentId, string $from, ?string $to = null): void
     {
         $lines = $this->as()->getJson("/api/documents/{$documentId}")->json('lines');
         $this->as()->putJson("/api/documents/{$documentId}", ['service_date_from' => $from, 'service_date_to' => $to ?? $from, 'lines' => $lines])->assertOk();
-    }
-
-    private function addSection(Journey $journey, string $kind, array $over = []): string
-    {
-        $this->as()->postJson("/api/journeys/{$journey->id}/sections", $over + [
-            'kind' => $kind, 'own' => ['title' => $kind, 'loaded_km' => 50, 'drive_minutes' => 60, 'days' => 1], 'vehicles' => [['type' => 'reisebus', 'count' => 1]],
-        ])->assertCreated();
-
-        return $journey->sections()->reorder()->orderByDesc('position')->value('id');
     }
 
     private function dates(Journey $journey): array
@@ -108,27 +99,23 @@ class SectionDateTest extends TestCase
         $this->assertSame('2027-06-01', Document::findOrFail($quote['id'])->service_date_from->toDateString());
     }
 
-    public function test_bei_mehreren_strecken_bekommen_hinfahrt_und_rueckfahrt_ihr_datum_vor_ort_bleibt_offen(): void
+    public function test_bei_einer_reise_gelten_die_tage_der_fahrten(): void
     {
-        $quote = $this->quote();
-        $journey = Journey::findOrFail($quote['journey_id']);
-        $this->addSection($journey, 'vor_ort');
-        $this->addSection($journey, 'rueckfahrt');
-
-        $this->save($quote['id'], '2027-05-12', '2027-05-16');
-
-        $this->assertSame(['2027-05-12', null, '2027-05-16'], $this->dates($journey));
-        $this->assertSame('2027-05-16', $journey->fresh()->date_to->toDateString());
-    }
-
-    public function test_eine_neue_rueckfahrt_uebernimmt_die_rueckkehr_aus_dem_angebot(): void
-    {
-        $quote = $this->quote();
-        $journey = Journey::findOrFail($quote['journey_id']);
-        $this->save($quote['id'], '2027-05-12', '2027-05-16');
-
-        $this->addSection($journey, 'rueckfahrt');
-
+        $this->as();
+        $id = $this->collection();
+        foreach (['2027-05-16', '2027-05-12'] as $day) {
+            $section = $this->addRide($id, ['date_from' => $day, 'date_to' => $day])->assertCreated()->json('ride.id');
+            $this->saveSection($section, $this->figures(100))->assertOk();
+        }
+        $journey = Journey::findOrFail($id);
+        $document = $this->postJson("/api/journeys/$id/quote")->assertSuccessful()->json('id');
         $this->assertSame(['2027-05-12', '2027-05-16'], $this->dates($journey));
+        $this->assertSame(['2027-05-12', '2027-05-16'], [$journey->date_from->toDateString(), $journey->date_to->toDateString()]);
+
+        // Eine spätere Fahrt verschiebt Beleg und Reise, ein Datum im Beleg aber keine Fahrt
+        $this->addRide($id, ['date_from' => '2027-05-20', 'date_to' => '2027-05-20'])->assertCreated();
+        $this->assertSame('2027-05-20', Document::findOrFail($document)->service_date_to->toDateString());
+        $this->save($document, '2027-06-01', '2027-06-03');
+        $this->assertSame(['2027-05-12', '2027-05-16', '2027-05-20'], $this->dates($journey));
     }
 }

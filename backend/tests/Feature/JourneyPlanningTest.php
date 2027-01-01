@@ -15,6 +15,7 @@ use Database\Seeders\SettingsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
+use Tests\Concerns\PlansRides;
 use Tests\TestCase;
 
 /**
@@ -23,6 +24,7 @@ use Tests\TestCase;
  */
 class JourneyPlanningTest extends TestCase
 {
+    use PlansRides;
     use RefreshDatabase;
 
     protected function setUp(): void
@@ -49,27 +51,18 @@ class JourneyPlanningTest extends TestCase
         return Customer::factory()->create(['company_name' => 'Reisebüro', 'street' => 'Hauptstr. 1', 'postal_code' => '80331', 'city' => 'München']);
     }
 
-    private function tour(string $title, float $km = 400): array
-    {
-        return [
-            'title' => $title, 'trip_kind' => 'gelegenheit', 'loaded_km' => $km, 'empty_km' => 0, 'drive_s' => 18000, 'elapsed_s' => 22000, 'days' => 1,
-            'round_trip' => false,
-            'stops' => [['label' => 'Laupheim', 'dwell_minutes' => 0, 'driver_free' => false], ['label' => 'Villach', 'dwell_minutes' => 0, 'driver_free' => false]],
-            'legs' => [['from' => 'Laupheim', 'to' => 'Villach', 'distance_m' => (int) ($km * 1000), 'duration_s' => 18000, 'empty' => false]],
-        ];
-    }
-
     private function journey(array $over = []): array
     {
         return $this->as()->postJson('/api/journeys', $over + ['title' => 'Villach-Reise'])->assertCreated()->json();
     }
 
-    private function section(string $journeyId, array $over = [])
+    /** Geplante Fahrt: München – Wien am 10.05.2027, 400 km; liefert ihre ID */
+    private function section(string $journeyId, array $over = [], float $km = 400): string
     {
-        return $this->as()->postJson("/api/journeys/$journeyId/sections", $over + [
-            'kind' => 'hinfahrt', 'tour' => $this->tour('Laupheim – Villach'), 'start_on' => '2027-05-10',
-            'vehicles' => [['type' => 'doppeldecker', 'count' => 1]],
-        ]);
+        $id = $this->as()->addRide($journeyId, $over)->assertCreated()->json('ride.id');
+        $this->saveSection($id, $this->figures($km))->assertOk();
+
+        return $id;
     }
 
     private function quoteStatus(string $journeyId): array
@@ -98,34 +91,24 @@ class JourneyPlanningTest extends TestCase
         $this->as()->postJson('/api/journeys', ['title' => ''])->assertUnprocessable()->assertJsonValidationErrors(['title']);
     }
 
-    public function test_strecken_aus_tour_archiv_und_eigenen_angaben_und_zeitraum(): void
+    public function test_fahrten_stehen_nach_datum_und_geben_den_zeitraum_vor(): void
     {
         $j = $this->journey();
-        $trip = $this->as()->postJson('/api/trips', [
-            'title' => 'Archivtour', 'trip_kind' => 'gelegenheit', 'vehicle_count' => 1, 'loaded_km' => 100, 'empty_km' => 0,
-            'drive_s' => 3600, 'elapsed_s' => 7200, 'days' => 1,
-            'stops' => [['label' => 'Wien Hbf', 'lat' => 48.18, 'lon' => 16.37], ['label' => 'Schönbrunn', 'lat' => 48.18, 'lon' => 16.31]],
-        ])->assertCreated()->json('id');
+        $back = $this->section($j['id'], ['way' => 'rueck', 'date_from' => '2027-05-14', 'date_to' => '2027-05-14']);
+        $out = $this->section($j['id'], ['way' => 'hin', 'bus_numbers' => [1], 'new_buses' => 0, 'vehicle_type' => null]);
+        // Der Ausflug liegt zwischen Hin- und Rückfahrt, auch wenn er zuletzt dazukommt
+        $trip = $this->addExcursion($j['id'], '2027-05-12', ['pricing' => 'strecke'])->assertCreated()->json('ride.id');
 
-        $this->section($j['id'])->assertCreated();
-        $this->section($j['id'], ['kind' => 'rueckfahrt', 'tour' => null, 'trip_id' => $trip, 'start_on' => '2027-05-14'])->assertCreated();
-        $res = $this->section($j['id'], ['kind' => 'vor_ort', 'tour' => null, 'own' => ['title' => 'Ausflug See', 'loaded_km' => 60, 'drive_minutes' => 150, 'days' => 2], 'start_on' => '2027-05-12'])->assertCreated();
-
-        // Nichts im Archiv außer der einen Tour, jede Strecke hat ihre Kopie bzw. eigene Angaben
-        $this->assertDatabaseCount('trips', 1);
-        $res->assertJsonCount(3, 'sections')->assertJsonPath('sections.1.own.days', 2)->assertJsonPath('sections.2.start_on', '2027-05-14')
-            // Der Ausflug steht vor der Rückfahrt, auch wenn sie zuerst geplant war
-            ->assertJsonPath('sections.2.kind', 'rueckfahrt')
-            ->assertJsonPath('date_from', '2027-05-10')->assertJsonPath('date_to', '2027-05-14');
-        $this->assertSame(['Laupheim', 'Villach'], array_column(JourneySection::where('position', 1)->firstOrFail()->tour_data['stops'], 'label'));
+        $this->as()->getJson("/api/journeys/{$j['id']}")->assertOk()->assertJsonPath('date_from', '2027-05-10')->assertJsonPath('date_to', '2027-05-14');
+        $this->assertSame([$out, $trip, $back], JourneySection::orderBy('position')->pluck('id')->all());
     }
 
     public function test_angebot_aus_der_reise_dann_abgleich_nur_geaenderter_strecken(): void
     {
         $customer = $this->customer();
         $j = $this->journey(['customer_id' => $customer->id]);
-        $this->section($j['id'])->assertCreated();
-        $this->section($j['id'], ['kind' => 'rueckfahrt', 'tour' => $this->tour('Villach – Laupheim'), 'start_on' => '2027-05-14'])->assertCreated();
+        $this->section($j['id']);
+        $this->section($j['id'], ['destination' => 'Linz', 'date_from' => '2027-05-14', 'date_to' => '2027-05-14']);
         $this->assertSame('create', $this->quoteStatus($j['id'])['action']);
         $this->assertSame(['neu', 'neu'], $this->states($j['id']));
 
@@ -142,26 +125,25 @@ class JourneyPlanningTest extends TestCase
         $lines[0]['unit_price'] = '999.00';
         $this->as()->putJson("/api/documents/{$created['id']}", ['service_date_from' => '2027-05-10', 'service_date_to' => '2027-05-10', 'lines' => $lines])->assertOk();
 
-        // Nur die zweite Strecke ändert sich (zwei Kleinbusse zu 1 €/km): sie ist „geändert“, die erste bleibt „aktuell“
+        // Nur die zweite Strecke ändert sich (Minibus zu 1 €/km): sie ist „geändert“, die erste bleibt „aktuell“
         $second = JourneySection::where('position', 2)->firstOrFail();
-        $this->as()->putJson("/api/journeys/{$j['id']}/sections/{$second->id}", ['vehicles' => [['type' => 'minibus', 'count' => 2]]])->assertOk();
+        $this->as()->putJson("/api/journeys/{$j['id']}/sections/{$second->id}", ['vehicle_type' => 'minibus'])->assertOk();
         $this->assertSame(['aktuell', 'geaendert'], $this->states($j['id']));
         $this->assertSame('sync', $this->quoteStatus($j['id'])['action']);
 
         $sync = $this->as()->postJson("/api/journeys/{$j['id']}/quote")->assertOk()->assertJsonPath('created', false)->json();
         $this->assertSame($created['id'], $sync['id']);
-        $this->assertSame(['Villach – Laupheim'], $sync['updated']);
+        $this->assertSame(['Fahrt nach Linz'], $sync['updated']);
 
         $after = $this->as()->getJson("/api/documents/{$created['id']}")->assertOk();
         $byType = collect($after->json('lines'));
-        // Erste Strecke: Handänderung bleibt. Zweite Strecke: 2 × 400 km × 1 € = 800 € mit Kleinbus.
+        // Erste Strecke: Handänderung bleibt. Zweite Strecke: 400 km × 1 € mit Minibus.
         $this->assertSame('999.00', number_format((float) $byType->firstWhere('journey_section_id', $firstSection)['unit_price'], 2, '.', ''));
         $this->assertSame(['minibus'], $byType->where('journey_section_id', $second->id)->pluck('vehicle_type')->unique()->values()->all());
         $this->assertSame(['aktuell', 'aktuell'], $this->states($j['id']));
 
         // Neue Strecke: „neu“, nach dem Abgleich im Angebot; Entfernen nimmt die Positionen wieder heraus
-        $res = $this->section($j['id'], ['kind' => 'vor_ort', 'tour' => $this->tour('Ausflug', 50)])->assertCreated();
-        $third = $res->json('sections.1.id');
+        $third = $this->section($j['id'], ['date_from' => '2027-05-12', 'date_to' => '2027-05-12'], 50);
         $this->assertSame(['aktuell', 'neu', 'aktuell'], $this->states($j['id']));
         $this->as()->postJson("/api/journeys/{$j['id']}/quote")->assertOk();
         $this->assertSame([$firstSection, $third, $second->id], collect($this->as()->getJson("/api/documents/{$created['id']}")->json('lines'))->pluck('journey_section_id')->unique()->values()->all());
@@ -177,7 +159,7 @@ class JourneyPlanningTest extends TestCase
 
         PricingSetting::current()->update(['price_per_km' => 0]);
         PricingVehicleRate::query()->delete();
-        $this->section($j['id'])->assertCreated();
+        $this->section($j['id']);
         $this->as()->postJson("/api/journeys/{$j['id']}/quote")->assertUnprocessable()->assertJsonValidationErrors(['pricing']);
         $this->assertSame(0, Document::count());   // kein halbes Angebot
 
@@ -187,7 +169,7 @@ class JourneyPlanningTest extends TestCase
         $this->assertNotNull($this->quoteStatus($j['id'])['issued_id']);
         // Die Strecke steht im festgeschriebenen Angebot, also nicht „neu“; eine spätere schon, eine geänderte heißt „geändert“.
         $this->assertSame(['aktuell'], $this->states($j['id']));
-        $this->section($j['id'], ['kind' => 'rueckfahrt'])->assertCreated();
+        $this->section($j['id'], ['date_from' => '2027-05-14', 'date_to' => '2027-05-14']);
         $this->assertSame(['aktuell', 'neu'], $this->states($j['id']));
         $issuedSection = JourneySection::where('position', 1)->firstOrFail();
         $this->as()->putJson("/api/journeys/{$j['id']}/sections/{$issuedSection->id}", ['surcharge_percent' => 10])->assertOk();
@@ -201,7 +183,7 @@ class JourneyPlanningTest extends TestCase
     public function test_reise_von_hand_bleibt_ohne_entwurf_die_des_kurzwegs_nicht(): void
     {
         $j = $this->journey();
-        $this->section($j['id'])->assertCreated();
+        $this->section($j['id']);
         $created = $this->as()->postJson("/api/journeys/{$j['id']}/quote")->assertCreated()->json();
         $this->as()->deleteJson("/api/documents/{$created['id']}")->assertOk();
         $this->assertSame(1, Journey::count());   // von Hand geplant: bleibt
@@ -221,7 +203,7 @@ class JourneyPlanningTest extends TestCase
     public function test_reise_mit_entwurf_wird_samt_entwurf_geloescht(): void
     {
         $j = $this->journey();
-        $this->section($j['id'])->assertCreated();
+        $this->section($j['id']);
         $this->as()->postJson("/api/journeys/{$j['id']}/quote")->assertCreated();
 
         $this->as()->deleteJson("/api/journeys/{$j['id']}")->assertOk();
@@ -234,7 +216,7 @@ class JourneyPlanningTest extends TestCase
     public function test_reise_mit_festgeschriebenem_beleg_laesst_sich_nicht_loeschen(): void
     {
         $j = $this->journey(['customer_id' => $this->customer()->id]);
-        $this->section($j['id'])->assertCreated();
+        $this->section($j['id']);
         $created = $this->as()->postJson("/api/journeys/{$j['id']}/quote")->assertCreated()->json();
         $this->as(Role::Buchhaltung)->postJson("/api/documents/{$created['id']}/finalize")->assertOk();
 
@@ -247,16 +229,17 @@ class JourneyPlanningTest extends TestCase
     public function test_eingaben_und_rechte(): void
     {
         $j = $this->journey();
-        $this->section($j['id'], ['vehicles' => []])->assertUnprocessable()->assertJsonValidationErrors(['vehicles']);
-        $this->section($j['id'], ['kind' => 'quatsch'])->assertUnprocessable()->assertJsonValidationErrors(['kind']);
-        $this->section($j['id'], ['tour' => null])->assertUnprocessable();   // keine Quelle
-        $this->section($j['id'], ['trip_id' => '3f0e0f6e-7c8b-4c1a-9a53-0d2b1f5b7a11'])->assertUnprocessable();   // zwei Quellen und unbekannt
+        $this->as();
+        $this->addRide($j['id'], ['vehicle_type' => null])->assertUnprocessable()->assertJsonValidationErrors(['vehicle_type']);
+        $this->addRide($j['id'], ['way' => 'quatsch'])->assertUnprocessable()->assertJsonValidationErrors(['way']);
+        $this->addRide($j['id'], ['date_to' => '2027-05-09'])->assertUnprocessable()->assertJsonValidationErrors(['date_to']);
+        $this->addRide($j['id'], ['pricing' => 'fest'])->assertUnprocessable()->assertJsonValidationErrors(['price']);
         $this->assertSame(0, JourneySection::count());
 
         // Lesen: Buchhaltung ja; Planen: nur Admin und Disponent
         $this->as(Role::Buchhaltung)->getJson("/api/journeys/{$j['id']}")->assertOk();
         $this->as(Role::Buchhaltung)->postJson('/api/journeys', ['title' => 'X'])->assertForbidden();
-        $this->as(Role::Buchhaltung)->postJson("/api/journeys/{$j['id']}/sections", ['kind' => 'hinfahrt'])->assertForbidden();
+        $this->as(Role::Buchhaltung)->addRide($j['id'])->assertForbidden();
         $this->as(Role::Buchhaltung)->postJson("/api/journeys/{$j['id']}/quote")->assertForbidden();
         $this->as(Role::Fahrer)->getJson("/api/journeys/{$j['id']}")->assertForbidden();
         $this->as(Role::Admin)->postJson('/api/journeys', ['title' => 'Admin-Reise'])->assertCreated();

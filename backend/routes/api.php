@@ -198,7 +198,6 @@ Route::middleware(['no-maintenance', 'auth:sanctum', 'account.ok'])->group(funct
     Route::middleware('role:admin,disponent')->group(function () {
         Route::post('/journeys', [JourneyController::class, 'store']);
         Route::delete('/journeys/{journey}', [JourneyController::class, 'destroy']);
-        Route::post('/journeys/{journey}/sections', [JourneyController::class, 'storeSection']);
         Route::put('/journeys/{journey}/sections/{section}', [JourneyController::class, 'updateSection']);
         Route::post('/journeys/{journey}/sections/{section}/copy', [JourneyController::class, 'copySection']);
         Route::delete('/journeys/{journey}/sections/{section}', [JourneyController::class, 'destroySection']);

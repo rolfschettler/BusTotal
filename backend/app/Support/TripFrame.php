@@ -2,71 +2,14 @@
 
 namespace App\Support;
 
-use App\Enums\SectionKind;
 use App\Routing\DrivingTimePlanner;
 use Illuminate\Support\Carbon;
 
 /**
- * Wo der Bus zwischen zwei Strecken einer Reise ist, und an welchen Tagen eine Strecke gefahren wird. Alles ergibt sich aus der Planung.
+ * Die Uhrzeiten einer Strecke, gerechnet aus ihrer gespeicherten Planung.
  */
 final class TripFrame
 {
-    /**
-     * Bleibt der Bus nach jeder Strecke bis zur nächsten am Ziel der Reise? Am Ziel ist er erst nach einer Hinfahrt; nach einer Rückfahrt
-     * oder einer geplanten Leerfahrt zum Betriebshof ist er zu Hause.
-     *
-     * @param  list<array<string, mixed>>  $sections  Strecken DIESES Busses in ihrer Reihenfolge (`kind`, `trip`)
-     * @return list<bool> ein Eintrag je Lücke, also einer weniger als Strecken
-     */
-    public static function stays(array $sections): array
-    {
-        $out = [];
-        $away = false;
-        foreach (array_values($sections) as $i => $s) {
-            $legs = array_values($s['trip']['legs'] ?? []);
-            $endsHome = $legs !== [] && ! empty($legs[count($legs) - 1]['empty']);
-            $away = match ($s['kind'] ?? null) {
-                SectionKind::Hinfahrt->value => ! $endsHome && empty($s['trip']['round_trip']),
-                SectionKind::VorOrt->value => $away && ! $endsHome,
-                default => false,
-            };
-            if ($next = $sections[$i + 1] ?? null) {
-                $first = array_values($next['trip']['legs'] ?? [])[0] ?? [];
-                $away = $away && empty($first['empty']);
-                $out[] = $away;
-            }
-        }
-
-        return $out;
-    }
-
-    /**
-     * Die Tage der Strecke. Nur wenn sie die ganze Reise ist, gilt der Zeitraum des Belegs. Fehlt das Datum einer Fahrt vor Ort,
-     * bleibt es offen.
-     *
-     * @param  int  $count  Zahl der Strecken der Reise
-     * @param  array<string, mixed>  $route  Strecke aus dem Beleg (`trip` oder `own`)
-     * @return array{date_from: ?string, date_to: ?string}
-     */
-    public static function days(?string $kind, int $count, array $route, ?string $startOn, ?string $from, ?string $to): array
-    {
-        $day = fn (?string $d) => $d === null ? null : substr($d, 0, 10);
-        [$startOn, $from, $to] = [$day($startOn), $day($from), $day($to)];
-
-        if ($count <= 1 || ($kind === SectionKind::Hinfahrt->value && ! empty($route['trip']['round_trip']))) {
-            return ['date_from' => $from ?? $startOn, 'date_to' => $to ?? $from ?? $startOn];
-        }
-
-        $more = max(1, (int) ($route['trip']['days'] ?? $route['own']['days'] ?? 1)) - 1;
-        $start = $startOn ?? match ($kind) {
-            SectionKind::Hinfahrt->value => $from,
-            SectionKind::Rueckfahrt->value => $to === null ? null : Carbon::parse($to)->subDays($more)->toDateString(),
-            default => null,
-        };
-
-        return ['date_from' => $start, 'date_to' => $start === null ? null : Carbon::parse($start)->addDays($more)->toDateString()];
-    }
-
     private static function after(Carbon $start, int $seconds): Carbon
     {
         // Angefangene Minuten zählen nicht: Ist die Rückfahrt für 15:00 geplant, rechnet die Strecke 15:00:23, und das bleibt 15:00
@@ -123,45 +66,6 @@ final class TripFrame
         }
 
         return [];
-    }
-
-    /**
-     * Die Strecke wurde neu geplant: Zeiten, die noch dem alten Vorschlag entsprechen, ziehen mit. Von Hand Geändertes bleibt.
-     *
-     * @param  array<string, ?Carbon>  $current
-     * @param  array<string, Carbon>  $old
-     * @param  array<string, Carbon>  $new
-     * @return array<string, ?Carbon> nur die Zeiten, die sich ändern
-     */
-    public static function follow(array $current, array $old, array $new): array
-    {
-        $out = [];
-        foreach ($current as $field => $now) {
-            [$was, $next] = [$old[$field] ?? null, $new[$field] ?? null];
-            $untouched = $was === null ? $now === null : ($now !== null && $now->equalTo($was));
-            if (! $untouched || ($was === null && $next === null) || ($was !== null && $next !== null && $was->equalTo($next))) {
-                continue;
-            }
-            // Beginn und Ende sind Eckdaten: Ohne neuen Vorschlag gelten die bisherigen weiter
-            if ($next !== null || ! in_array($field, ['starts_at', 'ends_at'], true)) {
-                $out[$field] = $next;
-            }
-        }
-        // Ein Vorschlag, der nicht in die Reihenfolge der übrigen Zeiten passt (eine davon ist von Hand geändert), entfällt
-        $order = ['starts_at', 'staging_at', 'departure_at', 'arrival_at', 'return_at', 'return_arrival_at', 'ends_at'];
-        foreach (array_slice($order, 1, 5) as $i => $field) {
-            if (! isset($out[$field])) {
-                continue;
-            }
-            $all = $out + $current;
-            $before = array_filter(array_map(fn (string $f) => $all[$f] ?? null, array_slice($order, 0, $i + 1)));
-            $after = array_filter(array_map(fn (string $f) => $all[$f] ?? null, array_slice($order, $i + 2)));
-            if (array_filter($before, fn (Carbon $c) => $c->gt($out[$field])) || array_filter($after, fn (Carbon $c) => $c->lt($out[$field]))) {
-                $out[$field] = null;
-            }
-        }
-
-        return $out;
     }
 
     /**

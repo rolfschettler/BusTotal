@@ -53,16 +53,16 @@ class QuoteService
 
         // Mit dem ersten Angebot entsteht das Reisevorhaben von selbst (Hinfahrt mit der gespeicherten Tour, falls es eine gibt).
         return DB::transaction(function () use ($customerId, $label, $from, $to, $lines, $tour, $vehicleType, $count) {
-            $journey = $this->journeys->start($label, $customerId, $from, $to, $tour['trip_id'] ?? null, [['type' => $vehicleType, 'count' => 1]], $tour['tour'] ?? null);
+            $journey = $this->journeys->start($label, $customerId, $from, $to, $tour['trip_id'] ?? null, $vehicleType, $tour['tour'] ?? null);
             // Jeder Bus bekommt seine eigene Strecke, zuerst alle dieselbe
             $first = $journey->sections()->firstOrFail();
-            $first->update(['pricing' => 'strecke', 'bus_no' => 1, 'abroad' => (bool) ($tour['abroad'] ?? false), 'one_way' => empty($tour['tour']['round_trip']),
+            $first->update(['abroad' => (bool) ($tour['abroad'] ?? false), 'one_way' => empty($tour['tour']['round_trip']),
                 'start_on' => $from, 'surcharge_percent' => (float) ($tour['surcharge_percent'] ?? 0), 'drivers' => max(1, (int) ($tour['drivers'] ?? 1))]);
             if ($count > 1) {
                 $this->journeys->copySection($first, [], $count - 1);
             }
-            $sections = $journey->sections()->with('vehicles')->orderBy('position')->get();
-            $lines = $sections->flatMap(fn (JourneySection $s) => $this->tagLines($lines, $s, $vehicleType, 1))->all();
+            $sections = $journey->sections()->orderBy('position')->get();
+            $lines = $sections->flatMap(fn (JourneySection $s) => $this->tagLines($lines, $s, $vehicleType))->all();
 
             $document = $this->documents->createDraft(DocumentType::Angebot, [
                 'customer_id' => $customerId,
@@ -72,7 +72,7 @@ class QuoteService
             ], $lines, $journey->id);
 
             // Stand der Berechnung festhalten: Die Strecken gelten danach als „aktuell“ gegenüber dem Angebot.
-            $document->forceFill(['section_signatures' => $sections->mapWithKeys(fn (JourneySection $s) => [$s->id => $this->signature($s->fresh('vehicles'))])->all()])->save();
+            $document->forceFill(['section_signatures' => $sections->mapWithKeys(fn (JourneySection $s) => [$s->id => $this->signature($s->fresh())])->all()])->save();
 
             return $document;
         });
@@ -115,39 +115,26 @@ class QuoteService
     }
 
     /**
-     * Die Positionen einer Strecke mit den Preisen der Firma: je Fahrzeugtyp ihre Positionen, jede mal Anzahl der Fahrzeuge,
-     * mit Zuordnung zu Strecke und Fahrzeugtyp. Fehlen Preise, gibt es eine Fehlermeldung und nichts wird angelegt.
+     * Die Positionen einer Fahrt: beim Festpreis eine, sonst die geplante Strecke ihres Busses mit den Preisen der Firma. Fehlen Preise, gibt es eine Fehlermeldung und nichts wird angelegt.
      *
      * @return list<array<string, mixed>>
      */
     public function linesForSection(JourneySection $section): array
     {
-        if ($section->isUnpriced() && $section->isCollected() && $section->isFixedPrice()) {
-            throw ValidationException::withMessages(['journey' => ["Für „{$section->title}“ fehlt noch der Preis. Bitte auf der Reise bei dieser Fahrt eintragen."]]);
-        }
         if ($section->isUnpriced()) {
             throw ValidationException::withMessages(['journey' => [$section->isByRoute()
                 ? "Bus {$section->bus_no} hat noch keine Strecke. Bitte zuerst die Strecke planen oder von einem anderen Bus kopieren."
-                : "Die Strecke „{$section->title}“ hat noch keine Kilometer. Bitte zuerst die Strecke planen, dann lässt sich der Preis rechnen."]]);
+                : "Für „{$section->title}“ fehlt noch der Preis. Bitte auf der Reise bei dieser Fahrt eintragen."]]);
         }
         if ($section->isIncluded()) {
             return [];
         }
-        if ($section->isCollected() && $section->isFixedPrice()) {
+        if ($section->isFixedPrice()) {
             return [$this->fixedPriceLine($section)];
         }
-        $section->loadMissing('vehicles');
-        $figures = $this->sectionFigures($section);
-        $vehicles = $section->vehicles->isEmpty() ? collect([null]) : $section->vehicles;
-
-        $lines = [];
-        foreach ($vehicles as $v) {
-            $type = $v?->vehicle_type;
-            array_push($lines, ...$this->tagLines($this->priceLines($figures, $type), $section, $type, max(1, (int) ($v?->vehicle_count ?? 1))));
-        }
-        if ($section->isByRoute()) {
-            $this->assertKmPrice($lines);
-        }
+        $type = VehicleType::tryFrom((string) (array_values($section->busTypes())[0] ?? ''));
+        $lines = $this->tagLines($this->priceLines($this->sectionFigures($section), $type), $section, $type);
+        $this->assertKmPrice($lines);
 
         return $lines;
     }
@@ -187,13 +174,11 @@ class QuoteService
      */
     public function signature(JourneySection $section): string
     {
-        $section->loadMissing('vehicles');
-
         return hash('sha256', json_encode([
             $this->sectionFigures($section),
             $section->kind->value,
             $section->title,
-            $section->vehicles->map(fn ($v) => [$v->vehicle_type?->value, (int) $v->vehicle_count])->sortBy(fn ($v) => $v[0])->values()->all(),
+            array_map(fn (array $v) => [$v['type'], $v['count']], $section->vehicles()),
             ...($section->isByRoute() ? [$section->bus_no] : []),
             ...($section->isCollected() ? [$section->excursions()->map(fn (JourneySection $s) => [$s->id, $s->title])->all()] : []),
             ...($section->isCollected() && $section->isFixedPrice() ? [$section->price, $section->busNumbers(), $section->one_way, $section->endsOn()?->toDateString()] : []),
@@ -232,24 +217,22 @@ class QuoteService
     }
 
     /**
-     * Hängt die Positionen an ihren Abschnitt und Fahrzeugtyp. Mehrere gleiche Fahrzeuge: jede Position mal Anzahl. Die Beschreibung
-     * nennt Abschnitt, Strecke und Fahrzeuge, damit jede Position auch im PDF und in der E-Rechnung für sich verständlich ist.
+     * Hängt die Positionen an ihre Strecke und den Fahrzeugtyp. Die Beschreibung nennt Strecke, Bus und Typ, damit jede Position auch im PDF und in der E-Rechnung für sich verständlich ist.
      *
      * @param  list<array<string, mixed>>  $lines
      * @return list<array<string, mixed>>
      */
-    private function tagLines(array $lines, JourneySection $section, ?VehicleType $type, int $count): array
+    private function tagLines(array $lines, JourneySection $section, ?VehicleType $type): array
     {
-        $note = trim($section->kindLabel().': '.$section->title).($section->isByRoute() ? " · Bus {$section->bus_no}" : '');
+        $note = JourneySection::heading($section->kindLabel(), (string) $section->title).($section->isByRoute() ? " · Bus {$section->bus_no}" : '');
         if ($extra = $this->excursionNote($section)) {
             $note .= " · $extra";
         }
         if ($type !== null) {
-            $note .= ' · '.($count > 1 ? "$count × " : '').$type->label();
+            $note .= ' · '.$type->label();
         }
 
         return array_map(fn (array $l) => [
-            'quantity' => $count > 1 ? rtrim(rtrim(number_format((float) $l['quantity'] * $count, 3, '.', ''), '0'), '.') : $l['quantity'],
             // Wie sich die Menge ergibt, steht vorn: So sieht man es auch in der zugeklappten Zeile
             'description' => ($l['description'] ? $l['description'].' · ' : '').$note,
             'journey_section_id' => $section->id,

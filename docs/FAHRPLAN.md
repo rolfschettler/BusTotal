@@ -332,7 +332,7 @@ Quellen: Mittwald-Antworten (Ticket #6077836) und [Mittwald-Entwicklerdoku: PHP-
 
 ## Belegkette und Fahrtauftrag neu aufgebaut (Freigabe des Nutzers, 2026-12-27)
 
-**Wird abgelöst (2026-12-30):** neuer verbindlicher Ablauf `fachlich/ablauf-fahrten.md`, Umbauplan `PLAN-ABLAUF.md` (freigegeben 2026-12-30).
+**Wird abgelöst (2026-12-30):** neuer verbindlicher Ablauf `fachlich/ablauf-fahrten.md`, Umbauplan `PLAN-ABLAUF.md` (freigegeben 2026-12-30, umgesetzt bis 2027-01-01). Was unten von mehreren Strecken je Fahrtauftrag handelt, gilt nicht mehr.
 
 Plan mit Begründung: `PLAN-FAHRTAUFTRAG.md`. Leitsatz: Jede Fahrt ist eine Reise, jeder Bus der Reise hat einen Fahrtauftrag, jeder Beleg entsteht aus dem vorigen.
 Ersetzt die Umbauten vom selben Tag (Aufträge je Strecke, gemeinsame Einteilung).

@@ -42,7 +42,7 @@ class ProcessListTest extends TestCase
     private function document(array $data = []): string
     {
         return $this->as(Role::Buchhaltung)->postJson('/api/documents', $data + [
-            'type' => 'angebot', 'service_date_from' => '2027-05-10', 'service_date_to' => '2027-05-10',
+            'type' => 'angebot', 'pickup_place' => 'Schulhof', 'destination' => 'Ulm', 'service_date_from' => '2027-05-10', 'service_date_to' => '2027-05-10',
             'lines' => [['title' => 'Busfahrt', 'quantity' => 1, 'unit' => 'Fahrt', 'unit_price' => '100', 'tax_rate' => 19]],
         ])->assertCreated()->json('id');
     }

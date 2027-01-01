@@ -44,8 +44,6 @@ class DocumentRequest extends FormRequest
             'vehicle_type' => ['sometimes', 'required', Rule::enum(VehicleType::class)],
             'buses' => ['sometimes', 'required', 'integer', 'min:1', 'max:20'],
             'payment_term_days' => ['nullable', 'integer', 'min:0', 'max:365'],
-            // Festpreis oder Abrechnung nach den gefahrenen Kilometern
-            'price_mode' => ['sometimes', Rule::in(['fest', 'km'])],
 
             'lines' => ['present', 'array', 'max:200'],
             'lines.*.title' => ['required', 'string', 'max:255'],

@@ -262,29 +262,8 @@ export class JourneyDetailComponent implements OnInit {
   // ---- Abgleich ----
   /** Strecken aus einem Beleg von Hand, die noch niemand geplant hat */
   unplanned = computed(() => (this.journey()?.route_check ?? []).filter((c) => c.kind === 'nicht_geplant'));
-  /** Was zwischen Auftrag, Strecke und Fahrtauftrag abweicht, das Dringende zuerst */
-  differences = computed(() => {
-    const rank = { rueckfahrt_fehlt: 0, zu_knapp: 1, nicht_geplant: 2 };
-    return (this.journey()?.route_check ?? []).filter((c) => c.kind !== 'nicht_geplant').sort((a, b) => rank[a.kind] - rank[b.kind]);
-  });
-
-  /** „Nur Hinfahrt“: Die Strecke ist so richtig, der Abgleich fragt nicht mehr nach der Rückfahrt. */
-  confirmOneWay(sectionId: string) {
-    const j = this.journey();
-    if (!j || this.busy()) return;
-    this.busy.set(true);
-    this.api.updateSection(j.id, sectionId, { one_way: true }).subscribe({
-      next: (d) => {
-        this.busy.set(false);
-        this.journey.set(d);
-        this.notify(true, 'Gespeichert: Die Gäste fahren nur hin.');
-      },
-      error: (e: HttpErrorResponse) => {
-        this.busy.set(false);
-        this.notify(false, httpErrorText(e, 'Das konnte nicht gespeichert werden.'));
-      },
-    });
-  }
+  /** Was zwischen Auftrag, Strecke und Fahrtauftrag abweicht */
+  differences = computed(() => (this.journey()?.route_check ?? []).filter((c) => c.kind !== 'nicht_geplant'));
 
   /** Löschen geht, solange es nur Entwürfe gibt; festgeschriebene Belege bleiben erhalten. */
   canDelete = computed(() => (this.journey()?.documents ?? []).every((d) => d.status === 'entwurf'));
@@ -293,8 +272,10 @@ export class JourneyDetailComponent implements OnInit {
     const j = this.journey();
     if (!j || this.busy() || !this.canDelete()) return;
     const drafts = j.documents.length;
+    // Eine Fahrt mit zwei Bussen zählt einmal
+    const rides = j.collection ? new Set(j.sections.map((s) => s.ride?.id ?? s.id)).size : Math.min(j.sections.length, 1);
     const parts = [
-      `${j.sections.length} ${j.collection ? (j.sections.length === 1 ? 'Fahrt' : 'Fahrten') : j.sections.length === 1 ? 'Strecke' : 'Strecken'}`,
+      `${rides} ${rides === 1 ? 'Fahrt' : 'Fahrten'}`,
       ...(drafts ? [`${drafts === 1 ? 'der Beleg' : `die ${drafts} Belege`} (${j.documents.map((d) => this.typeLabel(d.type)).join(', ')}), noch nicht festgeschrieben`] : []),
     ];
     const ok = await this.confirm.ask({
@@ -421,8 +402,6 @@ export class JourneyDetailComponent implements OnInit {
 
   /** „Weitere Strecke“ oben rechts. Fehlt noch die erste, ist sie der nächste Schritt und steht im Kasten. Nach der Fahrt entfällt sie. */
   canAddRide = computed(() => !!this.journey()?.collection && this.canEditSection() && !!this.journey()?.sections.length);
-
-  canAddSection = computed(() => this.canChange() && !this.journey()?.collection && !this.byRoute() && !isOver(this.journey()!) && !this.journey()?.quote.locked && (!!this.journey()?.sections.length || !!this.journey()?.documents.length));
 
   /** „Stornieren und neu“: der Weg, einen zugesagten Auftrag zu ändern */
   canRestart = computed(() => this.canPlan() && this.journey()?.quote.action === 'restart');

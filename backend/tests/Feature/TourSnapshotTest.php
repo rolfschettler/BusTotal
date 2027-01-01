@@ -15,7 +15,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Tests\Concerns\CreatesInvoiceDrafts;
-use Tests\Concerns\StartsJourneys;
+use Tests\Concerns\PlansRides;
 use Tests\TestCase;
 
 /**
@@ -25,8 +25,8 @@ use Tests\TestCase;
 class TourSnapshotTest extends TestCase
 {
     use CreatesInvoiceDrafts;
+    use PlansRides;
     use RefreshDatabase;
-    use StartsJourneys;
 
     private Customer $customer;
 
@@ -71,11 +71,11 @@ class TourSnapshotTest extends TestCase
     {
         $tripId = $this->as(Role::Disponent)->postJson('/api/trips', $this->tripBody())->assertCreated()->json('id');
 
-        return $this->asJourney($this->as(Role::Disponent)->postJson('/api/quotes/from-tour', [
+        return $this->as(Role::Disponent)->postJson('/api/quotes/from-tour', [
             'loaded_km' => 400, 'empty_km' => 20, 'drive_s' => 18000, 'days' => 1, 'label' => 'München – Wien',
-            'vehicle_type' => 'doppeldecker', 'vehicle_count' => 2, 'trip_id' => $tripId, 'customer_id' => $this->customer->id,
+            'vehicle_type' => 'doppeldecker', 'vehicle_count' => 1, 'trip_id' => $tripId, 'customer_id' => $this->customer->id,
             'start_at' => '2027-05-10T06:00:00+02:00',
-        ])->assertCreated()->json());
+        ])->assertCreated()->json();
     }
 
     private function finalize(string $id, array $body = []): array
@@ -106,7 +106,7 @@ class TourSnapshotTest extends TestCase
         $this->assertSame(18000, $s['trip']['drive_s']);
         $this->assertCount(2, $s['trip']['legs']);
         $this->assertSame('Salzburg', $s['trip']['legs'][0]['to']);
-        $this->assertSame([['type' => 'doppeldecker', 'label' => 'Doppeldeckerbus', 'count' => 2]], $s['vehicles']);
+        $this->assertSame([['type' => 'doppeldecker', 'label' => 'Doppeldeckerbus', 'count' => 1]], $s['vehicles']);
         $this->assertArrayNotHasKey('geometry', $s['trip']);
         $this->assertNotEmpty($doc['tour_snapshot']['created_at']);
     }
@@ -147,7 +147,7 @@ class TourSnapshotTest extends TestCase
 
         $this->assertStringContainsString('Fahrtbeschreibung', $html);
         $this->assertStringContainsString('Hinfahrt: München – Wien', $html);
-        $this->assertStringContainsString('2 × Doppeldeckerbus', $html);
+        $this->assertStringContainsString('Doppeldeckerbus', $html);
         $this->assertStringContainsString('München → Salzburg (45 Min.) → Wien', $html);   // Halte mit Aufenthalt
         $this->assertStringContainsString('400,0 km mit Fahrgästen', $html);
         $this->assertStringContainsString('Lenkzeit 5 Std.', $html);
@@ -160,7 +160,7 @@ class TourSnapshotTest extends TestCase
         $this->assertStringNotContainsString('Fahrtbeschreibung', app(DocumentPdf::class)->html(Document::findOrFail($quote['id'])));
 
         $manual = $this->as(Role::Buchhaltung)->postJson('/api/documents', [
-            'type' => 'angebot', 'customer_id' => $this->customer->id, 'service_date_from' => '2027-05-10', 'service_date_to' => '2027-05-10',
+            'type' => 'rechnung', 'customer_id' => $this->customer->id, 'service_date_from' => '2027-05-10', 'service_date_to' => '2027-05-10',
             'lines' => [['title' => 'Busfahrt', 'quantity' => 1, 'unit' => 'Fahrt', 'unit_price' => '100', 'tax_rate' => 19]],
         ])->assertCreated()->json('id');
         $doc = $this->finalize($manual);
@@ -179,29 +179,29 @@ class TourSnapshotTest extends TestCase
         $this->assertEquals(400, $doc['tour_snapshot']['sections'][0]['trip']['loaded_km'], 'Die AB beschreibt, was angeboten wurde.');
     }
 
-    public function test_neue_strecke_traegt_die_kopie_vom_anlegen_nicht_den_stand_des_archivs_beim_festschreiben(): void
+    public function test_reise_mit_hin_und_rueckfahrt_haelt_je_fahrt_den_stand_beim_anlegen_fest(): void
     {
-        $quote = $this->quote();
-        $second = $this->as(Role::Disponent)->postJson('/api/trips', $this->tripBody('Wien – München', ['loaded_km' => 410]))->assertCreated()->json('id');
+        $tour = fn (string $title, float $km) => ['tour' => array_diff_key($this->tripBody($title, ['loaded_km' => $km]), ['route' => 1, 'vehicle_type' => 1, 'vehicle_count' => 1])];
+        $this->as(Role::Disponent);
+        $journey = $this->collection($this->customer->id);
+        $out = $this->addRide($journey, ['way' => 'hin'])->assertCreated()->json('ride.id');
+        $back = $this->addRide($journey, ['way' => 'rueck', 'pickup_place' => 'Wien', 'destination' => 'München', 'date_from' => '2027-05-14', 'date_to' => '2027-05-14', 'bus_numbers' => [1], 'new_buses' => 0, 'vehicle_type' => null])->assertCreated()->json('ride.id');
+        $this->saveSection($out, $tour('München – Wien', 400))->assertOk();
+        $this->saveSection($back, $tour('Wien – München', 410))->assertOk();
+        $id = $this->postJson("/api/journeys/$journey/quote")->assertSuccessful()->json('id');
+        $doc = $this->finalize($id);
 
-        // Die Strecke entsteht auf der Reise und bekommt dort ihre Kopie; das Angebot wird abgeglichen
-        $this->as(Role::Disponent)->postJson("/api/journeys/{$quote['journey_id']}/sections", [
-            'kind' => 'rueckfahrt', 'trip_id' => $second, 'vehicles' => [['type' => 'doppeldecker', 'count' => 2]],
-        ])->assertCreated();
-        $this->as(Role::Disponent)->postJson("/api/journeys/{$quote['journey_id']}/quote")->assertOk();
-
-        // Die Tour im Archiv ändert sich danach: Die Strecke und der Beleg behalten ihren Stand
-        $this->as(Role::Disponent)->putJson("/api/trips/$second", $this->tripBody('Wien – München', ['loaded_km' => 999]))->assertOk();
-        $doc = $this->finalize($quote['id']);
-
-        $this->assertCount(2, $doc['tour_snapshot']['sections']);
         $this->assertSame(['Hinfahrt', 'Rückfahrt'], array_column($doc['tour_snapshot']['sections'], 'kind_label'));
-        $this->assertEquals(410, $doc['tour_snapshot']['sections'][1]['trip']['loaded_km']);
+        $this->assertEquals([400, 410], array_map(fn ($s) => $s['trip']['loaded_km'], $doc['tour_snapshot']['sections']));
+        // Später geändert: Das festgeschriebene Angebot behält seinen Stand
+        $this->as(Role::Disponent)->putJson($this->sectionUrl($back), $tour('Wien – München', 999))->assertOk();
+        $this->assertEquals(410, Document::findOrFail($id)->tour_snapshot['sections'][1]['trip']['loaded_km']);
     }
 
     public function test_anzahlung_und_storno_haben_keine_fahrtbeschreibung_die_rechnung_schon(): void
     {
-        $quote = $this->quote();
+        $quote = $this->as(Role::Disponent)->postJson('/api/documents', ['type' => 'angebot', 'customer_id' => $this->customer->id, 'pickup_place' => 'München', 'destination' => 'Wien', 'service_date_from' => '2027-05-10', 'service_date_to' => '2027-05-10',
+            'lines' => [['title' => 'Busfahrt', 'quantity' => 1, 'unit' => 'Fahrt', 'unit_price' => '200', 'tax_rate' => 19]]])->assertCreated()->json();
         $this->finalize($quote['id']);
         $order = $this->as(Role::Buchhaltung)->postJson("/api/documents/{$quote['id']}/convert", ['type' => 'auftragsbestaetigung'])->assertCreated()->json();
         $this->finalize($order['id']);

@@ -43,14 +43,13 @@ Ihre Wahl gilt für **diese Planung** und wird mit ihr gespeichert. In einer neu
 
 Die Zeile **Fahrtweg** zeigt das Ergebnis, zum Beispiel „Von → Nach → Betriebshof“. Fahrten vom und zum Betriebshof sind **Leerfahrten**, also ohne Fahrgäste. Sie werden getrennt ausgewiesen („davon Leerfahrt“), weil sie in der Kalkulation anders behandelt werden. Auf der Karte trägt der Betriebshof ein „H“.
 
-Bei einer **neuen Strecke einer Reise** ist passend zur Art vorgewählt:
+Bei einer **Fahrt nach Strecke** ist passend zur Art vorgewählt:
 
 | Art | Fahrtweg |
 |---|---|
-| Hinfahrt | Betriebshof → Von → Nach |
-| Rückfahrt | Von → Nach → Betriebshof |
-| **Nur hin** oder **Nur zurück** bei „Neue Fahrt“ und in einer Reise | Betriebshof → Von → Nach → Betriebshof, die Leerfahrt zählt im Preis mit |
-| Ausflug vor Ort | Von → Nach (kein Betriebshof) |
+| **Hin und zurück** | Betriebshof → Von → Nach → Von → Betriebshof |
+| **Nur hin** oder **Nur zurück** | Betriebshof → Von → Nach → Betriebshof, die Leerfahrt zählt im Preis mit |
+| **Ausflug vor Ort** | Von → Nach → Von (kein Betriebshof) |
 
 Sie können jede Vorgabe ändern.
 
@@ -129,9 +128,9 @@ Bei einer **einzelnen Fahrt nach Strecke** planen Sie je Bus eine Strecke. Oben 
 Die Strecken einer Reise planen Sie **von der Reise aus**: **Fahrt hinzufügen** und **Nach Strecke** öffnet die Streckenplanung für die neue Fahrt, der **Stift** eine vorhandene. Wie Sie Fahrten sammeln, steht unter [Reise: Fahrten sammeln](/hilfe/fahrten#reise-sammeln).
 
 - Die Art steht mit der Fahrt fest. Beim **Ausflug vor Ort** ist kein Betriebshof vorgewählt.
-- Darunter geben Sie die Route ein oder holen sie mit **Vorlage laden** aus dem Tour-Archiv. Bei **Angaben zur Strecke** stehen Bezeichnung (wird aus „Von – Nach“ vorgeschlagen), Zuschlag und Fahrzeuge, bei **Werte für den Preis** Kilometer, Fahrzeit und Tage.
-- **Speichern** legt die Strecke auf der Reise an und führt dorthin zurück. Ist sie noch nicht berechnet, fragt die Software, ob sie das jetzt tun soll. **Abbrechen** verwirft die Eingabe. Ins Tour-Archiv kommt nur etwas mit **Als Vorlage speichern**.
-- **Aus der freien Planung:** **Angebot erstellen** legt eine einzelne Fahrt mit dieser Strecke an. Weitere Strecken hat sie nicht. Gehört eine frei berechnete Strecke zu einer bestehenden Reise, speichern Sie sie **als Vorlage** und laden sie auf der Reise unter **Strecke hinzufügen** mit **Vorlage laden**.
+- Darunter geben Sie die Route ein oder holen sie mit **Vorlage laden** aus dem Tour-Archiv. Bei **Angaben zur Strecke** stehen Bezeichnung (wird aus „Von – Nach“ vorgeschlagen), Zuschlag und Fahrzeugtyp, bei **Werte für den Preis** Kilometer, Fahrzeit und Tage.
+- **Speichern** gilt für diesen Bus und führt zur Reise zurück. Ist sie noch nicht berechnet, fragt die Software, ob sie das jetzt tun soll. **Abbrechen** verwirft die Eingabe. Ins Tour-Archiv kommt nur etwas mit **Als Vorlage speichern**.
+- **Aus der freien Planung:** **Angebot erstellen** legt eine einzelne Fahrt mit dieser Strecke an. Weitere Strecken hat sie nicht. Gehört eine frei berechnete Strecke zu einer bestehenden Reise, speichern Sie sie **als Vorlage**, fügen auf der Reise die Fahrt hinzu und holen sie dort bei **Strecke planen** mit **Vorlage laden**.
 
 Siehe [Mehrere Fahrten in einer Reise](/hilfe/belege#mehrere-strecken).
 

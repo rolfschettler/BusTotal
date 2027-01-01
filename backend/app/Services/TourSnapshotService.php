@@ -38,14 +38,11 @@ class TourSnapshotService
         $ids = array_values(array_unique([...$ids, ...$included]));
 
         $known = collect($document->source?->tour_snapshot['sections'] ?? [])->keyBy('section_id');
-        $sections = JourneySection::withTrashed()->with(['vehicles', 'trip.stops'])->whereIn('id', $ids)->orderBy('position')->get();
+        $sections = JourneySection::withTrashed()->with('trip.stops')->whereIn('id', $ids)->orderBy('position')->get();
 
         return [
             'created_at' => now()->toIso8601String(),
             'sections' => $sections->map(function (JourneySection $section) use ($known, $document, $included) {
-                // Welche Fahrzeugtypen dieser Strecke stehen wirklich in den Positionen dieses Belegs?
-                $types = $document->lines->where('journey_section_id', $section->id)->pluck('vehicle_type')->unique()->all();
-
                 // Neu berechnet (etwa beim neuen Angebot): die Strecke, wie sie jetzt ist. Sonst gilt, was der Vorgänger beschrieben hat.
                 $priced = $document->section_signatures[$section->id] ?? null;
                 $fresh = $priced !== null && $priced === app(QuoteService::class)->signature($section);
@@ -67,11 +64,7 @@ class TourSnapshotService
                     // Geht ein enthaltener Ausflug ins Ausland, stehen die Grenzen im Auftrag der Hin- und Rückfahrt
                     $entry = ['included' => $in, 'abroad' => ! $in && ($section->abroad || $section->excursions()->contains('abroad', true))] + $entry;
                 }
-                $entry['vehicles'] = $section->vehicles
-                    // Positionen ohne Fahrzeugtyp (Preis von Hand) gelten für alle Busse der Strecke
-                    ->filter(fn ($v) => $section->isByHand() || $types === [] || $types === [null] || in_array($v->vehicle_type?->value, $types, true))
-                    ->map(fn ($v) => ['type' => $v->vehicle_type?->value, 'label' => $v->vehicle_type?->label(), 'count' => $v->vehicle_count])
-                    ->values()->all();
+                $entry['vehicles'] = $section->vehicles();
 
                 return $entry;
             })->values()->all(),

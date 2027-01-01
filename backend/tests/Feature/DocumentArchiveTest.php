@@ -46,7 +46,7 @@ class DocumentArchiveTest extends TestCase
     private function draft(string $type = 'rechnung'): array
     {
         return $this->as(Role::Buchhaltung)->postJson('/api/documents', [
-            'type' => $type, 'customer_id' => $this->customer->id, 'service_date_from' => '2027-05-10', 'service_date_to' => '2027-05-10',
+            'type' => $type, 'customer_id' => $this->customer->id, 'pickup_place' => 'Schulhof', 'destination' => 'Ulm', 'service_date_from' => '2027-05-10', 'service_date_to' => '2027-05-10',
             'subject' => 'Busfahrt', 'lines' => [['title' => 'Fahrt', 'quantity' => 1, 'unit' => 'Fahrt', 'unit_price' => '1000', 'tax_rate' => 19]],
         ])->assertCreated()->json();
     }

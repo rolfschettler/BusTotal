@@ -3,16 +3,12 @@
 namespace App\Services;
 
 use App\Enums\DocumentType;
-use App\Enums\SectionKind;
 use App\Enums\TripOrderStatus;
-use App\Models\Document;
 use App\Models\Journey;
-use App\Models\JourneySection;
 use App\Models\TripOrder;
 use App\Models\TripOrderLeg;
 use App\Support\TripFrame;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Collection;
 
 /**
  * Abgleich: Passen Beleg, Strecke und Fahrtauftrag zusammen? Jede Angabe hat eine Stelle, an der sie gilt (Preis und Tage im Beleg, Weg und
@@ -24,7 +20,7 @@ class RouteComparison
     private const TOLERANCE_S = 300;
 
     /**
-     * `kind`: nicht_geplant, rueckfahrt_fehlt oder zu_knapp. Mehr Zeit als nötig ist kein Widerspruch und steht nur am Feld im Fahrtauftrag.
+     * `kind`: nicht_geplant oder zu_knapp. Mehr Zeit als nötig ist kein Widerspruch und steht nur am Feld im Fahrtauftrag.
      *
      * @return list<array{kind: string, section_id: string, order_id: ?string, label: string, entered: string, planned: string}>
      */
@@ -57,10 +53,6 @@ class RouteComparison
                 }
 
                 continue;
-            }
-            if (! $section->isByRoute() && $this->returnMissing($section, $sections->count(), $document, $open)) {
-                $back = $document->service_date_to?->format('d.m.Y');
-                $out[] = $item('rueckfahrt_fehlt', 'Rückfahrt', $back ? "zurück am $back" : 'eingetragen', 'nicht geplant');
             }
             foreach ($open as $order) {
                 foreach ($order->legs->where('journey_section_id', $section->id) as $leg) {
@@ -153,91 +145,10 @@ class RouteComparison
         return $out;
     }
 
-    /**
-     * Was die Streckenplanung aus Beleg und Fahrtauftrag schon weiß, damit niemand es ein zweites Mal einträgt. Null ohne gültigen Beleg.
-     *
-     * @return array<string, mixed>|null
-     */
-    public function planningHints(JourneySection $section): ?array
-    {
-        $journey = Journey::findOrFail($section->journey_id);
-        $document = app(JourneyPlanner::class)->current($journey);
-        if ($section->isByRoute()) {
-            // Was in „Neue Fahrt“ steht, trägt niemand ein zweites Mal ein
-            return [
-                'number' => $document?->number, 'type' => $document?->type->value,
-                'date_from' => $section->start_on?->toDateString(), 'date_to' => ($section->isCollected() ? $section->endsOn() : $journey->date_to)?->toDateString(),
-                'by_hand' => false, 'date_fixed' => false, 'locked' => false, 'return_expected' => ! $section->one_way,
-                'depot_time' => null, 'customer_time' => null, 'departure_at' => null, 'return_at' => null,
-            ];
-        }
-        if ($document === null) {
-            return null;
-        }
-        $count = JourneySection::where('journey_id', $section->journey_id)->count();
-        $legs = TripOrderLeg::where('journey_section_id', $section->id)->whereHas('order', fn ($q) => $q->whereNull('cancelled_at'))->orderBy('bus_no')->with('order')->get();
-        $leg = $legs->first();
-        $clock = fn (?Carbon $c) => $c?->copy()->timezone('Europe/Berlin')->format('H:i');
-        $byHand = app(JourneyPlanner::class)->pricedByHand($section);
-
-        return [
-            'number' => $document->number,
-            'type' => $document->type->value,
-            'date_from' => $document->service_date_from?->toDateString(),
-            'date_to' => $document->service_date_to?->toDateString(),
-            'by_hand' => $byHand,
-            // Der Tag einer festgeschriebenen Fahrt gilt aus dem Beleg
-            'date_fixed' => $byHand && ! $document->isDraft() && $count === 1 && $document->service_date_from !== null,
-            'locked' => $legs->contains(fn (TripOrderLeg $l) => $this->closed($l->order)),
-            'return_expected' => $this->returnExpected($section, $count, $document, $legs, $byHand),
-            'depot_time' => $leg?->from_depot ? $clock($leg->starts_at) : null,
-            'customer_time' => $clock($leg?->from_depot ? $leg->departure_at : $leg?->starts_at),
-            // Darauf stimmt die Planung Einsteigen und Aufenthalt ab: Sie soll dieselben Abfahrten zeigen wie der Fahrtauftrag
-            'departure_at' => $leg?->from_depot ? $leg->departure_at?->toIso8601String() : null,
-            'return_at' => $leg?->return_at?->toIso8601String(),
-        ];
-    }
-
     /** Rückerfasst oder abgerechnet: Es gilt, was gefahren wurde. */
     public function closed(TripOrder $order): bool
     {
         return $order->status === TripOrderStatus::Erledigt || $order->billing_status === 'abgerechnet';
-    }
-
-    /** @param Collection<int, TripOrder> $orders */
-    private function returnMissing(JourneySection $section, int $count, Document $document, Collection $orders): bool
-    {
-        if ($section->tour_data === null || $section->one_way || ! empty($section->tour_data['round_trip'])) {
-            return false;
-        }
-
-        return $this->returnExpected($section, $count, $document, $orders->flatMap->legs->where('journey_section_id', $section->id), app(JourneyPlanner::class)->pricedByHand($section));
-    }
-
-    /**
-     * Gehört zu dieser einen Strecke auch eine Rückfahrt der Gäste? Ein Angebot von Hand gilt hin und zurück, wenn niemand etwas anderes sagt.
-     * Bei berechneten Preisen nur, wenn die Rückkehr nach dem Ende der Strecke liegt oder im Fahrtauftrag eine Rückfahrt steht.
-     */
-    private function returnExpected(JourneySection $section, int $count, Document $document, Collection $legs, bool $byHand): bool
-    {
-        if ($count !== 1 || $section->kind !== SectionKind::Hinfahrt) {
-            return false;
-        }
-        if ($legs->contains(fn (TripOrderLeg $l) => $l->return_at !== null || $l->return_arrival_at !== null || filled($l->return_place))) {
-            return true;
-        }
-        $legsPlanned = array_values($section->tour_data['legs'] ?? []);
-        // Der Bus ist ausdrücklich leer nach Hause geplant
-        if ($legsPlanned !== [] && empty($section->tour_data['round_trip']) && ! empty($legsPlanned[count($legsPlanned) - 1]['empty'])) {
-            return false;
-        }
-        if ($byHand) {
-            return true;
-        }
-        $days = max(1, (int) ($section->tour_data['days'] ?? 1));
-
-        return $document->service_date_from !== null && $document->service_date_to !== null
-            && $document->service_date_to->gt($document->service_date_from->copy()->addDays($days - 1));
     }
 
     private function clock(Carbon $moment): string

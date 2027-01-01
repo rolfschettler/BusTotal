@@ -6,7 +6,7 @@ import { formatDuration } from './route-planning-view';
 /**
  * Angaben und Werte einer Strecke der Reise in der Streckenplanung, als zwei Abschnitte in der Eingabespalte. Label oben, je Abschnitt
  * ein Raster: oben Drittel, unten Hälften. Weitere Felder der Seite (Fahrzeug, Fahrtart) kommen als Inhalt in den ersten Abschnitt.
- * Zuschlag, Fahrzeuge und Werte lassen sich ändern, ohne die Route neu zu berechnen.
+ * Zuschlag, Fahrzeugtyp und Werte lassen sich ändern, ohne die Route neu zu berechnen.
  */
 @Component({
   selector: 'app-section-edit-fields',
@@ -20,28 +20,14 @@ import { formatDuration } from './route-planning-view';
         <input id="secTitle" type="text" class="form-control" maxlength="150" [class.is-invalid]="s.errorOf('title')" [value]="s.title()" (input)="s.title.set($any($event.target).value)" />
         <div class="invalid-feedback">{{ s.errorOf('title') }}</div>
       </div>
-      @for (v of s.vehicles(); track $index; let i = $index) {
-        <div [class]="s.data.by_route ? 'col-12' : 'col-12 col-lg-8'">
-          <label class="form-label" [for]="'secType' + i">Fahrzeugtyp <span class="text-danger">*</span></label>
-          <select [id]="'secType' + i" class="form-select" [class.is-invalid]="s.errorOf('vehicle' + i)" (change)="setVehicle(i, { type: $any($event.target).value })">
-            <option value="" [selected]="!v.type">Bitte wählen</option>
-            @for (t of vehicleTypes(); track t.value) { <option [value]="t.value" [selected]="t.value === v.type">{{ t.label }}</option> }
-          </select>
-          <div class="invalid-feedback">{{ s.errorOf('vehicle' + i) }}</div>
-        </div>
-        @if (!s.data.by_route) {
-        <div class="col-12 col-lg-4">
-          <label class="form-label" [for]="'secCount' + i">Anzahl</label>
-          <div class="input-group">
-            <input [id]="'secCount' + i" type="number" min="1" max="99" step="1" class="form-control" [value]="v.count" (change)="setVehicle(i, { count: +$any($event.target).value })" />
-            @if (s.vehicles().length > 1) {
-              <button type="button" class="btn btn-outline-secondary" aria-label="Fahrzeugtyp entfernen" title="Fahrzeugtyp entfernen" (click)="removeVehicle(i)"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
-            }
-          </div>
-        </div>
-        }
-      }
-      @if (s.data.by_route) {
+      <div class="col-12">
+        <label class="form-label" for="secType">Fahrzeugtyp <span class="text-danger">*</span></label>
+        <select id="secType" class="form-select" [class.is-invalid]="s.errorOf('vehicle')" (change)="s.vehicleType.set($any($event.target).value)">
+          <option value="" [selected]="!s.vehicleType()">Bitte wählen</option>
+          @for (t of vehicleTypes(); track t.value) { <option [value]="t.value" [selected]="t.value === s.vehicleType()">{{ t.label }}</option> }
+        </select>
+        <div class="invalid-feedback">{{ s.errorOf('vehicle') }}</div>
+      </div>
       <div class="col-12">
         <div class="form-check">
           <input class="form-check-input" type="checkbox" id="secAbroad" [checked]="s.abroad()" (change)="s.abroad.set($any($event.target).checked)" />
@@ -49,12 +35,7 @@ import { formatDuration } from './route-planning-view';
         </div>
         @if (s.abroad()) { <div class="form-text">Nach der Fahrt werden dann die Kilometerstände an der Grenze gebraucht, für die Umsatzsteuer.</div> }
       </div>
-      } @else {
-      <div class="col-12">
-        <button type="button" class="btn btn-sm btn-outline-secondary" (click)="addVehicle()"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Weiteren Fahrzeugtyp</button>
-      </div>
-      }
-      @if (s.data.by_route && !s.data.by_route.included) {
+      @if (!s.data.by_route.included) {
       <div class="col-12 col-lg-8">
         <label class="form-label" for="secDrivers">Anzahl Fahrer</label>
         <select id="secDrivers" class="form-select" (change)="s.drivers.set(+$any($event.target).value)">
@@ -74,7 +55,7 @@ import { formatDuration } from './route-planning-view';
     </section>
 
     <section class="plan-block">
-    <h2 class="section-title">{{ s.data.order?.by_hand ? 'Kilometer und Fahrzeit' : 'Werte für den Preis' }}</h2>
+    <h2 class="section-title">Werte für den Preis</h2>
     <div class="row g-3">
       <div class="col-6">
         <label class="form-label" for="valKm">{{ s.hasRoute() ? 'Kilometer mit Gästen' : 'Kilometer' }} <span class="text-danger">*</span></label>
@@ -115,7 +96,7 @@ import { formatDuration } from './route-planning-view';
     </div>
     @if (s.hasRoute() && s.hasHandValues()) {
       <div class="alert alert-warning py-2 small d-flex flex-wrap align-items-center gap-2 mt-2 mb-0" role="status">
-        <span class="me-auto"><i class="bi bi-pencil-square me-1" aria-hidden="true"></i>Von Hand geändert. {{ s.data.order?.by_hand ? 'Es gelten' : 'Für den Preis gelten' }} Ihre Werte.</span>
+        <span class="me-auto"><i class="bi bi-pencil-square me-1" aria-hidden="true"></i>Von Hand geändert. Für den Preis gelten Ihre Werte.</span>
         <button type="button" class="btn btn-sm btn-outline-secondary" (click)="s.restoreCalculated()">Berechnete Werte nehmen</button>
       </div>
     } @else {
@@ -154,13 +135,4 @@ export class SectionEditFieldsComponent {
     return t === '' || !Number.isFinite(n) ? null : n;
   }
 
-  setVehicle(i: number, patch: Partial<{ type: string; count: number }>) {
-    this.edit().vehicles.update((list) => list.map((v, j) => (j === i ? { ...v, ...patch } : v)));
-  }
-  addVehicle() {
-    this.edit().vehicles.update((list) => [...list, { type: '', count: 1 }]);
-  }
-  removeVehicle(i: number) {
-    this.edit().vehicles.update((list) => list.filter((_, j) => j !== i));
-  }
 }

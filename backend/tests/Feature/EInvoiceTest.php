@@ -2,14 +2,17 @@
 
 namespace Tests\Feature;
 
+use App\Enums\DocumentType;
 use App\Enums\Role;
 use App\Models\CompanySetting;
 use App\Models\Customer;
 use App\Models\Document;
 use App\Models\User;
+use App\Services\DocumentService;
+use Database\Seeders\SettingsSeeder;
 use DOMDocument;
 use DOMXPath;
-use Database\Seeders\SettingsSeeder;
+use horstoeko\zugferd\ZugferdDocumentPdfReader;
 use horstoeko\zugferd\ZugferdDocumentReader;
 use horstoeko\zugferd\ZugferdXsdValidator;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -23,8 +26,8 @@ use Tests\TestCase;
  */
 class EInvoiceTest extends TestCase
 {
-    use RefreshDatabase;
     use CreatesInvoiceDrafts;
+    use RefreshDatabase;
 
     private Customer $customer;
 
@@ -61,10 +64,11 @@ class EInvoiceTest extends TestCase
         $data = [
             'customer_id' => ($customer ?? $this->customer)->id, 'service_date_from' => '2027-05-10', 'service_date_to' => '2027-05-12',
             'subject' => 'Busfahrt Mai', 'lines' => $lines ?? [$this->line()],
+            ...($type === 'angebot' ? ['pickup_place' => 'Schulhof', 'destination' => 'Ulm'] : []),
         ];
         // Eine Anzahlungsrechnung gibt es nicht über „Neuer Beleg“; für Prüfungen an ihrer XML entsteht sie direkt im Dienst.
         if ($type === 'anzahlung') {
-            return app(\App\Services\DocumentService::class)->createDraft(\App\Enums\DocumentType::Anzahlung, $data, $data['lines'])->id;
+            return app(DocumentService::class)->createDraft(DocumentType::Anzahlung, $data, $data['lines'])->id;
         }
 
         return $this->as(Role::Buchhaltung)->postJson('/api/documents', ['type' => $type] + $data)->assertCreated()->json('id');
@@ -412,7 +416,7 @@ class EInvoiceTest extends TestCase
         $this->assertStringStartsWith('%PDF', $pdf);
 
         // Die eingebettete XML lässt sich wieder auslesen und ist die archivierte (gleiche Belegnummer und Summe).
-        $embedded = \horstoeko\zugferd\ZugferdDocumentPdfReader::getXmlFromContent($pdf);
+        $embedded = ZugferdDocumentPdfReader::getXmlFromContent($pdf);
         $this->assertSame(
             $this->value($this->xp($xml), '//rsm:ExchangedDocument/ram:ID'),
             $this->value($this->xp($embedded), '//rsm:ExchangedDocument/ram:ID'),

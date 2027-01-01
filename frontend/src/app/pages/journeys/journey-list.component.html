@@ -18,7 +18,7 @@
       <i class="bi bi-arrow-clockwise me-1" aria-hidden="true"></i>Aktualisieren
     </button>
     @if (canPlan()) {
-      <a routerLink="/reisen/neu" class="btn btn-outline-secondary" title="Für Reisen mit mehreren Strecken, zum Beispiel mit Ausflügen vor Ort"><i class="bi bi-signpost-split me-1" aria-hidden="true"></i>Neue Reise planen</a>
+      <a routerLink="/reisen/neu" class="btn btn-outline-secondary" title="Für mehrere Fahrten, die zusammengehören, zum Beispiel mit Ausflügen vor Ort"><i class="bi bi-signpost-split me-1" aria-hidden="true"></i>Neue Reise planen</a>
     }
     <a class="btn btn-primary" routerLink="/fahrtauftraege/neu"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Neue Fahrt</a>
   </div>
@@ -65,7 +65,7 @@
             <td>
               <a [routerLink]="['/reisen', j.id]" class="fw-semibold text-decoration-none"><app-highlight [text]="j.title" [query]="shownQuery()" mode="start" /></a>
               <div class="small text-body-secondary">
-                {{ j.sections_count }} {{ j.sections_count === 1 ? 'Strecke' : 'Strecken' }} · {{ j.document_count }} {{ j.document_count === 1 ? 'Beleg' : 'Belege' }}
+                {{ j.rides_count }} {{ j.rides_count === 1 ? 'Fahrt' : 'Fahrten' }} · {{ j.document_count }} {{ j.document_count === 1 ? 'Beleg' : 'Belege' }}
               </div>
             </td>
             <td>
@@ -112,9 +112,9 @@
             </td>
             @if (canPlan()) {
               <td class="text-end">
-                @if (canAddSection(j)) {
-                  <a class="btn btn-sm btn-outline-primary" routerLink="/streckenplanung" [queryParams]="{ journey: j.id }" title="Hinfahrt, Ausflug vor Ort oder Rückfahrt planen"
-                     [attr.aria-label]="'Weitere Strecke: ' + j.title"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Weitere Strecke</a>
+                @if (canAddRide(j)) {
+                  <a class="btn btn-sm btn-outline-primary" [routerLink]="['/reisen', j.id, 'fahrt']" title="Zum Beispiel einen Ausflug hinzufügen"
+                     [attr.aria-label]="'Weitere Fahrt: ' + j.title"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Weitere Fahrt</a>
                 }
               </td>
             }

@@ -11,10 +11,11 @@ use App\Models\User;
 use App\Services\DocumentPdf;
 use Database\Seeders\SettingsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Tests\Concerns\CreatesInvoiceDrafts;
-use Tests\Concerns\StartsJourneys;
+use Tests\Concerns\PlansRides;
 use Tests\TestCase;
 
 /**
@@ -29,8 +30,8 @@ use Tests\TestCase;
 class PdfPageBreakTest extends TestCase
 {
     use CreatesInvoiceDrafts;
+    use PlansRides;
     use RefreshDatabase;
-    use StartsJourneys;
 
     private Customer $customer;
 
@@ -97,7 +98,7 @@ class PdfPageBreakTest extends TestCase
             ] + ($i <= $taxNotes ? ['tax_note' => 'nicht steuerbar, Leistungsort Ausland'] : []);
         }
         $id = $this->as(Role::Buchhaltung)->postJson('/api/documents', array_merge([
-            'type' => $type, 'customer_id' => $this->customer->id, 'service_date_from' => '2027-05-10', 'service_date_to' => '2027-05-10', 'subject' => 'Busfahrt', 'lines' => $body,
+            'type' => $type, 'customer_id' => $this->customer->id, 'pickup_place' => 'Schulhof', 'destination' => 'Ulm', 'service_date_from' => '2027-05-10', 'service_date_to' => '2027-05-10', 'subject' => 'Busfahrt', 'lines' => $body,
         ], $over))->assertCreated()->json('id');
         $this->as(Role::Buchhaltung)->postJson("/api/documents/$id/finalize")->assertOk();
 
@@ -122,25 +123,18 @@ class PdfPageBreakTest extends TestCase
     /** Angebot mit der Hinfahrt und $sections Fahrten vor Ort ohne Tour (Fahrtbeschreibung). */
     private function quote(int $sections): Document
     {
-        $disponent = User::factory()->create(['role' => Role::Disponent]);
-        $q = $this->asJourney($this->actingAs($disponent, 'sanctum')->postJson('/api/quotes/from-tour', [
-            'loaded_km' => 400, 'empty_km' => 0, 'drive_s' => 18000, 'days' => 1, 'label' => 'München – Wien', 'vehicle_type' => 'doppeldecker', 'vehicle_count' => 1,
-        ])->assertCreated()->json());
-        $lines = $q['lines'];
+        $this->as(Role::Disponent);
+        $journey = $this->collection($this->customer->id);
+        $section = $this->addRide($journey, ['date_to' => '2027-06-30'])->assertCreated()->json('ride.id');
+        $this->saveSection($section, $this->figures(400, 18000, 52))->assertOk();
         for ($i = 1; $i <= $sections; $i++) {
-            $this->postJson("/api/journeys/{$q['journey_id']}/sections", [
-                'kind' => 'vor_ort', 'own' => ['title' => "Ausflug $i", 'loaded_km' => 50, 'drive_minutes' => 120, 'days' => 1],
-                'vehicles' => [['type' => 'doppeldecker', 'count' => 1]],
-            ])->assertCreated();
+            $trip = $this->addExcursion($journey, Carbon::parse('2027-05-10')->addDays($i)->toDateString())->assertCreated()->json('ride.id');
+            $this->saveSection($trip, ['title' => "Ausflug $i"] + $this->figures(50, 7200))->assertOk();
         }
-        if ($sections > 0) {
-            $this->postJson("/api/journeys/{$q['journey_id']}/quote")->assertOk();
-            $lines = $this->getJson("/api/documents/{$q['id']}")->assertOk()->json('lines');
-        }
-        $this->putJson("/api/documents/{$q['id']}", ['customer_id' => $this->customer->id, 'service_date_from' => '2027-05-10', 'service_date_to' => '2027-05-10', 'lines' => $lines])->assertOk();
-        $this->as(Role::Buchhaltung)->postJson("/api/documents/{$q['id']}/finalize")->assertOk();
+        $id = $this->postJson("/api/journeys/$journey/quote")->assertSuccessful()->json('id');
+        $this->as(Role::Buchhaltung)->postJson("/api/documents/$id/finalize")->assertOk();
 
-        return Document::findOrFail($q['id']);
+        return Document::findOrFail($id);
     }
 
     /** Die Regeln für alle Seiten eines Belegs. @return list<string> gefundene Verstöße */
@@ -161,7 +155,7 @@ class PdfPageBreakTest extends TestCase
             if ($hasRows && $n > 1 && ! str_contains($text, 'Bezeichnung')) {
                 $bad[] = "$where: Tabellenüberschrift fehlt auf der Folgeseite";
             }
-            if (str_contains($text, 'Nettobetrag') && ! $hasRows && ! preg_match('/(Hinfahrt|Fahrstrecke|Tagespauschale)/', $text)) {
+            if (str_contains($text, 'Nettobetrag') && ! $hasRows && ! preg_match('/(Hin und zurück|Hinfahrt|Fahrstrecke|Tagespauschale)/', $text)) {
                 $bad[] = "$where: Summen allein auf der Seite";
             }
             $body = preg_split('/\R/', trim(preg_replace('/Busreisen Muster GmbH\s*Tel\..*$/s', '', $text)));
@@ -170,11 +164,11 @@ class PdfPageBreakTest extends TestCase
                 $bad[] = "$where: Überschrift „Fahrtbeschreibung“ allein am Seitenende";
             }
             if ($n > 1 && ! $hasRows && ! str_contains($text, 'Nettobetrag') && ! str_contains($text, 'Fahrtbeschreibung')
-                && ! preg_match('/(Hinfahrt|Fahrt vor Ort):/', $text) && str_contains($text, 'Danke für Ihr Vertrauen')) {
+                && ! preg_match('/(Hin und zurück|Hinfahrt|Ausflug vor Ort):/', $text) && str_contains($text, 'Danke für Ihr Vertrauen')) {
                 $bad[] = "$where: Schlusstext allein auf der Seite";
             }
             // Ein Abschnitt der Fahrtbeschreibung hat Kopfzeile und Zahlenzeile: nie getrennt
-            if (preg_match('/Fahrt vor Ort: Ausflug \d[^\n]*\s*$/', rtrim(preg_replace('/Busreisen Muster GmbH.*$/s', '', $text)))) {
+            if (preg_match('/Ausflug vor Ort: Ausflug \d[^\n]*\s*$/', rtrim(preg_replace('/Busreisen Muster GmbH.*$/s', '', $text)))) {
                 $bad[] = "$where: Fahrtbeschreibung-Abschnitt ohne Zahlenzeile am Seitenende";
             }
         }

@@ -100,7 +100,7 @@
     @for (sec of snap.sections; track sec.section_id) {
       <div class="mb-3">
         <div class="fw-semibold">
-          {{ sec.bus_no && snap.sections.length > 1 ? 'Bus ' + sec.bus_no + ', ' : '' }}{{ sec.kind_label }}: {{ sec.title }}
+          {{ sec.bus_no && snap.sections.length > 1 ? 'Bus ' + sec.bus_no + ', ' : '' }}{{ sectionHeading(sec) }}
           @if (sec.date_from) { <span class="fw-normal text-body-secondary">· {{ sec.date_from | date: 'dd.MM.yyyy' }}{{ sec.date_to && sec.date_to !== sec.date_from ? ' – ' + (sec.date_to | date: 'dd.MM.yyyy') : '' }}</span> }
           @if (sec.vehicles.length) {
             <span class="fw-normal text-body-secondary">

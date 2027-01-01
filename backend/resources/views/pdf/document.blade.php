@@ -257,7 +257,7 @@
             <tr @class(['tail', 'tour', 'keep-next' => $loop->last && $hasClosingParts])>
                 <td colspan="6">
                     @if ($loop->first)<div style="margin-bottom: 1.5mm"><b>Fahrtbeschreibung</b></div>@endif
-                    <b>{{ isset($sec['bus_no']) && count($tourSections) > 1 ? 'Bus '.$sec['bus_no'].', ' : '' }}{{ $sec['kind_label'] }}: {{ $sec['title'] }}</b>
+                    <b>{{ isset($sec['bus_no']) && count($tourSections) > 1 ? 'Bus '.$sec['bus_no'].', ' : '' }}{{ \App\Models\JourneySection::heading($sec['kind_label'], (string) $sec['title']) }}</b>
                     <span class="muted">{{ $when !== '' ? ' · '.$when : '' }}{{ $buses !== '' ? ' · '.$buses : '' }}</span>
                     @if ($t)
                         <div class="small">Halte: {{ $stopText }}</div>

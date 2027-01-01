@@ -8,8 +8,8 @@ describe('Nächster Schritt der Reise', () => {
   const at = (over: object, rights = all) => journeyStep({ id: 'j', state: 'laufend', sections: [{}], documents: [], trip_order_list: [], quote, ...over } as unknown as StepData, rights);
   const ordered = [doc('angebot'), doc('auftragsbestaetigung')];
 
-  it('führt von der ersten Strecke zum Angebot und zum Auftrag', () => {
-    expect(at({ sections: [] })?.action?.link).toEqual(['/streckenplanung']);
+  it('führt von der ersten Fahrt zum Angebot und zum Auftrag', () => {
+    expect(at({ sections: [], collection: true })?.action?.link).toEqual(['/reisen', 'j', 'fahrt']);
     expect(at({})?.action?.label).toBe('Angebot erstellen');
     expect(at({}, { plan: false, book: true })?.action).toBeUndefined();
     expect(at({ documents: [doc('angebot', { status: 'entwurf' })] })?.action?.label).toBe('Angebot öffnen');
@@ -67,15 +67,13 @@ describe('Nächster Schritt der Reise', () => {
   });
 
   it('nennt Widersprüche vor der Fahrt, danach zählt die Rückerfassung', () => {
-    const missing = { kind: 'rueckfahrt_fehlt', section_id: 's', order_id: null, label: 'Rückfahrt', entered: '', planned: '' };
     const short = { kind: 'zu_knapp', section_id: 's', order_id: 't', label: 'Ankunft in Villach', entered: '25.12., 12:00', planned: '25.12., 15:05' };
     const step = (route_check: object[], trips = [trip()]) => at({ documents: ordered, trip_order_list: trips, route_check });
-    expect(step([short, missing])?.action?.queryParams).toEqual({ journey: 'j', section: 's', return: '1' });
     expect(step([short])?.action?.link).toEqual(['/fahrtauftraege', 't']);
     expect(step([short])?.text).toContain('frühestens 25.12., 15:05 Uhr');
     expect(step([])?.action?.label).toBe('Fahrtauftrag öffnen');
     const back = trip({ status: 'ausgegeben', next_step: { step: 'erfassen', label: 'Rückerfassen', text: 'Die Fahrt ist vorbei' } });
-    expect(step([missing], [back])?.action?.label).toBe('Rückerfassen');
+    expect(step([short], [back])?.action?.label).toBe('Rückerfassen');
   });
 
   it('führt nach der Rückerfassung zur Rechnung und zur Zahlung', () => {

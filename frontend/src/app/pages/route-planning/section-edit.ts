@@ -16,17 +16,15 @@ function timeOf(at: string | null | undefined): string {
 }
 
 /**
- * Eine Strecke der Reise, die in der Streckenplanung angelegt oder geändert wird: ihre Angaben (Bezeichnung, Datum, Zuschlag, Fahrzeuge) und ihre
+ * Die Strecke eines Busses, die in der Streckenplanung geplant oder geändert wird: ihre Angaben (Bezeichnung, Datum, Zuschlag, Fahrzeugtyp) und ihre
  * Werte. Gültig ist je Wert der von Hand eingetragene, sonst der berechnete, sonst (Strecke ohne Route) der gespeicherte.
  */
 export class SectionEdit {
-  /** Art der Strecke; wählbar nur bei einer neuen */
-  readonly kind;
   readonly title;
   readonly date;
   readonly time;
   readonly surcharge;
-  readonly vehicles;
+  readonly vehicleType;
   /** Einzelne Fahrt nach Strecke: Der Bus fährt ins Ausland */
   readonly abroad;
   /** Fahrer im Bus: Fahrerzeit und Übernachtung zählen je Fahrer */
@@ -44,16 +42,13 @@ export class SectionEdit {
   private readonly initial: string;
 
   constructor(readonly data: SectionEditData) {
-    this.kind = signal(data.kind);
     this.title = signal(data.title);
     this.date = signal(data.start_on ?? '');
-    // Steht die Abfahrt schon im Fahrtauftrag, muss sie niemand ein zweites Mal eintragen
-    this.time = signal(timeOf(data.plan?.start_at) || (data.plan ? '' : (data.order?.depot_time ?? data.order?.customer_time ?? '')));
+    this.time = signal(timeOf(data.plan?.start_at));
     this.surcharge = signal<number | null>(data.surcharge_percent || null);
-    const rows = data.vehicles.map((v) => ({ type: v.type ?? '', count: v.count }));
-    this.vehicles = signal(rows.length ? rows : [{ type: '', count: 1 }]);
-    this.abroad = signal(!!data.by_route?.abroad);
-    this.drivers = signal(data.by_route?.drivers ?? 1);
+    this.vehicleType = signal(data.vehicle_type ?? '');
+    this.abroad = signal(data.by_route.abroad);
+    this.drivers = signal(data.by_route.drivers ?? 1);
     const base = data.plan?.calculated ?? (data.tour ? data.figures : null);
     this.base = signal<SectionFigures | null>(base);
     this.manual = signal<Partial<SectionFigures>>(base ? differences(data.figures, base) : {});
@@ -64,18 +59,13 @@ export class SectionEdit {
   readonly hasRoute = computed(() => this.base() !== null);
   readonly dirty = computed(() => this.routeChanged() || this.newRoute() || this.state() !== this.initial);
 
-  /** Noch nicht auf der Reise gespeichert */
-  get isNew(): boolean {
-    return !this.data.id;
-  }
-
   /** Gibt es Werte, die eine neue Berechnung ersetzen würde? Bei einer Strecke ohne Route sind alle eingetragenen von Hand. */
   readonly hasHandValues = computed(() =>
     this.hasRoute() ? Object.keys(this.manual()).length > 0 : this.figures().loaded_km > 0 || this.figures().drive_s > 0,
   );
 
   private state(): string {
-    return JSON.stringify([this.title(), this.date(), this.time(), this.surcharge(), this.vehicles(), this.figures(), this.abroad(), this.drivers()]);
+    return JSON.stringify([this.title(), this.date(), this.time(), this.surcharge(), this.vehicleType(), this.figures(), this.abroad(), this.drivers()]);
   }
 
   /** Ein Wert von Hand; leer oder gleich dem berechneten heißt: Es gilt wieder der berechnete. */
@@ -107,15 +97,11 @@ export class SectionEdit {
     return this.date() && this.time() ? `${this.date()}T${this.time()}` : '';
   }
 
-  /** Fehlertext je Feld (Schlüssel: title, vehicle0 …, surcharge, loaded_km, empty_km, drive_s, days). */
+  /** Fehlertext je Feld (Schlüssel: title, vehicle, surcharge, loaded_km, empty_km, drive_s, days). */
   readonly errors = computed(() => {
     const e: Record<string, string> = {};
     if (!this.title().trim()) e['title'] = 'Bitte eine Bezeichnung angeben.';
-    const list = this.vehicles();
-    list.forEach((v, i) => {
-      if (!v.type) e[`vehicle${i}`] = 'Bitte einen Fahrzeugtyp wählen.';
-      else if (list.findIndex((o) => o.type === v.type) !== i) e[`vehicle${i}`] = 'Diesen Typ gibt es schon. Erhöhen Sie dort die Anzahl.';
-    });
+    if (!this.vehicleType()) e['vehicle'] = 'Bitte einen Fahrzeugtyp wählen.';
     const s = this.surcharge();
     if (s !== null && (s < 0 || s > 100)) e['surcharge'] = 'Der Zuschlag muss zwischen 0 und 100 Prozent liegen.';
     const f = this.figures();
@@ -134,9 +120,9 @@ export class SectionEdit {
   /** Was fehlt zum Speichern? null: nichts. */
   readonly problem = computed(() => Object.values(this.errors())[0] ?? null);
 
-  /** Fehlt etwas, das auch eine Berechnung nicht ergänzt (Fahrzeuge, Zuschlag)? */
+  /** Fehlt etwas, das auch eine Berechnung nicht ergänzt (Fahrzeugtyp, Zuschlag)? */
   inputProblem(): string | null {
-    return Object.entries(this.errors()).find(([k]) => k.startsWith('vehicle') || k === 'surcharge')?.[1] ?? null;
+    return Object.entries(this.errors()).find(([k]) => k === 'vehicle' || k === 'surcharge')?.[1] ?? null;
   }
 
   /** Die Angaben für den Server (ohne Route, die kommt aus der Streckenplanung dazu). */
@@ -145,9 +131,10 @@ export class SectionEdit {
       title: this.title().trim(),
       start_on: this.date() || null,
       surcharge_percent: this.surcharge() ?? 0,
-      vehicles: this.vehicles().map((v) => ({ type: v.type, count: Math.min(99, Math.max(1, Math.round(Number(v.count)) || 1)) })),
+      vehicle_type: this.vehicleType(),
       figures: this.figures(),
-      ...(this.data.by_route ? { abroad: this.abroad(), ...(this.data.by_route.included ? {} : { drivers: this.drivers() }) } : {}),
+      abroad: this.abroad(),
+      ...(this.data.by_route.included ? {} : { drivers: this.drivers() }),
     };
   }
 }

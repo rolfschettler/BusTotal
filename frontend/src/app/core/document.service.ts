@@ -270,7 +270,6 @@ export interface FixedTrip {
 }
 
 export interface DocumentInput {
-  price_mode?: PriceMode;
   type?: DocumentTypeValue;
   customer_id: string | null;
   subject: string | null;

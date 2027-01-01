@@ -75,8 +75,8 @@ describe('Vorgangszeile', () => {
   });
 
   it('führt vor dem ersten Beleg zur Strecke und zum Angebot', () => {
-    expect(nextStep(process(), all, today)).toEqual({ text: 'Noch keine Strecke geplant', label: 'Strecke hinzufügen', link: ['/streckenplanung'], queryParams: { journey: 'p1' } });
-    expect(nextStep(process({ sections_count: 2 }), all, today)).toEqual({ text: 'Strecken geplant, Angebot fehlt noch', label: 'Angebot erstellen', link: ['/reisen', 'p1'] });
+    expect(nextStep(process(), all, today)).toEqual({ text: 'Noch keine Fahrt eingetragen', label: 'Fahrt hinzufügen', link: ['/reisen', 'p1', 'fahrt'] });
+    expect(nextStep(process({ sections_count: 2 }), all, today)).toEqual({ text: 'Fahrt geplant, Angebot fehlt noch', label: 'Angebot erstellen', link: ['/reisen', 'p1'] });
     expect(nextStep(process({ sections_count: 2 }), { plan: false, book: true }, today)).toBeNull();
   });
 

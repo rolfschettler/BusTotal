@@ -16,6 +16,7 @@ use App\Models\TripOrderTime;
 use App\Models\User;
 use App\Services\DocumentPdf;
 use App\Services\DocumentService;
+use App\Services\QuoteService;
 use Database\Seeders\SettingsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
@@ -49,7 +50,7 @@ class TripBillingTest extends TestCase
             'postal_code' => '80331', 'city' => 'München', 'country' => 'DE',
         ]);
         $this->journey = Journey::create(['title' => 'Wien', 'customer_id' => $this->customer->id]);
-        $this->section = $this->journey->sections()->create(['position' => 1, 'kind' => 'hinfahrt', 'title' => 'München – Wien']);
+        $this->section = $this->journey->sections()->create(['position' => 1, 'kind' => 'hinfahrt', 'title' => 'München – Wien', 'pickup_place' => 'München', 'destination' => 'Wien']);
     }
 
     private function as(Role $role): static
@@ -60,13 +61,16 @@ class TripBillingTest extends TestCase
     /** Auftrag mit 530 km zu 2,00 € (1060 € netto) und einem Fahrtauftrag; liefert die ID der Auftragsbestätigung. */
     private function order(string $mode = 'fest'): string
     {
+        $this->section->update(['pricing' => $mode === 'km' ? 'strecke' : 'fest'] + ($mode === 'km' ? ['bus_no' => 1, 'buses' => [1 => 'reisebus'], 'loaded_km' => 530, 'drive_s' => 18000, 'days' => 1, 'start_on' => '2020-05-10'] : []));
         $documents = app(DocumentService::class);
         $offer = $documents->createDraft(DocumentType::Angebot, [
-            'customer_id' => $this->customer->id, 'service_date_from' => '2020-05-10', 'service_date_to' => '2020-05-10', 'price_mode' => $mode,
+            'customer_id' => $this->customer->id, 'service_date_from' => '2020-05-10', 'service_date_to' => '2020-05-10',
         ], [[
             'title' => 'Fahrstrecke', 'quantity' => '530', 'unit' => 'km', 'unit_price' => '2.00', 'tax_rate' => 19,
             'journey_section_id' => $this->section->id, 'vehicle_type' => 'reisebus',
         ]], $this->journey->id);
+        // Die Position gehört zum Stand der Strecke
+        $offer->forceFill(['section_signatures' => [$this->section->id => app(QuoteService::class)->signature($this->section->fresh())]])->save();
         $confirmation = $documents->finalize($documents->convert($documents->finalize($offer), DocumentType::Auftragsbestaetigung));
 
         TripOrder::query()->delete();
@@ -138,11 +142,9 @@ class TripBillingTest extends TestCase
         $this->assertSame('km', $invoice['price_mode']);
         $this->assertStringNotContainsString('Abrechnung nach gefahrenen Kilometern', $this->html($invoice['id']));
 
-        $other = $this->as(Role::Buchhaltung)->postJson('/api/documents', ['type' => 'angebot', 'service_date_from' => '2027-05-10', 'service_date_to' => '2027-05-10', 'lines' => []])
+        $other = $this->as(Role::Buchhaltung)->postJson('/api/documents', ['type' => 'angebot', 'pickup_place' => 'Schulhof', 'destination' => 'Ulm', 'service_date_from' => '2027-05-10', 'service_date_to' => '2027-05-10', 'lines' => []])
             ->assertCreated()->json('id');
         $this->assertStringContainsString('Festpreis', $this->html($other));
-        $this->as(Role::Buchhaltung)->putJson("/api/documents/{$other}", ['price_mode' => 'egal', 'service_date_from' => '2027-05-10', 'service_date_to' => '2027-05-10', 'lines' => []])
-            ->assertUnprocessable()->assertJsonValidationErrors(['price_mode']);
     }
 
     public function test_ohne_kilometerposition_steht_der_hinweis_nur_am_feld_preis(): void

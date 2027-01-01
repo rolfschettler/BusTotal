@@ -69,10 +69,10 @@ class DocumentController extends Controller
         }
         // Beleg von Hand: Bereitstellungsort und Ziel werden hier eingetragen, sonst null
         $section = $this->documents->byHandSection($document);
-        $bus = $section?->isFixedPrice() ? $section->vehicles()->first() : null;
+        $bus = $section?->isFixedPrice() ? $section->vehicles()[0] : null;
         $document->setAttribute('by_hand', $section === null ? null : $section->only(['pickup_place', 'destination']) + ($bus ? [
             // Fahrt mit Festpreis: Auch der Rest der Vereinbarung lässt sich im Entwurf ändern
-            'one_way' => (bool) $section->one_way, 'abroad' => $section->abroad, 'vehicle_type' => $bus->vehicle_type?->value, 'vehicle_type_label' => $bus->vehicle_type?->label(), 'buses' => $bus->vehicle_count,
+            'one_way' => (bool) $section->one_way, 'abroad' => $section->abroad, 'vehicle_type' => $bus['type'], 'vehicle_type_label' => $bus['label'], 'buses' => $bus['count'],
         ] : []));
         $document->setAttribute('fixed_price', ($mode = $this->documents->agreedPriceMode($document)) === 'fest');
         // Nach Strecke: Abgerechnet wird nach gefahrenen Kilometern, das lässt sich nicht umstellen

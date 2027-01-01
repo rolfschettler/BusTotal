@@ -15,7 +15,6 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Tests\Concerns\CreatesInvoiceDrafts;
-use Tests\Concerns\StartsJourneys;
 use Tests\TestCase;
 
 /** Reisen: Übersicht und Detail (nur lesen), Stand und Betrag aus den Belegen abgeleitet, Verwendung der Touren im Archiv. */
@@ -23,7 +22,6 @@ class JourneyListTest extends TestCase
 {
     use CreatesInvoiceDrafts;
     use RefreshDatabase;
-    use StartsJourneys;
 
     protected function setUp(): void
     {
@@ -48,7 +46,7 @@ class JourneyListTest extends TestCase
         $body = ['loaded_km' => 100, 'empty_km' => 0, 'drive_s' => 3600, 'days' => 1, 'label' => $label, 'vehicle_type' => 'doppeldecker', 'start_at' => '2027-05-10T06:00:00+02:00']
             + ($customer ? ['customer_id' => $customer->id] : []) + ($tripId ? ['trip_id' => $tripId] : []);
 
-        return $this->asJourney($this->as(Role::Disponent)->postJson('/api/quotes/from-tour', $body)->assertCreated()->json());
+        return $this->as(Role::Disponent)->postJson('/api/quotes/from-tour', $body)->assertCreated()->json();
     }
 
     private function customer(string $name): Customer
@@ -164,6 +162,7 @@ class JourneyListTest extends TestCase
             ->assertJsonPath('data.0.amount', '238.00')   // 100 km × 2 € + 19 %
             ->assertJsonPath('data.0.document_count', 1)
             ->assertJsonPath('data.0.sections_count', 1)
+            ->assertJsonPath('data.0.rides_count', 1)
             ->assertJsonPath('data.1.title', 'Ulm – Bonn')
             ->assertJsonPath('data.1.customer', null);
     }
@@ -171,7 +170,8 @@ class JourneyListTest extends TestCase
     public function test_stand_folgt_dem_weitesten_gueltigen_beleg_und_ignoriert_storno_und_anzahlung(): void
     {
         $customer = $this->customer('Reisebüro');
-        $quote = $this->quote('München – Wien', $customer);
+        $quote = $this->as(Role::Disponent)->postJson('/api/documents', ['type' => 'angebot', 'customer_id' => $customer->id, 'pickup_place' => 'München', 'destination' => 'Wien', 'service_date_from' => '2027-05-10', 'service_date_to' => '2027-05-10',
+            'lines' => [['title' => 'Busfahrt', 'quantity' => 1, 'unit' => 'Fahrt', 'unit_price' => '200', 'tax_rate' => 19]]])->assertCreated()->json();
         $this->as(Role::Buchhaltung)->postJson("/api/documents/{$quote['id']}/finalize")->assertOk();
         $order = $this->as(Role::Buchhaltung)->postJson("/api/documents/{$quote['id']}/convert", ['type' => 'auftragsbestaetigung'])->assertCreated()->json();
         $this->as(Role::Buchhaltung)->postJson("/api/documents/{$order['id']}/finalize")->assertOk();
@@ -310,9 +310,9 @@ class JourneyListTest extends TestCase
             ->assertJsonPath('sections.0.trip.from', 'München')
             ->assertJsonPath('sections.0.trip.to', 'Wien')
             ->assertJsonPath('documents.0.id', $quote['id'])
-            ->assertJsonPath('documents.0.gross_total', '952.00')
+            ->assertJsonPath('documents.0.gross_total', '238.00')
             ->assertJsonPath('stage', 'angebot')
-            ->assertJsonPath('amount', '952.00');
+            ->assertJsonPath('amount', '238.00');
 
         $this->as(Role::Disponent)->getJson('/api/journeys/3f0e0f6e-7c8b-4c1a-9a53-0d2b1f5b7a11')->assertNotFound();
     }

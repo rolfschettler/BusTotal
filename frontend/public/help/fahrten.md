@@ -14,8 +14,8 @@ Bevor es an die Schritte geht, hilft ein Bild vom Ganzen. {{app}} kennt **fünf 
 ```
 REISE  (ein Vorgang für einen Kunden)
  │
- ├── Fahrt 1: Hin und zurück        = Festpreis oder nach Strecke, mit Bus 1 und Bus 2
- ├── Fahrt 2: Ausflug vor Ort       = mit Bus 1, zählt bei Fahrt 1 mit
+ ├── Fahrt 1: Hin und zurück        = Festpreis oder nach Strecke
+ ├── Fahrt 2: Ausflug vor Ort       = zählt bei Fahrt 1 mit
  │
  ├── Belege: Angebot → Auftragsbestätigung → (Anzahlung) → Rechnung
  └── Fahrtaufträge: je Fahrt und Bus einer
@@ -24,39 +24,38 @@ TOUR-ARCHIV  (Vorlagen, in beliebig vielen Reisen verwendbar)
  └── „München – Wien“, „Wien Rundfahrt“, „Wien – München“ …
 ```
 
-**Tour, Strecke und Reise unterscheiden sich so:**
+**Tour, Fahrt und Reise unterscheiden sich so:**
 
-- Eine **Tour** ist eine **Vorlage**: ein geplanter Weg von A nach B (mit Halten, Kilometern, Fahrzeit und Karte). Sie gehört niemandem und hat keinen Kunden, keinen Termin und keinen Preis. Sie liegt im **Tour-Archiv**, damit Sie sie immer wieder verwenden können.
-- Eine **Strecke** ist die **Verwendung einer Tour in einer Reise**: Sie sagt, dass diese Tour als *Hinfahrt*, *Fahrt vor Ort* oder *Rückfahrt* gefahren wird, mit **welchen Fahrzeugen** (Typ und Anzahl) und zu **welchem Preis** (die Positionen im Angebot). Dieselbe Tour kann in vielen Reisen als Strecke vorkommen.
-- Eine **Reise** ist der **Vorgang für einen Kunden**: Sie fasst alle Strecken und alle Belege (Angebot, Auftrag, Rechnung) zu einer Fahrt zusammen. Sie hat einen Kunden und einen Zeitraum.
-
-Anders gesagt: Die Tour beantwortet **„Wie fahren wir?“**, die Strecke **„Wie, womit und für wie viel fahren wir es in dieser Reise?“** und die Reise **„Für wen, wann und mit welchen Belegen?“**.
+- Eine **Tour** ist eine **Vorlage**: ein geplanter Weg von A nach B (mit Halten, Kilometern, Fahrzeit und Karte). Sie hat keinen Kunden, keinen Termin und keinen Preis. Sie liegt im **Tour-Archiv**, damit Sie sie immer wieder verwenden können.
+- Eine **Fahrt** bringt die Gäste an einem bestimmten Tag ans Ziel: **Hin und zurück**, **Nur hin**, **Nur zurück** oder **Ausflug vor Ort**. Sie hat einen **Festpreis** oder wird **nach Strecke** abgerechnet. Nach Strecke planen Sie für jeden Bus seinen Weg, auf Wunsch aus einer Tour.
+- Eine **Reise** ist der **Vorgang für einen Kunden**: Sie fasst seine Fahrten und alle Belege (Angebot, Auftrag, Rechnung) zusammen.
 
 **Ein Beispiel:** Eine Schule bucht eine Klassenfahrt nach Wien.
 
 | | |
 |---|---|
-| **Reise** | für die Realschule, 10. bis 12. Mai. Sie heißt zunächst wie die erste Tour („München – Wien“); Sie nennen sie um in „Klassenfahrt Realschule Mai“. |
-| **Strecke 1: Hinfahrt** | Tour „München – Wien“ aus dem Archiv, **1 Doppeldecker und 2 Kleinbusse** |
-| **Strecke 2: Fahrt vor Ort** | eigene Angaben „Stadtfahrt Wien“, 40 km, **1 Kleinbus** |
-| **Strecke 3: Rückfahrt** | Tour „Wien – München“, 1 Doppeldecker und 2 Kleinbusse |
-| **Belege** | Angebot, daraus die Auftragsbestätigung, später die Rechnung. Alle hängen an dieser einen Reise. |
+| **Reise** | „Klassenfahrt Realschule Mai“, 10. bis 12. Mai |
+| **Fahrt 1: Hin und zurück** | München – Wien, nach Strecke, mit **Bus 1** (Doppeldecker) und **Bus 2** (Kleinbus) |
+| **Fahrt 2: Ausflug vor Ort** | nach Schönbrunn am 11. Mai mit **Bus 2**, zählt bei Fahrt 1 mit |
+| **Belege** | ein Angebot, daraus die Auftragsbestätigung, später die Rechnung |
+| **Fahrtaufträge** | drei: Bus 1 hin und zurück, Bus 2 hin und zurück, Bus 2 für den Ausflug |
 
-Die Touren „München – Wien“ und „Wien – München“ liegen im Archiv und stehen auch der nächsten Klassenfahrt zur Verfügung. Ändern Sie später eine Tour im Archiv, ändert das **keinen** schon festgeschriebenen Beleg.
+Ändern Sie später eine Tour im Archiv, ändert das **keine** Reise und keinen Beleg.
 
 | Begriff | Was es ist | Wo Sie es sehen |
 |---|---|---|
 | **Tour** | Vorlage: ein geplanter Weg mit Halten, Kilometern, Zeitplan und Karte. | Streckenplanung, **Tour-Archiv** |
-| **Strecke** | Eine Tour **in einer Reise**, als Hinfahrt, Fahrt vor Ort oder Rückfahrt, mit Fahrzeugen und Preis. | Gruppen im Beleg, Detailseite der Reise |
-| **Reise** | Der Vorgang für einen Kunden mit allen Strecken und Belegen. Sie legen sie mit **Neue Reise planen** an (Name, Kunde) und **planen dort Strecke für Strecke**. Sie entsteht auch von selbst mit „Angebot erstellen“ in der Streckenplanung. | Menü **Reisen**, Linienplan oben im Beleg |
-| **Fahrzeuge** | Was auf einer Strecke fährt: **Typ und Anzahl**. Das konkrete Fahrzeug und die Fahrer wählt später der Disponent. | Streckenplanung, Beleg |
-| **Beleg** | Angebot, Auftragsbestätigung, Anzahlungsrechnung, Rechnung (und Storno). Jeder Beleg hängt an der Reise (außer Rechnungen ohne Fahrt und Monatsrechnungen); ein festgeschriebener ist **unveränderlich** und trägt die **Fahrtbeschreibung**, wie sie beim Festschreiben galt. | **Belege**, Linienplan oben im Beleg |
+| **Fahrt** | Ein Ziel an bestimmten Tagen, mit Bussen und Preis. | Seite der Reise, Gruppen im Beleg |
+| **Reise** | Der Vorgang für einen Kunden mit allen Fahrten und Belegen. | Menü **Reisen** |
+| **Busse** | „Bus 1“, „Bus 2“ mit ihrem **Typ**. Das konkrete Fahrzeug und die Fahrer wählt später der Disponent. | Reise, Beleg, Fahrtauftrag |
+| **Beleg** | Angebot, Auftragsbestätigung, Anzahlungsrechnung, Rechnung (und Storno). Ein festgeschriebener ist **unveränderlich** und trägt die **Fahrtbeschreibung**, wie sie beim Festschreiben galt. | **Belege**, Seite der Reise |
+| **Fahrtauftrag** | Was der Fahrer bekommt: wann los, wohin, wann zurück. Je Fahrt und Bus einer. | **Fahrtaufträge**, Plantafel |
 
-**Der rote Faden:** Sie legen eine **Reise** an und fügen ihr Strecke für Strecke hinzu: Hinfahrt, Fahrten vor Ort, Rückfahrt. Jede Strecke bearbeiten Sie in der Streckenplanung: berechnen, aus einer Vorlage übernehmen oder ohne Route eintragen. Aus den Strecken erstellen Sie das **Angebot**; ändern Sie später eine Strecke, gleicht **Angebot aktualisieren** ihre Positionen ab. Das Angebot wird zur Auftragsbestätigung und zur Rechnung, alles bleibt in **einer** Reise. Für eine **einzelne Fahrt** nehmen Sie [Neue Fahrt](#neue-fahrt): eine Seite ausfüllen, die Reise entsteht im Hintergrund. Brauchen Sie dafür einen Preisvorschlag, berechnen Sie die Tour und wählen **Angebot erstellen**. Die Seite **Reisen** zeigt zu jedem Zeitpunkt, wo die Reise steht und was als Nächstes zu tun ist.
+**Der rote Faden:** Für eine **einzelne Fahrt** nehmen Sie [Neue Fahrt](#neue-fahrt): eine Seite ausfüllen, fertig. Gehören **mehrere Fahrten** zusammen, legen Sie eine [Reise](#reise-sammeln) an und sammeln sie dort. Daraus entsteht das **Angebot**, dann die Auftragsbestätigung, mit ihr die Fahrtaufträge, und nach der Fahrt die Rechnung. Die Seite **Reisen** zeigt zu jedem Zeitpunkt, wo alles steht und was als Nächstes zu tun ist.
 
 **Gut zu wissen:**
 - Eine Änderung an einer Tour im Archiv ändert **keinen** festgeschriebenen Beleg. Beim Festschreiben wird der Stand im Beleg festgehalten.
-- Auch eine mit **Neue Fahrt** angelegte Fahrt (Pauschalpreis) bekommt eine Reise mit einer Strecke. Sie müssen die Reise nie selbst anlegen. So stehen auch diese Fahrten auf der Plantafel.
+- Auch eine einzelne Fahrt steht unter **Reisen**. Sie müssen dafür nichts anlegen.
 - Mit der Auftragsbestätigung entsteht **je Fahrt und Bus ein Fahrtauftrag**, siehe [Schritt 5](#fahrt).
 - **Nach der Fahrt** tragen Sie die [Rückerfassung](#rueckerfassung) ein (Schritt 6). Leistungen und Kosten für den Kunden stehen danach von selbst in der Rechnung, siehe [Rückerfassung und Rechnung](/hilfe/belege#aus-der-fahrt).
 
@@ -207,16 +206,16 @@ Eine Reise ist eine **Sammlung einzelner Fahrten**: zum Beispiel die Hin- und R�
 
 ### Nach beiden Wegen {#angebot-danach}
 
-**Was Sie danach sehen:** In der Belegliste steht das Angebot mit Nummer und dem Stand „Festgeschrieben“. Außerdem steht es unter **Reisen**: Dort sehen Sie die Reise mit ihren Strecken, allen Belegen, dem Stand und dem **nächsten Schritt**, siehe [Die Liste der Reisen](/hilfe/belege#reisen). Die gespeicherte Tour finden Sie unter **Tour-Archiv**. Mehr unter [Belege](/hilfe/belege) und [Fahrtart und Steuersatz](/hilfe/belege#fahrtart).
+**Was Sie danach sehen:** In der Belegliste steht das Angebot mit Nummer und dem Stand „Festgeschrieben“. Außerdem steht es unter **Reisen**: Dort sehen Sie die Reise mit ihren Fahrten, allen Belegen, dem Stand und dem **nächsten Schritt**, siehe [Die Liste der Reisen](/hilfe/belege#reisen). Die gespeicherte Tour finden Sie unter **Tour-Archiv**. Mehr unter [Belege](/hilfe/belege) und [Fahrtart und Steuersatz](/hilfe/belege#fahrtart).
 
 ## Schritt 3: Auftrag bestätigen {#auftrag}
 
 **Wo:** auf der Reise oder im **festgeschriebenen** Angebot, beim **Nächsten Schritt**.
 
-1. Klicken Sie **Auftragsbestätigung erstellen**. Es entsteht ein **Entwurf** mit denselben Positionen, Kunde und Fahrtdatum werden übernommen. Der Beleg bleibt in derselben **Reise** und übernimmt die Strecken samt Fahrtbeschreibung des Angebots.
+1. Klicken Sie **Auftragsbestätigung erstellen**. Es entsteht ein **Entwurf** mit denselben Positionen, Kunde und Fahrtdatum werden übernommen. Der Beleg bleibt in derselben **Reise** und übernimmt die Fahrten samt Fahrtbeschreibung des Angebots.
 2. Prüfen Sie ihn, **speichern** und **festschreiben** Sie ihn. Das darf auch der Disponent. Dabei entstehen die Fahrtaufträge.
 
-**Kommt später etwas dazu**, zum Beispiel ein Ausflug, klicken Sie auf **Stornieren und neu** und fügen die Strecke auf der Reise hinzu, solange der neue Auftrag noch ein Entwurf ist, siehe [Wenn sich etwas ändert](/hilfe/belege#aendern).
+**Kommt später etwas dazu**, zum Beispiel ein Ausflug, klicken Sie auf **Stornieren und neu** und fügen die Fahrt auf der Reise hinzu, solange der neue Auftrag noch ein Entwurf ist, siehe [Wenn sich etwas ändert](/hilfe/belege#aendern).
 
 **Wichtig:** Bei einer Fahrt **nach Strecke** ist der Preis vorläufig, die Rechnung richtet sich nach den gefahrenen Kilometern. Ein **Festpreis** bleibt, wie er vereinbart ist.
 
@@ -232,7 +231,7 @@ Eine Reise ist eine **Sammlung einzelner Fahrten**: zum Beispiel die Hin- und R�
 
 **Wo:** Menü **Fahrtaufträge**. Administrator und Disponent teilen ein, die Buchhaltung darf lesen und drucken.
 
-Sobald Sie eine **Auftragsbestätigung festschreiben**, legt {{app}} für **jeden Bus einen Fahrtauftrag** an. Darin stehen alle Strecken, die dieser Bus fährt: Hinfahrt, Ausflug und Rückfahrt sind also **ein** Auftrag. Ein Doppeldecker und zwei Kleinbusse ergeben drei. Sie müssen nichts anlegen. Alle Fahrtaufträge stehen auch auf der Seite der Reise.
+Sobald Sie eine **Auftragsbestätigung festschreiben**, legt {{app}} **je Fahrt und Bus einen Fahrtauftrag** an. Hin und zurück ist **ein** Auftrag, ein Ausflug vor Ort ein eigener. Fahren zwei Busse hin und zurück und einer davon den Ausflug, sind es drei. Sie müssen nichts anlegen. Alle Fahrtaufträge stehen auch auf der Seite der Reise.
 
 ### Was ist zu tun? {#fahrten-zu-tun}
 

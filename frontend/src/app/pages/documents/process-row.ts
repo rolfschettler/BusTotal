@@ -192,8 +192,8 @@ export function nextStep(p: Process, rights: Rights, today: string): NextStep | 
   if (!docs.length) {
     if (p.kind !== 'journey' || !rights.plan) return null;
     return p.sections_count
-      ? { text: 'Strecken geplant, Angebot fehlt noch', label: 'Angebot erstellen', link: ['/reisen', p.id] }
-      : { text: 'Noch keine Strecke geplant', label: 'Strecke hinzufügen', link: ['/streckenplanung'], queryParams: { journey: p.id } };
+      ? { text: 'Fahrt geplant, Angebot fehlt noch', label: 'Angebot erstellen', link: ['/reisen', p.id] }
+      : { text: 'Noch keine Fahrt eingetragen', label: 'Fahrt hinzufügen', link: ['/reisen', p.id, 'fahrt'] };
   }
 
   const pay = (d: ProcessDocument): NextStep => ({ label: 'Zahlung erfassen', link: docLink(d), fragment: 'zahlungen' });
