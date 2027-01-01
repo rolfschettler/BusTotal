@@ -183,6 +183,81 @@ class WholeBusTest extends TestCase
         $this->assertSame([], $trips('2027-02-14', 3));
     }
 
+    /** @return list<string> Texte des Hinweises zu den Uhrzeiten */
+    private function timeClashes(TripOrder $order): array
+    {
+        return collect($this->getJson("/api/trip-orders/{$order->id}")->assertOk()->json('warnings'))->where('code', 'trip_times')->pluck('text')->values()->all();
+    }
+
+    /** Direkt gesetzt: Über die Oberfläche dürfen die vereinbarten Tage nur um einen Tag abweichen */
+    private function times(TripOrder $order, array $moments): void
+    {
+        $at = array_map(fn (string $m) => Carbon::parse("2027-02-$m", 'Europe/Berlin')->utc(), $moments);
+        $days = ['date_from' => '2027-02-'.substr($moments['starts_at'], 0, 2), 'date_to' => '2027-02-'.substr($moments['ends_at'], 0, 2)];
+        $order->legs()->first()->forceFill($at + $days)->save();
+        $order->fresh()->syncSpan()->save();
+    }
+
+    public function test_ausflug_muss_zwischen_ankunft_und_rueckfahrt_liegen(): void
+    {
+        $this->putJson("/api/trip-orders/{$this->home->id}", $this->crew())->assertOk();
+        $this->times($this->home, ['starts_at' => '10 08:00', 'ends_at' => '13 18:00']);
+        $this->times($this->excursion, ['starts_at' => '11 09:00', 'ends_at' => '11 15:00']);
+        $this->assertSame([[], []], [$this->timeClashes($this->home), $this->timeClashes($this->excursion)]);
+
+        // Ankunft und Abfahrt am Ziel sind freiwillig: Ohne sie zählen Abfahrt und Rückkehr am Betriebshof
+        $this->times($this->excursion, ['starts_at' => '10 07:00', 'ends_at' => '10 15:00']);
+        $this->assertStringContainsString('beginnt am 10.02. um 07:00 Uhr, der Bus fährt aber erst am 10.02. um 08:00 Uhr am Betriebshof ab. Bitte die Uhrzeiten berichtigen.', $this->timeClashes($this->excursion)[0]);
+        $this->times($this->excursion, ['starts_at' => '10 11:00', 'ends_at' => '10 15:00']);
+        $this->assertSame([], $this->timeClashes($this->excursion));
+        $this->times($this->home, ['starts_at' => '10 08:00', 'arrival_at' => '10 12:00', 'return_at' => '13 14:00', 'ends_at' => '13 18:00']);
+        $this->assertStringContainsString('der Bus kommt aber erst am 10.02. um 12:00 Uhr am Ziel an.', $this->timeClashes($this->excursion)[0]);
+        $this->assertSame($this->timeClashes($this->home), $this->timeClashes($this->excursion));
+        $this->times($this->excursion, ['starts_at' => '13 09:00', 'ends_at' => '13 16:00']);
+        $this->assertStringContainsString('endet am 13.02. um 16:00 Uhr, die Rückfahrt beginnt aber schon am 13.02. um 14:00 Uhr.', $this->timeClashes($this->home)[0]);
+
+        // Auf der Plantafel sind beide Balken rot; rückerfasst bleibt es still
+        $conflicts = fn () => array_map(fn (array $t) => array_column($t['conflicts'], 'state'), $this->getJson('/api/trip-orders/board?from=2027-02-08&days=7')->assertOk()->json('trips'));
+        $this->assertSame([['busy'], ['busy']], $conflicts());
+        TripOrder::query()->update(['status' => 'disponiert']);
+        $this->getJson("/api/trip-orders/{$this->excursion->id}")->assertJsonPath('next_step.step', 'ausgeben')->assertJsonPath('next_step.text', 'Vorher die Uhrzeiten berichtigen: Sie passen nicht zu den anderen Fahrten der Reise');
+        $this->home->fresh()->forceFill(['status' => 'erledigt'])->save();
+        $this->assertSame([], $this->timeClashes($this->home));
+
+        // Ohne Bus: Hinweis ja, aber keine Zeile, in der etwas rot werden könnte
+        TripOrder::query()->update(['status' => 'entwurf', 'vehicle_id' => null]);
+        $this->assertCount(1, $this->timeClashes($this->excursion));
+        $this->assertSame([[], []], $conflicts());
+    }
+
+    public function test_getrennte_fahrten_und_zwei_ausfluege_zugleich(): void
+    {
+        $twin = $this->excursion->replicate()->forceFill(['title' => 'Zweiter Ausflug']);
+        $twin->save();
+        $twin->legs()->save($this->excursion->legs()->first()->replicate()->forceFill(['title' => 'Zweiter Ausflug']));
+        $this->times($this->excursion, ['starts_at' => '11 09:00', 'ends_at' => '11 15:00']);
+        $this->times($twin, ['starts_at' => '11 13:00', 'ends_at' => '11 18:00']);
+        $this->assertStringContainsString('überschneiden sich: 11.02. 09:00 bis 15:00 Uhr und 11.02. 13:00 bis 18:00 Uhr.', $this->timeClashes($this->excursion)[0]);
+        $this->times($twin, ['starts_at' => '11 15:00', 'ends_at' => '11 18:00']);
+        $this->assertSame([], $this->timeClashes($twin));
+        $twin->delete();
+
+        // Hinfahrt und Rückfahrt als eigene Fahrten
+        $this->home->legs()->update(['to_depot' => false, 'date_to' => '2027-02-10']);
+        $this->times($this->home, ['starts_at' => '10 08:00', 'ends_at' => '10 12:00']);
+        $back = $this->home->fresh()->replicate()->forceFill(['title' => 'Rückfahrt']);
+        $back->save();
+        $back->legs()->save($this->home->legs()->first()->replicate()->forceFill(['title' => 'Rückfahrt', 'from_depot' => false, 'to_depot' => true]));
+        $this->times($back, ['starts_at' => '13 14:00', 'ends_at' => '13 18:00']);
+        foreach (['10 07:00' => '10 09:00', '13 10:00' => '13 15:00'] as $from => $to) {
+            $this->times($this->excursion, ['starts_at' => $from, 'ends_at' => $to]);
+            // Auch mit falscher Uhrzeit gehören alle drei zusammen
+            $this->getJson("/api/trip-orders/{$this->excursion->id}")->assertJsonPath('stay.count', 3);
+            $this->assertCount(1, $this->timeClashes($this->excursion));
+        }
+        $this->assertSame([[], 1], [$this->timeClashes($this->home), count($this->timeClashes($back))]);
+    }
+
     public function test_frei_ist_nur_wer_bei_allen_fahrten_frei_ist(): void
     {
         // Werkstatt am letzten Tag der Hin- und Rückfahrt: Auch für den Ausflug am 11. ist der Bus nicht frei

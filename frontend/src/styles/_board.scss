@@ -91,6 +91,8 @@
 }
 .board-day { display: grid; place-content: center; text-align: center; line-height: 1.25; strong { color: var(--ui-text); font-weight: 600; } }
 // Der Tag im Kopf öffnet die Tagesansicht: anklickbarer Text, keine Taste
+// Der Konflikt am Anfang der Zeile führt zu Tag und Fahrt: anklickbarer Text wie ein Link
+.board-jump { padding: 0; border: 0; background: none; font: inherit; font-weight: 600; text-align: left; text-decoration: underline; text-underline-offset: 0.15em; }
 button.board-day { padding: 0; border: 0; background: none; font: inherit; &:hover strong { text-decoration: underline; } }
 .board-cell { grid-row: 1 / -1; }
 // Die Tage der gezogenen Fahrt im Kopf der Tafel

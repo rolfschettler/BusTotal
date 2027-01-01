@@ -131,7 +131,10 @@
               <span [class]="s.css" [title]="s.title">{{ s.text }}</span>
             } @else {
               <span>{{ r.archived ? 'archiviert' : r.detail }}</span>
-              @for (c of conflicts(r, view()); track c.text) { <span [class]="c.css">{{ c.text }}</span> }
+              @for (c of conflicts(r, view()); track c.text) {
+                <button type="button" class="board-jump" [class]="c.css" (click)="showConflict(r, c)"
+                        [title]="c.stops.length > 1 ? 'Zeigt den Tag und die Fahrt. Noch einmal klicken: der nächste Tag' : 'Zeigt den Tag und die Fahrt'">{{ c.text }}</button>
+              }
             }
           </div>
           @if (dayView()) {

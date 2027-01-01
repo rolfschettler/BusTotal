@@ -449,8 +449,10 @@ class TripOrderService
             }
         }
 
-        if ($order->journey_id !== null && ($order->vehicle_id ?? $order->external_company ?? $order->driver_id) !== null) {
-            $this->addOtherCrew($add, $order, $pool['journeys'][$order->journey_id] ?? $this->journeyTrips([$order->journey_id])->first() ?? collect());
+        if ($order->journey_id !== null && $from !== null) {
+            $others = $this->sameBus->stay($order, $pool['journeys'][$order->journey_id] ?? $this->journeyTrips([$order->journey_id])->first() ?? collect())->where('id', '!=', $order->id);
+            $this->addOtherCrew($add, $order, $others);
+            $this->addTimeClash($add, $order, $others);
         }
 
         // Nur bei Fahrten nach Strecke: Im Festpreis ist die Besatzung enthalten, beim Ausflug zählt die Hin- und Rückfahrt
@@ -493,11 +495,10 @@ class TripOrderService
      * Bleibt der Bus am Ziel, haben alle Fahrten denselben Bus und dieselben Fahrer. Verschieden eingeteilt sein können nur ältere Fahrten
      * oder solche, von denen eine schon rückerfasst war. Der Hinweis nennt die erste, die abweicht.
      *
-     * @param  Collection<int, TripOrder>  $trips  alle Fahrten der Reise
+     * @param  Collection<int, TripOrder>  $others  die anderen Fahrten des Einsatzes
      */
-    private function addOtherCrew(callable $add, TripOrder $order, Collection $trips): void
+    private function addOtherCrew(callable $add, TripOrder $order, Collection $others): void
     {
-        $others = $this->sameBus->stay($order, $trips)->where('id', '!=', $order->id);
         $bus = fn (TripOrder $t) => $t->vehicle_id ?? $t->external_company;
         $drivers = fn (TripOrder $t) => collect([$t->driver_id, $t->driver2_id])->filter()->sort()->values()->all();
         $names = fn (TripOrder $t) => collect([$t->driver, $t->driver2])->filter()->map(fn (Driver $d) => $d->display_name)->implode(' und ');
@@ -509,6 +510,20 @@ class TripOrderService
         $other = $drivers($order) === [] ? null : $others->first(fn (TripOrder $t) => $drivers($t) !== [] && $drivers($t) !== $drivers($order));
         if ($other !== null) {
             $add('other_driver', 'driver', "„{$other->title}“ ist mit anderen Fahrern eingeteilt: {$names($other)}. Der Bus bleibt am Reiseziel, deshalb müssen es für alle Fahrten dieselben sein.");
+        }
+    }
+
+    /** Ausflug vor der Ankunft, nach der Abfahrt zur Rückfahrt oder zwei zugleich: Hier hilft kein anderer Bus, nur eine andere Uhrzeit. @param Collection<int, TripOrder> $others */
+    private function addTimeClash(callable $add, TripOrder $order, Collection $others): void
+    {
+        foreach ($order->status === TripOrderStatus::Erledigt ? [] : $others as $other) {
+            $text = $this->sameBus->timeClash($order->loadMissing('legs'), $other);
+            if ($text !== null) {
+                // Rot auf der Plantafel wird nur ein Balken in der Zeile eines Busses
+                $add('trip_times', 'vehicle', "$text Bitte die Uhrzeiten berichtigen.", $order->vehicle_id === null ? [] : [
+                    'state' => 'busy', 'day' => $order->date_from->max($other->date_from)->toDateString(), 'other' => $this->availability->describe($other),
+                ]);
+            }
         }
     }
 

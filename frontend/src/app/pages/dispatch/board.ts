@@ -332,16 +332,23 @@ export function clashRows(board: Board, view: BoardView): number {
   return boardRows(board, view).filter((r) => r.bars.some((b) => b.trip && hasClash(b.trip, view, r.id))).length;
 }
 
+export interface RowConflict {
+  css: string;
+  text: string;
+  /** Je Tag die erste betroffene Fahrt: dorthin führt der Klick auf den Text */
+  stops: { day: string; trip: BoardTrip }[];
+}
+
 /** Die Konflikte einer Zeile in Worten, z. B. „Überschneidung 21.12.“; Hinweise wie „Knapp“ nur, wenn es keinen echten Konflikt gibt. */
-export function rowConflicts(row: BoardRow, view: BoardView): { css: string; text: string }[] {
-  const all = row.bars.flatMap(({ trip }) => (trip ? ownConflicts(trip, view, row.id) : []));
+export function rowConflicts(row: BoardRow, view: BoardView): RowConflict[] {
+  const all = row.bars.flatMap(({ trip }) => (trip ? ownConflicts(trip, view, row.id).map((c) => ({ ...c, trip })) : []));
   const clashes = all.filter(isClash);
   const shown = (clashes.length ? clashes : all).sort((a, b) => a.day.localeCompare(b.day));
   return [...new Set(shown.map((c) => c.state))].map((state) => {
-    const days = [...new Set(shown.filter((c) => c.state === state).map((c) => c.day))];
-    const [, m, d] = days[0].split('-');
+    const stops = shown.filter((c) => c.state === state).filter((c, i, list) => list.findIndex((o) => o.day === c.day) === i).map(({ day, trip }) => ({ day, trip }));
+    const [, m, d] = stops[0].day.split('-');
     const label = { busy: 'Überschneidung', absent: 'Abwesend', blocked: 'Gesperrt', tight: 'Knapp', same_day: 'Uhrzeit prüfen' }[state];
-    return { css: clashes.length ? 'board-clash' : 'step-todo', text: `${label} ${d}.${m}.${days.length > 1 ? ` +${days.length - 1}` : ''}` };
+    return { css: clashes.length ? 'board-clash' : 'step-todo', text: `${label} ${d}.${m}.${stops.length > 1 ? ` +${stops.length - 1}` : ''}`, stops };
   });
 }
 

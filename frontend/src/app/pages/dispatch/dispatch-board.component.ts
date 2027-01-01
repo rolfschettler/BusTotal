@@ -16,7 +16,7 @@ import { FormErrorsDirective } from '../../shared/form-errors.directive';
 import { MomentFieldComponent, isCompleteMoment, momentParts } from '../../shared/moment-field.component';
 import { fromLocalInput } from '../trip-orders/trip-order-time';
 import { AssignmentSelectComponent } from '../trip-orders/assignment-select.component';
-import { AssignmentChange, BarHours, BoardBar, BoardMode, BoardView, addDays, barPartners, barState, boardDays, boardRows, canAddDriver2, clashRows, daySpan, dropChange, hasAnyClash, hasClash, isDayBoard, legsOfDay, missingText, monthEnd, monthStart, openTrips, periodText, rowConflicts, standingParts, today, touchesHour, tripHours, undatedTrips, withoutDriver2 } from './board';
+import { AssignmentChange, BarHours, BoardBar, BoardMode, BoardRow, BoardView, RowConflict, addDays, barPartners, barState, boardDays, boardRows, canAddDriver2, clashRows, daySpan, dropChange, hasAnyClash, hasClash, isDayBoard, legsOfDay, missingText, monthEnd, monthStart, openTrips, periodText, rowConflicts, standingParts, today, touchesHour, tripHours, undatedTrips, withoutDriver2 } from './board';
 
 const KEY = 'plantafel';
 type BoardParams = { from: string; view: BoardView; mode: BoardMode };
@@ -65,6 +65,7 @@ export class DispatchBoardComponent implements OnInit {
   readonly clash = hasClash;
   readonly anyClash = hasAnyClash;
   readonly conflicts = rowConflicts;
+  private shownConflict = { key: '', index: 0 };
   /** Gezeichnet wird, was geladen ist: Beim Umschalten bleibt die alte Tafel stehen, bis die neue da ist. */
   dayView = computed(() => (this.board() ? isDayBoard(this.board()!) : this.mode() === 'day'));
   readonly hours = Array.from({ length: 24 }, (_, h) => h);
@@ -270,6 +271,22 @@ export class DispatchBoardComponent implements OnInit {
   async selectFromList(t: BoardTrip) {
     await this.select(t);
     if (this.selectedId() === t.id) this.scrollLater(t.date_from);
+  }
+
+  /** „Überschneidung 01.03.“ am Anfang der Zeile: zum Tag und zur betroffenen Fahrt. Sind es mehrere Tage, führt jeder weitere Klick zum nächsten. */
+  async showConflict(row: BoardRow, c: RowConflict) {
+    const key = `${this.view()} ${row.id} ${c.text}`;
+    const next = this.shownConflict.key === key ? (this.shownConflict.index + 1) % c.stops.length : 0;
+    const { day, trip } = c.stops[next];
+    await this.select(trip);
+    if (this.selectedId() !== trip.id) return;
+    this.shownConflict = { key, index: next };
+    if (this.dayView() && day !== this.from()) {
+      this.from.set(day);
+      this.load();
+    } else {
+      this.scrollLater(day);
+    }
   }
 
   /** „+ Fahrer 2“ am Balken: Einteilung öffnen, der Cursor steht gleich im richtigen Feld */

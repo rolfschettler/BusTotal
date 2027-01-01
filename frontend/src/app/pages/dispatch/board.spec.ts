@@ -199,6 +199,7 @@ describe('Plantafel', () => {
     const b = board({ trips: [a, trip({ id: 'b', vehicle_id: 'v1', conflicts: [busy, { ...busy, day: '2027-05-14' }] }), trip({ id: 'c', vehicle_id: 'v2', conflicts: [tight] })] });
     const texts = (view: 'vehicles' | 'drivers') => boardRows(b, view).map((r) => rowConflicts(r, view).map((c) => c.text));
     expect(texts('vehicles')).toEqual([['Überschneidung 12.05. +1'], ['Knapp 10.05.']]);
+    expect(rowConflicts(boardRows(b, 'vehicles')[0], 'vehicles')[0].stops.map((s) => [s.day, s.trip.id])).toEqual([['2027-05-12', 'a'], ['2027-05-14', 'b']]);
     // Fahrer 1 hat nichts falsch: Nur der Bus ist doppelt verplant und Fahrer 2 abwesend
     expect(texts('drivers')).toEqual([[], ['Abwesend 12.05.']]);
     expect([hasClash(a, 'vehicles', 'v1'), hasClash(a, 'drivers', 'd1'), hasClash(a, 'drivers', 'd2')]).toEqual([true, false, true]);

@@ -19,7 +19,7 @@ export const TRIP_ORDER_STEPS = [
 ] as const;
 
 type StepOrder = Pick<TripOrder, 'status' | 'number' | 'cancelled_at' | 'voided'>;
-type ActionOrder = StepOrder & Pick<TripOrder, 'id' | 'date_from' | 'next_step'> & Partial<Pick<TripOrder, 'missing_text' | 'changed_at' | 'date_to' | 'invoice' | 'invoice_from' | 'invoice_buses' | 'main_order'>>;
+type ActionOrder = StepOrder & Pick<TripOrder, 'id' | 'date_from' | 'next_step'> & Partial<Pick<TripOrder, 'missing_text' | 'changed_at' | 'date_to' | 'invoice' | 'invoice_from' | 'invoice_buses' | 'main_order'>> & Partial<Pick<TripOrder, 'warnings'>>;
 
 /** Was als Nächstes zu tun ist, in einem Satz. `missing`: auf der Rückerfassung das, was zum Abschließen noch fehlt. */
 export function nextStepText(o: StepOrder, missing: string[] | null = null): string {
@@ -129,7 +129,7 @@ export function nextStepAction(o: ActionOrder, state: { dirty: boolean; readOnly
     case 'umplanen':
       return { kind: 'plan', label: n.label, icon: 'bi-arrow-down', text, hint: 'Hier im Auftrag: springt zu Bus und Fahrer. Es geht auch auf der Plantafel.', board };
     case 'ausgeben':
-      return { kind: 'issue', label: `${n.label} …`, icon: 'bi-check2-circle', text: nextStepText(o), hint: 'Vergibt die Nummer. Vorher sehen Sie alle Angaben zur Kontrolle.' };
+      return { kind: 'issue', label: `${n.label} …`, icon: 'bi-check2-circle', text: o.warnings?.some((w) => w.code === 'trip_times') ? text : nextStepText(o), hint: 'Vergibt die Nummer. Vorher sehen Sie alle Angaben zur Kontrolle.' };
     case 'erfassen':
       return { kind: 'report', label: n.label, icon: 'bi-clipboard-check',
         text: o.invoice_from || (!o.invoice && (o.invoice_buses ?? 1) > 1) ? 'Die Fahrt ist vorbei. Tragen Sie zuerst ein, was der Fahrer aufgeschrieben hat. Danach kommt die Rechnung.'

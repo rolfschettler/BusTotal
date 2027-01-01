@@ -293,6 +293,32 @@ describe('DispatchBoardComponent', () => {
     expect(Math.abs(name.left - box(main).left)).toBeLessThan(2);
   });
 
+  it('führt vom roten Text in der Zeile zum Tag und zur Fahrt, beim nächsten Klick zum nächsten Tag', async () => {
+    const busy = (day: string) => ({ field: 'vehicle', state: 'busy', day }) as const;
+    const on = (id: string, day: string) => trip({ id, title: 'Fahrt ' + id, date_from: day, date_to: day, vehicle_id: 'v1', vehicle: 'B-01', conflicts: [busy(day)] });
+    const trips = [on('a', '2027-05-01'), on('b', '2027-05-28')];
+    start(board(trips, { from: '2027-05-01', to: '2027-05-31' }));
+    document.body.appendChild(el);
+    el.style.width = '1200px';
+    el.style.height = '600px';
+    const main = el.querySelector<HTMLElement>('.board-main')!;
+    main.scrollLeft = 900;
+    const jump = async () => {
+      row(0).querySelector<HTMLElement>('.board-jump')!.click();
+      await settle();
+      answerAvailability();
+    };
+    expect(row(0).querySelector('.board-jump')!.textContent).toBe('Überschneidung 01.05. +1');
+    await jump();
+    expect(main.scrollLeft).toBe(0);
+    expect(el.querySelector('.board-panel')!.textContent).toContain('Fahrt a');
+    await jump();
+    expect(main.scrollLeft).toBeGreaterThan(0);
+    expect(el.querySelector('.board-panel')!.textContent).toContain('Fahrt b');
+    await jump();
+    expect(el.querySelector('.board-panel')!.textContent).toContain('Fahrt a');
+  });
+
   it('zeigt eine Reise mit mehreren Strecken als einen Eintrag und teilt sie einmal ein', async () => {
     start(board([trip({ id: 'a', title: 'Klassenfahrt', date_to: '2027-05-14', legs: [leg('Hin', '2027-05-11'), leg('Rück', '2027-05-14')] })]));
     expect(el.querySelectorAll('.board-open').length).toBe(1);

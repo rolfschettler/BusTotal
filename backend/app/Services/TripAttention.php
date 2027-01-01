@@ -303,7 +303,11 @@ class TripAttention
 
     private function hints(TripOrder $order): string
     {
-        $n = count($this->orders->warnings($order));
+        $warnings = $this->orders->warnings($order);
+        if (in_array('trip_times', array_column($warnings, 'code'), true)) {
+            return 'Vorher die Uhrzeiten berichtigen: Sie passen nicht zu den anderen Fahrten der Reise';
+        }
+        $n = count($warnings);
 
         return $n === 0 ? 'Alles geplant' : ($n === 1 ? 'Vorher einen Hinweis prüfen' : "Vorher $n Hinweise prüfen");
     }

@@ -196,7 +196,13 @@ class TripOrder extends Model
     /** Dasselbe mit Uhrzeit; null, wenn sie nicht bekannt ist */
     public function busyUntil(): ?Carbon
     {
-        return $this->waitsFor === null ? $this->ends_at : $this->waitsFor->starts_at;
+        if ($this->waitsFor === null) {
+            return $this->ends_at;
+        }
+        $next = $this->waitsFor->starts_at;
+
+        // Beginnt die nächste laut Eintrag zu früh, zählt trotzdem die ganze eigene Fahrt
+        return $next === null || $this->ends_at === null ? $next : $next->max($this->ends_at);
     }
 
     /** Tage und Zeiten des Auftrags folgen seinen Strecken. Listen, Plantafel und Abrechnung nutzen sie. */
