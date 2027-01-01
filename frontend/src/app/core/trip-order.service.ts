@@ -202,6 +202,8 @@ export interface Stay {
 /** Ein Fahrtauftrag auf der Plantafel, vom Beginn der ersten bis zum Ende der letzten Strecke */
 export interface BoardTrip {
   stay?: Stay | null;
+  /** Der Bus wartet danach am Ziel, bis zu diesem Beginn der nächsten Fahrt. Bus und Fahrer sind so lange belegt. */
+  waits?: { date: string; time: string | null } | null;
   id: string;
   number: string | null;
   title: string;

@@ -37,7 +37,7 @@ class TripBoard
         $pool = null;
         if ($withDrivers && $trips->isNotEmpty()) {
             $first = $trips->min('date_from');
-            $last = $trips->map(fn (TripOrder $t) => $t->date_to ?? $t->date_from)->max();
+            $last = $trips->map(fn (TripOrder $t) => $t->busyUntilDay())->max();
             $pool = $this->availability->pool($first, $last) + ['journeys' => $journeys];
         }
 
@@ -126,6 +126,8 @@ class TripBoard
             'date_to' => ($t->date_to ?? $t->date_from)?->toDateString(),
             'time' => $this->availability->time($t),
             'time_to' => $this->availability->time($t, $t->ends_at),
+            // Der Bus wartet danach am Ziel: bis zu diesem Beginn der nächsten Fahrt
+            'waits' => $t->waitsFor === null ? null : ['date' => $t->waitsFor->date_from->toDateString(), 'time' => $this->availability->time($t->waitsFor)],
             'destination' => $t->destinationText(),
             'destination_missing' => $t->missing()['destination'] !== [],
             'times_missing' => $t->missing()['times'] !== [],

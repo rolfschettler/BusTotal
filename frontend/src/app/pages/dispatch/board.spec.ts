@@ -33,7 +33,20 @@ describe('Plantafel', () => {
     expect(standingParts(late, boardRows(late, 'vehicles')[0].bars[0])[0].left).toBe(0);
     expect(standingParts(month, { trip: trip(), start: 0, span: 1 })).toEqual([]);
     expect([legsOfDay(t, '2027-05-10'), legsOfDay(t, '2027-05-11'), legsOfDay(t, '2027-05-13'), legsOfDay(trip(), '2027-05-10')])
-      .toEqual([['ab 06:00 Hin'], ['Bus steht vor Ort'], ['09:00 – 17:00 Ausflug'], []]);
+      .toEqual([['ab 06:00 Hin'], ['Bus steht am Ziel'], ['09:00 – 17:00 Ausflug'], []]);
+  });
+
+  it('zeigt zwischen zwei Fahrten, dass der Bus am Ziel wartet', () => {
+    const hin = trip({ id: 'hin', vehicle_id: 'v1', time: '08:00', time_to: '12:00', waits: { date: '2027-05-13', time: '06:00' } });
+    const back = trip({ id: 'back', vehicle_id: 'v1', date_from: '2027-05-13', date_to: '2027-05-13', time: '06:00', time_to: '10:00' });
+    const bars = (over: Partial<Board>) => boardRows(board({ trips: [hin, back], ...over }), 'vehicles')[0].bars;
+    expect(bars({}).map((b) => [b.key, b.start, b.span, b.lane])).toEqual([['hin', 0, 1, 0], ['whin', 1, 2, 0], ['back', 3, 1, 0]]);
+    // Die Hinfahrt liegt vor dem ersten Tag der Tafel: Gewartet wird trotzdem sichtbar
+    expect(bars({ from: '2027-05-12' }).map((b) => [b.key, b.start, b.before])).toEqual([['whin', 0, true], ['back', 1, false]]);
+    const day = (d: string) => bars({ from: d, to: d }).map((b) => [b.key, b.hours!.left, b.hours!.width, b.lane]);
+    expect(day('2027-05-10')).toEqual([['hin', (8 / 24) * 100, (4 / 24) * 100, 0], ['whin', 50, 50, 0]]);
+    expect(day('2027-05-11')).toEqual([['whin', 0, 100, 0]]);
+    expect(day('2027-05-13').map((b) => b[0])).toEqual(['whin', 'back']);
   });
 
   it('schneidet Balken am Rand ab und stellt Überschneidungen untereinander', () => {

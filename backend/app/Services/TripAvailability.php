@@ -4,10 +4,13 @@ namespace App\Services;
 
 use App\Models\DriverAbsence;
 use App\Models\TripOrder;
+use App\Models\TripOrderLeg;
 use App\Models\VehicleBlock;
 use Closure;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Die eine Regel, ob ein Bus oder ein Fahrer in einem Zeitraum frei ist. Auswahllisten, Hinweise am Fahrtauftrag und Plantafel nutzen
@@ -20,6 +23,8 @@ use Illuminate\Support\Collection;
  * - `same_day`: eine andere Fahrt am selben Tag, beide eintägig und mit verschiedener Abfahrtszeit, bei mindestens einer fehlt die
  *   Rückkehr. Ob die Zeit dazwischen reicht, weiß das Programm dann nicht.
  *
+ * Bleibt der Bus am Ziel, sind er und seine Fahrer bis zur nächsten Fahrt des Einsatzes gebunden (TripOrder::$waitsFor).
+ *
  * Kennen beide Fahrten Abfahrt und Rückkehr am Betriebshof, zählen die Uhrzeiten, sonst die Tage.
  */
 class TripAvailability
@@ -29,13 +34,53 @@ class TripAvailability
     /** So viele Minuten sollten zwischen Rückkehr und nächster Abfahrt liegen (Tanken, Reinigen, Fahrerwechsel). Annahme. */
     private const MIN_GAP = 30;
 
-    /** Fahrtaufträge, die den Zeitraum berühren und stattfinden. @return Collection<int, TripOrder> */
+    /** Das Wichtigste zuerst: So zählt bei mehreren Fahrten die schlechteste Auskunft */
+    private const STATES = ['blocked', 'absent', 'busy', 'tight', 'same_day'];
+
+    public function __construct(private readonly SameBusTrips $sameBus) {}
+
+    /** Fahrtaufträge, die den Zeitraum berühren und stattfinden, auch wenn der Bus darin nur am Ziel wartet. @return Collection<int, TripOrder> */
     public function trips(Carbon $from, Carbon $to): Collection
     {
         return TripOrder::whereNull('cancelled_at')->whereNotNull('date_from')
             ->where('date_from', '<=', $to->toDateString())
-            ->whereRaw('COALESCE(date_to, date_from) >= ?', [$from->toDateString()])
-            ->orderBy('date_from')->orderByRaw('starts_at')->orderBy('id')->get();
+            ->where(fn ($w) => $w->whereRaw('COALESCE(date_to, date_from) >= ?', [$from->toDateString()])
+                ->orWhereIn('id', $this->waiting($from)->where('o.date_from', '<=', $to->toDateString())->select('o.id')))
+            ->orderBy('date_from')->orderByRaw('starts_at')->orderBy('id')->get()
+            ->tap($this->link(...))->filter(fn (TripOrder $t) => ($t->waitsFor?->date_from ?? $t->date_from)->max($t->busyUntilDay())->toDateString() >= $from->toDateString())->values();
+    }
+
+    /** Fahrten, nach denen der Bus an diesem Tag oder später noch am Ziel wartet: Sie enden dort, und derselbe Bus fährt in der Reise später weiter. */
+    private function waiting(Carbon $from): Builder
+    {
+        return DB::table('trip_orders as o')->whereNull('o.cancelled_at')->whereNotNull('o.journey_id')
+            // Länger als ein Jahr steht kein Bus am Ziel; das hält die Suche klein
+            ->where('o.date_from', '>=', $from->copy()->subYear()->toDateString())
+            ->whereExists(fn ($q) => $q->from('trip_order_legs as l')->whereColumn('l.trip_order_id', 'o.id')->where('l.to_depot', false))
+            ->whereExists(fn ($q) => $q->from('trip_orders as n')->whereColumn('n.journey_id', 'o.journey_id')->whereColumn('n.bus_no', 'o.bus_no')
+                ->whereNull('n.cancelled_at')->where('n.date_from', '>=', $from->toDateString()));
+    }
+
+    /** Alle Fahrten, nach denen ab diesem Tag noch am Ziel gewartet wird. @return Collection<string, TripOrder> nach id */
+    public function waitingTrips(Carbon $from): Collection
+    {
+        return TripOrder::whereIn('id', $this->waiting($from)->select('o.id'))->get()->tap($this->link(...))->filter(fn (TripOrder $t) => $t->waitsFor !== null)->keyBy('id');
+    }
+
+    /** Trägt ein, auf welche nächste Fahrt der Bus am Ziel wartet. Nur bei gleicher Einteilung: Sonst ist es nicht derselbe Bus. @param Collection<int, TripOrder> $trips */
+    public function link(Collection $trips): void
+    {
+        $away = TripOrderLeg::whereIn('trip_order_id', $trips->whereNotNull('journey_id')->pluck('id'))->where('to_depot', false)->pluck('trip_order_id')->unique();
+        if ($away->isEmpty()) {
+            return;
+        }
+        $mine = $trips->whereIn('id', $away);
+        $journeys = TripOrder::whereIn('journey_id', $mine->pluck('journey_id')->unique()->values())->whereNull('cancelled_at')->with('legs')->get()->toBase()->groupBy('journey_id');
+        foreach ($mine as $trip) {
+            $next = $this->sameBus->next($trip, $journeys[$trip->journey_id] ?? collect());
+            $crew = $trip->only(TripOrder::CREW);
+            $trip->waitsFor = $next !== null && array_filter($crew) !== [] && $crew === $next->only(TripOrder::CREW) ? $next : null;
+        }
     }
 
     /** Auch die Tage davor und danach: Eine Rückkehr um 23:50 Uhr ist knapp für eine Abfahrt nach Mitternacht. @return Collection<int, TripOrder> */
@@ -65,6 +110,34 @@ class TripAvailability
     }
 
     /**
+     * Wer ist nicht frei? Bleibt der Bus am Ziel, ist nur frei, wer in der ganzen Zeit frei ist, auch an den Tagen zwischen den Fahrten.
+     *
+     * @param  TripOrder  $planned  die Fahrt mit den Tagen und Zeiten, die gerade im Formular stehen
+     * @return array{vehicles: array<string, array{state: string, text: string}>, drivers: array<string, array{state: string, text: string}>}
+     */
+    public function aroundStay(TripOrder $planned, ?TripOrder $saved): array
+    {
+        if ($saved === null) {
+            return $this->around($planned);
+        }
+        $planned->waitsFor = $this->sameBus->next($saved);
+        $found = $this->around($planned);
+        foreach ($this->sameBus->others($saved) as $other) {
+            $other->waitsFor = $this->sameBus->next($other);
+            foreach ($this->around($other) as $kind => $hits) {
+                foreach ($hits as $id => $hit) {
+                    $now = $found[$kind][$id] ?? null;
+                    if ($now === null || array_search($hit['state'], self::STATES, true) < array_search($now['state'], self::STATES, true)) {
+                        $found[$kind][$id] = $hit;
+                    }
+                }
+            }
+        }
+
+        return $found;
+    }
+
+    /**
      * Alle Busse und Fahrer, die im Zeitraum der Fahrt nicht einfach frei sind. Wer fehlt, ist frei.
      *
      * @param  TripOrder  $order  die geplante Fahrt (auch ungespeichert); ihre eigene Belegung zählt nicht
@@ -75,7 +148,7 @@ class TripAvailability
         if ($order->date_from === null) {
             return ['vehicles' => [], 'drivers' => []];
         }
-        $to = $order->date_to ?? $order->date_from;
+        $to = $order->busyUntilDay();
         ['trips' => $trips, 'absences' => $absences, 'blocks' => $blocks] = $this->pool($order->date_from, $to);
 
         $vehicles = [];
@@ -115,7 +188,7 @@ class TripAvailability
     /** @param Collection<int, DriverAbsence> $absences */
     public function absence(TripOrder $order, string $driverId, Collection $absences): ?DriverAbsence
     {
-        $to = $order->date_to ?? $order->date_from;
+        $to = $order->busyUntilDay();
 
         return $absences->first(fn (DriverAbsence $a) => $a->driver_id === $driverId
             && $a->start_date->lte($to) && $a->end_date->gte($order->date_from));
@@ -124,7 +197,7 @@ class TripAvailability
     /** @param Collection<int, VehicleBlock> $blocks */
     public function block(TripOrder $order, string $vehicleId, Collection $blocks): ?VehicleBlock
     {
-        $to = $order->date_to ?? $order->date_from;
+        $to = $order->busyUntilDay();
 
         return $blocks->first(fn (VehicleBlock $b) => $b->vehicle_id === $vehicleId
             && $b->start_date->lte($to) && $b->end_date->gte($order->date_from));
@@ -163,13 +236,12 @@ class TripAvailability
         if ($order->journey_id !== null && $order->journey_id === $trip->journey_id && $order->vehicle_type === $trip->vehicle_type && $order->bus_no === $trip->bus_no) {
             return null;
         }
-        if ($order->hasTimes() && $trip->hasTimes()) {
-            if ($order->starts_at->lt($trip->ends_at) && $trip->starts_at->lt($order->ends_at)) {
+        [$orderEnd, $tripEnd] = [$order->busyUntil(), $trip->busyUntil()];
+        if ($order->starts_at !== null && $orderEnd !== null && $trip->starts_at !== null && $tripEnd !== null) {
+            if ($order->starts_at->lt($tripEnd) && $trip->starts_at->lt($orderEnd)) {
                 return ['state' => 'busy', 'trip' => $trip, 'minutes' => null];
             }
-            $gap = (int) ($order->starts_at->gte($trip->ends_at)
-                ? $trip->ends_at->diffInMinutes($order->starts_at)
-                : $order->ends_at->diffInMinutes($trip->starts_at));
+            $gap = (int) ($order->starts_at->gte($tripEnd) ? $tripEnd->diffInMinutes($order->starts_at) : $orderEnd->diffInMinutes($trip->starts_at));
 
             return $gap < self::MIN_GAP ? ['state' => 'tight', 'trip' => $trip, 'minutes' => $gap] : null;
         }
@@ -182,12 +254,12 @@ class TripAvailability
 
     private function overlaps(TripOrder $a, TripOrder $b): bool
     {
-        return $a->date_from->lte($b->date_to ?? $b->date_from) && $b->date_from->lte($a->date_to ?? $a->date_from);
+        return $a->date_from->lte($b->busyUntilDay()) && $b->date_from->lte($a->busyUntilDay());
     }
 
     private function onlySameDay(TripOrder $a, TripOrder $b): bool
     {
-        $oneDay = fn (TripOrder $t) => $t->date_to === null || $t->date_to->isSameDay($t->date_from);
+        $oneDay = fn (TripOrder $t) => $t->busyUntilDay()->isSameDay($t->date_from);
         [$first, $second] = [$a->starts_at, $b->starts_at];
 
         return $oneDay($a) && $oneDay($b) && $first !== null && $second !== null && ! $first->equalTo($second);
@@ -196,12 +268,13 @@ class TripAvailability
     /** „Salzburg am 12.05.2027 bis 14.05.2027“, mit bekannten Zeiten „Ulm am 12.05.2027 08:00 bis 10:30 Uhr“ */
     public function describe(TripOrder $trip): string
     {
+        $waits = $trip->waitsFor === null ? '' : ", danach unterwegs bis {$trip->waitsFor->date_from->format('d.m.Y')}";
         [$from, $to] = [$trip->date_from->format('d.m.Y'), ($trip->date_to ?? $trip->date_from)->format('d.m.Y')];
         if ($trip->hasTimes()) {
-            return "{$trip->title} am $from {$this->time($trip)} bis ".($from === $to ? '' : "$to ").$this->time($trip, $trip->ends_at).' Uhr';
+            return "{$trip->title} am $from {$this->time($trip)} bis ".($from === $to ? '' : "$to ").$this->time($trip, $trip->ends_at).' Uhr'.$waits;
         }
 
-        return "{$trip->title} am $from".($from === $to ? '' : " bis $to");
+        return "{$trip->title} am $from".($from === $to ? '' : " bis $to").$waits;
     }
 
     /** „nur 15 Minuten Abstand zu Ulm am …“ @param array{state: string, trip: TripOrder, minutes: ?int} $hit */

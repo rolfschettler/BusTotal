@@ -411,9 +411,20 @@ class TripAttention
             ->orderBy('date_from')->orderBy('id')
             ->get(['id', 'vehicle_id', 'driver_id', 'driver2_id', 'date_from', 'date_to', 'starts_at', 'ends_at']);
 
+        // Wartet der Bus am Ziel, ist er bis zur nächsten Fahrt belegt, auch wenn die Fahrt dorthin schon vorbei ist
+        $waiting = $this->availability->waitingTrips($this->today());
+        $current = $trips->pluck('id')->flip();
+        $trips = $trips->concat($waiting->whereNotIn('id', $current->keys())->map(fn (TripOrder $t) => (object) ($t->only(['id', 'vehicle_id', 'driver_id', 'driver2_id']) + [
+            'date_from' => $t->date_from->toDateString(), 'date_to' => null, 'starts_at' => $t->starts_at?->format('Y-m-d H:i:s'), 'ends_at' => null,
+        ]))->values())->sortBy([['date_from', 'asc'], ['id', 'asc']])->values();
+
         $byResource = [];
         foreach ($trips as $t) {
             $t->until = $t->date_to ?? $t->date_from;
+            if ($wait = $waiting->get($t->id)) {
+                $t->until = $wait->busyUntilDay()->toDateString();
+                $t->ends_at = $wait->busyUntil()?->format('Y-m-d H:i:s');
+            }
             foreach (array_filter(["v$t->vehicle_id" => $t->vehicle_id, "d$t->driver_id" => $t->driver_id, "d$t->driver2_id" => $t->driver2_id]) as $key => $id) {
                 $byResource[$key][] = $t;
             }
@@ -435,7 +446,7 @@ class TripAttention
 
         $found = [];
         $models = collect(array_unique(array_merge(...$pairs ?: [[]])))->chunk(1000)
-            ->flatMap(fn ($ids) => TripOrder::whereIn('id', $ids->values())->get())->keyBy('id');
+            ->flatMap(fn ($ids) => TripOrder::whereIn('id', $ids->values())->get())->keyBy('id')->merge($waiting);
         foreach ($pairs as [$a, $b]) {
             if ($this->availability->isBusy($models[$a], $models[$b])) {
                 $found[$a] = $found[$b] = true;
@@ -452,7 +463,7 @@ class TripAttention
             }
         }
 
-        return $this->clashes = array_map('strval', array_keys($found));
+        return $this->clashes = array_map('strval', array_keys(array_intersect_key($found, $current->all())));
     }
 
     private function today(): Carbon

@@ -404,7 +404,10 @@ class TripOrderService
         $from = $order->date_from;
         $to = $order->date_to ?? $from;
         if ($from !== null && ($order->vehicle_id !== null || $order->driver_id !== null)) {
-            $pool ??= $this->availability->pool($from, $to);
+            if ($pool === null) {
+                $this->availability->link(collect([$order]));
+                $pool = $this->availability->pool($from, $order->busyUntilDay());
+            }
         }
         $out = [];
         $add = function (string $code, string $field, string $text, array $conflict = []) use (&$out) {

@@ -56,6 +56,8 @@ export interface BoardBar {
   trip: BoardTrip | null;
   /** Der Fahrer ist abwesend oder der Bus gesperrt */
   absence: BoardAway | null;
+  /** Der Bus wartet nach dieser Fahrt am Ziel, bis zur nächsten */
+  waiting: BoardTrip | null;
   /** erste Tagesspalte, ab 0 */
   start: number;
   /** Zahl der Tage */
@@ -134,6 +136,16 @@ export function tripHours(day: string, t: BoardTrip): BarHours | null {
   return { left: (from / DAY_MINUTES) * 100, width: ((to - from) / DAY_MINUTES) * 100, untimed: false };
 }
 
+/** Tagesansicht: wie lange der Bus an diesem Tag nach der Fahrt am Ziel wartet. Ohne Uhrzeiten nur an den vollen Tagen dazwischen. */
+function waitHours(day: string, t: BoardTrip): BarHours | null {
+  const end = t.date_to ?? t.date_from!;
+  if (!t.waits || day < end || day > t.waits.date) return null;
+  if ((day === end && !t.time_to) || (day === t.waits.date && !t.waits.time)) return null;
+  const from = day === end ? minutes(t.time_to!) : 0;
+  const to = day === t.waits.date ? minutes(t.waits.time!) : DAY_MINUTES;
+  return to > from ? { left: (from / DAY_MINUTES) * 100, width: ((to - from) / DAY_MINUTES) * 100, untimed: false } : null;
+}
+
 /** Liegt der Balken ganz oder teilweise in dieser Stunde (0 bis 23)? In ganzen Minuten, weil Prozentwerte nie ganz genau sind. */
 export function touchesHour(bar: BarHours, hour: number): boolean {
   const from = Math.round((bar.left / 100) * DAY_MINUTES);
@@ -145,11 +157,15 @@ export function touchesHour(bar: BarHours, hour: number): boolean {
 function placeHours(day: string, trips: BoardTrip[], absences: BoardAway[]): { bars: BoardBar[]; lanes: number } {
   const away = absences.flatMap((a, i) => {
     const days = daySpan({ from: day, to: day }, a.start_date, a.end_date);
-    return days ? [{ key: `a${i}`, trip: null, absence: a, ...days, hours: { left: 0, width: 100, untimed: false } }] : [];
+    return days ? [{ key: `a${i}`, trip: null, absence: a, waiting: null, ...days, hours: { left: 0, width: 100, untimed: false } }] : [];
   });
   const driven = trips.flatMap((t) => {
     const hours = tripHours(day, t);
-    return hours ? [{ key: t.id, trip: t, absence: null, ...daySpan({ from: day, to: day }, t.date_from!, t.date_to ?? t.date_from!)!, hours }] : [];
+    const wait = waitHours(day, t);
+    return [
+      ...(hours ? [{ key: t.id, trip: t, absence: null, waiting: null, ...daySpan({ from: day, to: day }, t.date_from!, t.date_to ?? t.date_from!)!, hours }] : []),
+      ...(wait ? [{ key: `w${t.id}`, trip: null, absence: null, waiting: t, start: 0, span: 1, before: day > (t.date_to ?? t.date_from!), after: day < t.waits!.date, hours: wait }] : []),
+    ];
   }).sort((a, b) => a.hours.left - b.hours.left);
 
   const laneEnds: number[] = [];
@@ -166,18 +182,21 @@ function placeHours(day: string, trips: BoardTrip[], absences: BoardAway[]): { b
 function placeBars(board: Board, trips: BoardTrip[], absences: BoardAway[]): { bars: BoardBar[]; lanes: number } {
   if (isDayBoard(board)) return placeHours(board.from, trips, absences);
   const items = [
-    ...absences.map((a, i) => ({ key: `a${i}`, trip: null, absence: a, from: a.start_date, to: a.end_date, time: '' })),
-    ...trips.map((t) => ({ key: t.id, trip: t, absence: null, from: t.date_from!, to: t.date_to ?? t.date_from!, time: t.time ?? '' })),
+    ...absences.map((a, i) => ({ key: `a${i}`, trip: null, absence: a, waiting: null, from: a.start_date, to: a.end_date, time: '' })),
+    ...trips.map((t) => ({ key: t.id, trip: t, absence: null, waiting: null, from: t.date_from!, to: t.date_to ?? t.date_from!, time: t.time ?? '' })),
+    // Die vollen Tage zwischen zwei Fahrten, an denen der Bus am Ziel wartet
+    ...trips.filter((t) => t.waits && addDays(t.date_to ?? t.date_from!, 1) < t.waits.date)
+      .map((t) => ({ key: `w${t.id}`, trip: null, absence: null, waiting: t, from: addDays(t.date_to ?? t.date_from!, 1), to: addDays(t.waits!.date, -1), time: '' })),
   ].sort((a, b) => a.from.localeCompare(b.from) || a.time.localeCompare(b.time));
 
   const laneEnds: number[] = [];
-  const bars = items.flatMap(({ key, trip, absence, from, to }) => {
+  const bars = items.flatMap(({ key, trip, absence, waiting, from, to }) => {
     const days = daySpan(board, from, to);
     if (!days) return [];
     let lane = laneEnds.findIndex((e) => e < days.start);
     if (lane < 0) lane = laneEnds.length;
     laneEnds[lane] = days.start + days.span - 1;
-    return [{ key, trip, absence, lane, ...days, hours: null }];
+    return [{ key, trip, absence, waiting, lane, ...days, hours: null }];
   });
   return { bars, lanes: Math.max(1, laneEnds.length) };
 }
@@ -214,11 +233,11 @@ export function standingParts(board: Pick<Board, 'from' | 'to'>, bar: Pick<Board
   return parts;
 }
 
-/** Tagesansicht: welche Strecken der Reise an diesem Tag gefahren werden, sonst „Bus steht vor Ort“ */
+/** Tagesansicht: welche Strecken der Reise an diesem Tag gefahren werden, sonst „Bus steht am Ziel“ */
 export function legsOfDay(t: BoardTrip, day: string): string[] {
   if (t.legs.length < 2) return [];
   const today = t.legs.filter((l) => l.date_from! <= day && (l.date_to ?? l.date_from!) >= day);
-  if (!today.length) return ['Bus steht vor Ort'];
+  if (!today.length) return ['Bus steht am Ziel'];
   return today.map((l) => {
     const from = l.date_from === day ? l.time : null;
     const to = (l.date_to ?? l.date_from) === day ? l.time_to : null;
@@ -246,16 +265,21 @@ export function canAddDriver2(t: BoardTrip): boolean {
   return !t.locked && !!t.driver_id && !t.driver2_id;
 }
 
+/** Wird hier gefahren, nicht nur nach einer früheren Fahrt am Ziel gewartet */
+function inView(board: Board, t: BoardTrip): boolean {
+  return !!t.date_from && (t.date_to ?? t.date_from) >= board.from;
+}
+
 /** Noch zu planen, früheste zuerst. Fahrten ohne Datum stehen extra (undatedTrips): Für sie gibt es keinen Tag auf der Tafel. */
 export function openTrips(board: Board): BoardTrip[] {
   const key = (t: BoardTrip) => `${t.date_from} ${t.time ?? '99'}`;
-  return board.trips.filter((t) => t.date_from && !t.locked && missingText(t)).sort((a, b) => key(a).localeCompare(key(b)));
+  return board.trips.filter((t) => inView(board, t) && !t.locked && missingText(t)).sort((a, b) => key(a).localeCompare(key(b)));
 }
 
 /** Ansicht „Fahrer 2“: Fahrten, zu denen noch ein zweiter Fahrer kommen könnte, früheste zuerst */
 export function withoutDriver2(board: Board): BoardTrip[] {
   const key = (t: BoardTrip) => `${t.date_from} ${t.time ?? '99'}`;
-  return board.trips.filter((t) => t.date_from && canAddDriver2(t)).sort((a, b) => key(a).localeCompare(key(b)));
+  return board.trips.filter((t) => inView(board, t) && canAddDriver2(t)).sort((a, b) => key(a).localeCompare(key(b)));
 }
 
 export function undatedTrips(board: Board): BoardTrip[] {

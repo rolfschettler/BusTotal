@@ -120,6 +120,69 @@ class WholeBusTest extends TestCase
         $this->assertSame([], $this->codes($back));
     }
 
+    /** Hinfahrt am 10. bis 12 Uhr, Rückfahrt am 20. ab 8 Uhr: Dazwischen stehen Bus und Fahrer am Ziel. */
+    private function wayBack(): TripOrder
+    {
+        $times = fn (string $day, string $from, string $to) => ['date_from' => $day, 'date_to' => $day, 'starts_at' => Carbon::parse("$day $from", 'Europe/Berlin')->utc(), 'ends_at' => Carbon::parse("$day $to", 'Europe/Berlin')->utc()];
+        $this->excursion->delete();
+        $this->home->forceFill($hin = $times('2027-02-10', '08:00', '12:00'))->save();
+        $this->home->legs()->update($hin + ['to_depot' => false]);
+        $back = $this->home->replicate()->forceFill(['title' => 'Rückfahrt'] + $rueck = $times('2027-02-20', '08:00', '12:00'));
+        $back->save();
+        $back->legs()->save($this->home->legs()->first()->replicate()->forceFill($rueck + ['from_depot' => false, 'to_depot' => true]));
+        $this->putJson("/api/trip-orders/{$back->id}", $this->crew())->assertOk();
+
+        return $back;
+    }
+
+    public function test_an_den_tagen_dazwischen_sind_bus_und_fahrer_belegt(): void
+    {
+        $back = $this->wayBack();
+        $state = fn (string $day, string $query = '') => $this->getJson("/api/trip-orders/availability?from=$day&to=$day$query")->assertOk()->json();
+        foreach (['2027-02-11', '2027-02-15', '2027-02-19'] as $day) {
+            $found = $state($day);
+            $this->assertSame(['busy', 'busy'], [$found['vehicles'][$this->bus->id]['state'], $found['drivers'][$this->driver->id]['state']], $day);
+        }
+        $this->assertStringContainsString('danach unterwegs bis 20.02.2027', $state('2027-02-15')['vehicles'][$this->bus->id]['text']);
+        $this->assertArrayNotHasKey($this->bus->id, $state('2027-02-22')['vehicles']);
+        $this->assertArrayNotHasKey($this->bus->id, $state('2027-02-08')['vehicles']);
+
+        // Andersherum: Wer in der Zeit dazwischen anderswo fährt oder gesperrt ist, ist für den ganzen Einsatz nicht frei
+        [$busy, $blocked] = Vehicle::factory()->count(2)->create(['seats' => 50])->all();
+        $blocked->blocks()->create(['type' => 'werkstatt', 'start_date' => '2027-02-16', 'end_date' => '2027-02-16']);
+        $other = $this->home->replicate()->forceFill(['title' => 'Messe', 'journey_id' => null, 'vehicle_id' => $busy->id, 'driver_id' => Driver::factory()->create()->id, 'date_from' => '2027-02-14', 'date_to' => '2027-02-14',
+            'starts_at' => '2027-02-14 08:00:00', 'ends_at' => '2027-02-14 10:00:00']);
+        $other->save();
+        $found = $state('2027-02-20', "&except={$back->id}")['vehicles'];
+        $this->assertSame(['busy', 'blocked'], [$found[$busy->id]['state'], $found[$blocked->id]['state']]);
+
+        // Trotzdem eingeteilt: Beide Fahrten melden es, auch auf der Plantafel und beim nächsten Schritt
+        $other->forceFill(['vehicle_id' => $this->bus->id])->save();
+        $codes = fn (TripOrder $o) => array_column($this->getJson("/api/trip-orders/{$o->id}")->json('warnings'), 'code');
+        $this->assertContains('vehicle_busy', $codes($other));
+        $this->assertContains('vehicle_busy', $codes($this->home));
+        $this->assertNotContains('vehicle_busy', $codes($back));
+        $step = fn (TripOrder $o) => collect($this->getJson('/api/trip-orders?step=umplanen')->assertOk()->json('data'))->contains('id', $o->id);
+        $this->assertSame([true, true, false], [$step($other), $step($this->home), $step($back)]);
+
+        // Die Hinfahrt ist vorbei, der Bus steht noch am Ziel
+        $this->travelTo(Carbon::parse('2027-02-12 10:00', 'Europe/Berlin'));
+        $this->assertSame([true, false], [$step($other), $step($this->home)]);
+    }
+
+    public function test_plantafel_zeigt_den_wartenden_bus_auch_ohne_die_hinfahrt_im_bild(): void
+    {
+        $this->wayBack();
+        $trips = fn (string $from, int $days) => $this->getJson("/api/trip-orders/board?from=$from&days=$days")->assertOk()->json('trips');
+        $this->assertSame([['date' => '2027-02-20', 'time' => '08:00'], null], array_column($trips('2027-02-08', 20), 'waits'));
+        $this->assertSame([$this->home->id], array_column($trips('2027-02-14', 3), 'id'));
+        $this->assertSame([], $trips('2027-02-22', 3));
+
+        // Kommt der Bus zwischendurch heim, wartet er nicht
+        $this->home->legs()->update(['to_depot' => true]);
+        $this->assertSame([], $trips('2027-02-14', 3));
+    }
+
     public function test_frei_ist_nur_wer_bei_allen_fahrten_frei_ist(): void
     {
         // Werkstatt am letzten Tag der Hin- und Rückfahrt: Auch für den Ausflug am 11. ist der Bus nicht frei

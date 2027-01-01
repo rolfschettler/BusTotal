@@ -182,6 +182,11 @@
                    [style.grid-column]="bar.hours ? '2 / -1' : bar.start + 2 + ' / span ' + bar.span" [style.grid-row]="bar.lane + 1">
                 <span>{{ bar.absence.label }}</span>
               </div>
+            } @else if (bar.waiting) {
+              <div class="board-bar is-waiting" [class.before]="bar.before" [class.after]="bar.after" [title]="'Unterwegs: Der Bus wartet am Ziel. Davor: ' + bar.waiting.title" [style.margin-left.%]="bar.hours?.left" [style.width]="barWidth(bar.hours)"
+                   [style.grid-column]="bar.hours ? '2 / -1' : bar.start + 2 + ' / span ' + bar.span" [style.grid-row]="bar.lane + 1">
+                <span>unterwegs</span>
+              </div>
             }
           }
         </div>
@@ -284,6 +289,6 @@
   <span><i class="bi bi-check2-all" aria-hidden="true"></i> Rückerfasst</span>
   @if (canEdit()) { <span class="board-clash"><i class="bi bi-exclamation-octagon-fill" aria-hidden="true"></i> Überschneidung, abwesend oder gesperrt</span> }
   @if (canEdit()) { <span><i class="bi bi-exclamation-triangle-fill board-warn" aria-hidden="true"></i> Bitte prüfen</span> }
-  <span><i class="board-standing-key" aria-hidden="true"></i> Bus steht vor Ort</span>
+  <span><i class="board-standing-key" aria-hidden="true"></i> Unterwegs, Bus steht am Ziel</span>
   <span class="ms-auto">Lenk- und Ruhezeiten prüft die Plantafel noch nicht.</span>
 </div>

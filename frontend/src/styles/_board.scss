@@ -166,6 +166,16 @@ button.board-day { padding: 0; border: 0; background: none; font: inherit; &:hov
     // Der Grund bleibt beim Schieben der Tafel neben dem Namen sichtbar
     > span { position: sticky; left: 11.25rem; }
   }
+  // Zwischen zwei Fahrten wartet der Bus am Ziel: belegt, aber keine eigene Fahrt
+  &.is-waiting {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: repeating-linear-gradient(135deg, var(--ui-paper) 0 4px, var(--ui-line) 4px 8px);
+    color: var(--ui-muted);
+    cursor: default;
+    > span { padding: 0 0.25rem; border-radius: 3px; background: var(--ui-paper); font-size: 0.75rem; }
+  }
 }
 // Standtage einer Reise: Der Balken läuft durch, ist dort aber hell gestreift. Liegt unter dem Text.
 .board-standing { position: absolute; z-index: -1; top: 0; bottom: 0; }

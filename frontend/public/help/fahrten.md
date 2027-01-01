@@ -307,7 +307,8 @@ Die **Lenk- und Ruhezeiten** der Fahrer über mehrere Fahrten prüft {{app}} hie
 
 Bleibt der Bus am Reiseziel, gehören Hinfahrt, Ausflüge und Rückfahrt zusammen. **Bus und Fahrer sind bei allen diesen Fahrten immer gleich.** Ändern Sie eine davon, im Fahrtauftrag oder auf der Plantafel, ändern sich alle. Über der Auswahl steht dann „Bus und Fahrer gelten für alle 3 Fahrten“.
 
-- **Frei** ist ein Bus oder Fahrer nur, wenn er bei **allen** diesen Fahrten frei ist.
+- **Die Tage dazwischen zählen mit:** Bus und Fahrer sind von der Hinfahrt bis zur Rückfahrt **durchgehend belegt**. Die Plantafel zeigt diese Zeit gestreift mit „unterwegs“. Planen Sie dort trotzdem eine andere Fahrt oder eine Werkstatt ein, steht eine Überschneidung da.
+- **Frei** ist ein Bus oder Fahrer nur, wenn er in der **ganzen** Zeit frei ist.
 - **Hat der Fahrer einen der Aufträge schon**, nennt ein Fenster vor dem Speichern, welche Sie neu drucken müssen.
 - **Uhrzeiten, Personen und Hinweise** gehören nur zur einzelnen Fahrt. **Rückerfasste** Fahrten bleiben unverändert.
 - **Kommt der Bus zwischendurch heim**, teilen Sie jede Fahrt für sich ein.
@@ -338,7 +339,7 @@ Die Plantafel zeigt **einen Kalendermonat**: je Bus eine Zeile, je Tag eine Spal
 
 3. **Uhrzeiten:** Fehlen sie noch, öffnen Sie den Fahrtauftrag und tragen sie dort ein. Erst dann ist die Fahrt **Geplant**.
 
-**Eine Hin- und Rückfahrt mit Tagen dazwischen** ist **ein Balken** vom ersten bis zum letzten Tag. An den **gestreiften** Tagen steht der Bus am Ziel. Ein **Ausflug vor Ort** ist ein eigener Fahrtauftrag und ein eigener Balken. Setzen Sie einen davon um, wandern die anderen mit, siehe [Umdisponieren](#umdisponieren).
+**Eine Hin- und Rückfahrt mit Tagen dazwischen** ist **ein Balken** vom ersten bis zum letzten Tag. An den **gestreiften** Tagen steht der Bus am Ziel. Ein **Ausflug vor Ort** ist ein eigener Fahrtauftrag und ein eigener Balken. Sind **Hinfahrt und Rückfahrt getrennt** und bleibt der Bus am Ziel, steht dazwischen ein gestreifter Balken **unterwegs**: Bus und Fahrer sind dort belegt. Setzen Sie eine dieser Fahrten um, wandern die anderen mit, siehe [Umdisponieren](#umdisponieren).
 
 **Zweiter Fahrer:** Fahrer 2 ist freiwillig, ohne ihn gilt die Fahrt als eingeteilt. Schalten Sie oben auf **Fahrer 2**. Links stehen dann alle Fahrten, die nur einen Fahrer haben. Ziehen Sie eine davon auf einen Fahrer, dann wird er **Fahrer 2**. Oder zeigen Sie in der Tafel mit der Maus auf eine Fahrt, klicken Sie auf **+ Fahrer 2** und wählen Sie ihn rechts aus.
 

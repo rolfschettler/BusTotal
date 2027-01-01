@@ -15,10 +15,7 @@ class SameBusTrips
 
     private const DRIVERS = ['driver_id', 'driver2_id'];
 
-    /** Das Wichtigste zuerst: So zählt bei mehreren Fahrten die schlechteste Auskunft */
-    private const STATES = ['blocked', 'absent', 'busy', 'tight', 'same_day'];
-
-    public function __construct(private TripOrderBuilder $builder, private TripAvailability $availability) {}
+    public function __construct(private TripOrderBuilder $builder) {}
 
     /**
      * Alle Fahrten des Einsatzes in zeitlicher Folge, samt der gefragten.
@@ -91,26 +88,15 @@ class SameBusTrips
         return $after;
     }
 
-    /**
-     * Wer ist nicht frei? Frei ist nur, wer bei allen Fahrten des Einsatzes frei ist.
-     *
-     * @param  TripOrder  $planned  die Fahrt mit den Tagen und Zeiten, die gerade im Formular stehen
-     * @return array{vehicles: array<string, array{state: string, text: string}>, drivers: array<string, array{state: string, text: string}>}
-     */
-    public function around(TripOrder $planned, ?TripOrder $saved): array
+    /** Die nächste Fahrt, bis zu der der Bus am Ziel wartet. Eine Hin- und Rückfahrt in einem deckt die Tage dazwischen schon selbst ab. */
+    public function next(TripOrder $order, ?Collection $trips = null): ?TripOrder
     {
-        $found = $this->availability->around($planned);
-        foreach ($saved === null ? [] : $this->others($saved) as $other) {
-            foreach ($this->availability->around($other) as $kind => $hits) {
-                foreach ($hits as $id => $hit) {
-                    $now = $found[$kind][$id] ?? null;
-                    if ($now === null || array_search($hit['state'], self::STATES, true) < array_search($now['state'], self::STATES, true)) {
-                        $found[$kind][$id] = $hit;
-                    }
-                }
-            }
+        $stay = $this->stay($order, $trips);
+        $self = $stay->firstWhere('id', $order->id);
+        if ($stay->count() < 2 || $stay->first()->legs->last()?->to_depot || $self->legs->last()?->to_depot !== false) {
+            return null;
         }
 
-        return $found;
+        return $stay->get($stay->search($self, true) + 1);
     }
 }

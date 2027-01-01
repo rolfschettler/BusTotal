@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
 use LogicException;
 
 /**
@@ -33,6 +34,9 @@ class TripOrder extends Model
 
     /** Bus und Besatzung: was die anderen Fahrten desselben Busses übernehmen können (SameBusTrips) */
     public const CREW = ['vehicle_id', 'external_company', 'external_plate', 'driver_id', 'driver2_id'];
+
+    /** Der Bus bleibt danach am Ziel bis zu dieser nächsten Fahrt. Nur gesetzt, wo Belegungen geprüft werden (TripAvailability::link), nie gespeichert. */
+    public ?TripOrder $waitsFor = null;
 
     protected function casts(): array
     {
@@ -179,6 +183,20 @@ class TripOrder extends Model
     public function hasTimes(): bool
     {
         return $this->starts_at !== null && $this->ends_at !== null;
+    }
+
+    /** Letzter Tag, an dem Bus und Fahrer gebunden sind: das Ende der Fahrt oder der Tag vor der nächsten, zu der der Bus am Ziel wartet */
+    public function busyUntilDay(): ?Carbon
+    {
+        $end = $this->date_to ?? $this->date_from;
+
+        return $this->waitsFor === null ? $end : $end?->max($this->waitsFor->date_from->copy()->subDay());
+    }
+
+    /** Dasselbe mit Uhrzeit; null, wenn sie nicht bekannt ist */
+    public function busyUntil(): ?Carbon
+    {
+        return $this->waitsFor === null ? $this->ends_at : $this->waitsFor->starts_at;
     }
 
     /** Tage und Zeiten des Auftrags folgen seinen Strecken. Listen, Plantafel und Abrechnung nutzen sie. */

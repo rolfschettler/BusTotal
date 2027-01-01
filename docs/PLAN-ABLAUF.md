@@ -77,8 +77,8 @@ Jeder Teil wird einzeln gebaut, vom Nutzer getestet und erst dann festgeschriebe
 - **Teil 2: Bus sperren** für einen Zeitraum, zum Beispiel für die Werkstatt, nach dem Muster der Abwesenheit eines Fahrers. Hinweis in Auswahl, Fahrtauftrag und Plantafel, keine Sperre beim Ausgeben. (Nr. 17) Fertig 2026-12-31.
 - **Teil 4: Ausflug prüfen:** nach der Ankunft am Ziel, vor der Abfahrt zur Rückfahrt, keine zwei Ausflüge zugleich. (Nr. 15)
 - **Teil 6: Der Bus bleibt am Ziel** (neu gefasst mit dem Nutzer, 2027-01-01), in kleinen Schritten, nach jedem testet der Nutzer:
-  1. **Alles oder nichts:** Alle Fahrten eines Einsatzes haben immer denselben Bus und dieselben Fahrer, ein Wechsel gilt für alle (`SameBusTrips`). Kein Häkchen, kein Fenster mit Auswahl. Frei ist nur, wer bei allen Fahrten frei ist. Gebaut 2027-01-01, Abnahme offen.
-  2. **Tage dazwischen:** Bus und Fahrer gelten auch an den Tagen zwischen den Fahrten als belegt, die Plantafel zeigt sie gestreift („am Ziel“, Skizze gezeigt). Ersetzt den gestrichenen Teil 3.
+  1. **Alles oder nichts:** Alle Fahrten eines Einsatzes haben immer denselben Bus und dieselben Fahrer, ein Wechsel gilt für alle (`SameBusTrips`). Kein Häkchen, kein Fenster mit Auswahl. Frei ist nur, wer bei allen Fahrten frei ist. Fertig 2027-01-01.
+  2. **Tage dazwischen:** Bus und Fahrer gelten auch an den Tagen zwischen den Fahrten als belegt (`TripOrder::$waitsFor`, gesetzt von `TripAvailability::link`), die Plantafel zeigt sie gestreift („unterwegs“). Ersetzt den gestrichenen Teil 3. Gebaut 2027-01-01, Abnahme offen.
   3. Teil 4 (Uhrzeiten des Ausflugs).
   - Bewusst weggelassen: Ausfall des Busses unterwegs, Fahrerwechsel am Ziel. Ein gewollt anderer Bus wird in der Reise als weiterer Bus geplant.
 - **Teil 7 „gemeinsam drucken“ entfällt** (Entscheidung des Nutzers, 2026-12-31). Reihenfolge: Teil 6, dann Teil 4.
