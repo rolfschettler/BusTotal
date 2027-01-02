@@ -1,10 +1,12 @@
 # Probe E-Mail-Versand auf dem Testserver
 
-Stand 2027-01-01. Der Programmstand mit dem E-Mail-Versand (`1866195`) ist auf `agentur-test` eingespielt. Der Versand ist dort noch **gesperrt** (`MAIL_LIVE` und `MAIL_TEST_TO` fehlen in der `.env`).
+Stand 2027-01-02. **Gelungen:** Auf `agentur-test` (Stand `993d965`, `MAIL_LIVE=true`) kam eine echte Mail beim Empfänger und als Kopie im Archivpostfach an, vom Nutzer bestätigt.
+
+**Noch nicht geprüft:** Port 587, Meldung bei falschem Passwort, Antwort des Empfängers, unzustellbare Adresse, Mengengrenze des Anbieters.
 
 **Schon geprüft (ohne Anmeldung an einem Postfach):** Vom Server aus sind Port 465 und 587 nach außen offen (`mail.agenturserver.de`, `smtp.gmail.com`, `smtp.ionos.de`).
 
-**Lokal erprobt (2027-01-01, vom Nutzer):** Mit einem echten Postfach bei `mail.agenturserver.de`, Port 465, kamen Testmail, Rechnung und Fahrtauftrag an der Testadresse an. Noch offen: Port 587, falsches Passwort, Kopie ins Archivpostfach, Versand vom Testserver.
+**Lokal erprobt (2027-01-01, vom Nutzer):** Mit einem echten Postfach bei `mail.agenturserver.de`, Port 465, kamen Testmail, Rechnung und Fahrtauftrag an der Testadresse an.
 
 ## Teil 1: Alles geht an Ihre Testadresse
 

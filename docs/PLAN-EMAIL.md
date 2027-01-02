@@ -1,6 +1,6 @@
 # Plan: E-Mail-Versand
 
-Stand 2027-01-01, **freigegeben und gebaut**, Schritte 2 bis 7. **Offen: Schritt 1**, die Probe mit einem echten Postfach auf dem Testserver. Kommt auf Wunsch des Nutzers vor Etappe 5 (Reiseleistungen, § 25 UStG).
+Stand 2027-01-02, **freigegeben, gebaut und auf dem Testserver erprobt** (`PROBE-EMAIL.md`). Kommt auf Wunsch des Nutzers vor Etappe 5 (Reiseleistungen, § 25 UStG).
 
 ## Ziel
 Belege und Fahrtaufträge gehen mit zwei Klicks direkt aus dem Programm an Kunde oder Fahrer. Danach steht von selbst fest, was wann an wen
