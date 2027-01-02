@@ -5,7 +5,7 @@
   </button>
   <h1>{{ sectionId ? 'Fahrt ändern' : 'Fahrt hinzufügen' }}</h1>
   <app-help-link topic="fahrten" anchor="reise-sammeln" label="Fahrten einer Reise" />
-  @if (journey(); as j) { <p class="form-meta form-subject">{{ j.title }}</p> }
+  @if (journey(); as j) { <p class="form-meta form-subject">{{ j.title }}</p> @if (j.customer; as c) { <app-customer-line [customer]="c" /> } }
 </div>
 
 @if (blocked(); as why) {

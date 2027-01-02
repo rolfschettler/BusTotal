@@ -21,6 +21,7 @@
     } @else {
       <app-help-link topic="belege" anchor="entwurf-und-festschreiben" label="Entwurf und Festschreiben" />
     }
+    @if (customer(); as c) { <app-customer-line [customer]="c" /> }
     @if (d.source || d.cancelled_by || d.replaced_by || d.restarts) {
       <p class="form-meta">
         @if (d.cancel_reason) { Storniert, Grund: {{ d.cancel_reason }}. }

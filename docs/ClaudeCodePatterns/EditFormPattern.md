@@ -23,6 +23,7 @@ Wer ein Designproblem findet, behebt es **hier im Muster**, nicht in einem einze
 ```
 .form-head     [‹ Zurück]  Titel  [Zustand]                      .head-actions: Aktionen und nächster Schritt
                .form-meta: Zeile mit den wichtigsten Angaben (Fahrtauftrag, Rückerfassung: zusätzlich .form-subject, groß: Fahrt und Bus)
+               Vorgang mit Kunde (Beleg, Reise, Fahrtauftrag): immer <app-customer-line>, der Name führt zum Kunden
 .app-tabs      Reiter, falls es mehrere Bereiche gibt
 <form class="form-area">   Abschnitte untereinander: Überschrift links, Felder rechts
 .form-bar      dunkle Speicherleiste, nur bei ungespeicherten Änderungen

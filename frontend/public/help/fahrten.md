@@ -260,6 +260,8 @@ Farbig hinterlegt ist, was in den nächsten 7 Tagen beginnt oder schon vorbei is
 
 ### Der Fahrtauftrag {#fahrtauftrag}
 
+Oben stehen die Fahrt und darunter der **Kunde**. Ein Klick auf den Namen öffnet seine Stammdaten.
+
 **Ein Bus, eine Reise, ein Fahrtauftrag.** Er durchläuft als Ganzes vier Stände:
 
 | Stand | Was er bedeutet | Was Sie tun |

@@ -4,6 +4,7 @@ import { Component, ElementRef, OnInit, computed, effect, inject, signal, viewCh
 import { AbstractControl, FormArray, FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { NgbModal } from '@ng-bootstrap/ng-bootstrap';
+import { CustomerLineComponent } from '../../shared/customer-line.component';
 import { FormErrorsDirective } from '../../shared/form-errors.directive';
 import { EmptyDateDirective } from '../../shared/empty-date.directive';
 import { BackNavigation } from '../../core/back-navigation.service';
@@ -60,7 +61,7 @@ const needsServiceDate = (type: unknown): boolean => ['angebot', 'auftragsbestae
  */
 @Component({
   selector: 'app-document-form',
-  imports: [FormErrorsDirective, DatePipe, ReactiveFormsModule, RouterLink, CustomerNameComponent, HelpLinkComponent, DocumentPaymentsComponent, DocumentContactsComponent, RouteLineComponent, EmptyDateDirective, DocumentSheetComponent, SentMailsComponent],
+  imports: [FormErrorsDirective, DatePipe, ReactiveFormsModule, RouterLink, CustomerNameComponent, HelpLinkComponent, DocumentPaymentsComponent, DocumentContactsComponent, RouteLineComponent, EmptyDateDirective, DocumentSheetComponent, SentMailsComponent, CustomerLineComponent],
   templateUrl: './document-form.component.html',
   host: { class: 'form-page form-page-record' },
 })
@@ -556,7 +557,7 @@ export class DocumentFormComponent implements OnInit {
     this.datesTouched.set(false);
     this.doc.set(d);
     this.revealPayments();
-    this.customer.set(d.customer ? { id: d.customer.id, display_name: d.customer.display_name, customer_number: d.customer.customer_number } : null);
+    this.customer.set(d.customer ?? null);
     this.lines.clear({ emitEvent: false });
     for (const l of d.lines ?? []) {
       this.lines.push(

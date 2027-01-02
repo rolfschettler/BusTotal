@@ -6,6 +6,7 @@ import { useFormPage } from '../../core/form-page';
 import { fieldErrors, httpErrorText } from '../../core/http-error';
 import { JourneyDetail, JourneyService, RideBody, RideWay } from '../../core/journey.service';
 import { PricingService, PricingSettings } from '../../core/pricing.service';
+import { CustomerLineComponent } from '../../shared/customer-line.component';
 import { FormErrorsDirective } from '../../shared/form-errors.directive';
 import { HelpLinkComponent } from '../../help/help-link.component';
 
@@ -15,7 +16,7 @@ import { HelpLinkComponent } from '../../help/help-link.component';
  */
 @Component({
   selector: 'app-ride-form',
-  imports: [FormErrorsDirective, FormsModule, HelpLinkComponent, RouterLink],
+  imports: [FormErrorsDirective, FormsModule, HelpLinkComponent, RouterLink, CustomerLineComponent],
   templateUrl: './ride-form.component.html',
   host: { class: 'form-page form-page-record' },
 })

@@ -23,6 +23,8 @@
   .form-meta { order: 5; flex-basis: 100%; margin: 0; color: var(--ui-muted); }
   // Sagt, um welche Fahrt es geht: Bei mehreren Bussen sind die Seiten sonst nicht zu unterscheiden
   .form-subject { margin-top: 0.25rem; color: var(--ui-text); font-size: 1.375rem; font-weight: 650; line-height: 1.3; }
+  // Für wen: steht in jedem Vorgang gleich unter dem Titel, der Name führt zum Kunden
+  .form-customer { color: var(--ui-text); font-size: 1.125rem; a { font-weight: 650; } .note { margin-left: 0.5rem; color: var(--ui-muted); font-size: 0.9375rem; } }
 }
 .flag {
   display: inline-block;

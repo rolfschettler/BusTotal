@@ -54,7 +54,7 @@
     @if (o.customer) {
       <div>
         <div class="sheet-label">Kunde</div>
-        <div class="sheet-value">{{ o.customer }}</div>
+        <div class="sheet-value">@if (o.customer_id) { <a [routerLink]="['/kunden', o.customer_id]" title="Kunden öffnen">{{ o.customer }}</a> } @else { {{ o.customer }} }</div>
       </div>
     }
   </section>

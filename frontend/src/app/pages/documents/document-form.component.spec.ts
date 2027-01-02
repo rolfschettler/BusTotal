@@ -19,6 +19,13 @@ const open = (d = doc()) => Page.open(DocumentFormComponent, { id: 'd1', answers
 const create = () => Page.open(DocumentFormComponent, { answers: lists });
 
 describe('Beleg bedienen', () => {
+  it('der Kunde steht im Kopf und führt zum Kunden, auch beim festgeschriebenen Beleg', async () => {
+    const p = await open(doc({ status: 'festgeschrieben', number: 'AN-1' }));
+    const line = p.root.querySelector('.form-head app-customer-line')!;
+    expect(line.textContent).toContain('Kunde: Gymnasium');
+    expect(line.querySelector('a')!.getAttribute('href')).toBe('/kunden/c1');
+  });
+
   it('Fahrt mit Festpreis: Umfang, Fahrzeugtyp und Busse sind im Entwurf änderbar, die Preisart nicht', async () => {
     const p = await open(doc({ fixed_price: true, by_hand: { pickup_place: 'Schulhof', destination: 'Ulm', one_way: false, abroad: false, vehicle_type: 'reisebus', vehicle_type_label: 'Reisebus', buses: 1 } }));
     expect(p.root.querySelector('#price_mode')).toBeNull();

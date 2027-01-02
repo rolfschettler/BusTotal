@@ -96,6 +96,8 @@ Jede Position kann eine **Fahrtart** tragen. Sie bestimmt den Steuersatz der Bef
 
 ## Entwurf und Festschreiben {#entwurf-und-festschreiben}
 
+Unter dem Titel jedes Belegs steht der **Kunde**. Ein Klick auf den Namen öffnet seine Stammdaten, **Zurück** führt wieder zum Beleg. In der Reise und im Fahrtauftrag ist es genauso.
+
 Ein **Entwurf** ist frei änderbar und hat noch keine Nummer. Sie können ihn jederzeit löschen. Dabei geht keine Nummer verloren.
 
 **Vergessen Sie das Festschreiben nicht:** Zahlungen lassen sich erst auf dem festgeschriebenen Beleg buchen, und Folgebelege rechnen erst mit festgeschriebenen Belegen. Unter **Nächster Schritt** steht deshalb oben im Entwurf die Taste **Festschreiben**. Die Reise und ihre anderen Belege führen mit **Rechnung öffnen** (die Taste nennt immer den Beleg) dorthin.

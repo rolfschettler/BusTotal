@@ -19,6 +19,7 @@
       @if (j.state === 'abgeschlossen') { <span class="flag flag-ok">Abgeschlossen</span> }
       @if (renamed()) { <span class="small text-success" role="status"><i class="bi bi-check-circle me-1" aria-hidden="true"></i>Name gespeichert.</span> }
     }
+    @if (j.customer; as c) { <app-customer-line [customer]="c" /> }
     <!-- Alles, was man mit der Reise tun kann. Nur der nächste Schritt steht im Kasten darunter. -->
     <div class="head-actions">
       @if (cancelled()) {
@@ -369,10 +370,7 @@
   <div class="side-panel">
     <h2>Reise <app-help-link topic="belege" anchor="reisen" label="Reisen" /></h2>
     @if (j.customer && !customerEditing()) {
-      <p class="mb-0 small text-body-secondary">
-        Kunde: <a [routerLink]="['/kunden', j.customer.id]">{{ j.customer.display_name }}</a>
-        @if (canPlan() && j.quote.issued_type !== 'auftragsbestaetigung') { <button type="button" class="btn btn-link btn-sm p-0 ms-1 align-baseline" (click)="customerEditing.set(true)">Ändern</button> }
-      </p>
+      @if (canPlan() && j.quote.issued_type !== 'auftragsbestaetigung') { <button type="button" class="btn btn-sm btn-outline-secondary" (click)="customerEditing.set(true)">Anderen Kunden wählen</button> }
     } @else if (canPlan()) {
       <div>
         <label class="form-label small mb-1" for="journeyCustomer">Kunde</label>

@@ -22,6 +22,19 @@ const empty = () => order({ legs: [leg({ destination: null, date_from: null, dat
 const open = (o = order()) => Page.open(TripOrderFormComponent, { id: 'o1', answers: { [URL]: o } });
 
 describe('Fahrtauftrag bedienen', () => {
+  it('der Kunde steht im Kopf und führt zum Kunden', async () => {
+    const p = await open(order({ customer: { id: 'c1', display_name: 'Gymnasium', customer_number: 'K-1' } }));
+    const line = p.root.querySelector('.form-head app-customer-line')!;
+    expect(line.textContent).toContain('Kunde: Gymnasium');
+    expect(line.querySelector('a')!.getAttribute('href')).toBe('/kunden/c1');
+    expect(p.text()).toContain('Gehört zu');
+  });
+
+  it('regelmäßige Fahrt ohne Reise: kein leerer Kasten „Gehört zu“', async () => {
+    const p = await open(order({ journey_id: null, unit_price: '110.00' }));
+    expect(p.text()).not.toContain('Gehört zu');
+  });
+
   const step = (s: string) => ({ step: s, label: null, text: 'x', soon: false }) as unknown as TripOrder['next_step'];
 
   it('ausgegeben: senden steht oben rechts, der Verlauf daneben', async () => {

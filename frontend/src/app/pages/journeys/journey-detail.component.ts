@@ -13,6 +13,7 @@ import { JourneyDetail, JourneyDetailSection, JourneyService, SectionState } fro
 import { statusBadge } from '../../core/trip-order.service';
 import { DocumentService, documentState } from '../../core/document.service';
 import { HelpLinkComponent } from '../../help/help-link.component';
+import { CustomerLineComponent } from '../../shared/customer-line.component';
 import { CustomerPickerComponent, PickedCustomer } from '../../shared/customer-picker.component';
 import { RouteLineComponent } from '../../shared/route-line.component';
 import { formatDuration } from '../route-planning/route-planning-view';
@@ -42,7 +43,7 @@ const STATE_LABELS: Record<SectionState, string> = { neu: 'neu', geaendert: 'ge√
  */
 @Component({
   selector: 'app-journey-detail',
-  imports: [DatePipe, DecimalPipe, NgTemplateOutlet, FormsModule, RouterLink, HelpLinkComponent, CustomerPickerComponent, RouteLineComponent],
+  imports: [DatePipe, DecimalPipe, NgTemplateOutlet, FormsModule, RouterLink, HelpLinkComponent, CustomerPickerComponent, RouteLineComponent, CustomerLineComponent],
   templateUrl: './journey-detail.component.html',
   host: { class: 'form-page form-page-record' },
 })

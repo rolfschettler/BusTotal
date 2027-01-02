@@ -4,6 +4,7 @@ import { Component, DestroyRef, ElementRef, OnInit, computed, inject, signal } f
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormArray, FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { CustomerLineComponent } from '../../shared/customer-line.component';
 import { FormErrorsDirective } from '../../shared/form-errors.directive';
 import { EmptyDateDirective } from '../../shared/empty-date.directive';
 import { momentParts } from '../../shared/moment-field.component';
@@ -45,7 +46,7 @@ type BoardingForm = { leg_id: string; kind: string; place: string; time: string;
  */
 @Component({
   selector: 'app-trip-order-form',
-  imports: [FormErrorsDirective, CurrencyPipe, DatePipe, ReactiveFormsModule, RouterLink, HelpLinkComponent, TripOrderStepsComponent, EmptyDateDirective, AssignmentSelectComponent, SentMailsComponent],
+  imports: [FormErrorsDirective, CurrencyPipe, DatePipe, ReactiveFormsModule, RouterLink, HelpLinkComponent, TripOrderStepsComponent, EmptyDateDirective, AssignmentSelectComponent, SentMailsComponent, CustomerLineComponent],
   templateUrl: './trip-order-form.component.html',
   host: { class: 'form-page form-page-record' },
 })
