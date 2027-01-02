@@ -19,6 +19,13 @@ Voraussetzungen auf dem PC: Windows 10/11 mit `ssh`, `scp`, `robocopy` (Bordmitt
 **Nie angefasst:** `.env`, `vendor` (nur Composer), `storage` (Logo, Logs, Sicherungen), alle Daten.
 Die Passwörter fragt `ssh` ab (zweimal: Hochladen, Ausführen). Mit einem SSH-Schlüssel entfällt das; auf dem mStudio ist das ohnehin die Anmeldeart.
 
+## Version
+Die Hilfeseite zeigt links unter den Themen zum Beispiel „Programm: 60.11, Datenbank: 60“ und ob beide zusammenpassen. Gepflegt wird dafür nichts:
+- **60** = Zahl der Firmen-Migrationen im Programm (`database/migrations/*.php`, ohne `central`).
+- **11** = Commits seit der letzten neuen Migration. Mit der nächsten Migration beginnt die Zahl wieder bei 0.
+
+Das Skript rechnet sie aus Git und schreibt sie in `build-info.json` und `index.html`; lokal rechnet sie `SystemInfo::release()` mit derselben Formel. **Migrationen deshalb nie löschen oder zusammenlegen**, sonst fällt die Version. Vor dem Einspielen committen: Nicht committete Änderungen zählen nicht mit.
+
 ## Einstellungen je Server: `deploy\targets.json`
 Vorlage: `deploy\targets.example.json`; die echte Datei steht nicht im Git. Pfade sind **relativ zum Home-Ordner** des SSH-Benutzers.
 

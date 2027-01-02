@@ -112,10 +112,20 @@ $commit = & git -C $root rev-parse --short HEAD
 if ($LASTEXITCODE -ne 0 -or -not $commit) { $commit = 'unbekannt' }
 elseif (& git -C $root status --porcelain) { $commit = "$commit-geaendert" }
 $global:LASTEXITCODE = 0
+# release: Version auf der Hilfeseite, z. B. 60.11 = Zahl der Firmen-Migrationen und Commits seit der letzten neuen Migration.
+# Dieselbe Formel steht fuer die Entwicklung in backend/app/Services/Backup/SystemInfo.php.
+$migrations = @(Get-ChildItem (Join-Path $backendSrc 'database\migrations') -Filter '*.php' -File).Count
+$lastMigration = & git -C $root log -1 --diff-filter=A --format=%H -- ':(glob)backend/database/migrations/*.php'
+Check-Exit 'Version ermitteln (git log)'
+if (-not $lastMigration) { Fail 'Version ermitteln: In Git steht keine Migration.' }
+$changes = & git -C $root rev-list --count "$lastMigration..HEAD"
+Check-Exit 'Version ermitteln (git rev-list)'
+$release = "$migrations.$changes"
+Write-Host "Version: $release"
 # version: Backend und Oberflaeche tragen denselben Wert, daran erkennen offene Fenster ein Update.
 $now = Get-Date
-$version = "$($now.ToString('yyyyMMdd-HHmmss'))-$commit"
-$buildInfo = @{ commit = [string]$commit; deployed_at = $now.ToString('o'); version = $version } | ConvertTo-Json -Compress
+$version = "$($now.ToString('yyyyMMdd-HHmmss'))-$release-$commit"
+$buildInfo = @{ commit = [string]$commit; release = $release; deployed_at = $now.ToString('o'); version = $version } | ConvertTo-Json -Compress
 [IO.File]::WriteAllText((Join-Path $stageBackend 'build-info.json'), $buildInfo, (New-Object Text.UTF8Encoding($false)))
 # Leere Bootstrap-Cache-Ordner brauchen wir nicht mitzuschicken; der Server legt sie an.
 

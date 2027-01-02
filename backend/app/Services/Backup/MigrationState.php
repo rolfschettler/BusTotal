@@ -29,14 +29,6 @@ class MigrationState
         return DB::table('migrations')->orderBy('migration')->pluck('migration')->all();
     }
 
-    /** Tag der neuesten ausgeführten Migration (JJJJ-MM-TT), steht vorn in ihrem Namen */
-    public function date(): ?string
-    {
-        $ran = $this->ran();
-
-        return preg_match('/^(20\d\d)_(\d\d)_(\d\d)_/', (string) end($ran), $m) ? "$m[1]-$m[2]-$m[3]" : null;
-    }
-
     /** @return list<string> */
     public function pending(): array
     {

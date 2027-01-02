@@ -22,16 +22,24 @@ class AppVersionTest extends TestCase
         $this->getJson('/api/customers')->assertUnauthorized()->assertHeader('X-App-Version', '20261225-1700-abc1234');
     }
 
-    public function test_jeder_benutzer_sieht_den_stand_der_datenbank(): void
+    public function test_jeder_benutzer_sieht_ob_programm_und_datenbank_zusammenpassen(): void
     {
-        $this->getJson('/api/database-state')->assertUnauthorized();
+        $this->getJson('/api/version')->assertUnauthorized();
 
         Sanctum::actingAs(User::factory()->create(['role' => Role::Disponent]));
-        $last = DB::table('migrations')->max('migration');
-        $this->getJson('/api/database-state')->assertOk()->assertExactJson(['date' => str_replace('_', '-', substr($last, 0, 10)), 'current' => true]);
+        $state = fn () => $this->getJson('/api/version')->assertOk()->json();
+        $count = count(glob(database_path('migrations/*.php')));
 
-        DB::table('migrations')->where('migration', $last)->delete();
-        $this->getJson('/api/database-state')->assertOk()->assertJsonPath('current', false);
+        $fits = $state();
+        $this->assertSame([true, $count, 0, 0], [$fits['development'], $fits['database'], $fits['missing'], $fits['unknown']]);
+        $this->assertMatchesRegularExpression("/^{$count}\\.\\d+$/", $fits['program']);
+
+        DB::table('migrations')->where('migration', DB::table('migrations')->max('migration'))->delete();
+        $behind = $state();
+        $this->assertSame([$count - 1, 1, 0], [$behind['database'], $behind['missing'], $behind['unknown']]);
+
+        DB::table('migrations')->insert(['migration' => '2099_01_01_000000_aus_der_zukunft', 'batch' => 99]);
+        $this->assertSame(1, $state()['unknown']);
     }
 
     public function test_ohne_deploy_fehlt_die_angabe(): void

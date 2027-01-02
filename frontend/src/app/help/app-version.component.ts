@@ -1,44 +1,65 @@
 import { HttpClient } from '@angular/common/http';
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { isSuperadminHost } from '../core/app-info';
 import { AppUpdate } from '../core/app-update.service';
 
-interface DatabaseState {
-  /** Tag der letzten Änderung am Aufbau der Datenbank (JJJJ-MM-TT) */
-  date: string | null;
-  current: boolean;
+interface VersionState {
+  /** Version des Programms auf dem Server, zum Beispiel „60.11“ (Backend: SystemInfo::release) */
+  program: string | null;
+  development: boolean;
+  /** Stand der Datenbank: Zahl der Migrationen, die das Programm kennt und die ausgeführt sind */
+  database: number;
+  /** Migrationen, die der Datenbank fehlen */
+  missing: number;
+  /** Migrationen in der Datenbank, die das Programm nicht kennt: Sie ist neuer als das Programm */
+  unknown: number;
 }
 
-const day = (y: string, m: string, d: string) => `${d}.${m}.${y}`;
+/** Version aus der Kennung des Deploy-Skripts: „20270102-131838-60.11-00c2c49“ wird „60.11“. */
+export const releaseOf = (version: string): string | null => /^\d{8}-\d{6}-(\d+\.\d+)-/.exec(version)?.[1] ?? null;
 
-/** „20270102-131838-a360d91“ (Deploy-Skript) als „02.01.2027, 13:18 Uhr (a360d91)“; ohne Angabe läuft die Entwicklung. */
-export function versionText(version: string): string {
-  const m = /^(\d{4})(\d\d)(\d\d)-(\d\d)(\d\d)\d\d-(.+)$/.exec(version);
-  return m ? `${day(m[1], m[2], m[3])}, ${m[4]}:${m[5]} Uhr (${m[6]})` : version || 'Entwicklung';
-}
-
-/** Unten auf der Hilfeseite: welches Programm in diesem Fenster läuft und auf welchem Stand die Datenbank der Firma ist. */
+/**
+ * Auf der Hilfeseite: Version des Programms, Stand der Datenbank und ob beide zusammenpassen.
+ * Die Zahl vor dem Punkt ist der Datenbankstand, den das Programm braucht, die dahinter zählt die Programmänderungen seitdem.
+ */
 @Component({
   selector: 'app-version',
   template: `
-    <p class="small text-body-secondary mt-3 mb-0">
-      Programm: {{ program }}@if (database(); as d) { · Datenbank: {{ d }} }
-    </p>
+    @if (program(); as p) {
+      <section class="small mt-4 px-3" aria-label="Version">
+        <div class="fw-semibold mb-1">Version</div>
+        <div>Programm: <strong>{{ p }}</strong>@if (state()?.development) { (in Entwicklung) }</div>
+        @if (state(); as s) {
+          <div>Datenbank: <strong>{{ s.database }}</strong></div>
+          @if (problem(); as text) {
+            <div class="text-danger mt-1"><i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>{{ text }}</div>
+          } @else {
+            <div class="text-success mt-1"><i class="bi bi-check-circle me-1" aria-hidden="true"></i>Programm und Datenbank passen zusammen.</div>
+          }
+        }
+      </section>
+    }
   `,
 })
 export class AppVersionComponent {
-  program = versionText(inject(AppUpdate).loaded);
-  database = signal('');
+  /** Das Programm in diesem Fenster; es kann älter sein als das auf dem Server */
+  private loaded = releaseOf(inject(AppUpdate).loaded);
+  state = signal<VersionState | null>(null);
+  program = computed(() => this.loaded ?? this.state()?.program ?? null);
+
+  problem = computed(() => {
+    const s = this.state();
+    if (!s) return null;
+    if (s.missing) return `Passt nicht: Der Datenbank ${s.missing === 1 ? 'fehlt 1 Änderung' : `fehlen ${s.missing} Änderungen`}. Bitte dem Administrator melden.`;
+    if (s.unknown) return 'Passt nicht: Die Datenbank ist neuer als das Programm. Bitte dem Administrator melden.';
+    if (this.loaded && s.program && this.loaded !== s.program) return `Auf dem Server läuft schon ${s.program}. Bitte die Seite neu laden (F5).`;
+    return null;
+  });
 
   constructor() {
     // Der Betreiber ist bei keiner Firma angemeldet, dort gibt es keine Firmendatenbank
     if (isSuperadminHost()) return;
-    inject(HttpClient).get<DatabaseState>('/api/database-state').subscribe({
-      next: (s) => {
-        const [y, m, d] = (s.date ?? '').split('-');
-        this.database.set([d ? day(y, m, d) : '', s.current ? '(aktuell)' : '(nicht aktuell, bitte dem Administrator melden)'].join(' ').trim());
-      },
-      error: () => {}, // Die Hilfe funktioniert auch ohne diese Angabe
-    });
+    // Die Hilfe funktioniert auch ohne diese Angabe
+    inject(HttpClient).get<VersionState>('/api/version').subscribe({ next: (s) => this.state.set(s), error: () => {} });
   }
 }

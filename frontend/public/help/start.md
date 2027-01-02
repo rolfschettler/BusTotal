@@ -104,6 +104,6 @@ Zu jeder Seite gibt es passende Hilfe, die Sie auf drei Wegen erreichen:
 
 Im Hilfefenster bringt Sie **Im Handbuch öffnen** auf die große Hilfeseite, genau an dieselbe Stelle.
 
-**Welche Version läuft hier?** Ganz unten auf der Hilfeseite steht klein der Stand von **Programm** und **Datenbank**, zum Beispiel „Programm: 02.01.2027, 13:18 Uhr (a360d91) · Datenbank: 01.01.2027 (aktuell)“. Das Datum beim Programm sagt, wann es eingespielt wurde, das bei der Datenbank, von wann ihre letzte Änderung ist. Ist die Datenbank älter als das Programm, ist das normal. Nennen Sie diese Zeile, wenn Sie ein Problem melden.
+**Welche Version läuft hier?** Auf der Hilfeseite steht links unter den Themen die **Version**, zum Beispiel „Programm: 60.11, Datenbank: 60“. Die Zahl vor dem Punkt ist der Stand der Datenbank, den das Programm braucht. Die Zahl dahinter zählt die Programmänderungen seitdem. Je höher, desto neuer. Steht darunter **Programm und Datenbank passen zusammen**, ist alles in Ordnung. Sonst steht dort, was nicht passt. Nennen Sie die Version, wenn Sie ein Problem melden.
 
 > Tipp: Über die Suche auf der Hilfeseite finden Sie Begriffe in allen Themen, zum Beispiel „Dublette“ oder „Debitor“.
