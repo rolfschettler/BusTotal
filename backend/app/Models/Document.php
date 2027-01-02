@@ -151,6 +151,14 @@ class Document extends Model
         return $this->belongsTo(Customer::class)->withTrashed();
     }
 
+    /** Eine Rechnung ohne Reise (Rechnung ohne Fahrt, Monatsrechnung) hat keine Abreise, sondern ein Leistungsdatum. */
+    public function missingDateText(): string
+    {
+        return $this->type === DocumentType::Rechnung && $this->journey_id === null
+            ? 'Bitte angeben, wann die Leistung war (Leistungszeitpunkt).'
+            : 'Bitte das Abreisedatum (Leistungszeitpunkt) angeben.';
+    }
+
     public function source(): BelongsTo
     {
         return $this->belongsTo(self::class, 'source_id');

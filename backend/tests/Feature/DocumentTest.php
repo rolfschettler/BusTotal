@@ -219,6 +219,17 @@ class DocumentTest extends TestCase
         $this->draft('anzahlung', ['service_date_from' => null]);
     }
 
+    public function test_rechnung_ohne_fahrt_fragt_nach_der_leistung_statt_nach_der_abreise(): void
+    {
+        $text = fn ($res) => $res->assertUnprocessable()->json('errors.service_date_from.0');
+        $this->as(Role::Buchhaltung);
+        $this->assertStringContainsString('Leistung war', $text($this->postJson('/api/documents', $this->payload('rechnung', ['service_date_from' => null]))));
+        $this->assertStringContainsString('Abreisedatum', $text($this->postJson('/api/documents', $this->payload('angebot', ['service_date_from' => null]))));
+
+        $id = $this->draft('rechnung');
+        $this->assertStringContainsString('Leistung war', $text($this->putJson("/api/documents/{$id}", ['lines' => [$this->line()]])));
+    }
+
     public function test_entwurf_ohne_abreisedatum_laesst_sich_nicht_festschreiben(): void
     {
         $id = $this->draft('angebot');

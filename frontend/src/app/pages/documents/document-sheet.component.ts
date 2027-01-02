@@ -1,6 +1,6 @@
 import { DatePipe } from '@angular/common';
 import { Component, computed, input, output } from '@angular/core';
-import { BusDocument, DocumentLine } from '../../core/document.service';
+import { BusDocument, DocumentLine, isWithoutTrip } from '../../core/document.service';
 import { HelpLinkComponent } from '../../help/help-link.component';
 import { formatDuration, formatKm } from '../route-planning/route-planning-view';
 import { daySpan } from './day-rate-suggestion';
@@ -48,6 +48,8 @@ export class DocumentSheetComponent {
       number: d.recipient?.customer_number ?? d.customer?.customer_number ?? '',
     };
   });
+
+  withoutTrip = computed(() => isWithoutTrip(this.doc()));
 
   /** „Tagesfahrt“ oder „3 Tage“ */
   duration_days = computed(() => {

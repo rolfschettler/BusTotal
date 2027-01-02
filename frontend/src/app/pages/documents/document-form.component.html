@@ -272,7 +272,7 @@
 <form id="belegForm" class="form-area" [formGroup]="form" (ngSubmit)="save()" [(appFormErrors)]="errors" [(notice)]="message" [submitted]="formSubmitted()" novalidate>
   <!-- Kernfelder (Formular-Muster, „Kernblock“). Abreise und Rückkehr heißen auf dem PDF „Leistung“. -->
   <section class="form-section form-core">
-    <h2 class="section-title">Kunde und Reise</h2>
+    <h2 class="section-title">{{ withoutTrip() ? 'Kunde und Leistung' : 'Kunde und Reise' }}</h2>
     <div class="row g-3">
       <div class="col-12 col-lg-6">
         <label class="form-label" for="customerSearch">Kunde <span class="text-danger">*</span></label>
@@ -300,10 +300,11 @@
         }
       </div>
       <div class="col-12 col-lg-3">
-        <label class="form-label" for="service_date_from">{{ doc()?.regular_trips ? 'Leistung von' : 'Abreise' }} @if (dateRequired()) { <span class="text-danger">*</span> }</label>
+        <label class="form-label" for="service_date_from">{{ withoutTrip() ? 'Leistung am' : doc()?.regular_trips ? 'Leistung von' : 'Abreise' }} @if (dateRequired()) { <span class="text-danger">*</span> }</label>
         <input type="date" class="form-control" id="service_date_from" formControlName="service_date_from" [class.is-invalid]="invalid('service_date_from')" />
-        <div class="invalid-feedback">Bitte das Abreisedatum angeben.</div>
+        <div class="invalid-feedback">{{ withoutTrip() || doc()?.regular_trips ? 'Bitte angeben, wann die Leistung war.' : 'Bitte das Abreisedatum angeben.' }}</div>
       </div>
+      @if (!withoutTrip()) {
       <div class="col-12 col-lg-3">
         <label class="form-label" for="service_date_to">{{ doc()?.regular_trips ? 'Leistung bis' : 'Rückkehr' }} @if (returnRequired()) { <span class="text-danger">*</span> }</label>
         <input type="date" class="form-control" id="service_date_to" formControlName="service_date_to" [class.is-invalid]="invalid('service_date_to')" />
@@ -311,6 +312,7 @@
         @if (doc()?.collection) { @if (!readonly()) { <div class="form-text">Die Tage kommen aus den Fahrten der Reise.</div> } }
         @else if (!doc()?.regular_trips) { <div class="form-text">Tagesfahrt: derselbe Tag.</div> }
       </div>
+      }
       @if (byHand()) {
         <div class="col-12 col-lg-6">
           <label class="form-label" for="pickup_place">Abholort @if (fixedTrip()) { <span class="text-danger">*</span> }</label>

@@ -29,6 +29,12 @@ describe('Belegblatt', () => {
     }
   });
 
+  it('Rechnung ohne Fahrt: „Leistung“ statt Reise und Tagesfahrt', () => {
+    const text = sheet({ type: 'rechnung', subject: 'Stornogebühr' });
+    expect(text).toContain('Leistung');
+    for (const word of ['Reise', 'Tagesfahrt']) expect(text).not.toContain(word);
+  });
+
   it('lässt Leeres weg', () => {
     const text = sheet();
     for (const part of ['Zahlungsziel', 'Fällig', 'Interne Notiz', 'Fahrtbeschreibung', 'Zu zahlen']) {

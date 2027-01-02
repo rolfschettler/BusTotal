@@ -91,6 +91,27 @@ describe('Beleg bedienen', () => {
     expect(sent.lines[0]).toEqual(jasmine.objectContaining({ title: 'Busfahrt', unit_price: 1200, tax_rate: 19 }));
   });
 
+  it('Rechnung ohne Fahrt: nur „Leistung am“, das Ende ist derselbe Tag', async () => {
+    const p = await open(doc({ type: 'rechnung', by_hand: null, service_date_to: null }));
+    expect(p.text()).toContain('Leistung am');
+    for (const word of ['Abreise', 'Rückkehr', 'Tagesfahrt']) expect(p.text()).not.toContain(word);
+    expect(p.root.querySelector('#service_date_to')).toBeNull();
+    await p.type('#service_date_from', '');
+    await p.click('Speichern');
+    expect(p.red()).toEqual(['service_date_from']);
+    expect(p.text()).toContain('Bitte angeben, wann die Leistung war.');
+    await p.type('#service_date_from', '2027-05-20');
+    await p.click('Speichern');
+    const sent = await p.answer('PUT', '/api/documents/d1', doc({ type: 'rechnung', by_hand: null }));
+    expect(sent).toEqual(jasmine.objectContaining({ service_date_from: '2027-05-20', service_date_to: '2027-05-20' }));
+  });
+
+  it('Monatsrechnung behält „Leistung von“ und „Leistung bis“', async () => {
+    const p = await open(doc({ type: 'rechnung', by_hand: null, regular_trips: 3 }));
+    expect(p.text()).toContain('Leistung von');
+    expect(p.field('#service_date_to').value).toBe('2027-05-12');
+  });
+
   it('Angebot: Die Rückkehr folgt einer späteren Abreise', async () => {
     const p = await open();
     await p.type('#service_date_from', '2027-05-20');

@@ -527,3 +527,7 @@ export interface ContactsResponse {
   results: { value: string; label: string }[];
   follow_up_days: number;
 }
+
+/** Beleg ohne Fahrt (Rechnung ohne Fahrt und ihr Storno): keine Reise und keine regelmäßigen Fahrten dahinter, also auch keine Abreise. */
+export const isWithoutTrip = (d: BusDocument): boolean =>
+  !d.journey && !d.regular_trips && !d.trip_list?.length && d.type !== 'angebot' && d.type !== 'auftragsbestaetigung';

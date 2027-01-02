@@ -830,7 +830,7 @@ class DocumentService
             $fields['customer_id'] = 'Bitte einen Kunden auswählen.';
         }
         if ($type->requiresServiceDate() && $from === null) {
-            $fields['service_date_from'] = 'Bitte das Abreisedatum (Leistungszeitpunkt) angeben.';
+            $fields['service_date_from'] = $document->missingDateText();
         }
         if ($type->requiresReturnDate() && $to === null) {
             $fields['service_date_to'] = 'Bitte das Rückkehrdatum angeben. Bei einer Tagesfahrt ist es der Tag der Abreise.';
@@ -915,7 +915,7 @@ class DocumentService
 
         // Gilt auch für Entwürfe, die ohne Datum entstanden sind (Angebot aus einer Tour ohne Abfahrt) und nie gespeichert wurden.
         if ($document->type->requiresServiceDate() && $document->service_date_from === null) {
-            $errors[] = 'Bitte das Abreisedatum (Leistungszeitpunkt) angeben.';
+            $errors[] = $document->missingDateText();
         }
         if ($document->type->requiresReturnDate() && $document->service_date_to === null) {
             $errors[] = 'Bitte das Rückkehrdatum angeben. Bei einer Tagesfahrt ist es der Tag der Abreise.';

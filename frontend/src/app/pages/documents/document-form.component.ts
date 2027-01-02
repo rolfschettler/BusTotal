@@ -12,7 +12,7 @@ import { AuthService } from '../../core/auth.service';
 import { ConfirmService } from '../../core/confirm.service';
 import { ListMemory } from '../../core/list-memory.service';
 import { CustomerService } from '../../core/customer.service';
-import { BusDocument, DocumentInput, DocumentService, DocumentTypeInfo, DocumentTypeValue, OpenOrder, TripSuggestion, TripKindValue, documentState } from '../../core/document.service';
+import { BusDocument, DocumentInput, DocumentService, DocumentTypeInfo, DocumentTypeValue, OpenOrder, TripSuggestion, TripKindValue, documentState, isWithoutTrip } from '../../core/document.service';
 import { useFormPage } from '../../core/form-page';
 import { saveBlob } from '../../core/file-download';
 import { fieldErrors, httpErrorText } from '../../core/http-error';
@@ -487,7 +487,9 @@ export class DocumentFormComponent implements OnInit {
     // Eine Tagesfahrt ist der Normalfall: Die Rückkehr folgt der Abreise, bis sie später liegt
     this.form.controls.service_date_from.valueChanges.subscribe((from) => {
       const to = this.form.controls.service_date_to;
-      if (from && this.returnRequired() && (!to.value || to.value < from)) to.setValue(from);
+      // Rechnung ohne Fahrt: Es gibt nur „Leistung am“, das Ende ist derselbe Tag
+      if (this.withoutTrip()) to.setValue(from);
+      else if (from && this.returnRequired() && (!to.value || to.value < from)) to.setValue(from);
       else to.updateValueAndValidity({ emitEvent: false });
     });
 
@@ -753,6 +755,12 @@ export class DocumentFormComponent implements OnInit {
     return needsServiceDate(this.doc()?.type ?? this.typeValue());
   }
 
+  /** Rechnung ohne Fahrt (zum Beispiel eine Stornogebühr): ein Datum „Leistung am“ statt Abreise und Rückkehr */
+  withoutTrip(): boolean {
+    const d = this.doc();
+    return d ? d.type === 'rechnung' && isWithoutTrip(d) : this.typeValue() === 'rechnung';
+  }
+
   returnRequired(): boolean {
     return needsReturnDate(this.doc()?.type ?? this.typeValue());
   }
@@ -789,7 +797,7 @@ export class DocumentFormComponent implements OnInit {
       notes: empty(v.notes),
       document_date: empty(v.document_date),
       service_date_from: empty(v.service_date_from),
-      service_date_to: empty(v.service_date_to),
+      service_date_to: empty(this.withoutTrip() ? v.service_date_from : v.service_date_to),
       ...(this.byHand() ? { pickup_place: empty(v.pickup_place.trim()), destination: empty(v.destination.trim()) } : {}),
       ...(this.fixedTrip() ? { one_way: v.one_way, abroad: v.abroad, vehicle_type: v.vehicle_type, buses: Number(v.buses) } : {}),
       payment_term_days: v.payment_term_days === null || (v.payment_term_days as unknown) === '' ? null : Number(v.payment_term_days),

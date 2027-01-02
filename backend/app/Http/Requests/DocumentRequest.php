@@ -5,6 +5,7 @@ namespace App\Http\Requests;
 use App\Enums\DocumentType;
 use App\Enums\TripKind;
 use App\Enums\VehicleType;
+use App\Models\Document;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -64,10 +65,13 @@ class DocumentRequest extends FormRequest
 
     public function messages(): array
     {
+        // Von Hand angelegt wird nur eine Rechnung ohne Fahrt; beim Ändern entscheidet der Beleg
+        $document = $this->route('document') ?? (new Document)->forceFill(['type' => DocumentType::tryFrom((string) $this->input('type'))]);
+
         return [
             'type.prohibited' => 'Die Belegart kann nachträglich nicht geändert werden.',
             'type.not_in' => 'Eine Anzahlungsrechnung erstellen Sie aus der Auftragsbestätigung.',
-            'service_date_from.required' => 'Bitte das Abreisedatum angeben.',
+            'service_date_from.required' => $document->missingDateText(),
             'service_date_to.required' => 'Bitte das Rückkehrdatum angeben. Bei einer Tagesfahrt ist es der Tag der Abreise.',
             'service_date_to.after_or_equal' => 'Die Rückkehr liegt vor der Abreise.',
             'vehicle_type.required' => 'Bitte den Fahrzeugtyp wählen.',
