@@ -16,7 +16,7 @@ import { SentMail } from '../core/mail.service';
             <div>an {{ m.to.join(', ') }}</div>
             @switch (m.state) {
               @case ('gesendet') {
-                <div class="text-body-secondary"><i class="bi bi-check-lg text-success me-1" aria-hidden="true"></i>{{ m.mode === 'live' ? 'Verschickt' : m.mode === 'test' ? 'Probebetrieb: ging nur an die Testadresse' : 'Probebetrieb: nicht wirklich verschickt' }}</div>
+                <div class="text-body-secondary"><i class="bi bi-check-lg text-success me-1" aria-hidden="true"></i>{{ m.mode === 'live' ? 'Verschickt' + (m.format ? ' als ' + m.format : '') : m.mode === 'test' ? 'Probebetrieb: ging nur an die Testadresse' + (m.format ? ', als ' + m.format : '') : 'Probebetrieb: nicht wirklich verschickt' }}</div>
               }
               @case ('sendet') { <div class="text-body-secondary">Wird gerade gesendet</div> }
               @case ('fehler') { <div class="text-danger"><i class="bi bi-x-lg me-1" aria-hidden="true"></i>Nicht verschickt: {{ m.error }}</div> }

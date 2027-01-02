@@ -163,15 +163,21 @@ class MailTest extends TestCase
 
     public function test_e_rechnung_als_zugferd_und_fuer_behoerden_als_pdf_und_xml(): void
     {
+        $shown = fn (Document $d) => [$this->getJson("/api/documents/$d->id")->json('mail_format.label'), $this->getJson("/api/documents/$d->id/mail")->json('format.label')];
+        $this->assertSame(['PDF', 'PDF'], $shown($this->issued()));
+
         $this->customer->update(['einvoice' => true, 'buyer_reference' => 'Bestellung 7']);
         $doc = $this->issued();
+        $this->assertSame(['ZUGFeRD', 'ZUGFeRD'], $shown($doc));
         $this->send("documents/$doc->id")->assertOk();
         $files = $this->files($this->server->mails[0]);
         $this->assertSame(["Rechnung-$doc->number.pdf"], array_column($files, 0));
         $this->assertNotSame(Storage::disk('local')->get($doc->archive_path), $files[0][1]);
+        $this->assertSame('ZUGFeRD', $this->getJson("/api/documents/$doc->id")->json('mails.0.format'));
 
         $this->customer->update(['buyer_reference' => '04011000-1234512345-06']);
         $doc = $this->issued();
+        $this->assertSame(['PDF und XML', 'PDF und XML'], $shown($doc));
         $this->send("documents/$doc->id")->assertOk();
         $files = $this->files($this->server->mails[1]);
         $this->assertSame(["Rechnung-$doc->number.pdf", "Rechnung-$doc->number.xml"], array_column($files, 0));

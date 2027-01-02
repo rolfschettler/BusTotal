@@ -47,7 +47,7 @@ class MailSender
      * Sendet und hält das Ergebnis fest. `$done` trägt die Folgen ein und läuft nur, wenn der Mailserver die Mail angenommen hat.
      *
      * @param  list<string>  $to
-     * @param  list<array{name: string, mime: string, content: string}>  $attachments
+     * @param  list<array{name: string, kind: string, mime: string, content: string}>  $attachments
      *
      * @throws MailException
      */
@@ -65,7 +65,7 @@ class MailSender
                 'request_id' => $requestId,
                 $subject instanceof Document ? 'document_id' : 'trip_order_id' => $subject->id,
                 'recipients' => $to, 'copy_to' => $mode === 'live' ? $copy : null, 'subject' => $title, 'body' => $body,
-                'attachments' => array_map(fn (array $a) => ['name' => $a['name'], 'sha256' => hash('sha256', $a['content'])], $attachments),
+                'attachments' => array_map(fn (array $a) => ['name' => $a['name'], 'kind' => $a['kind'], 'sha256' => hash('sha256', $a['content'])], $attachments),
                 'status' => SentMail::SENDING, 'mode' => $mode, 'created_by' => auth()->id(),
             ]);
         } catch (UniqueConstraintViolationException) {

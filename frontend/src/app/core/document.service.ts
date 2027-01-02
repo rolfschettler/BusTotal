@@ -1,6 +1,6 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { SentMail } from './mail.service';
+import { MailFormat, SentMail } from './mail.service';
 import { busy } from './busy.service';
 import { Page } from './customer.service';
 import type { JourneyState, JourneyTripOrderRow, QuoteStatus, RouteCheck } from './journey.service';
@@ -225,6 +225,8 @@ export interface BusDocument {
   payment?: PaymentSummary | null;
   /** E-Rechnung: Format der archivierten XML (`xrechnung`), null solange es keine gibt */
   einvoice_format?: string | null;
+  /** So geht der festgeschriebene Beleg per E-Mail hinaus */
+  mail_format?: MailFormat | null;
   /** Fahrtbeschreibung, wie sie beim Festschreiben galt (nur festgeschriebene Belege mit Strecken, sonst null) */
   tour_snapshot?: TourSnapshot | null;
   /** Reise des Belegs (null nur bei Rechnungen ohne Reise) mit allen Belegen der Reise in Reihenfolge der Anlage */

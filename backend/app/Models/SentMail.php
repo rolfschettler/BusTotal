@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\Mail\MailFormat;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -47,6 +48,7 @@ class SentMail extends Model
             ->map(fn (self $m) => [
                 'id' => $m->id, 'at' => $m->created_at->toIso8601String(), 'to' => $m->recipients, 'subject' => $m->subject,
                 'state' => $m->state(), 'mode' => $m->mode, 'error' => $m->error, 'by' => $m->user?->name,
+                'format' => MailFormat::of(array_column($m->attachments ?? [], 'kind'))['label'] ?? null,
             ])->all();
     }
 }

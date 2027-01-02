@@ -17,6 +17,7 @@ use App\Services\DocumentPdf;
 use App\Services\DocumentService;
 use App\Services\EInvoiceService;
 use App\Services\JourneyService;
+use App\Services\Mail\DocumentMail;
 use App\Services\PaymentService;
 use App\Services\RegularTripService;
 use App\Services\TaxHints;
@@ -88,6 +89,7 @@ class DocumentController extends Controller
 
         $document->setAttribute('sent_by_name', $document->sent_at ? $document->sentBy()->value('name') : null);
         $document->setAttribute('mails', SentMail::history($document));
+        $document->setAttribute('mail_format', app(DocumentMail::class)->problem($document) === null ? app(DocumentMail::class)->format($document) : null);
         $document->setAttribute('restarts', $document->restarts()->first(['id', 'number']));
 
         // Nach dem Festschreiben lässt sich nichts mehr ändern: Dann gibt es auch nichts mehr zu prüfen

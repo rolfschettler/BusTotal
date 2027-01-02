@@ -56,6 +56,7 @@ class TripOrderMail
             'to' => $external ? ($recipients[0]['email'] ?? '') : implode(', ', array_column($recipients, 'email')),
             'greeting' => $greeting,
             'attachments' => [['name' => $this->fileName($order), 'kind' => 'pdf']],
+            'format' => MailFormat::of(['pdf']),
             'save_to' => $without->count() === 1 && $drivers->count() === 1 ? 'Beim Fahrer speichern' : null,
             'note' => match (true) {
                 $external => "Empfänger ist der Fremdunternehmer „{$order->external_company}“.",
@@ -72,7 +73,7 @@ class TripOrderMail
      */
     public function send(TripOrder $order, string $requestId, array $to, string $subject, string $body, bool $saveAddress): SentMail
     {
-        $attachment = ['name' => $this->fileName($order), 'mime' => 'application/pdf', 'content' => $this->pdf->render($order)];
+        $attachment = ['name' => $this->fileName($order), 'kind' => 'pdf', 'mime' => 'application/pdf', 'content' => $this->pdf->render($order)];
 
         return $this->sender->send($order, $requestId, $to, $subject, $body, [$attachment], function () use ($order, $to, $saveAddress) {
             // Der Fahrer hat jetzt diesen Stand, wie nach einem neuen Ausdruck

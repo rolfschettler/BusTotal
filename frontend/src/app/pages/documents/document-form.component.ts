@@ -648,7 +648,7 @@ export class DocumentFormComponent implements OnInit {
   refreshPayment() {
     const id = this.id;
     if (!id) return;
-    this.api.get(id).subscribe((d) => this.doc.update((cur) => (cur ? { ...cur, payment: d.payment, journey: d.journey, existing_followups: d.existing_followups, einvoice_format: d.einvoice_format } : cur)));
+    this.api.get(id).subscribe((d) => this.doc.update((cur) => (cur ? { ...cur, payment: d.payment, journey: d.journey, existing_followups: d.existing_followups, einvoice_format: d.einvoice_format, mail_format: d.mail_format } : cur)));
   }
 
   /** Der Kasten „Anzahlung klären“ zeigt den heutigen Stand, auch wenn sich die Anzahlung inzwischen geändert hat. */

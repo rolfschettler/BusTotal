@@ -67,6 +67,17 @@ export interface MailResult {
                   </div>
                 }
               </div>
+              <!-- Vor dem Text: Was verschickt wird, muss ohne Blättern zu sehen sein -->
+              <div class="mb-3">
+                <div class="form-label">Verschickt wird@if (d.format; as f) {: <strong>{{ f.label }}</strong> }</div>
+                @if (d.format?.note; as n) { <p class="small text-body-secondary mb-1">{{ n }}</p> }
+                @for (a of d.attachments; track a.name) {
+                  <div class="d-flex align-items-center gap-3 mb-1">
+                    <span><i class="bi bi-paperclip me-1" aria-hidden="true"></i>{{ a.name }}</span>
+                    @if (a.kind !== 'xml') { <button type="button" class="btn btn-sm btn-outline-secondary" (click)="view(a.name)">Ansehen</button> }
+                  </div>
+                }
+              </div>
               <div class="mb-3">
                 <label class="form-label" for="mail_subject">Betreff <span class="text-danger">*</span></label>
                 <input type="text" class="form-control" id="mail_subject" name="subject" autocomplete="off" maxlength="200" [(ngModel)]="subject" [disabled]="sending()" />
@@ -75,15 +86,6 @@ export interface MailResult {
                 <label class="form-label" for="mail_body">Text <span class="text-danger">*</span></label>
                 <textarea class="form-control" id="mail_body" name="body" rows="13" maxlength="20000" [(ngModel)]="body" [disabled]="sending()"></textarea>
               </div>
-              <div class="form-label">Anhang</div>
-              @for (a of d.attachments; track a.name) {
-                <div class="d-flex align-items-center gap-3 mb-1">
-                  <span><i class="bi bi-paperclip me-1" aria-hidden="true"></i>{{ a.name }}</span>
-                  @if (a.kind === 'zugferd') { <span class="small text-body-secondary">mit E-Rechnung</span> }
-                  @if (a.kind === 'xml') { <span class="small text-body-secondary">E-Rechnung für die Behörde</span> }
-                  @else { <button type="button" class="btn btn-sm btn-outline-secondary" (click)="view(a.name)">Ansehen</button> }
-                </div>
-              }
             }
           }
           @if (error()) { <div class="alert alert-danger py-2 mt-3 mb-0" role="alert">{{ error() }}</div> }

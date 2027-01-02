@@ -126,10 +126,18 @@ Jeden festgeschriebenen Beleg schicken Sie mit **Per E-Mail senden …** an den 
 
 1. Das Fenster ist schon ausgefüllt. **An:** bei Rechnungen die **E-Mail für Rechnungen** des Kunden, sonst seine E-Mail-Adresse. Seine Ansprechpartner stehen darunter zur Wahl. Mehrere Adressen trennen Sie mit Komma.
 2. **Betreff und Text** können Sie für diese eine Mail ändern. Die Vorgaben stehen in den [Einstellungen](/hilfe/einstellungen#e-mail-texte).
-3. **Anhang:** das gespeicherte PDF des Belegs. Gibt es eine E-Rechnung, steckt sie im PDF. Hat der Kunde eine Leitweg-ID, hängen PDF und XML einzeln an. Mit **Ansehen** prüfen Sie das PDF vorher.
+3. **Verschickt wird:** Hier steht, in welcher Form der Kunde den Beleg bekommt, siehe Tabelle. Dasselbe steht schon vorher rechts im Beleg. Mit **Ansehen** prüfen Sie das PDF.
 4. **Senden.**
 
-Danach steht rechts unter **E-Mails**, wann die Mail an wen ging und wer sie gesendet hat. Das Häkchen **An den Kunden verschickt** ist gesetzt. Bei einem **Angebot** trägt {{app}} außerdem den Kontakt ein und erinnert nach 7 Tagen ans Nachfassen.
+| Der Kunde bekommt | Wann | Was das ist |
+|---|---|---|
+| **PDF** | Beleg ohne E-Rechnung, auch jedes Angebot und jede Auftragsbestätigung | ein Dokument zum Lesen und Drucken |
+| **ZUGFeRD** | Rechnung mit E-Rechnung | eine Datei: ein PDF zum Lesen, in dem die E-Rechnung (XML) steckt |
+| **PDF und XML** | Rechnung mit E-Rechnung an einen Kunden mit Leitweg-ID (Behörde) | zwei Dateien: das PDF zum Lesen, die XML (XRechnung) als E-Rechnung |
+
+Die Form ergibt sich von selbst aus den Angaben beim Kunden. Steht dort **PDF**, der Kunde braucht aber eine E-Rechnung, klicken Sie vor dem Senden rechts auf **E-Rechnung erstellen**.
+
+Danach steht rechts unter **E-Mails**, wann die Mail an wen ging, in welcher Form und wer sie gesendet hat. Das Häkchen **An den Kunden verschickt** ist gesetzt. Bei einem **Angebot** trägt {{app}} außerdem den Kontakt ein und erinnert nach 7 Tagen ans Nachfassen.
 
 - **Der Kunde hat noch keine Adresse?** Tragen Sie sie im Fenster ein. Mit dem Häkchen **Beim Kunden speichern** steht sie beim nächsten Mal schon da.
 - **Verschickt heißt: Ihr Mailserver hat die Mail angenommen.** Ob sie ankam, weiß {{app}} nicht. Gibt es die Adresse nicht, bekommen Sie eine Meldung in Ihr Postfach.

@@ -614,12 +614,16 @@
           </div>
         }
         <app-sent-mails [mails]="doc()?.mails ?? []" />
+        @if (doc()?.mail_format; as f) {
+          <h2>Per E-Mail geht hinaus: {{ f.label }}</h2>
+          @if (f.note) { <p class="small mb-3">{{ f.note }}</p> }
+        }
         @if (readonly() && typeInfo()?.invoice) {
           <!-- PDF und E-Rechnung entstehen beim Festschreiben: Die Tasten holen sie nur ab -->
           <h2>Fertige Dateien <app-help-link topic="belege" anchor="fertige-dateien" label="Fertige Dateien" /></h2>
           <p class="small mb-0"><i class="bi bi-check-lg text-success me-1" aria-hidden="true"></i>Das <strong>PDF</strong> ist mit dem Festschreiben entstanden und gespeichert. Sie öffnen es oben rechts mit „Drucken“.</p>
           @if (doc()?.einvoice_format) {
-            <p class="small mb-0"><i class="bi bi-check-lg text-success me-1" aria-hidden="true"></i>Die <strong>E-Rechnung</strong> ist erstellt und gespeichert. „Per E-Mail senden“ hängt sie von selbst an. Zum Herunterladen, z. B. für das Portal einer Behörde:</p>
+            <p class="small mb-0"><i class="bi bi-check-lg text-success me-1" aria-hidden="true"></i>Die <strong>E-Rechnung</strong> ist erstellt und gespeichert. Zum Herunterladen, z. B. für das Portal einer Behörde:</p>
             <button type="button" class="btn btn-outline-secondary" [disabled]="working()" (click)="downloadEInvoice()" title="XRechnung: die reine Datendatei, zum Beispiel für das Rechnungsportal einer Behörde">
               @if (preparing() === 'xml') { <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Wird geholt … }
               @else { <i class="bi bi-download me-1" aria-hidden="true"></i>XML herunterladen }

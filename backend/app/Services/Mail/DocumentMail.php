@@ -53,6 +53,7 @@ class DocumentMail
             'to' => $first['email'] ?? '',
             'greeting' => $first['greeting'] ?? $this->customerGreeting($document),
             'attachments' => array_map(fn (string $kind) => ['name' => $this->fileName($document, $kind), 'kind' => $kind], $this->files($document)),
+            'format' => $this->format($document),
             'save_to' => $recipients === [] && $document->customer && ! $document->customer->trashed() ? 'Beim Kunden speichern' : null,
             'note' => null,
         ];
@@ -68,6 +69,7 @@ class DocumentMail
         // Erst lesen: Stimmt die Prüfsumme nicht, geht nichts hinaus
         $attachments = array_map(fn (string $kind) => [
             'name' => $this->fileName($document, $kind),
+            'kind' => $kind,
             'mime' => $kind === 'xml' ? 'application/xml' : 'application/pdf',
             'content' => match ($kind) {
                 'pdf' => $this->archive->read($document),
@@ -105,6 +107,12 @@ class DocumentMail
             'note' => mb_substr('Angebot per E-Mail verschickt an '.implode(', ', $to), 0, 500),
             'follow_up_on' => $today->addDays(ContactNoteController::FOLLOW_UP_DAYS)->toDateString(), 'created_by' => auth()->id(),
         ]);
+    }
+
+    /** Was der Kunde per E-Mail bekommt. @return array{label: string, note: string|null}|null */
+    public function format(Document $document): ?array
+    {
+        return MailFormat::of($this->files($document), $document->type->isInvoice());
     }
 
     /** E-Rechnung: das PDF mit eingebetteten Daten. Behörden (Leitweg-ID) verlangen die reine Datendatei, dazu das PDF zum Lesen. @return list<string> */

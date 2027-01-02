@@ -1,6 +1,12 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 
+/** Was der Empfänger bekommt: PDF, ZUGFeRD oder PDF und XML */
+export interface MailFormat {
+  label: string;
+  note: string | null;
+}
+
 /** Eine Mail zu einem Beleg oder Fahrtauftrag, wie sie im Verlauf steht */
 export interface SentMail {
   id: string;
@@ -13,6 +19,8 @@ export interface SentMail {
   mode: 'live' | 'test' | 'log';
   error: string | null;
   by: string | null;
+  /** PDF, ZUGFeRD oder PDF und XML */
+  format?: string | null;
 }
 
 export interface MailRecipient {
@@ -36,6 +44,7 @@ export interface MailDraft {
   greeting: string;
   recipients: MailRecipient[];
   attachments: { name: string; kind: 'pdf' | 'zugferd' | 'xml' }[];
+  format: MailFormat | null;
   /** Beschriftung des Häkchens, wenn beim Kunden oder Fahrer noch keine Adresse steht */
   save_to: string | null;
   note: string | null;

@@ -10,7 +10,7 @@ const URL = '/api/documents/d1/mail';
 const draft = (over: Partial<MailDraft> = {}): MailDraft => ({
   status: 'ready', can_setup: true, mode: 'live', test_to: null, copy_to: 'archiv@muster.de', last: null, subject: 'Rechnung RE-1', body: 'Guten Tag,\n\nhier die Rechnung.', to: 'info@schule.de',
   greeting: 'Guten Tag,', recipients: [{ email: 'info@schule.de', label: 'Schule', greeting: 'Guten Tag,' }, { email: 'huber@schule.de', label: 'Eva Huber', greeting: 'Guten Tag Frau Huber,' }],
-  attachments: [{ name: 'Rechnung-RE-1.pdf', kind: 'pdf' }], save_to: null, note: null, ...over,
+  attachments: [{ name: 'Rechnung-RE-1.pdf', kind: 'pdf' }], format: { label: 'PDF', note: 'Nur zum Lesen, ohne E-Rechnung.' }, save_to: null, note: null, ...over,
 });
 
 describe('E-Mail senden: Fenster', () => {
@@ -26,6 +26,8 @@ describe('E-Mail senden: Fenster', () => {
   it('ist ausgefüllt, nennt die Kopie und sendet mit einem Klick', async () => {
     const p = await open();
     expect(p.field('#mail_to').value).toBe('info@schule.de');
+    expect(p.text()).toContain('Verschickt wird: PDF');
+    expect(p.text()).toContain('Nur zum Lesen, ohne E-Rechnung.');
     expect(p.text()).toContain('Eine Kopie geht an archiv@muster.de, der Empfänger sieht das nicht.');
     await p.click('Senden');
     const sent = await p.answer('POST', URL, { message: 'ok', mails: [] });

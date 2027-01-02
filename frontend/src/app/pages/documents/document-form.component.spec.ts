@@ -19,6 +19,11 @@ const open = (d = doc()) => Page.open(DocumentFormComponent, { id: 'd1', answers
 const create = () => Page.open(DocumentFormComponent, { answers: lists });
 
 describe('Beleg bedienen', () => {
+  it('festgeschrieben: schon vor dem Senden steht da, in welcher Form der Kunde den Beleg bekommt', async () => {
+    const p = await open(doc({ type: 'rechnung', status: 'festgeschrieben', number: 'RE-1', mail_format: { label: 'ZUGFeRD', note: 'Eine Datei.' } }));
+    expect(p.text()).toContain('Per E-Mail geht hinaus: ZUGFeRD');
+  });
+
   it('der Kunde steht im Kopf und führt zum Kunden, auch beim festgeschriebenen Beleg', async () => {
     const p = await open(doc({ status: 'festgeschrieben', number: 'AN-1' }));
     const line = p.root.querySelector('.form-head app-customer-line')!;
