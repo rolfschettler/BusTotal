@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Enums\DocumentType;
 use App\Enums\Role;
+use App\Models\AuditLog;
 use App\Models\CompanySetting;
 use App\Models\Customer;
 use App\Models\Document;
@@ -382,6 +383,22 @@ class EInvoiceTest extends TestCase
         $this->assertNotNull(Document::find($id)->einvoice_path);
         $this->assertSame($xml, $this->xml($id));   // zweiter Abruf: dieselbe Datei
         $this->assertDatabaseHas('audit_logs', ['event' => 'einvoice_created']);
+    }
+
+    public function test_e_rechnung_nachtraeglich_erstellen_ohne_herunterladen(): void
+    {
+        $plain = Customer::factory()->create(['company_name' => 'Spaeter GmbH', 'email' => 'x@spaeter.test', 'street' => 'Weg 1', 'postal_code' => '10115', 'city' => 'Berlin', 'einvoice' => false]);
+        $id = $this->draft('rechnung', null, $plain);
+        $this->as(Role::Buchhaltung)->postJson("/api/documents/{$id}/einvoice")->assertUnprocessable();
+        $this->finalize($id)->assertOk()->assertJsonPath('mail_format.label', 'PDF');
+
+        $this->as(Role::Buchhaltung)->postJson("/api/documents/{$id}/einvoice")->assertOk()
+            ->assertJsonPath('einvoice_format', 'xrechnung')->assertJsonPath('mail_format.label', 'ZUGFeRD');
+        $sha = Document::find($id)->einvoice_sha256;
+        // Zweiter Klick: dieselbe Datei
+        $this->as(Role::Buchhaltung)->postJson("/api/documents/{$id}/einvoice")->assertOk();
+        $this->assertSame($sha, Document::find($id)->einvoice_sha256);
+        $this->assertSame(0, AuditLog::where('event', 'einvoice_downloaded')->count());
     }
 
     public function test_nacherzeugung_nennt_fehlende_angaben(): void

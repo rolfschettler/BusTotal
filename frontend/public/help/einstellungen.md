@@ -117,20 +117,6 @@ Unter **Texte** wählen Sie, zu welcher Mail der Text gehört, zum Beispiel Ange
 
 Die **Signatur** steht unter jeder Mail. Lassen Sie sie leer, nimmt {{app}} Gruß, Name und Adresse aus den [Firmendaten](#firmendaten).
 
-## Dieser PC {#dieser-pc}
-
-Hier legen Sie fest, in welchem Ordner **E-Rechnungen** (XML und ZUGFeRD) auf diesem PC landen. Jeder Benutzer kann das für seinen Arbeitsplatz einstellen.
-
-1. Klicken Sie auf **Ordner wählen …** und wählen Sie einen Ordner, zum Beispiel „E-Rechnungen“ unter „Dokumente“. Auch ein Netzlaufwerk geht.
-2. Fragt der Browser, ob er den Ordner bearbeiten darf, erlauben Sie es.
-
-Ab dann legt die Taste **XML herunterladen** in der [Rechnung](/hilfe/belege#e-rechnung) die Datei dort ab, ohne weitere Auswahl.
-
-- **Gilt nur hier:** Die Wahl gehört zu diesem PC und diesem Browser. An einem anderen PC wählen Sie den Ordner einmal neu.
-- **Rückfrage des Browsers:** Nach einem Neustart kann der Browser noch einmal um Erlaubnis fragen. Wählen Sie „Bei jedem Besuch zulassen“, wenn er es anbietet.
-- **Ordner nicht erreichbar:** Dann liegt die Datei im Download-Ordner, und unter der Taste steht der Grund. Es geht nie eine Datei verloren.
-- **Nur Chrome und Edge:** Andere Browser können das nicht, dort bleibt es beim Download-Ordner.
-
 ## Preise {#preise}
 
 Der Reiter **Preise** legt fest, wie die Software beim [Angebot aus der Streckenplanung](/hilfe/strecken#angebot-aus-tour) die Positionen vorschlägt. Alle Preise sind netto, ein Preis von **0** schaltet den Bestandteil aus. Nur der Administrator kann sie ändern.

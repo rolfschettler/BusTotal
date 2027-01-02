@@ -618,32 +618,36 @@
           <h2>Per E-Mail geht hinaus: {{ f.label }}</h2>
           @if (f.note) { <p class="small mb-3">{{ f.note }}</p> }
         }
-        @if (readonly() && typeInfo()?.invoice) {
-          <!-- PDF und E-Rechnung entstehen beim Festschreiben: Die Tasten holen sie nur ab -->
-          <h2>Fertige Dateien <app-help-link topic="belege" anchor="fertige-dateien" label="Fertige Dateien" /></h2>
-          <p class="small mb-0"><i class="bi bi-check-lg text-success me-1" aria-hidden="true"></i>Das <strong>PDF</strong> ist mit dem Festschreiben entstanden und gespeichert. Sie öffnen es oben rechts mit „Drucken“.</p>
-          @if (doc()?.einvoice_format) {
-            <p class="small mb-0"><i class="bi bi-check-lg text-success me-1" aria-hidden="true"></i>Die <strong>E-Rechnung</strong> ist erstellt und gespeichert. Zum Herunterladen, z. B. für das Portal einer Behörde:</p>
-            <button type="button" class="btn btn-outline-secondary" [disabled]="working()" (click)="downloadEInvoice()" title="XRechnung: die reine Datendatei, zum Beispiel für das Rechnungsportal einer Behörde">
-              @if (preparing() === 'xml') { <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Wird geholt … }
-              @else { <i class="bi bi-download me-1" aria-hidden="true"></i>XML herunterladen }
+        @if (readonly()) {
+          @if (typeInfo()?.invoice && !doc()?.einvoice_format) {
+            <p class="small mb-0">Braucht der Kunde eine <strong>E-Rechnung</strong>? Beim Festschreiben war sie beim Kunden nicht eingestellt. Erstellen Sie sie hier, bevor Sie senden oder herunterladen.</p>
+            <button type="button" class="btn btn-outline-secondary" [disabled]="working()" (click)="createEInvoice()">
+              @if (preparing() === 'create') { <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Wird erstellt … }
+              @else { <i class="bi bi-file-earmark-code me-1" aria-hidden="true"></i>E-Rechnung erstellen }
             </button>
-            <button type="button" class="btn btn-outline-secondary" [disabled]="working()" (click)="downloadZugferd()" title="ZUGFeRD: das PDF mit den eingebetteten Daten, lesbar für Menschen und Programme">
+          }
+          <!-- Der andere Weg neben dem Senden: normaler Download des Browsers -->
+          <h2>Herunterladen <app-help-link topic="belege" anchor="herunterladen" label="Herunterladen" /></h2>
+          @if (doc()?.einvoice_format) {
+            <button type="button" class="btn btn-outline-secondary" [disabled]="working()" (click)="download('zugferd')" title="Ein PDF zum Lesen, in dem die E-Rechnung steckt">
               @if (preparing() === 'zugferd') { <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Wird geholt … }
               @else { <i class="bi bi-download me-1" aria-hidden="true"></i>PDF herunterladen (ZUGFeRD) }
             </button>
+            <button type="button" class="btn btn-outline-secondary" [disabled]="working()" (click)="download('xml')" title="Die reine Datendatei (XRechnung), zum Beispiel für das Rechnungsportal einer Behörde">
+              @if (preparing() === 'xml') { <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Wird geholt … }
+              @else { <i class="bi bi-download me-1" aria-hidden="true"></i>XML herunterladen }
+            </button>
           } @else {
-            <p class="small mb-0">Eine <strong>E-Rechnung</strong> gibt es nicht: Beim Festschreiben war sie beim Kunden nicht eingestellt. Braucht er eine, erstellen Sie sie hier nachträglich.</p>
-            <button type="button" class="btn btn-outline-secondary" [disabled]="working()" (click)="downloadEInvoice()">
-              @if (preparing() === 'xml') { <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Wird erstellt … }
-              @else { <i class="bi bi-file-earmark-code me-1" aria-hidden="true"></i>E-Rechnung erstellen }
+            <button type="button" class="btn btn-outline-secondary" [disabled]="working()" (click)="download('pdf')">
+              @if (preparing() === 'pdf') { <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Wird geholt … }
+              @else { <i class="bi bi-download me-1" aria-hidden="true"></i>PDF herunterladen }
             </button>
           }
         }
         <!-- Direkt unter den Tasten: was gerade geschieht und wann es fertig ist -->
         <div role="status" class="small">
           @if (preparing()) { Das kann einige Sekunden dauern. }
-          @else if (downloaded()) { <i class="bi bi-check-lg text-success me-1" aria-hidden="true"></i>{{ downloaded() }} }
+          @else if (done()) { <i class="bi bi-check-lg text-success me-1" aria-hidden="true"></i>{{ done() }} }
         </div>
         @if (readonly() && canCancel()) {
           <button type="button" class="btn btn-outline-danger" [disabled]="working()" (click)="cancelDocument()">

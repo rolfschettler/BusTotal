@@ -230,20 +230,33 @@ describe('Beleg bedienen', () => {
     expect(p.field('#subject').value).toBe('Villach');
   });
 
-  it('noch keine E-Rechnung: sagt warum, die Taste erstellt sie nachträglich und zeigt, dass gearbeitet wird', async () => {
+  it('E-Rechnung nachträglich erstellen: kommt nicht auf den PC, danach geht sie per E-Mail mit und lässt sich herunterladen', async () => {
     const save = spyOn(HTMLAnchorElement.prototype, 'click');
-    const p = await open(doc({ type: 'rechnung', status: 'festgeschrieben', number: 'RE-1', net_total: '100.00', tax_total: '19.00', gross_total: '119.00' }));
-    expect(p.text()).toContain('Das PDF ist mit dem Festschreiben entstanden');
+    const issued = { type: 'rechnung' as const, status: 'festgeschrieben' as const, number: 'RE-1', net_total: '100.00', tax_total: '19.00', gross_total: '119.00' };
+    const p = await open(doc({ ...issued, mail_format: { label: 'PDF', note: null } }));
     expect(p.text()).toContain('war sie beim Kunden nicht eingestellt');
-    expect(p.text()).not.toContain('herunterladen');
     await p.click('E-Rechnung erstellen');
-    await p.settle(20);
     expect(p.text()).toContain('Wird erstellt …');
-    expect(p.text()).toContain('Das kann einige Sekunden dauern.');
+    await p.answer('POST', '/api/documents/d1/einvoice', doc({ ...issued, einvoice_format: 'xrechnung', mail_format: { label: 'ZUGFeRD', note: null } }));
+    expect(save).not.toHaveBeenCalled();
+    expect(p.text()).toContain('Per E-Mail geht hinaus: ZUGFeRD');
+    expect(p.text()).not.toContain('E-Rechnung erstellen');
+
+    await p.click('XML herunterladen');
     await p.answer('GET', '/api/documents/d1/einvoice', new Blob(['<xml/>']));
     expect(save).toHaveBeenCalledTimes(1);
-    expect(p.text()).not.toContain('Wird erstellt …');
     expect(p.text()).toContain('RE-1.xml wurde heruntergeladen.');
+  });
+
+  it('PDF herunterladen: normaler Download, nie eine Frage nach einem Ordner', async () => {
+    const save = spyOn(HTMLAnchorElement.prototype, 'click');
+    const ask = spyOn(FileSystemHandle.prototype as unknown as { requestPermission(): Promise<string> }, 'requestPermission');
+    const p = await open(doc({ type: 'rechnung', status: 'festgeschrieben', number: 'RE-1' }));
+    await p.click('PDF herunterladen');
+    await p.answer('GET', '/api/documents/d1/pdf', new Blob(['%PDF']));
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(ask).not.toHaveBeenCalled();
+    expect(p.text()).toContain('RE-1.pdf wurde heruntergeladen.');
   });
 
   it('Rechnung festschreiben: sagt vorher und nachher, dass PDF und E-Rechnung von selbst entstehen', async () => {

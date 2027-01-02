@@ -14,7 +14,7 @@ import { ListMemory } from '../../core/list-memory.service';
 import { CustomerService } from '../../core/customer.service';
 import { BusDocument, DocumentInput, DocumentService, DocumentTypeInfo, DocumentTypeValue, OpenOrder, TripSuggestion, TripKindValue, documentState } from '../../core/document.service';
 import { useFormPage } from '../../core/form-page';
-import { InvoiceFolderService } from '../../core/invoice-folder.service';
+import { saveBlob } from '../../core/file-download';
 import { fieldErrors, httpErrorText } from '../../core/http-error';
 import { JourneyService } from '../../core/journey.service';
 import { PricingService, PricingSettings } from '../../core/pricing.service';
@@ -231,7 +231,7 @@ export class DocumentFormComponent implements OnInit {
     return !!d && this.readonly() && !this.cancelled() && !!this.typeInfo()?.invoice && d.type !== 'gutschrift' && !d.payment?.settled_by && this.canBook();
   });
   /** Aktionen der rechten Spalte an einem festgeschriebenen Beleg: E-Rechnung und Stornieren */
-  sideActions = computed(() => this.readonly() && (!!this.typeInfo()?.invoice || this.canCancel() || this.showSent() || !!this.doc()?.mails?.length));
+  sideActions = computed(() => this.readonly());
   journeyCancelled = computed(() => this.doc()?.journey?.state === 'abgesagt');
   /** Belege der Planung (nicht Rechnung und Storno): Bei einer abgesagten Reise gesperrt, der Server prüft es ebenfalls. */
   blockedByCancellation = computed(() => this.journeyCancelled() && ['angebot', 'auftragsbestaetigung', 'anzahlung'].includes(this.doc()?.type ?? ''));
@@ -1071,46 +1071,60 @@ export class DocumentFormComponent implements OnInit {
     });
   }
 
+  /** Was rechts gerade läuft (die Taste zeigt es) und was zuletzt fertig wurde */
+  preparing = signal<'create' | 'pdf' | 'xml' | 'zugferd' | null>(null);
+  done = signal<string | null>(null);
+
   /**
-   * E-Rechnung (XRechnung-XML) herunterladen. Hat der Beleg noch keine, entsteht sie jetzt einmal (ältere Rechnung, Kunde erst
-   * später auf E-Rechnung umgestellt). Fehlen dafür Angaben, nennt die Meldung sie.
+   * E-Rechnung nachträglich erstellen (Kunde beim Festschreiben noch nicht auf E-Rechnung gestellt). Auf den PC kommt dabei nichts:
+   * Senden und Herunterladen sind eigene Tasten. Fehlen Angaben, nennt die Meldung sie.
    */
-  downloadEInvoice() {
-    this.downloadEInvoiceFile('xml');
-  }
-
-  /** ZUGFeRD-Fassung: das archivierte PDF mit eingebetteter XRechnung. */
-  downloadZugferd() {
-    this.downloadEInvoiceFile('zugferd');
-  }
-
-  private folder = inject(InvoiceFolderService);
-  /** Welche E-Rechnung gerade entsteht (die Taste zeigt es) und wo die letzte Datei liegt */
-  preparing = signal<'xml' | 'zugferd' | null>(null);
-  downloaded = signal<string | null>(null);
-
-  private async downloadEInvoiceFile(kind: 'xml' | 'zugferd') {
-    const d = this.doc();
-    if (!this.id || !d) return;
-    this.working.set(true);
-    this.preparing.set(kind);
-    this.downloaded.set(null);
-    this.message.set(null);
-    await this.folder.prepare();
-    (kind === 'xml' ? this.api.einvoice(this.id) : this.api.zugferd(this.id)).subscribe({
-      next: async (blob) => {
-        const name = `${d.number ?? 'e-rechnung'}${kind === 'xml' ? '.xml' : '-zugferd.pdf'}`;
-        this.downloaded.set(await this.folder.save(blob, name));
-        this.working.set(false);
-        this.preparing.set(null);
-        this.refreshPayment();   // holt auch das Kennzeichen „E-Rechnung“ des Belegs
+  createEInvoice() {
+    if (!this.id) return;
+    this.begin('create');
+    this.api.createEInvoice(this.id).subscribe({
+      next: (d) => {
+        this.end();
+        this.doc.update((cur) => (cur ? { ...cur, einvoice_format: d.einvoice_format, mail_format: d.mail_format } : cur));
+        this.done.set('Die E-Rechnung ist erstellt und gespeichert.');
       },
-      error: async (e: HttpErrorResponse) => {
-        this.working.set(false);
-        this.preparing.set(null);
-        this.fail(await this.readBlobError(e), 'Die E-Rechnung konnte nicht erzeugt werden.');
+      error: (e: HttpErrorResponse) => {
+        this.end();
+        this.fail(e, 'Die E-Rechnung konnte nicht erstellt werden.');
       },
     });
+  }
+
+  /** Rechnung auf den PC holen: normaler Download des Browsers, ohne Ordnerzugriff (siehe FolderAccess). */
+  download(kind: 'pdf' | 'xml' | 'zugferd') {
+    const d = this.doc();
+    if (!this.id || !d) return;
+    this.begin(kind);
+    const file = kind === 'pdf' ? this.api.pdf(this.id) : kind === 'xml' ? this.api.einvoice(this.id) : this.api.zugferd(this.id);
+    file.subscribe({
+      next: (blob) => {
+        const name = d.number + (kind === 'pdf' ? '.pdf' : kind === 'xml' ? '.xml' : '-zugferd.pdf');
+        saveBlob(blob, name);
+        this.end();
+        this.done.set(`${name} wurde heruntergeladen.`);
+      },
+      error: async (e: HttpErrorResponse) => {
+        this.end();
+        this.fail(await this.readBlobError(e), 'Die Datei konnte nicht geholt werden.');
+      },
+    });
+  }
+
+  private begin(what: 'create' | 'pdf' | 'xml' | 'zugferd') {
+    this.working.set(true);
+    this.preparing.set(what);
+    this.done.set(null);
+    this.message.set(null);
+  }
+
+  private end() {
+    this.working.set(false);
+    this.preparing.set(null);
   }
 
   /** Eine Fehlerantwort, die als Blob ankam (weil die Anfrage eine Datei erwartete), wieder in ihr JSON verwandeln. */

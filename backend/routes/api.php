@@ -273,6 +273,7 @@ Route::middleware(['no-maintenance', 'auth:sanctum', 'account.ok'])->group(funct
         Route::get('/{document}', [DocumentController::class, 'show']);
         Route::get('/{document}/pdf', [DocumentController::class, 'pdf']);
         Route::get('/{document}/einvoice', [DocumentController::class, 'einvoice']);
+        Route::post('/{document}/einvoice', [DocumentController::class, 'createEInvoice']);
         Route::get('/{document}/zugferd', [DocumentController::class, 'zugferd']);
         Route::put('/{document}', [DocumentController::class, 'update']);
         Route::delete('/{document}', [DocumentController::class, 'destroy']);

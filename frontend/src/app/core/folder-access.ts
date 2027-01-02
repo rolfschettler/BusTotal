@@ -21,23 +21,26 @@ interface PickerWindow {
 
 const DB = 'datensicherung';
 const STORE = 'ordner';
-/** Wofür der Ordner gewählt wird: Jeder Zweck hat seinen eigenen gemerkten Ordner */
-const KEYS = { datensicherung: 'aktuell', 'e-rechnungen': 'e-rechnungen' } as const;
-type Purpose = keyof typeof KEYS;
+const KEY = 'aktuell';
 
 /** Fehler mit einer Meldung, die dem Benutzer so gezeigt wird. */
 export class FolderError extends Error {}
 
-/** Der gewählte Ordner; der Browser merkt ihn sich (IndexedDB), die Erlaubnis fragt er bei Bedarf neu ab. */
+/**
+ * Nur für die Datensicherung. Andere Seiten laden Dateien mit `saveBlob()` herunter: Sobald eine Seite nach einem Ordner fragt,
+ * bietet der Browser alle Ordner vom letzten Besuch an, also auch den der Datensicherung.
+ *
+ * Der gewählte Ordner; der Browser merkt ihn sich (IndexedDB), die Erlaubnis fragt er bei Bedarf neu ab.
+ */
 @Injectable({ providedIn: 'root' })
 export class FolderAccess {
   readonly supported = typeof (window as PickerWindow).showDirectoryPicker === 'function';
 
   /** Öffnet die Ordnerauswahl; null: abgebrochen. Muss direkt auf einen Klick folgen. */
-  async pick(purpose: Purpose = 'datensicherung'): Promise<FileSystemDirectoryHandle | null> {
+  async pick(): Promise<FileSystemDirectoryHandle | null> {
     try {
       return await (window as PickerWindow).showDirectoryPicker!({
-        id: purpose,
+        id: 'datensicherung',
         mode: 'readwrite',
       });
     } catch (err) {
@@ -67,25 +70,21 @@ export class FolderAccess {
     return ask && (await handle.requestPermission(options)) === 'granted';
   }
 
-  async remembered(purpose: Purpose = 'datensicherung'): Promise<FileSystemDirectoryHandle | null> {
+  async remembered(): Promise<FileSystemDirectoryHandle | null> {
     try {
-      const found = await this.store('readonly', (s) => s.get(KEYS[purpose]));
+      const found = await this.store('readonly', (s) => s.get(KEY));
       return (found as FileSystemDirectoryHandle | undefined) ?? null;
     } catch {
       return null; // Speicher nicht verfügbar: Ordner beim nächsten Mal neu wählen
     }
   }
 
-  async remember(folder: FileSystemDirectoryHandle, purpose: Purpose = 'datensicherung'): Promise<void> {
+  async remember(folder: FileSystemDirectoryHandle): Promise<void> {
     try {
-      await this.store('readwrite', (s) => s.put(folder, KEYS[purpose]));
+      await this.store('readwrite', (s) => s.put(folder, KEY));
     } catch {
       // siehe remembered()
     }
-  }
-
-  async forget(purpose: Purpose): Promise<void> {
-    await this.store('readwrite', (s) => s.delete(KEYS[purpose]));
   }
 
   private store(

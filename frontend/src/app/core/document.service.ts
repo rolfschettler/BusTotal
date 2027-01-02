@@ -332,6 +332,11 @@ export class DocumentService {
     return this.http.get(`${this.base}/${id}/zugferd`, { responseType: 'blob' });
   }
 
+  /** E-Rechnung nachträglich erstellen, ohne Download */
+  createEInvoice(id: string) {
+    return this.http.post<BusDocument>(`${this.base}/${id}/einvoice`, {});
+  }
+
   einvoice(id: string) {
     return this.http.get(`${this.base}/${id}/einvoice`, { responseType: 'blob' });
   }

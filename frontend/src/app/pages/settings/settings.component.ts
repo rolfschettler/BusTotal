@@ -16,10 +16,9 @@ import { HelpLinkComponent } from '../../help/help-link.component';
 import { HelpService } from '../../help/help.service';
 import { PricingService, PricingSettings, VehicleRateField } from '../../core/pricing.service';
 import { MailSettingsComponent } from './mail-settings.component';
-import { ThisPcComponent } from './this-pc.component';
 import { NumberRange, ServiceState, SettingsService, TaxRate } from '../../core/settings.service';
 
-type Tab = 'firma' | 'steuern' | 'nummern' | 'preise' | 'betriebshoefe' | 'dienste' | 'email' | 'pc';
+type Tab = 'firma' | 'steuern' | 'nummern' | 'preise' | 'betriebshoefe' | 'dienste' | 'email';
 
 /** Eine Zeile der Betriebshof-Tabelle: die Eingaben, dazu der zuletzt gespeicherte Stand und der gefundene Ort. */
 interface DepotRow extends Depot {
@@ -48,7 +47,7 @@ const LOGO_MAX_BYTES = 1024 * 1024;
 
 @Component({
   selector: 'app-settings',
-  imports: [FormErrorsDirective, ReactiveFormsModule, FormsModule, HelpLinkComponent, PlaceHitsComponent, MailSettingsComponent, ThisPcComponent],
+  imports: [FormErrorsDirective, ReactiveFormsModule, FormsModule, HelpLinkComponent, PlaceHitsComponent, MailSettingsComponent],
   templateUrl: './settings.component.html',
   styleUrl: './settings.component.scss',
 })
@@ -356,7 +355,7 @@ export class SettingsComponent implements OnInit {
     this.tab.set(tab);
     if (tab === 'email') this.mailOpened.set(true);
     // Das Hilfefenster folgt dem Reiter.
-    this.help.setAnchor({ firma: 'firmendaten', steuern: 'steuersaetze', nummern: 'nummernkreise', preise: 'preise', betriebshoefe: 'betriebshoefe', dienste: 'dienste', email: 'e-mail', pc: 'dieser-pc' }[tab]);
+    this.help.setAnchor({ firma: 'firmendaten', steuern: 'steuersaetze', nummern: 'nummernkreise', preise: 'preise', betriebshoefe: 'betriebshoefe', dienste: 'dienste', email: 'e-mail' }[tab]);
     this.message.set(null);
     this.fieldErrors.set({});
   }

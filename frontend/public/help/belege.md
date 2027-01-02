@@ -114,11 +114,22 @@ Mit dem Festschreiben entstehen die Dateien des Belegs **von selbst**. Sie müss
 
 | Datei | Wann sie entsteht | Wo Sie sie bekommen |
 |---|---|---|
-| **PDF** | bei jedem Beleg | oben rechts mit **Drucken** |
-| **E-Rechnung** | bei Rechnung, Anzahlungsrechnung und Stornorechnung, wenn beim Kunden **E-Rechnung statt PDF** angehakt ist | rechts unter **Fertige Dateien** mit **XML herunterladen** oder **PDF herunterladen (ZUGFeRD)** |
+| **PDF** | bei jedem Beleg | oben rechts mit **Drucken** oder rechts unter **Herunterladen** |
+| **E-Rechnung** | bei Rechnung, Anzahlungsrechnung und Stornorechnung, wenn beim Kunden **E-Rechnung statt PDF** angehakt ist | rechts unter **Herunterladen**, als **PDF (ZUGFeRD)** oder als **XML** |
 
 - **Festschreiben verschickt noch nichts.** Danach senden Sie die Rechnung mit [Per E-Mail senden](#per-e-mail) direkt aus {{app}}. Geht sie mit der Post oder über ein Rechnungsportal, setzen Sie selbst das Häkchen **An den Kunden verschickt**, siehe [unten](#verschickt). Das Zahlungsziel läuft ab dem Belegdatum, auch wenn die Rechnung noch bei Ihnen liegt.
-- **Häkchen beim Kunden vergessen?** Dann steht rechts **E-Rechnung erstellen**. Damit entsteht sie nachträglich, ein Storno ist nicht nötig. Mehr unter [E-Rechnung](#e-rechnung).
+- **Häkchen beim Kunden vergessen?** Dann steht rechts **E-Rechnung erstellen**. Damit entsteht sie nachträglich, ein Storno ist nicht nötig. Auf Ihren PC kommt dabei keine Datei: Danach senden oder laden Sie die Rechnung wie gewohnt. Mehr unter [E-Rechnung](#e-rechnung).
+
+### Herunterladen {#herunterladen}
+
+Statt den Beleg aus {{app}} zu senden, können Sie ihn auch auf Ihren PC holen, zum Beispiel für ein Rechnungsportal oder Ihr eigenes Mailprogramm. Die Tasten stehen rechts im festgeschriebenen Beleg unter **Herunterladen**:
+
+- **PDF herunterladen:** der Beleg zum Lesen und Drucken.
+- **PDF herunterladen (ZUGFeRD)** und **XML herunterladen:** wenn es eine E-Rechnung gibt.
+
+Die Datei liegt danach im **Download-Ordner** Ihres Browsers. Möchten Sie den Ordner jedes Mal selbst wählen, schalten Sie in den Einstellungen von Chrome oder Edge unter **Downloads** ein, dass vor jedem Download nach dem Speicherort gefragt wird.
+
+Herunterladen gilt nicht als verschickt. Haben Sie den Beleg auf diesem Weg an den Kunden gegeben, setzen Sie das Häkchen [An den Kunden verschickt](#verschickt).
 
 ### Per E-Mail senden {#per-e-mail}
 
@@ -343,7 +354,7 @@ Zu jeder **festgeschriebenen Rechnung** und **Anzahlungsrechnung** gehört der Z
 
 Für Kunden mit dem Kennzeichen **E-Rechnung statt PDF** ([Kunde](/hilfe/kunden#e-rechnung)) entsteht beim **Festschreiben** einer Rechnung, Anzahlungsrechnung oder Stornorechnung zusätzlich die **XRechnung**: eine XML-Datei nach der europäischen Norm EN 16931 (Format XRechnung 3.0).
 
-- **Download:** PDF und E-Rechnung entstehen beim Festschreiben **von selbst**, Sie müssen dafür nichts anklicken. In der festgeschriebenen Rechnung stehen sie rechts unter **Fertige Dateien**. Mit **XML herunterladen** holen Sie die E-Rechnung auf Ihren PC, danach steht darunter, wo die Datei liegt. Einen festen Ordner wählen Sie einmal in den [Einstellungen](/hilfe/einstellungen#dieser-pc). Neben dem Status zeigt die Marke **E-Rechnung**, dass es eine Datei gibt. Mit [Per E-Mail senden](#per-e-mail) geht die E-Rechnung von selbst mit. Die heruntergeladene Datei brauchen Sie zum Beispiel für ein Rechnungsportal. Das PDF bleibt daneben als Archiv-PDF und Ansicht bestehen.
+- **Download:** PDF und E-Rechnung entstehen beim Festschreiben **von selbst**, Sie müssen dafür nichts anklicken. In der festgeschriebenen Rechnung stehen sie rechts unter [Herunterladen](#herunterladen). Neben dem Status zeigt die Marke **E-Rechnung**, dass es eine Datei gibt. Mit [Per E-Mail senden](#per-e-mail) geht die E-Rechnung von selbst mit. Die heruntergeladene Datei brauchen Sie zum Beispiel für ein Rechnungsportal. Das PDF bleibt daneben als Archiv-PDF und Ansicht bestehen.
 - **Einmal erzeugt, nie geändert:** Die XML wird beim Festschreiben erzeugt, mit einer Prüfsumme abgelegt und nie neu erzeugt. Spätere Änderungen an Kunde oder Firmendaten ändern sie nicht. Stimmt die Prüfsumme nicht mehr, meldet das Programm es, statt still eine neue zu erzeugen.
 - **Prüfung vor dem Festschreiben:** Fehlt etwas, das die XRechnung verlangt, wird **nicht festgeschrieben** und keine Nummer verbraucht. Die Meldung nennt jede fehlende Angabe, zum Beispiel „Beim Kunden fehlt die E-Mail-Adresse oder eine Leitweg-ID“ oder „In den Firmendaten fehlt die IBAN“. Tragen Sie sie nach und schreiben Sie erneut fest.
 - **Ältere Rechnungen:** War der Kunde beim Festschreiben noch nicht auf E-Rechnung gestellt, steht rechts **E-Rechnung erstellen**. Damit entsteht sie jetzt einmal aus den Daten, die beim Festschreiben gespeichert wurden. Eine Leitweg-ID, die erst später beim Kunden eingetragen wurde, wird dafür übernommen.

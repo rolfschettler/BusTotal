@@ -360,6 +360,22 @@ class DocumentController extends Controller
         ]);
     }
 
+    /** E-Rechnung nachträglich erstellen, ohne sie herunterzuladen: Danach geht sie per E-Mail von selbst mit. */
+    public function createEInvoice(Document $document, EInvoiceService $einvoice): JsonResponse
+    {
+        if ($document->isDraft() || ! $document->type->isInvoice()) {
+            return response()->json(['message' => 'Eine E-Rechnung gibt es nur zu festgeschriebenen Rechnungen, Anzahlungsrechnungen und Stornorechnungen.'], 422);
+        }
+
+        try {
+            $einvoice->read($document);
+        } catch (\RuntimeException $e) {
+            return response()->json(['message' => $e->getMessage().' Bitte die Verwaltung informieren, die Sicherung enthält die Datei.'], 500);
+        }
+
+        return $this->show($document->refresh());
+    }
+
     /** ZUGFeRD-Fassung der E-Rechnung: archiviertes PDF mit eingebetteter XRechnung-XML, siehe `EInvoiceService::hybridPdf()`. */
     public function zugferd(Document $document, EInvoiceService $einvoice, DocumentArchive $archive): Response|JsonResponse
     {
