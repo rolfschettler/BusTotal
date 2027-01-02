@@ -96,8 +96,8 @@ class MailSender
         return $row;
     }
 
-    /** Testmail an die eigene Absenderadresse. Ohne echten Versand nur die Anmeldung am Mailserver. @throws MailException */
-    public function test(): string
+    /** Testmail an `$to`, sonst an die eigene Absenderadresse. Ohne echten Versand nur die Anmeldung am Mailserver. @throws MailException */
+    public function test(?string $to = null): string
     {
         $box = $this->box();
         $mode = $this->mode();
@@ -106,12 +106,14 @@ class MailSender
 
             return 'Die Anmeldung am Mailserver klappt. Eine Testmail ging nicht hinaus, weil der Versand auf diesem Server noch ausgeschaltet ist.';
         }
-        $this->deliver($box, $mode, [$box->from_address], $box->copy_to, 'Testmail von '.config('app.name'),
-            "Diese Testmail bestätigt: Der Versand über Ihr Postfach funktioniert.\n\nIn dieses Postfach geht auch die Kopie jeder Mail, wenn Sie es so eingestellt haben.", []);
+        $to ??= $box->from_address;
+        $copy = filled($box->copy_to) && mb_strtolower($box->copy_to) !== mb_strtolower($to) ? $box->copy_to : null;
+        $this->deliver($box, $mode, [$to], $copy, 'Testmail von '.config('app.name'),
+            "Diese Testmail bestätigt: Der Versand über Ihr Postfach funktioniert.".($box->copy_to ? "\n\nDie Kopie jeder Mail geht an $box->copy_to." : ''), []);
 
         return $mode === 'test'
             ? 'Testmail verschickt an die Testadresse '.config('mail.test_to').'. Alle Mails gehen zurzeit dorthin.'
-            : 'Testmail verschickt an '.$box->from_address.($box->copy_to && $box->copy_to !== $box->from_address ? ' und als Kopie an '.$box->copy_to : '').'. Bitte sehen Sie dort nach, auch im Spam-Ordner.';
+            : 'Testmail verschickt an '.$to.($copy ? ' und als Kopie an '.$copy : '').'. Bitte sehen Sie dort nach, auch im Spam-Ordner.';
     }
 
     private function box(): MailSetting

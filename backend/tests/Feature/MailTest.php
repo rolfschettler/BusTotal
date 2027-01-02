@@ -346,9 +346,14 @@ class MailTest extends TestCase
         $this->assertSame('info@muster.de', $this->server->mails[0]->getTo()[0]->getAddress());
         $this->assertSame('archiv@muster.de', $this->server->mails[0]->getBcc()[0]->getAddress());
 
+        // An eine andere Adresse; ist es das Archivpostfach selbst, kommt sie dort nicht doppelt an
+        $this->postJson('/api/settings/mail/test', ['to' => 'archiv@muster.de'])->assertOk()->assertJsonPath('ok', true);
+        $this->assertSame(['archiv@muster.de', []], [$this->server->mails[1]->getTo()[0]->getAddress(), $this->server->mails[1]->getBcc()]);
+        $this->postJson('/api/settings/mail/test', ['to' => 'kaputt'])->assertUnprocessable()->assertJsonValidationErrors('to');
+
         config(['mail.live' => false]);
         $this->postJson('/api/settings/mail/test')->assertOk()->assertJsonPath('ok', true);
-        $this->assertSame([1, 1], [count($this->server->mails), $this->server->checks]);
+        $this->assertSame([2, 1], [count($this->server->mails), $this->server->checks]);
     }
 
     public function test_ohne_postfach_sagt_das_fenster_was_fehlt(): void

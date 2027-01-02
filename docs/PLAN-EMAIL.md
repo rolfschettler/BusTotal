@@ -72,7 +72,7 @@ Cronjob und Mandantenwechsel, und ein Fehler käme erst, wenn niemand mehr hinsi
 
 **Einstellungen, neuer Reiter „E-Mail“ (nur Administrator):**
 - *Postfach:* Absenderadresse, Absendername, Server, Port, Benutzername, Passwort, „Kopie jeder Mail an“. Das trägt der Administrator der Firma ein, nicht der Betreiber (entschieden 2027-01-01).
-  Das Passwort wird nie wieder angezeigt. Taste „Testmail an mich senden“, sie prüft auch die Kopie.
+  Das Passwort wird nie wieder angezeigt. Feld „Testmail an“ (vorbelegt mit der Absenderadresse) und Taste „Testmail senden“, sie prüft auch die Kopie.
 - *Texte:* Betreff und Text für Angebot, Auftragsbestätigung, Rechnung, Anzahlungsrechnung, Stornorechnung und Fahrtauftrag, mit guter Vorgabe.
   Platzhalter wie Nummer, Anrede, Betrag und Fälligkeit werden angeklickt, nicht getippt. Darunter eine Signatur für alle.
 

@@ -50,10 +50,37 @@ describe('Einstellungen: E-Mail', () => {
   it('Testmail erst nach dem Speichern, das Ergebnis steht darunter', async () => {
     const p = await open();
     await p.type('#m_name', 'X');
-    await expectAsync(p.click('Testmail an mich senden')).toBeRejected();
+    await expectAsync(p.click('Testmail senden')).toBeRejected();
     await p.click('Verwerfen');
-    await p.click('Testmail an mich senden');
-    await p.answer('POST', URL + '/test', { ok: false, message: 'Das Postfach lehnt die Anmeldung ab.' });
+    await p.click('Testmail senden');
+    expect((await p.answer('POST', URL + '/test', { ok: false, message: 'Das Postfach lehnt die Anmeldung ab.' })).to).toBe('info@muster.de');
     expect(p.text()).toContain('Das Postfach lehnt die Anmeldung ab.');
+  });
+
+  it('Testmail an eine andere Adresse: nichts zu speichern, ein Tippfehler wird rot', async () => {
+    const p = await open();
+    await p.type('#m_test', 'ich');
+    await p.click('Testmail senden');
+    expect(p.red()).toEqual(['m_test']);
+    await p.type('#m_test', 'ich@privat.de');
+    expect(p.red()).toEqual([]);
+    await p.click('Testmail senden');
+    expect((await p.answer('POST', URL + '/test', { ok: true, message: 'Verschickt.' })).to).toBe('ich@privat.de');
+    expect(p.field('#m_test').value).toBe('ich@privat.de');
+  });
+
+  it('Probebetrieb: Die Testadresse des Servers steht fest', async () => {
+    const p = await open(state({ mode: 'test', test_to: 'probe@muster.de' }));
+    expect([p.field('#m_test').value, p.field('#m_test').disabled]).toEqual(['probe@muster.de', true]);
+    await p.click('Testmail senden');
+    expect((await p.answer('POST', URL + '/test', { ok: true, message: 'Verschickt.' })).to).toBeNull();
+  });
+
+  it('Versand ausgeschaltet: nur die Anmeldung prüfen, kein Empfänger', async () => {
+    const p = await open(state({ mode: 'off' }));
+    expect(p.text()).not.toContain('Testmail an');
+    await p.click('Anmeldung prüfen');
+    await p.answer('POST', URL + '/test', { ok: true, message: 'Die Anmeldung klappt.' });
+    expect(p.text()).toContain('Die Anmeldung klappt.');
   });
 });

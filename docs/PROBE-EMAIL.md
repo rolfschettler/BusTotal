@@ -13,7 +13,7 @@ Stand 2027-01-01. Der Programmstand mit dem E-Mail-Versand (`1866195`) ist auf `
    ssh p576090@193.53.247.58 "cd files/bt-test/backend && echo >> .env && echo 'MAIL_TEST_TO=ihre@adresse.de' >> .env && php artisan config:cache"
    ```
 2. **Postfach eintragen:** `https://firma1.bt-test.konzeptdata.de`, als Administrator anmelden, **Einstellungen › E-Mail**. Port 465, Passwort selbst eingeben, **Speichern**.
-3. **Testmail an mich senden.** Sie kommt an der Testadresse an, der Betreff beginnt mit „[Test für …]“.
+3. **Testmail senden.** Sie kommt an der Testadresse an, der Betreff beginnt mit „[Test für …]“.
 4. Dasselbe mit **Port 587** wiederholen. Server und Benutzername bleiben gleich.
 5. **Einen Beleg senden:** festgeschriebene Rechnung öffnen, **Per E-Mail senden …**.
 6. **Einen Fahrtauftrag senden:** ausgegebenen Auftrag öffnen, **An Fahrer senden …**.
@@ -39,7 +39,7 @@ Im Testbetrieb geht **keine Kopie ins Archivpostfach**. Das zeigt erst der echte
    ```powershell
    ssh p576090@193.53.247.58 "cd files/bt-test/backend && echo >> .env && echo 'MAIL_LIVE=true' >> .env && php artisan config:cache"
    ```
-2. Im Reiter **E-Mail** bei **Kopie jeder Mail an** das Archivpostfach eintragen und die Testmail senden. Sie muss im Absenderpostfach **und** im Archivpostfach ankommen.
+2. Im Reiter **E-Mail** bei **Kopie jeder Mail an** das Archivpostfach eintragen, bei **Testmail an** eine eigene Adresse, und die Testmail senden. Sie muss dort **und** im Archivpostfach ankommen.
 3. Einen Beleg an eine eigene Adresse bei einem **anderen Anbieter** senden. Kommt er an, und steht die Archivadresse nirgends in der Mail?
 4. Auf die Mail **antworten**: Die Antwort muss im Postfach der Firma landen.
 5. An eine Adresse senden, die es nicht gibt: Die Fehlermeldung des Mailservers muss im Postfach der Firma ankommen.

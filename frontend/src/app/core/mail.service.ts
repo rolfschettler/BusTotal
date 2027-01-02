@@ -94,7 +94,8 @@ export class MailService {
   saveSettings(data: object) {
     return this.http.put<MailSettings>('/api/settings/mail', data);
   }
-  test() {
-    return this.http.post<{ ok: boolean; message: string }>('/api/settings/mail/test', {});
+  /** to: Empfänger der Testmail; null, wenn der Server selbst bestimmt, wohin sie geht */
+  test(to: string | null) {
+    return this.http.post<{ ok: boolean; message: string }>('/api/settings/mail/test', { to });
   }
 }

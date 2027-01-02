@@ -103,7 +103,9 @@ Im Reiter **E-Mail** richtet der Administrator das Postfach ein, über das {{app
 - **Benutzername und Passwort** des Postfachs. Das Passwort wird verschlüsselt gespeichert und nie wieder angezeigt. Ändern Sie Server oder Benutzername, geben Sie es neu ein.
 - **Kopie jeder Mail an:** Ihr Archivpostfach. Dort finden Sie jede verschickte Mail mit Anhang wieder. Der Empfänger sieht diese Adresse nicht. Bleibt das Feld leer, gibt es keine Kopie.
 
-Nach dem Speichern klicken Sie auf **Testmail an mich senden**. Die Mail geht an Ihre Absenderadresse und an das Archivpostfach. Sehen Sie in beiden nach, auch im Spam-Ordner.
+Nach dem Speichern tragen Sie bei **Testmail an** ein, wohin die Testmail gehen soll, und klicken auf **Testmail senden**. Vorgeschlagen ist Ihre Absenderadresse. Eine Kopie geht an das Archivpostfach. Sehen Sie in beiden nach, auch im Spam-Ordner.
+
+> **Die Absenderadresse muss auch Mails empfangen können.** Dorthin kommen die Antworten Ihrer Kunden und die Meldung, wenn eine Mail nicht zugestellt wurde.
 
 > **Microsoft 365 und Google:** Das normale Passwort genügt dort oft nicht. Fragen Sie den Betreuer Ihres Postfachs, ob die Anmeldung mit Benutzername und Passwort für den Versand (SMTP) eingeschaltet ist oder ob Sie ein App-Passwort brauchen.
 
