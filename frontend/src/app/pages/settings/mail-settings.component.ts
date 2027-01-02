@@ -1,10 +1,12 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
-import { FormBuilder, FormControl, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormBuilder, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { NgbModal } from '@ng-bootstrap/ng-bootstrap';
 import { fieldErrors, httpErrorText } from '../../core/http-error';
 import { MailService, MailSettings } from '../../core/mail.service';
 import { HelpLinkComponent } from '../../help/help-link.component';
 import { FormErrorsDirective } from '../../shared/form-errors.directive';
+import { TestMailModalComponent } from './test-mail-modal.component';
 
 /** Reiter „E-Mail“ (nur Administrator): Postfach der Firma, Kopie an das Archivpostfach und die Texte der Mails. */
 @Component({
@@ -15,16 +17,15 @@ import { FormErrorsDirective } from '../../shared/form-errors.directive';
 export class MailSettingsComponent implements OnInit {
   private api = inject(MailService);
   private fb = inject(FormBuilder);
+  private modals = inject(NgbModal);
 
   state = signal<MailSettings | null>(null);
   message = signal<{ ok: boolean; text: string } | null>(null);
   errors = signal<Record<string, string>>({});
   submitted = signal(false);
   saving = signal(false);
-  testing = signal(false);
-  testResult = signal<{ ok: boolean; text: string } | null>(null);
-  /** Empfänger der Testmail. Wird nicht gespeichert und gehört deshalb nicht zum Formular. */
-  testTo = new FormControl('', { nonNullable: true });
+  /** Nach dem Senden der Testmail: wohin sie ging */
+  testResult = signal<string | null>(null);
 
   /** Zu welcher Mail der Text gerade zu sehen ist */
   kind = signal('angebot');
@@ -57,11 +58,6 @@ export class MailSettingsComponent implements OnInit {
       if (!texts.contains(k.value)) texts.addControl(k.value, this.fb.group({ subject: ['', Validators.required], body: ['', Validators.required] }));
     }
     this.state.set(s);
-    if (s.mode === 'test') {
-      // Der Server leitet alles um: nur anzeigen, wohin
-      this.testTo.reset(s.test_to ?? '');
-      this.testTo.disable();
-    } else if (this.testTo.pristine) this.testTo.reset(s.from_address ?? '');
     this.reset();
   }
 
@@ -129,7 +125,7 @@ export class MailSettingsComponent implements OnInit {
       next: (s) => {
         this.saving.set(false);
         this.apply(s);
-        this.message.set({ ok: true, text: 'Gespeichert. Mit „' + this.testLabel() + '“ sehen Sie, ob alles klappt.' });
+        this.message.set({ ok: true, text: 'Gespeichert. Mit „Testmail senden“ sehen Sie, ob alles klappt.' });
       },
       error: (e: HttpErrorResponse) => {
         this.saving.set(false);
@@ -143,36 +139,11 @@ export class MailSettingsComponent implements OnInit {
     });
   }
 
-  /** Ohne eingeschalteten Versand geht keine Mail hinaus, geprüft wird nur die Anmeldung */
-  testLabel(): string {
-    return this.sends() ? 'Testmail senden' : 'Anmeldung prüfen';
-  }
-
-  sends(): boolean {
-    return ['live', 'test'].includes(this.state()!.mode);
-  }
-
-  test() {
-    if (!this.state()!.configured || this.form.dirty || this.testing()) return;
-    const to = this.testTo.value.trim();
-    if (this.state()!.mode === 'live' && (!to || Validators.email(new FormControl(to)))) {
-      this.errors.set({ to: to ? 'Bitte eine gültige E-Mail-Adresse angeben.' : 'Bitte die Adresse eintragen, an die die Testmail gehen soll.' });
-      return;
-    }
-    this.errors.set({});
-    this.testing.set(true);
+  /** Die Adresse wird jedes Mal abgefragt, vorgeschlagen ist die Testadresse aus der .env des Servers */
+  async test() {
     this.testResult.set(null);
     this.message.set(null);
-    this.api.test(this.state()!.mode === 'live' ? to : null).subscribe({
-      next: (r) => {
-        this.testing.set(false);
-        this.testResult.set({ ok: r.ok, text: r.message });
-      },
-      error: (e: HttpErrorResponse) => {
-        this.testing.set(false);
-        this.errors.set(fieldErrors(e));
-        this.testResult.set({ ok: false, text: httpErrorText(e, 'Die Testmail konnte nicht gesendet werden.') });
-      },
-    });
+    const s = this.state()!;
+    this.testResult.set(await TestMailModalComponent.ask(this.modals, s.test_to, s.copy_to));
   }
 }

@@ -96,24 +96,20 @@ class MailSender
         return $row;
     }
 
-    /** Testmail an `$to`, sonst an die eigene Absenderadresse. Ohne echten Versand nur die Anmeldung am Mailserver. @throws MailException */
-    public function test(?string $to = null): string
+    /**
+     * Testmail an die Adresse, die der Administrator eingetippt hat. Sie geht immer wirklich hinaus, auch wenn der Versand ausgeschaltet ist
+     * oder umgeleitet wird: Der Schutz gilt Kunden und Fahrern, und hier steht kein Empfänger aus den Stammdaten.
+     *
+     * @throws MailException
+     */
+    public function test(string $to): string
     {
         $box = $this->box();
-        $mode = $this->mode();
-        if ($mode === 'log' || $mode === 'off') {
-            $this->transport->check($box);
-
-            return 'Die Anmeldung am Mailserver klappt. Eine Testmail ging nicht hinaus, weil der Versand auf diesem Server noch ausgeschaltet ist.';
-        }
-        $to ??= $box->from_address;
         $copy = filled($box->copy_to) && mb_strtolower($box->copy_to) !== mb_strtolower($to) ? $box->copy_to : null;
-        $this->deliver($box, $mode, [$to], $copy, 'Testmail von '.config('app.name'),
-            "Diese Testmail bestätigt: Der Versand über Ihr Postfach funktioniert.".($box->copy_to ? "\n\nDie Kopie jeder Mail geht an $box->copy_to." : ''), []);
+        $this->deliver($box, 'live', [$to], $copy, 'Testmail von '.config('app.name'),
+            'Diese Testmail bestätigt: Der Versand über Ihr Postfach funktioniert.'.($box->copy_to ? "\n\nDie Kopie jeder Mail geht an $box->copy_to." : ''), []);
 
-        return $mode === 'test'
-            ? 'Testmail verschickt an die Testadresse '.config('mail.test_to').'. Alle Mails gehen zurzeit dorthin.'
-            : 'Testmail verschickt an '.$to.($copy ? ' und als Kopie an '.$copy : '').'. Bitte sehen Sie dort nach, auch im Spam-Ordner.';
+        return "Testmail verschickt an $to".($copy ? " und als Kopie an $copy" : '').'. Bitte sehen Sie dort nach, auch im Spam-Ordner.';
     }
 
     private function box(): MailSetting

@@ -69,6 +69,7 @@ export interface MailSettings {
   templates: Record<string, MailText>;
   configured: boolean;
   mode: 'live' | 'test' | 'log' | 'off';
+  /** MAIL_TEST_TO aus der .env des Servers, in jeder Betriebsart */
   test_to: string | null;
   kinds: { value: string; label: string; default: MailText; placeholders: { value: string; label: string }[] }[];
 }
@@ -94,8 +95,7 @@ export class MailService {
   saveSettings(data: object) {
     return this.http.put<MailSettings>('/api/settings/mail', data);
   }
-  /** to: Empfänger der Testmail; null, wenn der Server selbst bestimmt, wohin sie geht */
-  test(to: string | null) {
+  test(to: string) {
     return this.http.post<{ ok: boolean; message: string }>('/api/settings/mail/test', { to });
   }
 }

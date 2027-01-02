@@ -72,7 +72,7 @@ Cronjob und Mandantenwechsel, und ein Fehler käme erst, wenn niemand mehr hinsi
 
 **Einstellungen, neuer Reiter „E-Mail“ (nur Administrator):**
 - *Postfach:* Absenderadresse, Absendername, Server, Port, Benutzername, Passwort, „Kopie jeder Mail an“. Das trägt der Administrator der Firma ein, nicht der Betreiber (entschieden 2027-01-01).
-  Das Passwort wird nie wieder angezeigt. Feld „Testmail an“ (vorbelegt mit der Absenderadresse) und Taste „Testmail senden“, sie prüft auch die Kopie.
+  Das Passwort wird nie wieder angezeigt. Taste „Testmail senden …“: Ein Fenster fragt immer nach der Adresse, vorgeschlagen ist `MAIL_TEST_TO`. Die Testmail geht immer wirklich hinaus, auch ohne `MAIL_LIVE`, sie prüft auch die Kopie.
 - *Texte:* Betreff und Text für Angebot, Auftragsbestätigung, Rechnung, Anzahlungsrechnung, Stornorechnung und Fahrtauftrag, mit guter Vorgabe.
   Platzhalter wie Nummer, Anrede, Betrag und Fälligkeit werden angeklickt, nicht getippt. Darunter eine Signatur für alle.
 
@@ -109,7 +109,7 @@ Nach jedem Schritt: Tests, Prüfung im Browser, Commit.
 - Der Anhang ist Byte für Byte das Archiv-PDF; stimmt die Prüfsumme nicht, wird nichts gesendet.
 - E-Rechnung: ZUGFeRD im Normalfall, PDF und XML bei Leitweg-ID, nur PDF ohne E-Rechnung.
 - Lehnt der Mailserver ab: kein `sent_at`, kein Kontakt, Fehler im Protokoll. Doppelklick: eine Mail.
-- Ohne `MAIL_LIVE` verlässt keine Mail den Server. Nach Rückspielung in eine andere Firma ist das Passwort weg.
+- Ohne `MAIL_LIVE` verlässt keine Mail an Kunden oder Fahrer den Server (Ausnahme: die Testmail an die eingetippte Adresse). Nach Rückspielung in eine andere Firma ist das Passwort weg.
 - Kopie geht als BCC, im Kopf der Kundenmail steht sie nicht; ohne Eintrag keine Kopie. Ohne `MAIL_LIVE` geht auch keine Kopie hinaus.
 - Passwort in keiner Antwort, keinem Protokoll, keiner Fehlermeldung. Firma A sendet nie über das Postfach von Firma B.
 - Rollen; Entwurf und nicht ausgegebener Auftrag werden abgelehnt.

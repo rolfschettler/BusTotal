@@ -8,7 +8,7 @@
       @if (s.mode === 'log' || s.mode === 'off') {
         <div class="alert alert-info py-2">Auf diesem Server ist der Versand noch ausgeschaltet: Es geht keine Mail an Kunden oder Fahrer. Eintragen und prüfen können Sie das Postfach schon. Einschalten kann es der Betreiber.</div>
       }
-      @if (s.mode === 'test') { <div class="alert alert-info py-2">Probebetrieb: Alle Mails gehen an die Testadresse {{ s.test_to }}, nicht an Kunden oder Fahrer.</div> }
+      @if (s.mode === 'test') { <div class="alert alert-info py-2">Probebetrieb: Belege und Fahrtaufträge gehen an die Testadresse {{ s.test_to }}, nicht an Kunden oder Fahrer.</div> }
       <div class="form-columns">
         <div class="form-col">
           <section class="form-section">
@@ -51,20 +51,11 @@
                 <div class="form-text">Ihr Archivpostfach zur Kontrolle. Der Empfänger sieht das nicht. Leer: keine Kopie.</div>
               </div>
               <div class="col-12 mt-3">
-              @if (sends()) {
-                <div class="row g-2 mb-3">
-                  <div class="col-12 col-lg-6">
-                    <label class="form-label" for="m_test">Testmail an</label>
-                    <input type="email" class="form-control" id="m_test" data-field="to" [formControl]="testTo" autocomplete="off" (keydown.enter)="$event.preventDefault(); test()" />
-                  </div>
-                </div>
-              }
-              <button type="button" class="btn btn-outline-secondary" [disabled]="!s.configured || form.dirty || testing()"
+              <button type="button" class="btn btn-outline-secondary" [disabled]="!s.configured || form.dirty"
                       [attr.title]="!s.configured || form.dirty ? 'Bitte zuerst speichern' : null" (click)="test()">
-                @if (testing()) { <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>Wird geprüft … }
-                @else { <i class="bi bi-send-check me-1" aria-hidden="true"></i>{{ testLabel() }} }
+                <i class="bi bi-send-check me-1" aria-hidden="true"></i>Testmail senden …
               </button>
-              @if (testResult(); as t) { <div class="alert py-2 mt-3 mb-0" [class.alert-success]="t.ok" [class.alert-danger]="!t.ok" role="status">{{ t.text }}</div> }
+              @if (testResult(); as t) { <div class="alert alert-success py-2 mt-3 mb-0" role="status">{{ t }}</div> }
               </div>
             </div>
           </section>

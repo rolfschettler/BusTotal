@@ -20,13 +20,6 @@ class MailTransport
 
     private const TIMEOUT = 20;
 
-    /** Anmelden, ohne etwas zu verschicken. @throws MailException */
-    public function check(MailSetting $box): void
-    {
-        $transport = $this->connect($box);
-        $transport->stop();
-    }
-
     /** @throws MailException */
     public function send(MailSetting $box, Email $mail): void
     {

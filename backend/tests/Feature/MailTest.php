@@ -56,14 +56,7 @@ class MailTest extends TestCase
             /** @var list<Email> */
             public array $mails = [];
 
-            public int $checks = 0;
-
             public ?MailException $error = null;
-
-            public function check(MailSetting $box): void
-            {
-                $this->checks++;
-            }
 
             public function send(MailSetting $box, Email $mail): void
             {
@@ -340,20 +333,23 @@ class MailTest extends TestCase
         $this->putJson('/api/settings/mail', $input)->assertUnprocessable()->assertJsonValidationErrors('templates.angebot.body');
     }
 
-    public function test_testmail_an_die_eigene_adresse_und_ohne_schalter_nur_die_anmeldung(): void
+    public function test_testmail_geht_immer_an_die_eingetippte_adresse(): void
     {
-        $this->as(Role::Admin)->postJson('/api/settings/mail/test')->assertOk()->assertJsonPath('ok', true);
-        $this->assertSame('info@muster.de', $this->server->mails[0]->getTo()[0]->getAddress());
-        $this->assertSame('archiv@muster.de', $this->server->mails[0]->getBcc()[0]->getAddress());
+        $this->as(Role::Admin);
+        foreach ([[true, null], [true, 'probe@muster.de'], [false, 'probe@muster.de'], [false, null]] as $i => [$live, $testTo]) {
+            config(['mail.live' => $live, 'mail.test_to' => $testTo]);
+            $this->getJson('/api/settings/mail')->assertJsonPath('test_to', $testTo);
+            $this->postJson('/api/settings/mail/test', ['to' => 'ich@privat.de'])->assertOk()->assertJsonPath('ok', true);
+            $mail = $this->server->mails[$i];
+            $this->assertSame(['ich@privat.de', 'archiv@muster.de'], [$mail->getTo()[0]->getAddress(), $mail->getBcc()[0]->getAddress()]);
+        }
 
-        // An eine andere Adresse; ist es das Archivpostfach selbst, kommt sie dort nicht doppelt an
+        // Ist es das Archivpostfach selbst, kommt sie dort nicht doppelt an
         $this->postJson('/api/settings/mail/test', ['to' => 'archiv@muster.de'])->assertOk()->assertJsonPath('ok', true);
-        $this->assertSame(['archiv@muster.de', []], [$this->server->mails[1]->getTo()[0]->getAddress(), $this->server->mails[1]->getBcc()]);
+        $this->assertSame([], $this->server->mails[4]->getBcc());
         $this->postJson('/api/settings/mail/test', ['to' => 'kaputt'])->assertUnprocessable()->assertJsonValidationErrors('to');
-
-        config(['mail.live' => false]);
-        $this->postJson('/api/settings/mail/test')->assertOk()->assertJsonPath('ok', true);
-        $this->assertSame([2, 1], [count($this->server->mails), $this->server->checks]);
+        $this->postJson('/api/settings/mail/test')->assertUnprocessable()->assertJsonValidationErrors('to');
+        $this->assertCount(5, $this->server->mails);
     }
 
     public function test_ohne_postfach_sagt_das_fenster_was_fehlt(): void
@@ -368,7 +364,7 @@ class MailTest extends TestCase
     {
         foreach (['127.0.0.1', '10.0.0.5', '192.168.1.1', 'localhost'] as $host) {
             try {
-                (new MailTransport)->check(new MailSetting(['host' => $host, 'port' => 465, 'username' => 'x', 'password' => 'y']));
+                (new MailTransport)->send(new MailSetting(['host' => $host, 'port' => 465, 'username' => 'x', 'password' => 'y']), new Email);
                 $this->fail($host);
             } catch (MailException $e) {
                 $this->assertStringContainsString('nicht erlaubt', $e->getMessage());

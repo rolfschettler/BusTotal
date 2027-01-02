@@ -103,7 +103,7 @@ Im Reiter **E-Mail** richtet der Administrator das Postfach ein, über das {{app
 - **Benutzername und Passwort** des Postfachs. Das Passwort wird verschlüsselt gespeichert und nie wieder angezeigt. Ändern Sie Server oder Benutzername, geben Sie es neu ein.
 - **Kopie jeder Mail an:** Ihr Archivpostfach. Dort finden Sie jede verschickte Mail mit Anhang wieder. Der Empfänger sieht diese Adresse nicht. Bleibt das Feld leer, gibt es keine Kopie.
 
-Nach dem Speichern tragen Sie bei **Testmail an** ein, wohin die Testmail gehen soll, und klicken auf **Testmail senden**. Vorgeschlagen ist Ihre Absenderadresse. Eine Kopie geht an das Archivpostfach. Sehen Sie in beiden nach, auch im Spam-Ordner.
+Nach dem Speichern klicken Sie auf **Testmail senden …**. Ein Fenster fragt, an welche Adresse sie gehen soll. Nehmen Sie eine, deren Mails Sie lesen können. Eine Kopie geht an das Archivpostfach. Die Testmail geht auch hinaus, wenn der Versand an Kunden und Fahrer auf dem Server noch ausgeschaltet ist. Sehen Sie in beiden nach, auch im Spam-Ordner.
 
 > **Die Absenderadresse muss auch Mails empfangen können.** Dorthin kommen die Antworten Ihrer Kunden und die Meldung, wenn eine Mail nicht zugestellt wurde.
 

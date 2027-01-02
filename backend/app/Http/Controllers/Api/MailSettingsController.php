@@ -93,7 +93,7 @@ class MailSettingsController extends Controller
     /** Immer Status 200, damit die Oberfläche Erfolg und Ursache gleich behandelt (wie „Verbindung prüfen“ bei den Diensten). */
     public function test(Request $request): JsonResponse
     {
-        $to = $request->validate(['to' => ['nullable', 'email', 'max:255']], ['to.email' => 'Bitte eine gültige E-Mail-Adresse angeben.'])['to'] ?? null;
+        $to = $request->validate(['to' => ['required', 'email', 'max:255']], ['to.required' => 'Bitte die E-Mail-Adresse eintragen.', 'to.email' => 'Bitte eine gültige E-Mail-Adresse angeben.'])['to'];
         try {
             return response()->json(['ok' => true, 'message' => $this->sender->test($to)]);
         } catch (MailException $e) {
@@ -113,7 +113,7 @@ class MailSettingsController extends Controller
         ]) + [
             'configured' => (bool) $box?->isComplete(),
             'mode' => $this->sender->mode(),
-            'test_to' => $this->sender->mode() === 'test' ? config('mail.test_to') : null,
+            'test_to' => config('mail.test_to') ?: null,
             'signature' => $this->texts->signature(),
             'templates' => $this->texts->all(),
             'kinds' => collect(MailTexts::KINDS)->map(fn ($label, $kind) => [
