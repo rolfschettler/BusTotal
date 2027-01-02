@@ -4,13 +4,14 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { map } from 'rxjs';
 import { HighlightComponent } from '../shared/highlight.component';
+import { AppVersionComponent } from './app-version.component';
 import { HelpTarget, HelpViewerComponent } from './help-viewer.component';
 import { HelpHit, HelpService } from './help.service';
 
 /** Vollständige Hilfeseite: Themenliste, Suche und der gewählte Text. */
 @Component({
   selector: 'app-help-page',
-  imports: [FormsModule, RouterLink, HelpViewerComponent, HighlightComponent],
+  imports: [FormsModule, RouterLink, HelpViewerComponent, HighlightComponent, AppVersionComponent],
   templateUrl: './help-page.component.html',
 })
 export class HelpPageComponent implements OnInit {

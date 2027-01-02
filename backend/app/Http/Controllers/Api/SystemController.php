@@ -19,7 +19,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Schema;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
-/** Zustand von Datensicherung, Programm und Datenbank der Firma (nur Administratoren). */
+/** Zustand von Datensicherung, Programm und Datenbank der Firma (nur Administratoren, außer databaseState). */
 class SystemController extends Controller
 {
     public function status(
@@ -48,6 +48,12 @@ class SystemController extends Controller
             'documents' => $documents->summary(),
             'last_automatic_at' => $backups->latest('automatisch')['created_at'] ?? null,
         ]);
+    }
+
+    /** Für die Hilfeseite, jeder angemeldete Benutzer: Tag der letzten Änderung an der Datenbank und ob sie zum Programm passt. */
+    public function databaseState(MigrationState $migrations): JsonResponse
+    {
+        return response()->json(['date' => $migrations->date(), 'current' => $migrations->pending() === []]);
     }
 
     /** Nur die Datenbank der eigenen Firma; vorher wird sie gesichert. */

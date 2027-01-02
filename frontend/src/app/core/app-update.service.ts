@@ -27,7 +27,8 @@ const pathOf = (url: string) => url.split(/[?#]/)[0];
 @Injectable({ providedIn: 'root' })
 export class AppUpdate {
   private load = inject(PAGE_LOADER);
-  private loaded = inject(DOCUMENT).querySelector<HTMLMetaElement>('meta[name="app-version"]')?.content ?? '';
+  /** Stand des Programms in diesem Fenster; leer in der Entwicklung */
+  readonly loaded = inject(DOCUMENT).querySelector<HTMLMetaElement>('meta[name="app-version"]')?.content ?? '';
   private server: string | null = null;
   private path: string | null = null;
 

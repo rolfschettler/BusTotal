@@ -69,6 +69,8 @@ Route::get('/branding/logo', [BrandingController::class, 'logo']);
 Route::middleware(['auth:sanctum', 'account.ok'])->group(function () {
     Route::post('/logout', [AuthController::class, 'logout']);
     Route::get('/me', [AuthController::class, 'me']);
+    // Hilfeseite, für alle Benutzer: Stand der Datenbank
+    Route::get('/database-state', [SystemController::class, 'databaseState']);
     Route::post('/me/password', [AccountController::class, 'changePassword'])->middleware('throttle:5,1');
 
     // Datensicherung (docs/DATENSICHERUNG.md): bleibt auch im Wartungsmodus erreichbar, damit sich ein abgebrochenes
